@@ -39,6 +39,7 @@ from gui.correspondence.diagram.diagram_scroll_area import DiagramScrollArea
 from gui.correspondence.diagram.shapes.diagram_group import DiagramGroup
 from gui.correspondence.filters.column_picker import ColumnPicker
 from gui.correspondence.filters.correspondence_filters import CorrespondenceFilters
+from gui.correspondence.prices.price_panel import PricePanel
 from gui.layout.flow_layout import FlowLayout
 from gui.layout.folding_splitter import FoldingSplitter
 from gui.layout.panes.section_stack import SectionStack
@@ -89,6 +90,9 @@ class CorrespondenceView(QWidget):
         legend (DiagramLegend): What the colours and lines of the diagram mean.
         coverage (CoverageMatrix): The share of the services of each provider matched at each other one.
         details (ConceptDetails): The selected concept.
+        price_panel (PricePanel): The right panel: the concept details on top, then the prices of the selection
+            (the clicked service's prices, history and free tiers, the concept's unit prices and free offers, the
+            workload costs at the provider columns).
         editor (ConceptEditor): The dialogs of the changes made by hand.
         exporter (ChartExporter): Saves or copies the diagram.
         concepts_card, matched_card, pending_card, checked_card (StatCard): The figures of the columns.
@@ -170,6 +174,7 @@ class CorrespondenceView(QWidget):
         self.legend = DiagramLegend(theme)
         self.coverage = CoverageMatrix(theme)
         self.details = ConceptDetails(theme)
+        self.price_panel = PricePanel(theme, loop, self.details, self.store, self.logger)
         self.editor = ConceptEditor(theme)
         self.exporter = ChartExporter(self.logger)
         self.concepts_card = StatCard("Concepts")
@@ -343,11 +348,13 @@ class CorrespondenceView(QWidget):
         column.addLayout(header)
         column.addWidget(stack, 1)
         column.addStretch(0)
-        self.details_pane = SidePane("correspondence/details", "Concept details", self.details, self.store, self.logger)
+        self.details_pane = SidePane(
+            "correspondence/details", "Details and prices", self.price_panel, self.store, self.logger
+        )
         splitter = FoldingSplitter(Qt.Orientation.Horizontal, self.logger)
         splitter.add_pane(main, 1)
         splitter.add_pane(self.details_pane)
-        splitter.setSizes([1100, 360])
+        splitter.setSizes([1000, 460])
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 10, 10, 10)
         layout.addWidget(splitter)
@@ -400,7 +407,7 @@ class CorrespondenceView(QWidget):
         """
         if sip.isdeleted(self):
             return
-        self.logger.warning("The correspondences cannot be read or changed: %s", error)
+        self.logger.error("The correspondences cannot be read or changed: %s", error)
         self.status_label.setText(f"The correspondences cannot be read or changed: {error}")
         self.match_button.setEnabled(self.configured)
 
@@ -543,6 +550,7 @@ class CorrespondenceView(QWidget):
         generation, query = self.generation, self._query()
         self.mode = query.mode
         columns = list(query.columns)
+        self.price_panel.set_providers(columns)
         self.logger.debug("Reading the correspondences of %d columns.", len(columns))
         self.loop.submit(
             lambda storage: storage.correspondences.stats(query),
@@ -604,6 +612,7 @@ class CorrespondenceView(QWidget):
             self.logger.debug("Showing the concept %d in the details panel.", concept.id)
         path = self.taxonomy.path(concept.node_slug) if concept is not None and concept.node_slug else ""
         self.details.show_concept(concept, path)
+        self.price_panel.show_concept(concept)
         self.diagram.select(concept.id if concept is not None else None)
 
     def _show(self, concept_id: int) -> None:
@@ -630,6 +639,32 @@ class CorrespondenceView(QWidget):
             self.logger.warning("The selected category row %d is no longer shown.", row_id)
         path = self.taxonomy.path(row.node_slug) if row is not None and row.node_slug else ""
         self.details.show_concept(row, path, editable=False)
+        self.price_panel.show_concept(row, stored=False)
+
+    def _on_service(self, product_id: int) -> None:
+        """Show the prices of the clicked service pill in the right panel.
+
+        Args:
+            product_id (int): The catalogue product of the service.
+        """
+        member = next(
+            (member for concept in self.concepts for member in concept.members if member.product_id == product_id),
+            None,
+        )
+        if member is None:
+            self.logger.warning("The clicked service %d is no longer shown: its prices are not read.", product_id)
+            return
+        self.logger.debug("Service %d clicked: showing its prices.", product_id)
+        self.price_panel.show_service(member)
+
+    def _on_prices_edited(self, message: str) -> None:
+        """Report a price, a free tier or a usage profile changed by hand in the right panel.
+
+        Args:
+            message (str): What was written.
+        """
+        self.logger.info("Prices changed by hand: %s", message)
+        self.status_label.setText(message)
 
     def _on_edited(self, concept_id: Optional[int], message: str, _: Optional[int] = None) -> None:
         """Read everything again after a change made by hand.
@@ -803,7 +838,7 @@ class CorrespondenceView(QWidget):
         try:
             matched = await ServiceMatcher(storage, self.llm_settings).run()
         except LLMError as e:
-            self.logger.warning("The service matching stopped: %s", e)
+            self.logger.error("The service matching stopped: %s", e)
             return f"The AI matching stopped: {e}"
         self.logger.info("%d services matched with their equivalents by the AI.", matched)
         return f"{matched:,} services matched with their equivalents by the AI."
@@ -829,6 +864,8 @@ class CorrespondenceView(QWidget):
         self.search_timer.timeout.connect(self._on_changed)
         self.coverage.pair_selected.connect(self._on_pair_selected)
         self.diagram.concept_selected.connect(self._on_selected)
+        self.diagram.service_selected.connect(self._on_service)
+        self.price_panel.edited.connect(self._on_prices_edited)
         self.details.rename_requested.connect(self._on_rename)
         self.details.merge_requested.connect(self._on_merge)
         self.details.add_requested.connect(self._on_add)
@@ -848,6 +885,12 @@ class CorrespondenceView(QWidget):
         self.logger.debug("Refreshing the correspondences.")
         self.loop.submit(lambda storage: storage.correspondences.sizes(), self._on_sizes, self._on_error)
         self._load()
+        self.price_panel.load()
+
+    def refresh_prices(self) -> None:
+        """Read the prices of the selection again (a price crawl or a price edit made elsewhere)."""
+        self.logger.debug("Refreshing the prices of the selection.")
+        self.price_panel.reload()
 
     def match(self) -> None:
         """Match the services waiting in every category with the AI."""

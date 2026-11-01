@@ -74,9 +74,9 @@ class LabelTranslator:
         self.logger = logger if logger else getLogger(__name__)
         self.storage = storage
         self.settings = settings
-        self.factory = factory if factory else ChatModelFactory(self.logger)
-        self.prompt = prompt if prompt else TaxonomyPrompt(logger=self.logger)
-        self.meter = UsageMeter(settings.llm_budget, self.logger)
+        self.factory = factory if factory else ChatModelFactory()
+        self.prompt = prompt if prompt else TaxonomyPrompt()
+        self.meter = UsageMeter(settings.llm_budget)
         self.logger.debug("Label translator ready: %d labels per call.", settings.batch_size)
 
     ############################

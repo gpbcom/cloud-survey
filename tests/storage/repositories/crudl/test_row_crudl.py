@@ -26,6 +26,9 @@ from models.storage.dataset_stamp import DatasetStamp
 from models.storage.enums import CrawlStatus, DatasetKind
 from models.storage.usage.llm_call import LlmCall
 from storage.exception import StorageReadError, StorageWriteError
+from storage.repositories.curated.internals.companies.company_filter import CompanyFilter
+from storage.repositories.internals.companies.company_key import CompanyKey
+from storage.repositories.internals.keys.provider_parameters import ProviderParameters
 from storage.storage import Storage
 
 pytestmark = pytest.mark.db
@@ -76,15 +79,17 @@ class TestRowStore:
 
     async def test_a_malformed_key_or_filter_is_refused(self, storage: Storage) -> None:
         with pytest.raises(StorageReadError):
-            await storage.financials.rows.read({"company": "dec"})
+            await storage.financials.rows.read(CompanyKey(company="dec"))
         with pytest.raises(StorageReadError):
-            await storage.financials.rows.list({"no_such_column": ["x"]})
+            await storage.financials.rows.list(ProviderParameters(provider="x"))
+        with pytest.raises(StorageReadError):
+            await storage.financials.rows.list(CompanyKey(company="dec"))
 
     async def test_the_list_is_paged_in_key_order(self, storage: Storage) -> None:
         for year in (1995, 1996, 1997):
             await storage.financials.create(line().model_copy(update={"period_end": date(year, 6, 30)}))
 
-        page = await storage.financials.rows.list({"company": ["dec"]}, offset=1, limit=1)
+        page = await storage.financials.rows.list(CompanyFilter(company=["dec"]), offset=1, limit=1)
 
         assert [item.period_end.year for item in page] == [1996]
 

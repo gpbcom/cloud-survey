@@ -698,7 +698,7 @@ class TencentCloudCrawler(BaseCloudCrawler):
                 fact = self._price_fact(
                     {
                         **base,
-                        "sku_key": f"{key}/{index}" if stepped else key,
+                        "sku_key": f"{key}/{index}",
                         "unit": PriceUnit.HOUR,
                         "unit_raw": str(prices.get(TencentPriceField.CHARGE_UNIT) or PriceUnit.HOUR.value),
                         "unit_factor": Decimal(1),

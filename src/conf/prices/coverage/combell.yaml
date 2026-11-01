@@ -100,3 +100,27 @@ statements:
     model: not-public
     reason: 'No price on the product page and not on the Combell OpenStack price list.'
     source: 'https://www.combell.com/en/openstack-cloud/pricing'
+  - product: 'Macaly AI'
+    model: not-public
+    reason: 'No price on its page, in the HTML or once rendered in a browser with cookies accepted.'
+    source: 'https://www.combell.com/en/macaly-ai'
+  - product: 'Microsoft 365'
+    model: not-public
+    reason: 'No price on its page, in the HTML or once rendered in a browser with cookies accepted.'
+    source: 'https://www.combell.com/en/microsoft-365'
+  - product: 'Microsoft 365 Copilot'
+    model: not-public
+    reason: 'No price on its page, in the HTML or once rendered in a browser with cookies accepted.'
+    source: 'https://www.combell.com/en/microsoft-365-copilot'
+  - product: 'SiteBuilder'
+    model: not-public
+    reason: 'No price on its page, in the HTML or once rendered in a browser with cookies accepted.'
+    source: 'https://www.combell.com/en/sitebuilder'
+  - product: 'SiteBuilder with web store'
+    model: not-public
+    reason: 'No price on its page, in the HTML or once rendered in a browser with cookies accepted.'
+    source: 'https://www.combell.com/en/webshop-builder'
+  - product: 'Website Kickstart'
+    model: not-public
+    reason: 'No price on its page, in the HTML or once rendered in a browser with cookies accepted.'
+    source: 'https://www.combell.com/en/website-kickstart'

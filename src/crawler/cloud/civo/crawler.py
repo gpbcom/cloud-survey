@@ -38,6 +38,8 @@ class CivoCrawler(BaseCloudCrawler):
         PRIVATE_CLOUD_URL (ClassVar[str]): The Private Cloud hub page.
         AI_URL (ClassVar[str]): The Civo AI hub page, also listing the GPU models and read for its footer.
         PRICING_URL (ClassVar[str]): The pricing page, whose navigation lists the priced services.
+        FREE_CREDIT_TEXTS (ClassVar[Tuple[re.Pattern[str], ...]]): The texts of the pricing page stating the sign-up
+            credit.
         LD_JSON (ClassVar[str]): The CSS selector of the JSON-LD scripts.
         GPU_CARDS (ClassVar[str]): The CSS selector of the GPU model cards of the Civo AI hub.
         PRICING_NAV (ClassVar[str]): The CSS selector of the pricing navigation entries.
@@ -84,12 +86,17 @@ class CivoCrawler(BaseCloudCrawler):
         and a monthly price (`data-option`), on demand and, for a GPU, per commitment term (`6_months` to
         `36_months`), its service and group being the ids of its sections. A storage row is priced per GB, the free
         traffic as free.
+        The same page states the sign-up credit (`FREE_CREDIT_TEXTS`, `Sign up and get $250 free credits`), read as
+        a credit offer of the page without duration (the page and the documentation only say it expires).
     """
 
     SITE_URL: ClassVar[str] = "https://www.civo.com/"
     PRIVATE_CLOUD_URL: ClassVar[str] = "https://www.civo.com/private-cloud"
     AI_URL: ClassVar[str] = "https://www.civo.com/ai"
     PRICING_URL: ClassVar[str] = "https://www.civo.com/pricing"
+    FREE_CREDIT_TEXTS: ClassVar[Tuple[re.Pattern[str], ...]] = (
+        re.compile(r"get \$\s?\d[\d,]* (?:in )?free credits?", re.IGNORECASE),
+    )
     LD_JSON: ClassVar[str] = 'script[type="application/ld+json"]::text'
     GPU_CARDS: ClassVar[str] = "div[data-card] article a[href]"
     PRICING_NAV: ClassVar[str] = "aside.pricing-nav a.pricing-nav-item"
@@ -233,7 +240,10 @@ class CivoCrawler(BaseCloudCrawler):
         Yields:
             Iterator[CloudProduct]: Each valid product of the offer catalogues.
         """
+        catalogues = 0
+        found = 0
         for items in self._offer_catalogues(response):
+            catalogues += 1
             for item in items:
                 fields = self._as_object(item)
                 name, description = (
@@ -242,7 +252,11 @@ class CivoCrawler(BaseCloudCrawler):
                 )
                 url = self._canonical_url(link) if (link := self._as_text(fields.get(CivoJsonLdField.URL))) else None
                 if product := self._build_product(name, description, url, categories=categories):
+                    found += 1
                     yield product
+        if not catalogues:
+            self.logger.debug("The %s page %s embeds no JSON-LD offer catalogue.", self.name, response.url)
+        self.logger.debug("%d valid products in the %d offer catalogues of %s.", found, catalogues, response.url)
 
     def _gpu_products(self, response: Response, categories: List[str]) -> Iterator[CloudProduct]:
         """Extract the GPU models of the cards of a hub page (only the Civo AI hub has some).
@@ -416,6 +430,9 @@ class CivoCrawler(BaseCloudCrawler):
         option = value.attrib.get(self.OPTION_ATTRIBUTE) or ""
         amount = self.AMOUNT.search(" ".join(value.css("::text").getall()))
         if amount is None:
+            self.logger.debug(
+                "The %s %s price of the row %r is not stated, skipped.", self.name, option, " | ".join(plain)
+            )
             return
         price = Decimal(amount[1].replace(",", ""))
         term_id = next(
@@ -463,7 +480,11 @@ class CivoCrawler(BaseCloudCrawler):
         section = ids[-2] if len(ids) > 1 and ids[-2] != self.PRICING_SECTION else group
         heading = self._clean_text(" ".join(table.xpath("preceding::h3[1]//text()").getall()))
         headers = [self._clean_text(" ".join(cell.css("::text").getall())) for cell in table.css("thead th")]
-        for row in table.css("tbody tr"):
+        rows = table.css("tbody tr")
+        if not rows:
+            self.logger.warning("The %s pricing table %r of the group %s has no row.", self.name, heading, group)
+        self.logger.debug("Reading the %d rows of the %s pricing table %r (%s).", len(rows), self.name, heading, group)
+        for row in rows:
             cells = row.css("td")
             texts = [self._clean_text(" ".join(cell.css("::text").getall())) for cell in cells]
             plain = [text for cell, text in zip(cells, texts, strict=True) if not cell.css(self.PRICE_VALUE)]
@@ -512,7 +533,7 @@ class CivoCrawler(BaseCloudCrawler):
             response (Response): The pricing page.
 
         Yields:
-            PriceFact: The prices of its tables.
+            PriceFact: The prices of its tables, then the sign-up credit it states.
 
         Raises:
             CatalogueFormatError: If the page has no pricing table.
@@ -526,6 +547,12 @@ class CivoCrawler(BaseCloudCrawler):
             for fact in self._table_prices(table):
                 found += 1
                 yield fact
+        credit = self._page_credit(
+            response, self.FREE_CREDIT_TEXTS, {"source_url": self.PRICING_URL, "source_kind": PriceSourceKind.PAGE}
+        )
+        if credit is not None:
+            found += 1
+            yield credit
         self._record_price_source(self.PRICING_URL, found)
         self.logger.info("The Civo pricing page is read: %d prices of %d tables.", found, len(tables))
 

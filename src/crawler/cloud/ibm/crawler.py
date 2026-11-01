@@ -11,12 +11,14 @@ from urllib.parse import quote, urljoin, urlparse
 
 # Third Party Imports.
 from pydantic import JsonValue
+from scrapling.parser import Selector
 from scrapling.spiders import Request, Response
 
 from crawler.cloud.base import BaseCloudCrawler, PriceFact
 from crawler.cloud.ibm.enums import (
     IbmCatalogueTag,
     IbmCategoryField,
+    IbmFreeTab,
     IbmGlobalCatalogField,
     IbmGlobalCatalogParameter,
     IbmOfferField,
@@ -31,7 +33,8 @@ from crawler.enums import HtmlAttribute, TextEncoding
 from crawler.exception import CatalogueFormatError
 
 # First Party Imports.
-from models.cloud.enums import DateCaveat, PriceModel, PriceSourceKind, PriceUnit
+from models.cloud.enums import DateCaveat, FreeTierKind, PriceModel, PriceSourceKind, PriceUnit
+from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
 from models.cloud.products.product import CloudProduct
@@ -52,6 +55,16 @@ class IBMCloudCrawler(BaseCloudCrawler):
         NOT_PRODUCT_CARD (ClassVar[re.Pattern[str]]): The product search cards which are overviews, not products.
         CARD_ALIASES (ClassVar[Dict[str, str]]): The catalogue names of the products named otherwise on ibm.com.
         GLOBAL_CATALOG_URL (ClassVar[str]): The IBM Global Catalog API (no key), dating the launch of the products.
+        FREE_URL (ClassVar[str]): The free tier page, its offers in tabs.
+        FREE_TABS (ClassVar[str]): The CSS selector of the tabs of the free tier page.
+        FREE_TAB_LABEL (ClassVar[str]): The attribute of a tab holding its label.
+        FREE_TAB_TARGET (ClassVar[str]): The attribute of a tab holding the id of its panel.
+        FREE_TAB_KINDS (ClassVar[Dict[IbmFreeTab, FreeTierKind]]): The kind of the offers of each tab read.
+        FREE_ITEMS (ClassVar[str]): The CSS selector of the offers of a tab panel.
+        FREE_NAME (ClassVar[str]): The CSS selector of the product name of an offer.
+        FREE_QUANTITY (ClassVar[str]): The CSS selector of the free amount of an offer (e.g. `1 GB of data storage`).
+        FREE_DESCRIPTION (ClassVar[str]): The CSS selector of the description of an offer.
+        FREE_CREDIT_TEXTS (ClassVar[Tuple[re.Pattern[str], ...]]): The texts of the page stating the sign-up credit.
         SEARCH_LIMIT (ClassVar[int]): How many resources a Global Catalog search returns.
         MIGRATION_DAY (ClassVar[date]): The day many Global Catalog resources were created by a bulk migration.
         SERVICES_URL (ClassVar[str]): A page of the services of the Global Catalog.
@@ -100,6 +113,10 @@ class IBMCloudCrawler(BaseCloudCrawler):
         priced by region (no plan pricing, HTTP 404) is read region by region from its deployments. A free or lite
         plan is free, a plan without pricing not public. The catalog is one source, recorded once every request
         is read. A VPC profile plan names its vCPUs and memory (`bx2-2x8`).
+        The free offers are read from the free tier page (`FREE_URL`, a source of its own): one offer per product
+        card of its `Always-free` tab (the Lite plans, e.g. `500 minutes per month` of Speech to Text) and of its
+        `Free trial` tab (lasting the days its amount states, e.g. `30-day trial`), and the sign-up credit (USD 200
+        for 30 days, for a first Pay-as-you-go account).
     """
 
     CATALOG_HOST: ClassVar[str] = "https://cloud.ibm.com"
@@ -126,6 +143,22 @@ class IBMCloudCrawler(BaseCloudCrawler):
     }
 
     GLOBAL_CATALOG_URL: ClassVar[str] = "https://globalcatalog.cloud.ibm.com/api/v1"
+    FREE_URL: ClassVar[str] = "https://www.ibm.com/products/cloud/free"
+    FREE_TABS: ClassVar[str] = "c4d-tab[label][target]"
+    FREE_TAB_LABEL: ClassVar[str] = "label"
+    FREE_TAB_TARGET: ClassVar[str] = "target"
+    FREE_TAB_KINDS: ClassVar[Dict[IbmFreeTab, FreeTierKind]] = {
+        IbmFreeTab.ALWAYS_FREE: FreeTierKind.ALWAYS_FREE,
+        IbmFreeTab.FREE_TRIAL: FreeTierKind.TRIAL_DAYS,
+    }
+    FREE_ITEMS: ClassVar[str] = "c4d-cta-block-item"
+    FREE_NAME: ClassVar[str] = "c4d-content-item-heading"
+    FREE_QUANTITY: ClassVar[str] = ".cms-richtext h2"
+    FREE_DESCRIPTION: ClassVar[str] = ".cms-richtext p"
+    FREE_CREDIT_TEXTS: ClassVar[Tuple[re.Pattern[str], ...]] = (
+        re.compile(r"credit for your first USD\s?\d[\d,]*[^.]*\.[^.]*?available for \d+ days"),
+        re.compile(r"USD\s?\d[\d,]* cloud credit"),
+    )
     SEARCH_LIMIT: ClassVar[int] = 200
     MIGRATION_DAY: ClassVar[date] = date(2017, 8, 24)
     SERVICES_URL: ClassVar[str] = GLOBAL_CATALOG_URL + "?q=kind:service&_limit=200&_offset={offset}"
@@ -594,6 +627,13 @@ class IBMCloudCrawler(BaseCloudCrawler):
         """
         region = str(meta.get(self.REGION_META) or "global")
         free = model is PriceModel.FREE
+        self.logger.debug(
+            "The %s plan %s in %s is stated %s without pricing document.",
+            self.name,
+            meta.get(self.PLAN_META),
+            region,
+            model.value,
+        )
         return self._price_fact(
             {
                 "sku_key": f"{meta.get(self.PLAN_META)}@{region}/plan",
@@ -627,6 +667,7 @@ class IBMCloudCrawler(BaseCloudCrawler):
         metrics = data.get(IbmPriceField.METRICS)
         location = data.get(IbmPriceField.DEPLOYMENT_LOCATION)
         if not isinstance(metrics, list) or not metrics:
+            self.logger.debug("The %s pricing of the plan %s has no metric.", self.name, meta.get(self.PLAN_META))
             region = location if isinstance(location, str) and location else str(meta.get(self.REGION_META) or "global")
             unpriced = self._unpriced_plan(
                 {**meta, self.REGION_META: region}, PriceModel.NOT_PUBLIC, self.NO_PRICING_REASON
@@ -799,10 +840,17 @@ class IBMCloudCrawler(BaseCloudCrawler):
             [item for item in listed if isinstance(item, dict)] if isinstance(listed, list) else []
         )
         if not deployments:
+            self.logger.debug("The %s plan %s lists no deployment.", self.name, meta.get(self.PLAN_META))
             fact = self._unpriced_plan(meta, PriceModel.NOT_PUBLIC, self.NO_PRICING_REASON)
             if fact is not None:
                 yield fact
             return
+        self.logger.debug(
+            "Requesting the pricing of the %d deployments of the %s plan %s.",
+            len(deployments),
+            self.name,
+            meta.get(self.PLAN_META),
+        )
         for deployment in deployments:
             identifier = deployment.get(IbmPriceField.ID)
             if isinstance(identifier, str):
@@ -818,11 +866,79 @@ class IBMCloudCrawler(BaseCloudCrawler):
             self._record_price_source(self.GLOBAL_CATALOG_URL, self.price_rows)
             self.logger.info("The IBM Global Catalog is read whole.")
 
-    async def _price_requests(self) -> AsyncGenerator[Request]:
-        """Request the first page of the services of the Global Catalog.
+    def _free_tab_offers(self, panel: Selector, kind: FreeTierKind, seen: Dict[str, int]) -> Iterator[FreeTier]:
+        """Read the offers of a tab panel of the free tier page, one per product card.
+
+        Args:
+            panel (Selector): The tab panel.
+            kind (FreeTierKind): The kind of its offers.
+            seen (Dict[str, int]): How many offers of the page got each key so far (updated).
 
         Yields:
-            Request: The request of the first page.
+            FreeTier: The offer of each card naming its product.
+        """
+        self.logger.debug("Reading the %s %s free tier cards.", self.name, kind.value)
+        for item in panel.css(self.FREE_ITEMS):
+            name = item.css(self.FREE_NAME).first
+            service = self._page_text(name) if name is not None else ""
+            if not service:
+                self.logger.debug("Skipping a %s %s free tier card naming no product.", self.name, kind.value)
+                continue
+            amount = item.css(self.FREE_QUANTITY).first
+            text = self._page_text(amount) if amount is not None else ""
+            described = item.css(self.FREE_DESCRIPTION).first
+            description = self._page_text(described) if described is not None else ""
+            trial = kind is FreeTierKind.TRIAL_DAYS
+            offer = self._free_offer(
+                {
+                    "free_key": self._free_key(seen, kind.value, service),
+                    "service": service,
+                    "kind": kind,
+                    "duration_days": self._free_duration(text) if trial else None,
+                    "conditions": self._shorten(" | ".join(filter(None, [text, description]))) or None,
+                    "source_url": self.FREE_URL,
+                    "source_kind": PriceSourceKind.PAGE,
+                },
+                text,
+            )
+            if offer is not None:
+                yield offer
+
+    def _free_offers(self, response: Response) -> Iterator[FreeTier]:
+        """Read the free tier page: the offers of its always-free and free trial tabs, then the sign-up credit.
+
+        Args:
+            response (Response): The free tier page.
+
+        Yields:
+            FreeTier: Each free offer of the page.
+        """
+        offers: List[FreeTier] = []
+        seen: Dict[str, int] = {}
+        for tab in response.css(self.FREE_TABS):
+            label = tab.attrib.get(self.FREE_TAB_LABEL, "")
+            kind = self.FREE_TAB_KINDS.get(IbmFreeTab(label)) if label in set(IbmFreeTab) else None
+            panel = response.css(f"#{tab.attrib.get(self.FREE_TAB_TARGET, '')}").first
+            if kind is None or panel is None:
+                self.logger.debug("The IBM Cloud free tier tab %r is not read.", label)
+                continue
+            offers.extend(self._free_tab_offers(panel, kind, seen))
+        credit = self._page_credit(
+            response, self.FREE_CREDIT_TEXTS, {"source_url": self.FREE_URL, "source_kind": PriceSourceKind.PAGE}
+        )
+        offers.extend([credit] if credit is not None else [])
+        yield from offers
+        if len(offers) <= 1:
+            self.logger.warning("The IBM Cloud free tier page %s lists no offer: not recorded.", response.url)
+            return
+        self._record_price_source(self.FREE_URL, len(offers))
+        self.logger.info("The IBM Cloud free tier page is read: %d offers.", len(offers))
+
+    async def _price_requests(self) -> AsyncGenerator[Request]:
+        """Request the first page of the services of the Global Catalog, then the free tier page.
+
+        Yields:
+            Request: The request of the first page, then that of the free tier page.
         """
         self.price_pending = 0
         self.price_rows = 0
@@ -830,6 +946,8 @@ class IBMCloudCrawler(BaseCloudCrawler):
         yield self._catalog_request(
             self.SERVICES_URL.format(offset=0), {self.PRICE_STAGE: IbmPriceStage.SERVICES.value, self.OFFSET_META: 0}
         )
+        self.logger.info("Reading the IBM Cloud free offers from %s.", self.FREE_URL)
+        yield self._price_request(self.FREE_URL, {self.FREE_META: True})
 
     async def _price_fallback(self, response: Response) -> AsyncGenerator[PriceFact]:
         """Answer a missing pricing: a plan priced by region is read by region, a region without pricing unpriced.
@@ -846,6 +964,9 @@ class IBMCloudCrawler(BaseCloudCrawler):
         self._price_settled()
         if isinstance(meta.get(self.DEPLOYMENT_META), str):
             region = str(meta[self.DEPLOYMENT_META]).split(":", 1)[-1]
+            self.logger.debug(
+                "The %s deployment %s has no pricing, stated not public.", self.name, meta[self.DEPLOYMENT_META]
+            )
             fact = self._unpriced_plan(
                 {**meta, self.REGION_META: region}, PriceModel.NOT_PUBLIC, self.NO_PRICING_REASON
             )
@@ -853,6 +974,9 @@ class IBMCloudCrawler(BaseCloudCrawler):
                 self.price_rows += 1
                 yield fact
             return
+        self.logger.debug(
+            "The %s plan %s has no global pricing, reading it by region.", self.name, meta.get(self.PLAN_META)
+        )
         yield self._catalog_request(
             self.DEPLOYMENTS_URL.format(id=meta.get(self.PLAN_META)),
             {**meta, self.PRICE_STAGE: IbmPriceStage.DEPLOYMENTS.value},
@@ -869,7 +993,14 @@ class IBMCloudCrawler(BaseCloudCrawler):
 
         Raises:
             CatalogueFormatError: If the response is not a JSON object.
+
+        Notes:
+            The free tier page (`FREE_META`) is read by `_free_offers` instead, outside the catalog walk.
         """
+        if response.meta.get(self.FREE_META):
+            for offer in self._free_offers(response):
+                yield offer
+            return
         data = self._json_body(response)
         if not isinstance(data, dict):
             self.price_failures.add(response.url)

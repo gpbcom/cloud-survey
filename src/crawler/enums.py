@@ -27,6 +27,11 @@ class CrawlSource(StrEnum):
             and the research papers (OpenAlex) of the chronology's companies, and derive their indicator series.
         PRICES (str): Crawl the prices and the free offers of the cloud services of the providers.
         PRICE_COVERAGE (str): Report, per provider, the catalogue products priced, stated unpriced, or missing.
+        PRICE_HISTORY_SURVEY (str): Survey what the Internet Archive captured of the providers' price targets
+            (`conf/prices/archive.yaml`), without storing any price.
+        PRICE_HISTORY (str): Read the archived past prices into the price history (the backfill).
+        PRICE_COMPARE_KEYS (str): Read again the comparison keys of the prices of the providers named (every provider
+            when none is), after a change of `conf/prices/comparison.yaml`.
     """
 
     CATALOGUE = "catalogue"
@@ -43,6 +48,9 @@ class CrawlSource(StrEnum):
     COMPANIES = "companies"
     PRICES = "prices"
     PRICE_COVERAGE = "price-coverage"
+    PRICE_HISTORY_SURVEY = "price-history-survey"
+    PRICE_HISTORY = "price-history"
+    PRICE_COMPARE_KEYS = "price-compare-keys"
 
 
 @unique
@@ -146,7 +154,9 @@ class TextEncoding(StrEnum):
     Attributes:
         UTF_8 (str): The UTF-8 encoding.
         REPLACE (str): Replace the undecodable bytes rather than failing.
+        LATIN_1 (str): The ISO-8859-1 encoding of HTTP and WARC headers.
     """
 
     UTF_8 = "utf-8"
     REPLACE = "replace"
+    LATIN_1 = "latin-1"

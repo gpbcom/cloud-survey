@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from logging import Logger, getLogger
-from typing import Dict, List, Optional, Sequence
+from typing import ClassVar, Dict, List, Optional, Sequence
 
 # Third Party Imports.
 from sqlalchemy import Table, func
@@ -14,6 +14,10 @@ from models.cloud.prices.stored.price_source import PriceSource
 from storage.engine.database import Database
 from storage.exception import StorageWriteError
 from storage.mappers.row_store import RowStore
+from storage.repositories.prices.internals.sources.price_source_filter import PriceSourceFilter
+from storage.repositories.prices.sources.internals.sources.price_source_key import PriceSourceKey
+from storage.repositories.prices.sources.internals.sources.price_source_update import PriceSourceUpdate
+from storage.repositories.prices.sources.internals.sources.price_source_values import PriceSourceValues
 from storage.tables.base import Base
 from storage.tables.prices.price_source_row import PriceSourceRow
 
@@ -22,11 +26,15 @@ class PriceSourceRepository:
     """Create, read, update, delete and list the price sources as last read (the incremental price crawls).
 
     Attributes:
+        BATCH (ClassVar[int]): The sources written by one statement (a statement takes at most 32,767
+            parameters, about 8 per source).
         database (Database): The open database.
         table (Table): The `price_sources` table.
         rows (RowStore[PriceSource]): The single-row operations.
         logger (Logger): The repository logger.
     """
+
+    BATCH: ClassVar[int] = 2000
 
     def __init__(self, database: Database, logger: Optional[Logger] = None) -> None:
         """Initialize the repository.
@@ -76,7 +84,7 @@ class PriceSourceRepository:
             StorageReadError: If it cannot be read.
         """
         self.logger.debug("Reading the price source %s %s.", provider, source_key)
-        found = await self.rows.read({"provider": provider, "source_key": source_key})
+        found = await self.rows.read(PriceSourceKey(provider=provider, source_key=source_key))
         if found is None:
             self.logger.info("The price source %s %s was never read: it is read whole.", provider, source_key)
         return found
@@ -115,7 +123,7 @@ class PriceSourceRepository:
             StorageWriteError: If it cannot be removed.
         """
         self.logger.debug("Deleting the price source %s %s.", provider, source_key)
-        deleted = await self.rows.delete({"provider": provider, "source_key": source_key})
+        deleted = await self.rows.delete(PriceSourceKey(provider=provider, source_key=source_key))
         if deleted:
             self.logger.info("Price source %s %s deleted.", provider, source_key)
         else:
@@ -139,7 +147,7 @@ class PriceSourceRepository:
             StorageReadError: If they cannot be read.
         """
         self.logger.debug("Listing the price sources from %d.", offset)
-        listed = await self.rows.list({"provider": list(providers or [])}, offset=offset, limit=limit)
+        listed = await self.rows.list(PriceSourceFilter(provider=list(providers or [])), offset=offset, limit=limit)
         self.logger.debug("%d price sources listed.", len(listed))
         return listed
 
@@ -155,10 +163,13 @@ class PriceSourceRepository:
         Raises:
             StorageReadError: If they cannot be read.
         """
-        return {source.source_key: source for source in await self.list([provider])}
+        self.logger.debug("Reading the price sources of %s as last read.", provider)
+        versions = {source.source_key: source for source in await self.list([provider])}
+        self.logger.debug("%d price sources of %s known.", len(versions), provider)
+        return versions
 
     async def upsert(self, sources: Sequence[PriceSource]) -> int:
-        """Write the sources a crawl read, replacing their former state.
+        """Write the sources a crawl read, replacing their former state, by batches in one transaction.
 
         Args:
             sources (Sequence[PriceSource]): The sources.
@@ -172,24 +183,33 @@ class PriceSourceRepository:
         if not sources:
             return 0
         rows = [
-            {**source.model_dump(mode="json", exclude={"fetched_at"}), "provider": source.provider.value}
+            PriceSourceValues(
+                provider=source.provider.value,
+                source_key=source.source_key,
+                version=source.version,
+                etag=source.etag,
+                last_modified=source.last_modified,
+                rows=source.rows,
+                status=source.status.value,
+            )
             for source in sources
         ]
-        statement = insert(self.table).values(rows)
-        statement = statement.on_conflict_do_update(
-            index_elements=[self.table.c.provider, self.table.c.source_key],
-            set_={
-                "version": statement.excluded.version,
-                "etag": statement.excluded.etag,
-                "last_modified": statement.excluded.last_modified,
-                "rows": statement.excluded.rows,
-                "status": statement.excluded.status,
-                "fetched_at": func.now(),
-            },
-        )
         try:
             async with self.database.connect() as connection, connection.begin():
-                await connection.execute(statement)
+                for first in range(0, len(rows), self.BATCH):
+                    statement = insert(self.table).values(rows[first : first + self.BATCH])
+                    statement = statement.on_conflict_do_update(
+                        index_elements=[self.table.c.provider, self.table.c.source_key],
+                        set_=PriceSourceUpdate(
+                            version=statement.excluded.version,
+                            etag=statement.excluded.etag,
+                            last_modified=statement.excluded.last_modified,
+                            rows=statement.excluded.rows,
+                            status=statement.excluded.status,
+                            fetched_at=func.now(),
+                        ),
+                    )
+                    await connection.execute(statement)
         except SQLAlchemyError as e:
             self.logger.error("%d price sources cannot be written: %s", len(rows), e)
             raise StorageWriteError("price sources", str(e)) from e

@@ -504,6 +504,16 @@ class InvalidValidToError(PriceFieldError):
     FIELD: ClassVar[str] = "validity end"
 
 
+class InvalidCompareKeyError(PriceFieldError):
+    """Raised when the `compare_key` of a price model is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "comparison key"
+
+
 class InvalidSourceKeyError(PriceFieldError):
     """Raised when the `source_key` of a price model is malformed.
 
@@ -842,3 +852,83 @@ class InvalidCoveragePagesError(PriceFieldError):
     """
 
     FIELD: ClassVar[str] = "coverage price pages"
+
+
+class InvalidPointsError(PriceFieldError):
+    """Raised when the `points` of a price model is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "series points"
+
+
+class InvalidProductError(PriceFieldError):
+    """Raised when the `product` of a price model is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "product name"
+
+
+class InvalidCheapestError(PriceFieldError):
+    """Raised when the `cheapest` of a price model is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "cheapest price"
+
+
+class InvalidMedianError(PriceFieldError):
+    """Raised when the `median` of a price model is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "median price"
+
+
+class InvalidPricesError(PriceFieldError):
+    """Raised when the `prices` of a price model is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "price count"
+
+
+class InvalidDetailError(PriceFieldError):
+    """Raised when the `detail` of a price model is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "product detail"
+
+
+class InvalidSegmentError(PriceFieldError):
+    """Raised when the `segment` of a usage profile is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "company segment"
+
+
+class InvalidEmployeesError(PriceFieldError):
+    """Raised when the `employees` of a usage profile is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "company size"

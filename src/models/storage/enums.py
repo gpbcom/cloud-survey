@@ -122,6 +122,7 @@ class StorageTable(StrEnum):
         PRICE_SOURCES (str): The price sources as last read (their version, for the incremental crawls).
         USAGE_PROFILES (str): The workloads whose cost is compared across the providers.
         PRICE_QUOTES (str): The monthly cost of each workload at each provider and region (a cache).
+        PRICE_LINKS (str): The catalogue product of each priced service (service, source and product detail).
     """
 
     CRAWLS = "crawls"
@@ -174,6 +175,7 @@ class StorageTable(StrEnum):
     PRICE_SOURCES = "price_sources"
     USAGE_PROFILES = "usage_profiles"
     PRICE_QUOTES = "price_quotes"
+    PRICE_LINKS = "price_links"
 
 
 @unique

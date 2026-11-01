@@ -8,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from models.storage.enums import StorageTable
 from storage.tables.base import Base
 from storage.tables.prices.staging.free_tier_columns import FreeTierColumns
+from storage.tables.prices.staging.internals.options.table_prefixes import TablePrefixes
 
 
 class FreeTierStageRow(FreeTierColumns, Base):
@@ -21,7 +22,7 @@ class FreeTierStageRow(FreeTierColumns, Base):
     __tablename__ = StorageTable.FREE_TIER_STAGE
     __table_args__ = (
         Index("ix_free_tier_stage_run_key", "run_id", "free_key"),
-        {"prefixes": ["UNLOGGED"]},
+        TablePrefixes(prefixes=["UNLOGGED"]),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)

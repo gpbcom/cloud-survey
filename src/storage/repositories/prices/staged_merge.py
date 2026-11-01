@@ -5,7 +5,7 @@ import zlib
 from datetime import date, datetime
 from decimal import Decimal
 from logging import Logger, getLogger
-from typing import ClassVar, Dict, List, Optional, Sequence, Tuple, Union
+from typing import ClassVar, List, Optional, Sequence, Tuple, Union
 
 # Third Party Imports.
 from sqlalchemy import Table, text
@@ -14,6 +14,9 @@ from sqlalchemy.exc import SQLAlchemyError
 # First Party Imports.
 from storage.engine.database import Database
 from storage.exception import StorageWriteError
+from storage.internals.locks.advisory_lock_parameters import AdvisoryLockParameters
+from storage.repositories.prices.internals.merges.merge_parameters import MergeParameters
+from storage.repositories.prices.internals.merges.run_parameters import RunParameters
 
 type StagedValue = Optional[Union[str, int, bool, Decimal, date, datetime]]
 
@@ -24,6 +27,12 @@ class StagedMerge:
     Attributes:
         LOCK_KIND (ClassVar[int]): The first key of the advisory lock of a merge (7, after the dataset, seed and
             matching locks), the second being the CRC-32 of the provider.
+        LOCK (ClassVar[str]): The statement taking that lock until the end of the transaction.
+        CLOSE_CHANGED (ClassVar[str]): Closes the current rows whose fingerprint changed (`{table}`, `{stage}`,
+            `{key}`).
+        CLOSE_MISSING (ClassVar[str]): Closes the current rows of the sources read whole the crawl no longer found.
+        INSERT (ClassVar[str]): Inserts the new and changed rows (`{names}`, and `{staged}` prefixed by the stage).
+        CLEAR (ClassVar[str]): Removes the staged rows of a crawl (`{stage}`).
         database (Database): The open database.
         table (Table): The table with history (`valid_from`, `valid_to`, `origin`, `edited`, `fingerprint`).
         stage (Table): Its staging table (`run_id` and the same columns).
@@ -46,6 +55,29 @@ class StagedMerge:
     """
 
     LOCK_KIND: ClassVar[int] = 7
+    LOCK: ClassVar[str] = "SELECT pg_advisory_xact_lock(:kind, :key)"
+    CLOSE_CHANGED: ClassVar[str] = (
+        "UPDATE {table} AS t SET valid_to = now() FROM (SELECT DISTINCT ON ({key}) {key}, fingerprint "
+        "FROM {stage} WHERE run_id = :run ORDER BY {key}, id DESC) AS s "
+        "WHERE t.provider = :provider AND t.valid_to IS NULL AND NOT t.edited "
+        "AND t.{key} = s.{key} AND t.fingerprint <> s.fingerprint"
+    )
+    CLOSE_MISSING: ClassVar[str] = (
+        "UPDATE {table} AS t SET valid_to = now() "
+        "WHERE t.provider = :provider AND t.valid_to IS NULL AND NOT t.edited AND t.origin = 'crawler' "
+        "AND t.source_url = ANY(:sources) "
+        "AND NOT EXISTS (SELECT 1 FROM {stage} AS s WHERE s.run_id = :run AND s.{key} = t.{key})"
+    )
+    INSERT: ClassVar[str] = (
+        "INSERT INTO {table} ({names}) SELECT DISTINCT ON (s.{key}) {staged} FROM {stage} AS s "
+        "WHERE s.run_id = :run AND s.provider = :provider AND NOT EXISTS "
+        "(SELECT 1 FROM {table} AS t WHERE t.provider = :provider AND t.valid_to IS NULL AND t.{key} = s.{key}) "
+        "AND NOT EXISTS (SELECT 1 FROM {table} AS t WHERE t.provider = :provider AND t.{key} = s.{key} "
+        "AND t.edited AND t.valid_to IS NOT NULL AND NOT EXISTS (SELECT 1 FROM {table} AS later "
+        "WHERE later.provider = t.provider AND later.{key} = t.{key} AND later.valid_from > t.valid_from)) "
+        "ORDER BY s.{key}, s.id DESC"
+    )
+    CLEAR: ClassVar[str] = "DELETE FROM {stage} WHERE run_id = :run"
 
     def __init__(
         self,
@@ -147,39 +179,21 @@ class StagedMerge:
         table, stage, key = self.table.name, self.stage.name, self.key
         names = ", ".join(self.columns)
         staged = ", ".join(f"s.{name}" for name in self.columns)
-        parameters: Dict[str, Union[str, List[str]]] = {"run": run_id, "provider": provider, "sources": list(sources)}
-        close_changed = text(
-            f"UPDATE {table} AS t SET valid_to = now() FROM (SELECT DISTINCT ON ({key}) {key}, fingerprint "
-            f"FROM {stage} WHERE run_id = :run ORDER BY {key}, id DESC) AS s "
-            f"WHERE t.provider = :provider AND t.valid_to IS NULL AND NOT t.edited "
-            f"AND t.{key} = s.{key} AND t.fingerprint <> s.fingerprint"
-        )
-        close_missing = text(
-            f"UPDATE {table} AS t SET valid_to = now() "
-            f"WHERE t.provider = :provider AND t.valid_to IS NULL AND NOT t.edited AND t.origin = 'crawler' "
-            f"AND t.source_url = ANY(:sources) "
-            f"AND NOT EXISTS (SELECT 1 FROM {stage} AS s WHERE s.run_id = :run AND s.{key} = t.{key})"
-        )
-        insert = text(
-            f"INSERT INTO {table} ({names}) SELECT DISTINCT ON (s.{key}) {staged} FROM {stage} AS s "
-            f"WHERE s.run_id = :run AND s.provider = :provider AND NOT EXISTS "
-            f"(SELECT 1 FROM {table} AS t WHERE t.provider = :provider AND t.valid_to IS NULL AND t.{key} = s.{key}) "
-            f"AND NOT EXISTS (SELECT 1 FROM {table} AS t WHERE t.provider = :provider AND t.{key} = s.{key} "
-            f"AND t.edited AND t.valid_to IS NOT NULL AND NOT EXISTS (SELECT 1 FROM {table} AS later "
-            f"WHERE later.provider = t.provider AND later.{key} = t.{key} AND later.valid_from > t.valid_from)) "
-            f"ORDER BY s.{key}, s.id DESC"
-        )
+        parameters = MergeParameters(run=run_id, provider=provider, sources=list(sources))
+        close_changed = text(self.CLOSE_CHANGED.format(table=table, stage=stage, key=key))
+        close_missing = text(self.CLOSE_MISSING.format(table=table, stage=stage, key=key))
+        insert = text(self.INSERT.format(table=table, stage=stage, key=key, names=names, staged=staged))
         try:
             async with self.database.connect() as connection, connection.begin():
                 await connection.execute(
-                    text("SELECT pg_advisory_xact_lock(:kind, :key)"),
-                    {"kind": self.LOCK_KIND, "key": self._lock_key(provider)},
+                    text(self.LOCK),
+                    AdvisoryLockParameters(kind=self.LOCK_KIND, key=self._lock_key(provider)),
                 )
                 closed = (await connection.execute(close_changed, parameters)).rowcount
                 if sources:
                     closed += (await connection.execute(close_missing, parameters)).rowcount
                 inserted = (await connection.execute(insert, parameters)).rowcount
-                await connection.execute(text(f"DELETE FROM {stage} WHERE run_id = :run"), {"run": run_id})
+                await connection.execute(text(self.CLEAR.format(stage=stage)), RunParameters(run=run_id))
         except SQLAlchemyError as e:
             self.logger.error("The %s rows of %s cannot be merged: %s", self.label, provider, e)
             raise StorageWriteError(self.label, str(e)) from e
@@ -205,9 +219,7 @@ class StagedMerge:
         try:
             async with self.database.connect() as connection, connection.begin():
                 removed = (
-                    await connection.execute(
-                        text(f"DELETE FROM {self.stage.name} WHERE run_id = :run"), {"run": run_id}
-                    )
+                    await connection.execute(text(self.CLEAR.format(stage=self.stage.name)), RunParameters(run=run_id))
                 ).rowcount
         except SQLAlchemyError as e:
             self.logger.error("The staged %s rows of %s cannot be removed: %s", self.label, run_id, e)

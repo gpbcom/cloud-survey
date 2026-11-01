@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from logging import Logger, getLogger
-from typing import List, Optional, Sequence, Tuple
+from typing import ClassVar, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
 from sqlalchemy import Table
@@ -14,6 +14,8 @@ from models.curated.launches.product_launch import ProductLaunch
 from storage.engine.database import Database
 from storage.repositories.curated.curated_rows import CuratedRows
 from storage.repositories.curated.curated_state_repository import CuratedStateRepository
+from storage.repositories.curated.launches.internals.launches.crawler_filter import CrawlerFilter
+from storage.repositories.curated.launches.internals.launches.product_launch_key import ProductLaunchKey
 from storage.tables.base import Base
 from storage.tables.curated.launches.product_launch_row import ProductLaunchRow
 
@@ -22,11 +24,15 @@ class ProductLaunchRepository:
     """Read and write the curated launches of the cloud products (their date and source, or why they have none).
 
     Attributes:
+        FILES (ClassVar[Tuple[Tuple[str, CuratedFile], ...]]): The bundle file of every row, under the empty
+            prefix.
         database (Database): The open database.
         table (Table): The `product_launches` table.
         rows (CuratedRows[ProductLaunch]): The operations on the table.
         logger (Logger): The repository logger.
     """
+
+    FILES: ClassVar[Tuple[Tuple[str, CuratedFile], ...]] = (("", CuratedFile.LAUNCHES),)
 
     def __init__(self, database: Database, state: CuratedStateRepository, logger: Optional[Logger] = None) -> None:
         """Initialize the repository.
@@ -44,7 +50,7 @@ class ProductLaunchRepository:
             self.table,
             ProductLaunch,
             "product launch",
-            {"": CuratedFile.LAUNCHES},
+            self.FILES,
             ["position"],
             state,
             file_column=None,
@@ -83,7 +89,7 @@ class ProductLaunchRepository:
         Raises:
             StorageReadError: If it cannot be read.
         """
-        return await self.rows.read({"crawler": crawler, "name": name})
+        return await self.rows.read(ProductLaunchKey(crawler=crawler, name=name))
 
     async def update(self, value: ProductLaunch) -> bool:
         """Replace one product launch (that of the same key).
@@ -112,7 +118,7 @@ class ProductLaunchRepository:
         Raises:
             StorageWriteError: If it cannot be removed.
         """
-        return await self.rows.delete({"crawler": crawler, "name": name})
+        return await self.rows.delete(ProductLaunchKey(crawler=crawler, name=name))
 
     async def list(self, crawlers: Optional[Sequence[str]] = None) -> List[ProductLaunch]:
         """List the product launches, in their order.
@@ -126,7 +132,7 @@ class ProductLaunchRepository:
         Raises:
             StorageReadError: If they cannot be read.
         """
-        return await self.rows.list({"crawler": [item for item in crawlers or []]})
+        return await self.rows.list(CrawlerFilter(crawler=[item for item in crawlers or []]))
 
     async def upsert(
         self,

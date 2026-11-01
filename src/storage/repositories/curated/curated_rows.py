@@ -3,7 +3,7 @@ from __future__ import annotations
 # Standard Library Imports.
 from datetime import datetime
 from logging import Logger, getLogger
-from typing import ClassVar, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union, cast
+from typing import ClassVar, Dict, List, Optional, Sequence, Set, Tuple, Union, cast
 
 # Third Party Imports.
 from pydantic import BaseModel, JsonValue
@@ -16,7 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from models.curated.enums import CuratedFile
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
-from storage.mappers.row_store import RowKey, RowStore, RowValue
+from storage.internals.rows.row_filter import RowFilter
+from storage.internals.rows.row_key import RowKey
+from storage.mappers.row_store import RowStore, RowValue
 from storage.repositories.curated.curated_state_repository import CuratedStateRepository
 
 type CuratedValue = Union[JsonValue, datetime]
@@ -54,7 +56,7 @@ class CuratedRows[Model: BaseModel]:
         table: Table,
         model: type[Model],
         label: str,
-        files: Dict[str, CuratedFile],
+        files: Sequence[Tuple[str, CuratedFile]],
         order: Sequence[str],
         state: CuratedStateRepository,
         file_column: Optional[str] = None,
@@ -67,8 +69,8 @@ class CuratedRows[Model: BaseModel]:
             table (Table): The table.
             model (type[Model]): The model of a row.
             label (str): What a row is.
-            files (Dict[str, CuratedFile]): The bundle file of a row, by the value of its `file_column` (the only
-                file under the key `""` when `file_column` is `None`).
+            files (Sequence[Tuple[str, CuratedFile]]): The prefixes of the values of its `file_column`, each with the
+                bundle file of its rows (the only file under the prefix `""` when `file_column` is `None`).
             order (Sequence[str]): The columns the rows are listed by.
             state (CuratedStateRepository): The revisions of the bundle files.
             file_column (Optional[str]): The column naming the bundle file of a row.
@@ -79,7 +81,7 @@ class CuratedRows[Model: BaseModel]:
         self.table = table
         self.model = model
         self.label = label
-        self.files = dict(files)
+        self.files: Dict[str, CuratedFile] = dict(files)
         self.file_column = file_column
         self.order = list(order)
         self.state = state
@@ -237,28 +239,33 @@ class CuratedRows[Model: BaseModel]:
         """
         found = await self.rows.delete(key)
         if found:
-            await self._bump([key.get(self.file_column) if self.file_column else None])
+            raw = key.get(self.file_column) if self.file_column else None
+            await self._bump([str(raw) if raw is not None else None])
         return found
 
-    async def list(self, filters: Optional[Mapping[str, Sequence[RowValue]]] = None) -> List[Model]:
+    async def list(self, filters: Optional[RowFilter] = None) -> List[Model]:
         """List the rows in their order.
 
         Args:
-            filters (Optional[Mapping[str, Sequence[RowValue]]]): For each column, the values kept.
+            filters (Optional[RowFilter]): For each column, the list of the values kept (a column given no value
+                keeps every row).
 
         Returns:
             List[Model]: The rows, by the order columns.
 
         Raises:
-            StorageReadError: If a filter names an unknown column or the rows cannot be read.
+            StorageReadError: If a filter names an unknown column, gives no list, or the rows cannot be read.
         """
         statement = select(self.table).order_by(*(self.table.c[name] for name in self.order))
-        for name, values in (filters or {}).items():
+        for name, values in (filters or RowFilter()).items():
             if name not in self.table.columns:
                 self.logger.error("The %s rows have no column %r to filter on.", self.label, name)
                 raise StorageReadError(self.label, f"no column {name!r}")
+            if not isinstance(values, list):
+                self.logger.error("The %s filter of %r is not a list of values.", self.label, name)
+                raise StorageReadError(self.label, f"the filter of {name!r} is not a list")
             if values:
-                statement = statement.where(self.table.c[name].in_(list(values)))
+                statement = statement.where(self.table.c[name].in_(values))
         try:
             async with self.database.connect() as connection:
                 rows = (await connection.execute(statement)).mappings().all()

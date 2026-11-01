@@ -1,0 +1,161 @@
+{
+ "items": [
+  {
+   "item": {
+    "id": "acquisition-cards-interactive-free-tier-products-v2#aws-device-farm",
+    "locale": "en_US",
+    "directoryId": "acquisition-cards-interactive-free-tier-products-v2",
+    "name": "aws-device-farm",
+    "dateCreated": "2025-07-10T20:47:53+0000",
+    "dateUpdated": "2026-08-27T22:24:11+0000",
+    "additionalFields": {
+     "primaryCTALink": "https://aws.amazon.com/device-farm/?did=ft_card2&trk=ft_devicefarm",
+     "heading": "AWS Device Farm",
+     "title": "AWS Device Farm",
+     "body": "<p>Test your iOS, Android and FireOS apps on real devices in the AWS cloud.</p>",
+     "ctaLabel": "Learn more",
+     "badge": "{\"value\":[\"Mobile\"]}",
+     "secondaryCTALink": "https://aws.amazon.com/device-farm/pricing/?did=ft_card2&trk=ft_devicefarm",
+     "price": "Paid plan exclusive",
+     "publishedDate": "2025-07-11T00:00:00Z",
+     "ctaLink": "https://aws.amazon.com/device-farm/?did=ft_card2&trk=ft_devicefarm",
+     "bodyBack": "<p>Evaluate AWS Device Farm with a 1,000 device-minute free trial on the Paid plan. The trial includes:</p>\n <p>Free one-time trial of 1,000 device minutes</p>",
+     "secondaryCTALabel": "Pricing",
+     "primaryCTALabel": "Learn more"
+    }
+   },
+   "tags": [
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#short-term-trial",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Short-term trial",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-07T22:48:26+0000",
+     "dateUpdated": "2025-07-07T22:48:26+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-categories#mobile",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-categories",
+     "name": "Mobile",
+     "description": "description placeholder",
+     "dateCreated": "2025-05-01T17:29:07+0000",
+     "dateUpdated": "2025-07-08T22:27:22+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#paid-plan",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Paid plan",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-05T09:53:13+0000",
+     "dateUpdated": "2025-07-05T09:53:13+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#paid-plan-exclusive",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "paid-plan-exclusive",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-14T18:39:12+0000",
+     "dateUpdated": "2025-10-30T21:57:27+0000"
+    }
+   ]
+  },
+  {
+   "item": {
+    "id": "acquisition-cards-interactive-free-tier-products-v2#amazon-swf",
+    "locale": "en_US",
+    "directoryId": "acquisition-cards-interactive-free-tier-products-v2",
+    "name": "amazon-swf",
+    "dateCreated": "2025-07-10T20:40:18+0000",
+    "dateUpdated": "2026-08-27T22:26:19+0000",
+    "additionalFields": {
+     "primaryCTALink": "https://aws.amazon.com/swf/?did=ft_card2&trk=ft_swf",
+     "heading": "Amazon SWF",
+     "body": "Task coordination and state management service for Cloud applications.",
+     "title": "Amazon SWF",
+     "ctaLabel": "Learn more",
+     "badge": "{\"value\":[\"App-Integration\"]}",
+     "secondaryCTALink": "https://aws.amazon.com/swf/pricing/?did=ft_card2&trk=ft_swf",
+     "price": "Available on both plans",
+     "publishedDate": "2025-07-11T00:00:00Z",
+     "ctaLink": "https://aws.amazon.com/swf/?did=ft_card2&trk=ft_swf",
+     "bodyBack": "<p>Amazon SWF is an always free service on the Free and Paid plan. Use your credits to evaluate beyond these monthly limits:</p><p>10,000 Activity Tasks</p><p>30,000 Workflow-Days</p><p>1,000 Initiated Executions</p>",
+     "primaryCTALabel": "Learn more",
+     "secondaryCTALabel": "Pricing"
+    }
+   },
+   "tags": [
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-categories#app-integration",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-categories",
+     "name": "App-Integration",
+     "description": "description placeholder",
+     "dateCreated": "2025-05-01T17:29:06+0000",
+     "dateUpdated": "2025-07-08T22:27:21+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#always-free",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Always free",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-07T22:48:26+0000",
+     "dateUpdated": "2025-07-07T22:48:26+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#paid-plan",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Paid plan",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-05T09:53:13+0000",
+     "dateUpdated": "2025-07-05T09:53:13+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#available-on-both-plans",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Available on both plans",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-14T18:39:13+0000",
+     "dateUpdated": "2025-07-14T18:39:13+0000"
+    }
+   ]
+  }
+ ],
+ "metadata": {
+  "count": 2,
+  "totalHits": 186
+ },
+ "fieldTypes": {
+  "date": "Date",
+  "language": "Text",
+  "title": "Text",
+  "body": "Text",
+  "ctaLabel": "Text",
+  "mediaThumbnail": "Text",
+  "price": "Text",
+  "ctaLink": "URL",
+  "bodyBack": "LongText",
+  "secondaryCTALabel": "Text",
+  "primaryCTALink": "URL",
+  "level": "Text",
+  "heading": "Text",
+  "mediaType": "Text",
+  "mediaAlt": "Text",
+  "mediaSrc": "URL",
+  "durationMinutes": "Number",
+  "badge": "JSON",
+  "secondaryCTALink": "URL",
+  "namePerson": "Text",
+  "location": "Text",
+  "time": "Text",
+  "publishedDate": "DateTime",
+  "durationReadtime": "Number",
+  "primaryCTALabel": "Text"
+ }
+}

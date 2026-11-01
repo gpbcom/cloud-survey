@@ -5,7 +5,7 @@ import re
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import AsyncGenerator, ClassVar, Dict, FrozenSet, Iterator, List, Optional, Tuple, Union
+from typing import AsyncGenerator, ClassVar, Dict, FrozenSet, Iterator, List, Optional, Set, Tuple, Union
 from urllib.parse import urljoin, urlparse
 
 # Third Party Imports.
@@ -17,6 +17,7 @@ from scrapling.spiders import Request, Response
 from crawler.cloud.base import BaseCloudCrawler, PriceFact
 from crawler.cloud.oracle.enums import (
     OracleDocsSection,
+    OracleFreeSource,
     OracleHtmlTag,
     OraclePanelClass,
     OracleProductsField,
@@ -25,7 +26,8 @@ from crawler.cloud.oracle.enums import (
 )
 from crawler.enums import HtmlAttribute
 from crawler.exception import CatalogueFormatError
-from models.cloud.enums import DateCaveat, PriceModel, PriceSourceKind, PriceUnit
+from models.cloud.enums import DateCaveat, FreeTierKind, PriceModel, PriceSourceKind, PriceUnit
+from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
 from models.cloud.products.product import CloudProduct
@@ -77,6 +79,18 @@ class OracleCloudCrawler(BaseCloudCrawler):
         ARM_OCPU (ClassVar[re.Pattern[str]]): The parts whose OCPU is an Arm core (one vCPU).
         VCPUS_PER_OCPU (ClassVar[int]): The vCPUs of an x86 OCPU (a core, two threads).
         UNBOUNDED_RANGE (ClassVar[int]): The upper bound written for a tier without one.
+        FREE_RESOURCES_URL (ClassVar[str]): The Always Free resources page of the documentation.
+        FREE_TRIAL_URL (ClassVar[str]): The Free Tier overview page of the documentation, stating the Free Trial
+            credit.
+        FREE_CLAIMS (ClassVar[str]): The XPath of the paragraphs and list items of the Always Free resources page.
+        FREE_CLAIM (ClassVar[re.Pattern[str]]): The words of a paragraph granting an Always Free resource.
+        FREE_HEADING (ClassVar[str]): The XPath of the nearest section heading before a paragraph (its service).
+        FREE_GROUP_HEADING (ClassVar[str]): The tag of a group heading (`Database`), whose paragraphs name their
+            service before a colon.
+        FREE_NAMED (ClassVar[re.Pattern[str]]): A paragraph naming its resource before a colon, e.g. `Oracle NoSQL
+            Database: All tenancies get ...`.
+        FREE_REGION (ClassVar[str]): Where the Always Free resources apply.
+        FREE_CREDIT_TEXT (ClassVar[re.Pattern[str]]): The text stating the Free Trial credit and how long it lasts.
         release_notes_services (Optional[Dict[str, Tuple[str, str]]]): The slug and title of each service of the
             release notes, by normalized title, read once per crawl (`None` until read).
 
@@ -102,11 +116,32 @@ class OracleCloudCrawler(BaseCloudCrawler):
         outbound transfer free). Its metric is normalized by ordered rules (`METRIC_UNITS`): an OCPU is two vCPUs
         (one on Arm). The list states its version (`lastUpdated`): an unchanged list is not read again. The prices
         are the same in every region.
+        The free offers are read from the documentation (`docs.oracle.com`, not behind Akamai), two sources of their
+        own: one always-free offer per paragraph of the Always Free resources page granting a resource to every
+        tenancy (`FREE_CLAIM`, e.g. `All tenancies get a total of 20 GB of Always Free Object Storage`), filed under
+        the heading of its section (the name before the colon in the `Database` group), in the home region of the
+        tenancy, and the Free Trial credit ($300 for 30 days) stated by the Free Tier overview page.
     """
 
     HOME_URL: ClassVar[str] = "https://www.oracle.com"
     PRICES_URL: ClassVar[str] = "https://apexapps.oracle.com/pls/apex/cetools/api/v1/products/"
     PRICE_CURRENCY: ClassVar[str] = "USD"
+    FREE_RESOURCES_URL: ClassVar[str] = (
+        "https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm"
+    )
+    FREE_TRIAL_URL: ClassVar[str] = "https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm"
+    FREE_CLAIMS: ClassVar[str] = "//p | //li[not(.//p)]"
+    FREE_CLAIM: ClassVar[re.Pattern[str]] = re.compile(
+        r"\bAll (?:Oracle Cloud Infrastructure )?tenancies (?:[\w ,]+ )?(?:get|receive|are entitled)\b"
+        r"|^As part of your Always Free resources\b"
+    )
+    FREE_HEADING: ClassVar[str] = "preceding::*[self::h2 or self::h3][1]"
+    FREE_GROUP_HEADING: ClassVar[str] = "h2"
+    FREE_NAMED: ClassVar[re.Pattern[str]] = re.compile(r"^(?P<name>[^:]{3,60}):\s+\S")
+    FREE_REGION: ClassVar[str] = "home region"
+    FREE_CREDIT_TEXT: ClassVar[re.Pattern[str]] = re.compile(
+        r"\$\s?\d[\d,]* of cloud credits that are valid for up to \d+ days"
+    )
     METRIC_UNITS: ClassVar[Tuple[Tuple[re.Pattern[str], PriceUnit, int], ...]] = (
         (re.compile(r"\btokens?\b", re.IGNORECASE), PriceUnit.TOKEN, 1),
         (re.compile(r"\bOCPU\b|\bECPU\b|\bvCPU\b|\bCPU Core\b", re.IGNORECASE), PriceUnit.VCPU_HOUR, 1),
@@ -267,7 +302,10 @@ class OracleCloudCrawler(BaseCloudCrawler):
             if description is not None:
                 break
             if (paragraph := response.css(selector).first) is not None:
+                self.logger.debug("Reading the description of %s from its %r paragraph.", response.url, selector)
                 description = self._clean_text(paragraph.get_all_text(separator=" ", strip=True)) or None
+        if description is None:
+            self.logger.debug("The %s page %s states no description.", self.name, response.url)
         return description
 
     def _panel_categories(self, anchor: Selector) -> List[str]:
@@ -629,14 +667,80 @@ class OracleCloudCrawler(BaseCloudCrawler):
             if fact is not None:
                 yield fact
 
-    async def _price_requests(self) -> AsyncGenerator[Request]:
-        """Request the price list.
+    def _free_resources(self, response: Response) -> Iterator[FreeTier]:
+        """Read the Always Free resources page: one offer per paragraph granting a resource to every tenancy.
+
+        Args:
+            response (Response): The Always Free resources page.
 
         Yields:
-            Request: The request of the price list.
+            FreeTier: Each Always Free resource, e.g. 200 GB of Block Volume storage.
+        """
+        seen: Dict[str, int] = {}
+        claims: Set[str] = set()
+        count = 0
+        for element in response.xpath(self.FREE_CLAIMS):
+            text = self._page_text(element)
+            if not self.FREE_CLAIM.search(text) or text in claims:
+                continue
+            claims.add(text)
+            heading = element.xpath(self.FREE_HEADING).first
+            section = self._page_text(heading) if heading is not None else ""
+            named = self.FREE_NAMED.match(text)
+            group = heading is not None and heading.tag == self.FREE_GROUP_HEADING
+            service = named.group("name") if named is not None and group else section
+            if not service:
+                self.logger.debug("The Oracle Always Free resource %r has no section: skipped.", text[:60])
+                continue
+            offer = self._free_offer(
+                {
+                    "free_key": self._free_key(seen, section or service, named.group("name") if named else text),
+                    "service": service,
+                    "kind": FreeTierKind.ALWAYS_FREE,
+                    "region_scope": self.FREE_REGION,
+                    "source_url": self.FREE_RESOURCES_URL,
+                    "source_kind": PriceSourceKind.DOCS,
+                },
+                text,
+            )
+            if offer is not None:
+                count += 1
+                yield offer
+        if not count:
+            self.logger.warning("The Oracle Always Free resources page %s grants nothing: not recorded.", response.url)
+            return
+        self._record_price_source(self.FREE_RESOURCES_URL, count)
+        self.logger.info("The Oracle Always Free resources are read: %d offers.", count)
+
+    def _free_trial(self, response: Response) -> Iterator[FreeTier]:
+        """Read the Free Trial credit stated by the Free Tier overview page.
+
+        Args:
+            response (Response): The Free Tier overview page.
+
+        Yields:
+            FreeTier: The credit, when the page states it.
+        """
+        credit = self._page_credit(
+            response, (self.FREE_CREDIT_TEXT,), {"source_url": self.FREE_TRIAL_URL, "source_kind": PriceSourceKind.DOCS}
+        )
+        if credit is None:
+            return
+        self._record_price_source(self.FREE_TRIAL_URL, 1)
+        self.logger.info("%s Free Trial credit read from %s.", self.name, self.FREE_TRIAL_URL)
+        yield credit
+
+    async def _price_requests(self) -> AsyncGenerator[Request]:
+        """Request the price list, then the free tier pages of the documentation.
+
+        Yields:
+            Request: The request of the price list, then those of the Always Free resources and Free Tier pages.
         """
         self.logger.info("Reading the Oracle Cloud prices from %s.", self.PRICES_URL)
         yield self._price_request(self.PRICES_URL)
+        self.logger.info("Reading the Oracle Cloud free offers from %s.", self.FREE_RESOURCES_URL)
+        yield self._price_request(self.FREE_RESOURCES_URL, {self.FREE_META: OracleFreeSource.ALWAYS_FREE})
+        yield self._price_request(self.FREE_TRIAL_URL, {self.FREE_META: OracleFreeSource.FREE_TIER})
 
     async def _extract_prices(self, response: Response) -> AsyncGenerator[PriceFact]:
         """Read the prices of the price list, unless it is unchanged since its last read.
@@ -649,7 +753,19 @@ class OracleCloudCrawler(BaseCloudCrawler):
 
         Raises:
             CatalogueFormatError: If the price list lists no parts.
+
+        Notes:
+            A free tier page (`FREE_META`) is read by `_free_resources` or `_free_trial` instead.
         """
+        match response.meta.get(self.FREE_META):
+            case OracleFreeSource.ALWAYS_FREE:
+                for offer in self._free_resources(response):
+                    yield offer
+                return
+            case OracleFreeSource.FREE_TIER:
+                for credit in self._free_trial(response):
+                    yield credit
+                return
         data = self._json_body(response)
         items = data.get(OracleProductsField.ITEMS) if isinstance(data, dict) else None
         if not isinstance(data, dict) or not isinstance(items, list):

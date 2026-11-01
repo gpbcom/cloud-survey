@@ -3,7 +3,7 @@ from __future__ import annotations
 # Standard Library Imports.
 from datetime import date
 from logging import Logger, getLogger
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import ClassVar, Dict, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
 from sqlalchemy import Table, delete, func, select
@@ -16,6 +16,9 @@ from models.companies.values.financial_value import FinancialValue
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.mappers.row_store import RowStore
+from storage.repositories.companies.internals.financials.financial_line_key import FinancialLineKey
+from storage.repositories.companies.internals.financials.financial_line_update import FinancialLineUpdate
+from storage.repositories.companies.internals.financials.financial_line_values import FinancialLineValues
 from storage.tables.base import Base
 from storage.tables.companies.financials.company_financial_row import CompanyFinancialRow
 
@@ -28,13 +31,13 @@ class CompanyFinancialRepository:
     """Read and write the statement lines of the companies, one per company, line, period and source.
 
     Attributes:
-        CHUNK (int): The rows written per statement.
-        PREFERENCE (Tuple[FinancialSource, ...]): The sources from the least to the most trusted (the document of a
-            line is that of its most trusted source).
+        CHUNK (ClassVar[int]): The rows written per statement.
+        PREFERENCE (ClassVar[Tuple[FinancialSource, ...]]): The sources from the least to the most trusted (the
+            document of a line is that of its most trusted source).
         database (Database): The open database.
         table (Table): The `company_financials` table.
         rows (RowStore[FinancialValue]): The single-line operations on the table.
-        logger (Logger): The repository logger.
+        logger (Optional[Logger]): The repository logger.
 
     Notes:
         A line is identified by its company, metric, period end, granularity and source: a crawl rewrites the
@@ -42,8 +45,8 @@ class CompanyFinancialRepository:
         showing only its last years grows run after run.
     """
 
-    CHUNK = 2000
-    PREFERENCE: Tuple[FinancialSource, ...] = (
+    CHUNK: ClassVar[int] = 2000
+    PREFERENCE: ClassVar[Tuple[FinancialSource, ...]] = (
         FinancialSource.REPORTED,
         FinancialSource.EDGAR_FDS,
         FinancialSource.GOOGLE_FINANCE,
@@ -106,13 +109,13 @@ class CompanyFinancialRepository:
             StorageReadError: If the line cannot be read.
         """
         return await self.rows.read(
-            {
-                "company": company,
-                "metric": metric.value,
-                "period_end": period_end,
-                "granularity": granularity.value,
-                "source": source.value,
-            }
+            FinancialLineKey(
+                company=company,
+                metric=metric.value,
+                period_end=period_end,
+                granularity=granularity.value,
+                source=source.value,
+            )
         )
 
     async def update(self, value: FinancialValue) -> bool:
@@ -154,13 +157,13 @@ class CompanyFinancialRepository:
             StorageWriteError: If the line cannot be deleted.
         """
         return await self.rows.delete(
-            {
-                "company": company,
-                "metric": metric.value,
-                "period_end": period_end,
-                "granularity": granularity.value,
-                "source": source.value,
-            }
+            FinancialLineKey(
+                company=company,
+                metric=metric.value,
+                period_end=period_end,
+                granularity=granularity.value,
+                source=source.value,
+            )
         )
 
     async def upsert(self, values: Sequence[FinancialValue]) -> int:
@@ -180,22 +183,22 @@ class CompanyFinancialRepository:
             for value in values
         }
         rows = [
-            {
-                "company": value.company,
-                "metric": value.metric.value,
-                "period_end": value.period_end,
-                "granularity": value.granularity.value,
-                "source": value.source.value,
-                "value": value.value,
-                "currency": value.currency,
-                "concept": value.concept,
-                "form": value.form,
-                "fiscal_year": value.fiscal_year,
-                "fiscal_period": value.fiscal_period,
-                "filed": value.filed,
-                "source_url": value.source_url,
-                "note": value.note,
-            }
+            FinancialLineValues(
+                company=value.company,
+                metric=value.metric.value,
+                period_end=value.period_end,
+                granularity=value.granularity.value,
+                source=value.source.value,
+                value=value.value,
+                currency=value.currency,
+                concept=value.concept,
+                form=value.form,
+                fiscal_year=value.fiscal_year,
+                fiscal_period=value.fiscal_period,
+                filed=value.filed,
+                source_url=value.source_url,
+                note=value.note,
+            )
             for value in unique.values()
         ]
         if not rows:
@@ -215,18 +218,18 @@ class CompanyFinancialRepository:
                                 table.c.granularity,
                                 table.c.source,
                             ],
-                            set_={
-                                "value": excluded.value,
-                                "currency": excluded.currency,
-                                "concept": excluded.concept,
-                                "form": excluded.form,
-                                "fiscal_year": excluded.fiscal_year,
-                                "fiscal_period": excluded.fiscal_period,
-                                "filed": excluded.filed,
-                                "source_url": excluded.source_url,
-                                "note": excluded.note,
-                                "fetched_at": func.now(),
-                            },
+                            set_=FinancialLineUpdate(
+                                value=excluded.value,
+                                currency=excluded.currency,
+                                concept=excluded.concept,
+                                form=excluded.form,
+                                fiscal_year=excluded.fiscal_year,
+                                fiscal_period=excluded.fiscal_period,
+                                filed=excluded.filed,
+                                source_url=excluded.source_url,
+                                note=excluded.note,
+                                fetched_at=func.now(),
+                            ),
                         )
                     )
         except SQLAlchemyError as e:

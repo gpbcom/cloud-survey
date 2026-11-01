@@ -1,0 +1,227 @@
+# Where the past prices of each provider may be archived: the targets looked up in the Internet Archive by
+# `CRAWLER_SOURCE=price-history-survey` (results in conf/prices/archive-survey.yaml, documented in
+# docs/technical/23-price-history.md).
+#
+# A target is a URL without scheme:
+# - `match: exact` (default): the URL alone, its successful captures counted month by month.
+# - `match: prefix`: every URL starting with it, listed with its earliest capture, up to `max_urls`. `contains`
+#   keeps only the URLs containing a text (to find the pricing pages of a whole site).
+# - `kind`: `page` (an HTML pricing page), `api` (a JSON price API), `files` (CSV, JSON or JavaScript price
+#   lists) or `source` (a price source the live crawler reads with a reader of its own: its captures are replayed
+#   through that reader, so their prices have the live keys). It tells the backfill how a capture is read back.
+#   `whole: true` marks a `source` one capture of which lists every price of its services and regions (a complete
+#   capture of the live crawler's own request then ends the rows it no longer lists).
+# The current price endpoints come from docs/technical/22a-price-source-urls.md, the older ones from the pages the
+# providers published before their APIs. The `source` targets are the URLs the live crawlers read in price mode
+# (`_price_requests`), none for AWS (its own archive holds its price lists) nor for the providers read by the page
+# reader only (their pages already give the live keys).
+
+cdx_url: https://web.archive.org/cdx/search/cdx
+request_delay_ms: 1500
+retry_wait_s: 45
+max_retries: 4
+max_urls: 1000
+sample: 10
+aws_offers_url: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/index.json
+aws_key_offers: [AmazonEC2, AmazonS3, AmazonRDS, AWSLambda, AmazonCloudFront, AWSDataTransfer, AmazonDynamoDB]
+# The backfill (`CRAWLER_SOURCE=price-history`) reads everything the archives hold and the history lacks: empty
+# AWS offers and regions mean every offer of the survey (the key offers first) and every region of each version, a
+# step of 0 every AWS version and every Internet Archive capture whose content changed (one a day at most). What is
+# already read is skipped. It stops while the disk of the database has less than `min_free_disk_gb` free.
+aws_backfill_offers: []
+aws_backfill_regions: []
+aws_backfill_step_months: 0
+wayback_step_months: 0
+disk_path: /
+min_free_disk_gb: 60
+# The pages a captured `source` leads to (the next page of an API, the files it names) are looked up at most
+# `source_window_days` away from it, `source_follow_ups` at most per capture. A URL listed under a `source` prefix is
+# replayed only when its query parameters equal the live request's, but those named here (lower case).
+source_window_days: 31
+source_follow_ups: 500
+source_free_parameters: [$skip, skip, page, page_size, pagesize, pagetoken, offset, _offset, limitfrom, limit, _limit, api-version, _]
+# Common Crawl, the second archive, for the providers the Internet Archive barely holds (pricing pages rendered by
+# scripts, few captures): `CRAWLER_SOURCE=price-history-survey CRAWLER_TARGET=common-crawl` looks their targets up
+# in the first `survey_per_year` crawls of each year, the backfill (`CRAWLER_TARGET=common-crawl`) in the first
+# `backfill_per_year` (every crawl when 0). Common Crawl asks for low request rates.
+common_crawl:
+  collinfo_url: https://index.commoncrawl.org/collinfo.json
+  data_url: https://data.commoncrawl.org/
+  request_delay_ms: 4000
+  retry_wait_s: 60
+  max_retries: 5
+  max_captures: 1000
+  survey_per_year: 1
+  backfill_per_year: 0
+  # Both Common Crawl hosts disallow every robot in their robots.txt (but the crawl list). Set to false on
+  # 2026-11-01 by the owner's choice, as `use_prices` does for the providers' price APIs: the captures are read
+  # politely (`request_delay_ms` apart, one at a time) rather than by their robots.txt.
+  obey_robots: false
+  providers: [huawei-cloud, volcano-engine, aruba-cloud, baidu-ai-cloud, gcore, stackit, t-cloud-public, vk-cloud, gigas, proximus-nxt, deep-post-luxembourg, china-telecom-cloud, seeweb, cloud-ru, alibaba-cloud, tencent-cloud, exoscale]
+legacy_regions:
+  us-east: us-east-1
+  us-west: us-west-1
+  us-west-2: us-west-2
+  eu-ireland: eu-west-1
+  eu-central-1: eu-central-1
+  apac-sin: ap-southeast-1
+  apac-tokyo: ap-northeast-1
+  apac-syd: ap-southeast-2
+  sa-east-1: sa-east-1
+  us-gov-west-1: us-gov-west-1
+
+providers:
+  amazon-web-services:
+    - {url: aws.amazon.com/ec2/pricing/}
+    - {url: aws.amazon.com/ec2/pricing/on-demand/}
+    - {url: aws.amazon.com/ec2/pricing/json/, match: prefix, kind: files}
+    - {url: a0.awsstatic.com/pricing/1/ec2/, match: prefix, kind: files}
+    - {url: a0.awsstatic.com/pricing/1/ec2/linux-od.min.js, kind: files, parser: aws-ec2-script, service: Amazon Elastic Compute Cloud, until: 2015-11-30}
+    - {url: aws.amazon.com/s3/pricing/}
+    - {url: aws.amazon.com/rds/pricing/}
+    - {url: aws.amazon.com/lambda/pricing/}
+    - {url: aws.amazon.com/cloudfront/pricing/}
+    - {url: pricing.us-east-1.amazonaws.com/offers/v1.0/aws/index.json, kind: files}
+    - {url: pricing.us-east-1.amazonaws.com/offers/v1.0/aws/, match: prefix, kind: files}
+  microsoft-azure:
+    - {url: azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/}
+    - {url: azure.microsoft.com/en-us/pricing/details/virtual-machines/}
+    - {url: azure.microsoft.com/en-us/pricing/details/storage/blobs/}
+    - {url: azure.microsoft.com/en-us/pricing/details/bandwidth/}
+    - {url: www.windowsazure.com/en-us/pricing/details/, match: prefix}
+    - {url: azure.microsoft.com/api/v2/pricing/, match: prefix, kind: api}
+    - {url: prices.azure.com/api/retail/prices, match: prefix, kind: source}
+  google-cloud-platform:
+    - {url: cloud.google.com/compute/pricing}
+    - {url: cloud.google.com/compute/all-pricing}
+    - {url: cloud.google.com/compute/vm-instance-pricing}
+    - {url: cloud.google.com/storage/pricing}
+    - {url: developers.google.com/compute/pricing}
+    - {url: cloudpricingcalculator.appspot.com/static/data/pricelist.json, kind: files}
+    - {url: cloud.google.com/__/json/searchskus, match: prefix, kind: source, whole: true}
+  ibm-cloud:
+    - {url: www.ibm.com/cloud/pricing}
+    - {url: www.ibm.com/cloud/virtual-servers/pricing}
+    - {url: www.softlayer.com/, match: prefix, contains: pric}
+    - {url: globalcatalog.cloud.ibm.com/api/v1, match: prefix, kind: source}
+  oracle-cloud:
+    - {url: www.oracle.com/cloud/price-list/}
+    - {url: www.oracle.com/cloud/price-list.html}
+    - {url: www.oracle.com/cloud/compute/pricing/}
+    - {url: cloud.oracle.com/compute/pricing}
+    - {url: apexapps.oracle.com/pls/apex/cetools/api/v1/products/, kind: source, whole: true}
+  ovh-cloud:
+    - {url: www.ovhcloud.com/en/public-cloud/prices/}
+    - {url: www.ovh.com/world/public-cloud/instances/prices/}
+    - {url: www.ovh.com/fr/public-cloud/instances/tarifs/}
+    - {url: eu.api.ovh.com/1.0/order/catalog/public/, match: prefix, kind: source}
+  scaleway:
+    - {url: www.scaleway.com/en/pricing/}
+    - {url: www.scaleway.com/pricing/}
+    - {url: www.online.net/en/, match: prefix, contains: pric}
+    - {url: api.scaleway.com/product-catalog/, match: prefix, kind: source, whole: true}
+  combell:
+    - {url: www.combell.com/en/openstack-cloud/pricing}
+    - {url: www.combell.com/en/openstack-cloud/pricing, kind: source}
+    - {url: www.combell.com/en/, match: prefix, contains: pricing}
+  proximus-nxt:
+    - {url: www.proximus.be/en/companies-and-public-sector/, match: prefix, contains: cloud}
+  stackit:
+    - {url: www.stackit.de/en/pricing/, match: prefix}
+    - {url: pim.api.stackit.cloud/v1/skus, kind: source, whole: true}
+  t-cloud-public:
+    - {url: open-telekom-cloud.com/en/prices/, match: prefix}
+    - {url: calculator.otc-service.com/, match: prefix, kind: source, whole: true}
+  aruba-cloud:
+    - {url: www.arubacloud.com/pricing}
+    - {url: www.arubacloud.com/pricing, kind: source}
+    - {url: www.arubacloud.com/, match: prefix, contains: pric}
+  seeweb:
+    - {url: www.seeweb.it/en/, match: prefix, contains: pric}
+    - {url: www.seeweb.it/, match: prefix, contains: prezz}
+  gcore:
+    - {url: gcore.com/pricing/, match: prefix}
+    - {url: gcore.com/cloud/, match: prefix, contains: pric}
+    - {url: bff.gcore.pro/cloud/pricing-cloud, match: prefix, kind: source}
+  deep-post-luxembourg:
+    - {url: www.deep.eu/, match: prefix, contains: pric}
+  arsys:
+    - {url: www.arsys.net/cloud/prices}
+    - {url: www.arsys.net/cloud/prices, kind: source}
+    - {url: www.arsys.es/, match: prefix, contains: precio}
+  gigas:
+    - {url: gigas.com/, match: prefix, contains: pric}
+    - {url: gigas.com/, match: prefix, contains: precio}
+  exoscale:
+    - {url: www.exoscale.com/pricing/}
+    - {url: www.exoscale.com/pricing/, kind: source}
+    - {url: www.exoscale.com/pricing/, match: prefix}
+    - {url: portal.exoscale.com/api/pricing/, match: prefix, kind: api}
+  infomaniak:
+    - {url: www.infomaniak.com/en/hosting/public-cloud/prices}
+    - {url: www.infomaniak.com/g/page-data/en/hosting/public-cloud/prices/page-data.json, kind: source}
+  civo:
+    - {url: www.civo.com/pricing}
+    - {url: www.civo.com/pricing, kind: source}
+  krystal:
+    - {url: krystal.io/cloud/pricing}
+    - {url: krystal.io/cloud/pricing, kind: source}
+    - {url: krystal.io/hosting, kind: source}
+    - {url: krystal.uk/, match: prefix, contains: pric}
+  alibaba-cloud:
+    - {url: www.alibabacloud.com/en/pricing}
+    - {url: www.alibabacloud.com/en/pricing, kind: source}
+    - {url: www.alibabacloud.com/help/en/model-studio/model-pricing, kind: source}
+    - {url: www.alibabacloud.com/product/ecs/pricing}
+    - {url: www.alibabacloud.com/product/, match: prefix, contains: pric}
+    - {url: intl.aliyun.com/, match: prefix, contains: pric}
+    - {url: www.aliyun.com/price/, match: prefix}
+    - {url: ecs.console.alibabacloud.com/tools/price.do, match: prefix, kind: source}
+    - {url: g.alicdn.com/aliyun/, match: prefix, contains: price, kind: files}
+  huawei-cloud:
+    - {url: www.huaweicloud.com/intl/en-us/pricing/, match: prefix}
+    - {url: www.huaweicloud.com/pricing.html}
+    - {url: www.huaweicloud.com/price/, match: prefix}
+    - {url: portal-intl.huaweicloud.com/api/calculator/, match: prefix, kind: source}
+  tencent-cloud:
+    - {url: cloud.tencent.com/document/product/213/6091}
+    - {url: cloud.tencent.com/document/product/213/6091, kind: source}
+    - {url: cloud.tencent.com/product/cvm/pricing}
+    - {url: cloud.tencent.com/product/cvm/price}
+    - {url: intl.cloud.tencent.com/pricing/, match: prefix}
+    - {url: buy.cloud.tencent.com/price/, match: prefix}
+  baidu-ai-cloud:
+    - {url: cloud.baidu.com/price/, match: prefix}
+    - {url: cloud.baidu.com/product/, match: prefix, contains: price}
+    - {url: bce.bdstatic.com/portal-cms/online/product-price/, match: prefix, kind: files}
+    - {url: bce.bdstatic.com/portal-cms/online/product-price/nav.js, kind: source}
+  volcano-engine:
+    - {url: www.volcengine.com/pricing}
+    - {url: www.volcengine.com/, match: prefix, contains: pric}
+    - {url: www.volcengine.com/anonymous-api/trade/price, match: prefix, kind: source}
+    - {url: "docs.volcengine.com/docs?lang=zh", kind: source}
+  china-telecom-cloud:
+    - {url: www.ctyun.cn/price/, match: prefix}
+    - {url: www.ctyun.cn/, match: prefix, contains: price}
+  china-mobile-cloud:
+    - {url: ecloud.10086.cn/, match: prefix, contains: price}
+  yandex-cloud:
+    - {url: cloud.yandex.com/en/prices}
+    - {url: cloud.yandex.ru/prices}
+    - {url: cloud.yandex.ru/docs/compute/pricing}
+    - {url: yandex.cloud/en/prices}
+    - {url: yandex.cloud/api/priceList/getPriceList, match: prefix, kind: source, whole: true}
+  vk-cloud:
+    - {url: cloud.vk.ru/pricelist/, match: prefix}
+    - {url: cloud.vk.ru/pricelist/, kind: source}
+    - {url: mcs.mail.ru/pricing/, match: prefix}
+  cloud-ru:
+    - {url: cloud.ru/documents/tariffs/, match: prefix}
+    - {url: cloud.ru/documents/tariffs/index, kind: source}
+    - {url: sbercloud.ru/ru/, match: prefix, contains: pric}
+  selectel:
+    - {url: selectel.ru/prices/, match: prefix}
+    - {url: selectel.ru/services/cloud/servers/prices/}
+    - {url: api.selectel.ru/prices/, match: prefix, kind: source}
+    - {url: "api.selectel.ru/servers/v2/pub/service/lite/server?is_hidden=false", kind: source}
+    - {url: api.selectel.ru/v2/billing/prices, kind: source}

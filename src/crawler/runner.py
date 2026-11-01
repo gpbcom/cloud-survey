@@ -789,9 +789,14 @@ class CatalogueRunner:
                     )
         if batch:
             staged += await sink(batch)
-        if crawler.price_failures:
-            self.logger.error(
-                "%d %s price sources failed: their prices are kept.", len(crawler.price_failures), provider.value
+        failed = crawler.price_failures - crawler.price_gone
+        if failed:
+            self.logger.error("%d %s price sources failed: their prices are kept.", len(failed), provider.value)
+        if crawler.price_gone:
+            self.logger.warning(
+                "%d %s price sources are gone (removed by the provider): their prices are kept.",
+                len(crawler.price_gone),
+                provider.value,
             )
         unchanged = all(read.status is PriceSourceStatus.UNCHANGED for read in crawler.price_reads.values())
         if not staged and crawler.price_reads and unchanged:

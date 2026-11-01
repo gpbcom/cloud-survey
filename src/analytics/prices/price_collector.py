@@ -2,6 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 import uuid
+from datetime import UTC, datetime
 from decimal import Decimal
 from logging import Logger, getLogger
 from typing import ClassVar, Dict, List, Optional, Sequence, Set, Tuple
@@ -12,6 +13,8 @@ from pydantic import ValidationError
 # First Party Imports.
 from analytics.prices.coverage_catalog_reader import CoverageCatalogReader
 from analytics.prices.price_linker import PriceLinker
+from analytics.pricing.comparison.comparison_fill import ComparisonFill
+from analytics.pricing.exception import PricingFileError
 from crawler.cloud.base import PriceItem
 from models.cloud.enums import CloudProvider, PriceFactKind, PriceModel, PriceSourceKind, PriceSourceStatus, PriceUnit
 from models.cloud.prices.coverage.coverage_catalog import CoverageCatalog
@@ -58,8 +61,8 @@ class PriceCollector:
         self.logger = logger if logger else getLogger(__name__)
         self.storage = storage
         self.invalid = 0
-        self.linker = PriceLinker(self.logger)
-        self.coverage = CoverageCatalogReader(logger=self.logger)
+        self.linker = PriceLinker()
+        self.coverage = CoverageCatalogReader()
 
     ############################
     # Internal Helpers Methods #
@@ -171,6 +174,41 @@ class PriceCollector:
         )
         return closed
 
+    async def _link(self, provider: CloudProvider, catalog: Optional[CoverageCatalog], prefixes: Sequence[str]) -> int:
+        """Link the current prices of a provider to its catalogue products: their rows, then their services.
+
+        Args:
+            provider (CloudProvider): The provider.
+            catalog (Optional[CoverageCatalog]): Its curated coverage, if any.
+            prefixes (Sequence[str]): Its brand prefixes, ignored when matching names.
+
+        Returns:
+            int: The services linked.
+
+        Raises:
+            StorageError: If the storage cannot be read or written.
+
+        Notes:
+            The curated row links first (only the prices whose product changes are written), then, for the services
+            of the other prices, the statements by their product name, the curated links and the automatic
+            matching, in that order. The links of the services replace those of the provider at once: they are a
+            few thousand rows at most, while their prices may be millions.
+        """
+        products = await self.storage.catalogues.live_pages(provider)
+        await self.storage.prices.link_rows(
+            provider.value, self.linker.row_links(products, catalog.row_links) if catalog is not None else []
+        )
+        services = await self.storage.prices.unlinked_services(provider.value)
+        exact = self.linker.exact_links(products, services, self.STATEMENT_FRAGMENT)
+        named = {(service, source, detail) for service, source, detail, _ in exact}
+        others = [service for service in services if service not in named]
+        found = self.linker.links(products, others, prefixes, catalog.links if catalog is not None else None)
+        linked = await self.storage.price_links.replace(provider.value, [*exact, *found])
+        if services and not linked:
+            self.logger.warning("None of the %d %s priced services matches a product.", len(services), provider.value)
+        self.logger.info("%d of %d %s priced services linked.", linked, len(services), provider.value)
+        return linked
+
     def _sources(self, provider: CloudProvider, reads: Dict[str, PriceSource], failures: Set[str]) -> List[PriceSource]:
         """List the sources to record: those read, and those which failed.
 
@@ -236,7 +274,7 @@ class PriceCollector:
         failures: Set[str],
         prefixes: Sequence[str] = (),
     ) -> Tuple[int, int]:
-        """Merge a crawl into the stored prices, link them, record the sources, clear the stale quotes.
+        """Merge a crawl into the stored prices, link and compare them, record the sources, clear the stale quotes.
 
         Args:
             run_id (str): The crawl.
@@ -262,22 +300,24 @@ class PriceCollector:
                 run_id, [statement for statement in statements if statement.service not in crawled]
             )
             whole = sorted({*whole, *(statement.source_url for statement in statements)})
+        started = datetime.now(UTC)
         closed, inserted = await self.storage.prices.merge(run_id, provider.value, whole)
+        changed, unchanged = await self.storage.prices.churn(provider.value, started)
+        if unchanged:
+            self.logger.warning(
+                "%d of the %d %s prices closed kept their price: unstable keys or fields, not price changes.",
+                unchanged,
+                changed,
+                provider.value,
+            )
         tier_closed, tier_inserted = await self.storage.free_tiers.merge(run_id, provider.value, whole)
         closed, inserted = closed + tier_closed, inserted + tier_inserted
-        services = await self.storage.prices.unlinked_services(provider.value)
-        if services:
-            products = await self.storage.catalogues.live_pages(provider)
-            if catalog is not None and catalog.row_links:
-                await self.storage.prices.link_rows(provider.value, self.linker.row_links(products, catalog.row_links))
-                services = await self.storage.prices.unlinked_services(provider.value)
-            await self.storage.prices.link_products(
-                provider.value, self.linker.exact_links(products, services, self.STATEMENT_FRAGMENT)
-            )
-            services = await self.storage.prices.unlinked_services(provider.value)
-            links = self.linker.links(products, services, prefixes, catalog.links if catalog is not None else None)
-            await self.storage.prices.link_products(provider.value, links)
+        await self._link(provider, catalog, prefixes)
         closed += await self._drop_superseded(f"{run_id}-drop", provider, statements, crawled)
+        try:
+            await ComparisonFill(self.storage, logger=self.logger).fill([provider])
+        except PricingFileError as e:
+            self.logger.error("The %s page prices are left uncompared: %s", provider.value, e)
         await self.storage.price_sources.upsert(self._sources(provider, reads, failures))
         if closed or inserted:
             await self.storage.price_quotes.clear()
@@ -302,18 +342,18 @@ class PriceCollector:
             prefixes (Sequence[str]): The brand prefixes of the provider, ignored when matching names.
 
         Returns:
-            Tuple[int, int, int]: The statement rows closed, inserted, and the prices linked.
+            Tuple[int, int, int]: The statement rows closed, inserted, and the services linked.
 
         Raises:
             StorageError: If the storage cannot be read or written.
 
         Notes:
-            Only the statement sources are merged, so the crawled prices stay as they are. Every current price of
-            the provider is then unlinked and linked again: the curated row links first (the most specific), then
-            the services named exactly as a product, the curated links and the automatic matching, so that a
-            corrected link replaces a former automatic one. A statement whose product has a crawled price is
-            left out (or dropped once the new links give it one, its row closed): a crawled price wins over a
-            statement.
+            Only the statement sources are merged, so the crawled prices stay as they are. The prices of the
+            provider are then linked again (`_link`): the curated row links first (the most specific), then the
+            services named exactly as a product, the curated links and the automatic matching, so that a corrected
+            link replaces a former automatic one. Only the prices whose row link changes are written, the links of
+            the services being replaced at once. A statement whose product has a crawled price is left out (or
+            dropped once the new links give it one, its row closed): a crawled price wins over a statement.
         """
         catalog = self.coverage.read(provider)
         statements = self._statements(catalog) if catalog is not None else []
@@ -326,26 +366,13 @@ class PriceCollector:
                 run_id, [statement for statement in statements if statement.service not in crawled]
             )
             closed, inserted = await self.storage.prices.merge(run_id, provider.value, sources)
-        await self.storage.prices.unlink_products(provider.value)
-        products = await self.storage.catalogues.live_pages(provider)
-        linked = 0
-        if catalog is not None and catalog.row_links:
-            linked = await self.storage.prices.link_rows(
-                provider.value, self.linker.row_links(products, catalog.row_links)
-            )
-        services = await self.storage.prices.unlinked_services(provider.value)
-        linked += await self.storage.prices.link_products(
-            provider.value, self.linker.exact_links(products, services, self.STATEMENT_FRAGMENT)
-        )
-        services = await self.storage.prices.unlinked_services(provider.value)
-        links = self.linker.links(products, services, prefixes, catalog.links if catalog is not None else None)
-        linked += await self.storage.prices.link_products(provider.value, links)
+        linked = await self._link(provider, catalog, prefixes)
         if statements:
             closed += await self._drop_superseded(self.start(provider), provider, statements, crawled)
         if closed or inserted:
             await self.storage.price_quotes.clear()
         self.logger.info(
-            "Coverage of %s curated: %d statement rows closed, %d inserted, %d prices linked.",
+            "Coverage of %s curated: %d statement rows closed, %d inserted, %d services linked.",
             provider.value,
             closed,
             inserted,

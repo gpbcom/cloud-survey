@@ -2,17 +2,20 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from logging import Logger, getLogger
-from typing import List, Optional, Sequence, Tuple
+from typing import ClassVar, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
 from sqlalchemy import Table
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from models.curated.companies.company_identifier import CompanyIdentifier
-
 # First Party Imports.
+from models.curated.companies.company_identifier import CompanyIdentifier
 from models.curated.enums import CuratedFile, IdentifierKind, IdentifierStatus
 from storage.engine.database import Database
+from storage.repositories.curated.companies.internals.identifiers.company_identifier_filter import (
+    CompanyIdentifierFilter,
+)
+from storage.repositories.curated.companies.internals.identifiers.company_identifier_key import CompanyIdentifierKey
 from storage.repositories.curated.curated_rows import CuratedRows
 from storage.repositories.curated.curated_state_repository import CuratedStateRepository
 from storage.tables.base import Base
@@ -23,11 +26,15 @@ class CompanyIdentifierRepository:
     """Read and write the identifiers of the companies at their sources (SEC, OpenAlex, Google Patents).
 
     Attributes:
+        FILES (ClassVar[Tuple[Tuple[str, CuratedFile], ...]]): The bundle file of every row, under the empty
+            prefix.
         database (Database): The open database.
         table (Table): The `company_identifiers` table.
         rows (CuratedRows[CompanyIdentifier]): The operations on the table.
         logger (Logger): The repository logger.
     """
+
+    FILES: ClassVar[Tuple[Tuple[str, CuratedFile], ...]] = (("", CuratedFile.COMPANIES),)
 
     def __init__(self, database: Database, state: CuratedStateRepository, logger: Optional[Logger] = None) -> None:
         """Initialize the repository.
@@ -45,7 +52,7 @@ class CompanyIdentifierRepository:
             self.table,
             CompanyIdentifier,
             "company identifier",
-            {"": CuratedFile.COMPANIES},
+            self.FILES,
             ["company", "kind", "position"],
             state,
             file_column=None,
@@ -85,7 +92,7 @@ class CompanyIdentifierRepository:
         Raises:
             StorageReadError: If it cannot be read.
         """
-        return await self.rows.read({"company": company, "kind": kind.value, "value": value})
+        return await self.rows.read(CompanyIdentifierKey(company=company, kind=kind.value, value=value))
 
     async def update(self, value: CompanyIdentifier) -> bool:
         """Replace one company identifier (that of the same key).
@@ -115,7 +122,7 @@ class CompanyIdentifierRepository:
         Raises:
             StorageWriteError: If it cannot be removed.
         """
-        return await self.rows.delete({"company": company, "kind": kind.value, "value": value})
+        return await self.rows.delete(CompanyIdentifierKey(company=company, kind=kind.value, value=value))
 
     async def list(
         self, companies: Optional[Sequence[str]] = None, statuses: Optional[Sequence[IdentifierStatus]] = None
@@ -133,7 +140,9 @@ class CompanyIdentifierRepository:
             StorageReadError: If they cannot be read.
         """
         return await self.rows.list(
-            {"company": [item for item in companies or []], "status": [item.value for item in statuses or []]}
+            CompanyIdentifierFilter(
+                company=[item for item in companies or []], status=[item.value for item in statuses or []]
+            )
         )
 
     async def upsert(

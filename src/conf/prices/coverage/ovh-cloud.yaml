@@ -84,6 +84,10 @@ statements:
     model: quote
     reason: 'On-premises cloud platform sold through the contact form.'
     source: 'https://www.ovhcloud.com/en-gb/hosted-private-cloud/onprem-cloud-platform/opcp-core/'
+  - product: 'OVHcloud Link Aggregation'
+    model: included
+    reason: 'A network option of the Advance, Scale and High Grade dedicated servers, ordered with the server: its page lists bandwidths, not a price, and the order catalogue has no option of its own.'
+    source: 'https://www.ovhcloud.com/en-gb/bare-metal/ovhcloud-link-aggregation/'
   - product: 'Platform as a Service'
     model: quote
     reason: 'On-premises cloud platform sold through the contact form.'

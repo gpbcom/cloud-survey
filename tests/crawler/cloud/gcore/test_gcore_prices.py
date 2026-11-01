@@ -34,7 +34,7 @@ def crawler() -> GcoreCrawler:
 
 
 async def test_both_listings_are_requested(crawler: GcoreCrawler) -> None:
-    assert [request.url async for request in crawler._price_requests()] == [VM, BM]
+    assert [request.url async for request in crawler._price_requests()] == [VM, BM, crawler.FREE_URL]
 
 
 async def test_a_flavor_has_an_hourly_and_a_monthly_price(crawler: GcoreCrawler, price_page: PricePage) -> None:

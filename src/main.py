@@ -11,13 +11,19 @@ from typing import Final, List, Tuple
 # Third Party Imports.
 from pydantic import ValidationError
 
-# First Party Imports.
+from analytics.archive.backfill_run import ArchiveBackfillRun
+from analytics.archive.exception import ArchiveError
+from analytics.archive.survey_run import ArchiveSurveyRun
 from analytics.companies.companies_run import CompaniesRun
 from analytics.companies.exception import CompaniesAnalyticsError
 from analytics.markets.markets_collector import MarketsCollector
 from analytics.metrics.metric_measurer import MetricMeasurer
 from analytics.prices.price_collector import PriceCollector
 from analytics.prices.prices_run import PricesRun
+
+# First Party Imports.
+from analytics.pricing.comparison.comparison_fill import ComparisonFill
+from analytics.pricing.exception import PricingError
 from crawler.enums import CrawlSource
 from crawler.exception import CrawlerError, EmptyCrawlError
 from crawler.factory import CrawlerFactory
@@ -26,6 +32,7 @@ from curated.bundle.settings_reader import SettingsReader
 from curated.exception import CuratedError
 from llm.exception import LLMError
 from logger import setup_logging
+from models.cloud.enums import CloudProvider
 from models.cloud.prices.settings.prices_settings import PricesSettings
 from models.companies.enums import CompanyFeed
 from models.markets.crawl_scope import CrawlScope
@@ -37,6 +44,12 @@ from storage.importer.json_importer import JsonImporter
 from storage.storage import Storage
 
 ALL_TARGETS: Final[str] = "all"
+MISSING_TARGETS: Final[str] = "missing"
+AWS_VERSIONS_TARGET: Final[str] = "aws-versions"
+AWS_ARCHIVE_TARGET: Final[str] = "aws"
+WAYBACK_TARGET: Final[str] = "wayback"
+SOURCES_TARGET: Final[str] = "sources"
+COMMON_CRAWL_TARGET: Final[str] = "common-crawl"
 SOURCES: Final[Tuple[str, ...]] = tuple(CrawlSource)
 IMPORT_DIR_VARIABLE: Final[str] = "CRAWLER_IMPORT_DIR"
 IMPORT_REPLACE_VARIABLE: Final[str] = "CRAWLER_IMPORT_REPLACE"
@@ -382,6 +395,112 @@ async def report_price_coverage(runner: CatalogueRunner, target: str, logger: Lo
     logger.info("Price coverage: %d live products, %d priced, %d stated unpriced, %d missing.", *totals)
 
 
+async def survey_price_archive(target: str, logger: Logger) -> None:
+    """Survey what the Internet Archive captured of the price targets of the target providers (or `all` of them).
+
+    Args:
+        target (str): The `CRAWLER_TARGET`: providers separated by commas, every configured one when empty or `all`,
+            `missing` to survey only the targets the archive has not answered yet, `aws-versions` to survey the
+            versions of the AWS Price List archive (alone, or with providers), and `common-crawl` to survey Common
+            Crawl instead of the Internet Archive (for the providers named too, every Common Crawl one when none).
+        logger (Logger): The program logger.
+
+    Notes:
+        It reads the capture index only and writes `conf/prices/archive-survey.yaml`: run
+        `uv run render-price-history-doc` afterwards to update `docs/technical/23-price-history.md`.
+    """
+    names = {name.strip().casefold() for name in target.split(",") if name.strip()}
+    providers = [provider for provider in CloudProvider if provider.value in names]
+    unknown = sorted(
+        names
+        - {provider.value for provider in CloudProvider}
+        - {ALL_TARGETS, MISSING_TARGETS, AWS_VERSIONS_TARGET, COMMON_CRAWL_TARGET}
+    )
+    if unknown:
+        logger.warning("Unknown providers ignored: %s.", ", ".join(unknown))
+    run = ArchiveSurveyRun(logger=logger)
+    try:
+        if AWS_VERSIONS_TARGET in names:
+            offers = await run.offers()
+            logger.info("AWS price archive: %d offers surveyed.", len(offers.offers))
+            if names <= {AWS_VERSIONS_TARGET}:
+                return
+        if COMMON_CRAWL_TARGET in names:
+            survey = await run.common_crawl(providers or None)
+            logger.info("Common Crawl survey written: %d targets.", len(survey.rows))
+            return
+        survey = await run.run(providers, missing=MISSING_TARGETS in names)
+    except (ArchiveError, CrawlerError) as e:
+        logger.error("The archive survey failed: %s", e)
+        return
+    logger.info("Archive survey written: %d targets of %d providers.", len(survey.rows), len(survey.providers()))
+
+
+async def backfill_price_history(storage: Storage, target: str, logger: Logger) -> None:
+    """Read the archived past prices into the price history (`CRAWLER_TARGET`: the archives and providers read).
+
+    Args:
+        storage (Storage): The open storage.
+        target (str): The archives read, separated by commas: `aws` (the AWS Price List archive), `wayback` (the
+            Internet Archive captures of the pricing pages), `sources` (the Internet Archive captures of the live
+            price sources, replayed by the live crawlers), `common-crawl` (the Common Crawl captures of both), of
+            the providers named too when some are. Every archive when empty or `all`, or when only providers are
+            named (the AWS archive then only when AWS is named).
+        logger (Logger): The program logger.
+
+    Notes:
+        It resumes where it stopped: the versions and captures already read are recorded as price sources. Survey
+        the archives first (`CRAWLER_SOURCE=price-history-survey`).
+    """
+    names = {name.strip().casefold() for name in target.split(",") if name.strip()}
+    providers = [provider for provider in CloudProvider if provider.value in names]
+    archives = names & {AWS_ARCHIVE_TARGET, WAYBACK_TARGET, SOURCES_TARGET, COMMON_CRAWL_TARGET}
+    every = not names or ALL_TARGETS in names or not archives
+    run = ArchiveBackfillRun(storage, logger=logger)
+    try:
+        if AWS_ARCHIVE_TARGET in names or (every and (not providers or CloudProvider.AWS in providers)):
+            ended, inserted = await run.aws()
+            logger.info("AWS price history: %d rows ended, %d inserted.", ended, inserted)
+        if every or WAYBACK_TARGET in names:
+            ended, inserted = await run.wayback(providers or None)
+            logger.info("Internet Archive price history: %d rows ended, %d inserted.", ended, inserted)
+        if every or SOURCES_TARGET in names:
+            ended, inserted = await run.sources(providers or None)
+            logger.info("Archived price sources history: %d rows ended, %d inserted.", ended, inserted)
+        if every or COMMON_CRAWL_TARGET in names:
+            ended, inserted = await run.common_crawl(providers or None)
+            logger.info("Common Crawl price history: %d rows ended, %d inserted.", ended, inserted)
+        compared = await ComparisonFill(storage, logger=logger).fill()
+        logger.info("%d prices compared after the backfill.", compared)
+    except (ArchiveError, CrawlerError, StorageError, PricingError) as e:
+        logger.error("The price history backfill failed: %s", e)
+
+
+async def compare_price_keys(storage: Storage, target: str, logger: Logger) -> None:
+    """Read again the comparison keys of the prices of the providers named in `CRAWLER_TARGET`.
+
+    Args:
+        storage (Storage): The open storage.
+        target (str): The providers whose keys are read again, separated by commas, every one when empty or `all`.
+        logger (Logger): The program logger.
+
+    Notes:
+        Run it after a change of `conf/prices/comparison.yaml`: the page prices and the current API prices of the
+        providers with archived pages get their keys again (a price crawl and a backfill fill the new ones).
+    """
+    names = {name.strip().casefold() for name in target.split(",") if name.strip()}
+    providers = [provider for provider in CloudProvider if provider.value in names]
+    unknown = sorted(names - {provider.value for provider in providers} - {ALL_TARGETS})
+    if unknown:
+        logger.warning("Unknown providers ignored: %s.", ", ".join(unknown))
+    try:
+        compared = await ComparisonFill(storage, logger=logger).fill(providers or None, reset=True)
+    except (StorageError, PricingError) as e:
+        logger.error("The comparison keys cannot be read again: %s", e)
+        return
+    logger.info("%d prices compared again.", compared)
+
+
 async def run_source(source: CrawlSource, target: str, storage: Storage, logger: Logger) -> None:
     """Run a crawl source (or the import, or the reclassification) on the open storage.
 
@@ -417,6 +536,12 @@ async def run_source(source: CrawlSource, target: str, storage: Storage, logger:
             await collect_prices(runner, target, logger)
         case CrawlSource.PRICE_COVERAGE:
             await report_price_coverage(runner, target, logger)
+        case CrawlSource.PRICE_HISTORY_SURVEY:
+            await survey_price_archive(target, logger)
+        case CrawlSource.PRICE_HISTORY:
+            await backfill_price_history(storage, target, logger)
+        case CrawlSource.PRICE_COMPARE_KEYS:
+            await compare_price_keys(storage, target, logger)
         case CrawlSource.LAUNCH_DATES:
             dated = await runner.date_launches()
             logger.info("%d catalogues dated, %d products changed.", len(dated), sum(dated.values()))
@@ -450,6 +575,8 @@ async def main() -> None:
         sources, `COMPANIES` the companies). `CRAWLER_SOURCE=launch-dates` dates the stored catalogue products by their
         curated launch (`data/curated/launches.json`), without crawling. `CRAWLER_SOURCE=prices` crawls the prices of
         the `CRAWLER_TARGET` providers, `CRAWLER_SOURCE=price-coverage` reports which of their products have none.
+        `CRAWLER_SOURCE=price-history-survey` surveys what the Internet Archive holds of their past prices, and
+        `CRAWLER_SOURCE=price-history` reads them into the price history.
         Everything is written to the PostgreSQL storage (`CRAWLER_DATABASE_URL`).
     """
     logger: Logger = getLogger(__name__)
@@ -465,7 +592,7 @@ async def main() -> None:
         return
     try:
         storage_settings = StorageSettingsReader().read()
-        if source in (CrawlSource.PRICES, CrawlSource.PRICE_COVERAGE):
+        if source in (CrawlSource.PRICES, CrawlSource.PRICE_COVERAGE, CrawlSource.PRICE_HISTORY):
             timeout = max(storage_settings.command_timeout_s, read_prices_settings(logger).merge_timeout_s)
             storage_settings = storage_settings.model_copy(update={"command_timeout_s": timeout})
             logger.info("The price statements may run %d s.", timeout)

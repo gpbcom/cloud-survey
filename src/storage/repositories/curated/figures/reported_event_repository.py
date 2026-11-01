@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from logging import Logger, getLogger
-from typing import List, Optional, Sequence, Tuple
+from typing import ClassVar, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
 from sqlalchemy import Table
@@ -14,6 +14,8 @@ from models.curated.figures.reported_event_record import ReportedEventRecord
 from storage.engine.database import Database
 from storage.repositories.curated.curated_rows import CuratedRows
 from storage.repositories.curated.curated_state_repository import CuratedStateRepository
+from storage.repositories.curated.figures.internals.events.reported_event_key import ReportedEventKey
+from storage.repositories.curated.internals.companies.company_filter import CompanyFilter
 from storage.tables.base import Base
 from storage.tables.curated.figures.reported_event_row import ReportedEventRow
 
@@ -22,11 +24,15 @@ class ReportedEventRepository:
     """Read and write the dated figures researched by hand (the private companies' funding rounds and run rates).
 
     Attributes:
+        FILES (ClassVar[Tuple[Tuple[str, CuratedFile], ...]]): The bundle file of every row, under the empty
+            prefix.
         database (Database): The open database.
         table (Table): The `reported_events` table.
         rows (CuratedRows[ReportedEventRecord]): The operations on the table.
         logger (Logger): The repository logger.
     """
+
+    FILES: ClassVar[Tuple[Tuple[str, CuratedFile], ...]] = (("", CuratedFile.FIGURES),)
 
     def __init__(self, database: Database, state: CuratedStateRepository, logger: Optional[Logger] = None) -> None:
         """Initialize the repository.
@@ -44,7 +50,7 @@ class ReportedEventRepository:
             self.table,
             ReportedEventRecord,
             "researched event",
-            {"": CuratedFile.FIGURES},
+            self.FILES,
             ["company", "position"],
             state,
             file_column=None,
@@ -83,7 +89,7 @@ class ReportedEventRepository:
         Raises:
             StorageReadError: If it cannot be read.
         """
-        return await self.rows.read({"company": company, "position": position})
+        return await self.rows.read(ReportedEventKey(company=company, position=position))
 
     async def update(self, value: ReportedEventRecord) -> bool:
         """Replace one researched event (that of the same key).
@@ -112,7 +118,7 @@ class ReportedEventRepository:
         Raises:
             StorageWriteError: If it cannot be removed.
         """
-        return await self.rows.delete({"company": company, "position": position})
+        return await self.rows.delete(ReportedEventKey(company=company, position=position))
 
     async def list(self, companies: Optional[Sequence[str]] = None) -> List[ReportedEventRecord]:
         """List the researched events, in their order.
@@ -126,7 +132,7 @@ class ReportedEventRepository:
         Raises:
             StorageReadError: If they cannot be read.
         """
-        return await self.rows.list({"company": [item for item in companies or []]})
+        return await self.rows.list(CompanyFilter(company=[item for item in companies or []]))
 
     async def upsert(
         self,

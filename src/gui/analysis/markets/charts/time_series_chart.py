@@ -34,6 +34,8 @@ class TimeSeriesChart(QWidget):
         STRIP_ROW (ClassVar[int]): The height of a row of event labels, above the legend.
         STRIP_ROWS (ClassVar[int]): The rows of event labels.
         LEGEND_ROW (ClassVar[int]): The height of a row of the legend.
+        LEGEND_ROWS (ClassVar[int]): The rows of the legend shown before its other entries fold into `+N more`.
+        MORE_KEY (ClassVar[str]): The key of the legend entry unfolding (or folding) the legend.
         AXIS_HEIGHT (ClassVar[int]): The height of the year axis, below the plot.
         RIGHT (ClassVar[int]): The margin right of the plot.
         PLOT_HEIGHT (ClassVar[int]): The preferred height of the plot.
@@ -64,6 +66,7 @@ class TimeSeriesChart(QWidget):
         chronology (Optional[Chronology]): Names the companies of the events in their tooltips.
         message (str): What the chart says when it has nothing to draw.
         legend (List[Tuple[QRectF, str]]): The legend entries of the last paint, for the mouse.
+        legend_open (bool): Whether the whole legend is shown (unfolded by its `+N more` entry).
         dot_hits (List[Tuple[QPointF, ChartDot]]): The dots of the last paint, for the mouse.
         markers (EventMarkers): Paints the event markers (shared with the leaders chart).
         zoom (ChartZoom): Zooms the years (drag, Ctrl+wheel), reset by a double-click or Escape.
@@ -84,6 +87,8 @@ class TimeSeriesChart(QWidget):
     STRIP_ROW: ClassVar[int] = 16
     STRIP_ROWS: ClassVar[int] = 2
     LEGEND_ROW: ClassVar[int] = 20
+    LEGEND_ROWS: ClassVar[int] = 3
+    MORE_KEY: ClassVar[str] = "legend:more"
     AXIS_HEIGHT: ClassVar[int] = 24
     RIGHT: ClassVar[int] = 16
     PLOT_HEIGHT: ClassVar[int] = 300
@@ -122,6 +127,7 @@ class TimeSeriesChart(QWidget):
         self.chronology: Optional[Chronology] = None
         self.message = "Loading..."
         self.legend: List[Tuple[QRectF, str]] = []
+        self.legend_open = False
         self.dot_hits: List[Tuple[QPointF, ChartDot]] = []
         self.markers = EventMarkers(theme, self.logger)
         self.zoom = ChartZoom(self, zoom_y=False, logger=self.logger)
@@ -239,24 +245,44 @@ class TimeSeriesChart(QWidget):
         widest = max(metrics.horizontalAdvance(self._format(value) + "00") for value in (min(values), max(values)))
         return max(self.AXIS_WIDTH, widest + 6)
 
-    def _legend_layout(self) -> List[Tuple[QRectF, ChartLine]]:
-        """Lay the legend entries out in rows, below the event strip.
+    def _legend_layout(self) -> Tuple[List[Tuple[QRectF, ChartLine]], Optional[Tuple[QRectF, str]]]:
+        """Lay the legend entries out in rows, below the event strip, folded past `LEGEND_ROWS` rows.
 
         Returns:
-            List[Tuple[QRectF, ChartLine]]: The box of each line's entry.
+            Tuple[List[Tuple[QRectF, ChartLine]], Optional[Tuple[QRectF, str]]]: The box of each line's entry shown,
+                and the box and text of the entry unfolding (or folding) the legend, `None` when it all fits.
         """
         metrics = self.fontMetrics()
         top = self.STRIP_ROW * self.STRIP_ROWS + 6
         left = self._axis_width()
-        x, y = float(left), float(top)
+        right = self.width() - self.RIGHT
+        x, y, row = float(left), float(top), 1
         boxes: List[Tuple[QRectF, ChartLine]] = []
+        folded = 0
         for line in self.lines:
             width = metrics.horizontalAdvance(line.label) + 26
-            if x + width > self.width() - self.RIGHT and x > left:
-                x, y = float(left), y + self.LEGEND_ROW
+            if x + width > right and x > left:
+                x, y, row = float(left), y + self.LEGEND_ROW, row + 1
+            if row > self.LEGEND_ROWS and not self.legend_open:
+                folded += 1
+                continue
             boxes.append((QRectF(x, y, width, self.LEGEND_ROW - 2), line))
             x += width + 8
-        return boxes
+        if not folded and not (self.legend_open and row > self.LEGEND_ROWS):
+            return boxes, None
+        label = "Fewer" if self.legend_open else f"+{folded} more"
+        width = metrics.horizontalAdvance(label) + 12
+        if self.legend_open and x + width > right:
+            x, y = float(left), y + self.LEGEND_ROW
+        if not self.legend_open:
+            y = boxes[-1][0].top() if boxes else float(top)
+            width = metrics.horizontalAdvance(f"+{len(self.lines)} more") + 12
+            while boxes and boxes[-1][0].top() == y and boxes[-1][0].right() + 8 + width > right:
+                boxes.pop()
+                folded += 1
+            label = f"+{folded} more"
+            x = boxes[-1][0].right() + 8 if boxes and boxes[-1][0].top() == y else float(left)
+        return boxes, (QRectF(x, y, width, self.LEGEND_ROW - 2), label)
 
     def _plot(self) -> QRectF:
         """Get the plot area: below the event strip and the legend, above the year axis.
@@ -264,8 +290,9 @@ class TimeSeriesChart(QWidget):
         Returns:
             QRectF: The plot area.
         """
-        boxes = self._legend_layout()
-        legend_bottom = boxes[-1][0].bottom() if boxes else float(self.STRIP_ROW * self.STRIP_ROWS)
+        boxes, more = self._legend_layout()
+        bottoms = [box.bottom() for box, _ in boxes] + ([more[0].bottom()] if more else [])
+        legend_bottom = max(bottoms) if bottoms else float(self.STRIP_ROW * self.STRIP_ROWS)
         top = legend_bottom + 8
         left = self._axis_width()
         width = max(self.width() - left - self.RIGHT, 80)
@@ -448,16 +475,24 @@ class TimeSeriesChart(QWidget):
             painter (QPainter): The painter.
         """
         self.legend = []
-        for box, line in self._legend_layout():
+        boxes, more = self._legend_layout()
+        for box, line in boxes:
             hidden = line.key in self.hidden
             color = QColor(line.color)
             if hidden:
                 color.setAlpha(70)
-            swatch = QRectF(box.left() + 2, box.center().y() - 1.5, 14, 3)
-            painter.fillRect(swatch, color)
+            if line.dashed:
+                for start in (0.0, 5.5, 11.0):
+                    painter.fillRect(QRectF(box.left() + 2 + start, box.center().y() - 1.5, 3.5, 3), color)
+            else:
+                painter.fillRect(QRectF(box.left() + 2, box.center().y() - 1.5, 14, 3), color)
             painter.setPen(QColor(self.theme.TEXT_MUTED if hidden else self.theme.TEXT))
             painter.drawText(box.adjusted(20, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, line.label)
             self.legend.append((box, line.key))
+        if more is not None:
+            painter.setPen(QColor(self.theme.ACCENT))
+            painter.drawText(more[0], Qt.AlignmentFlag.AlignVCenter, more[1])
+            self.legend.append((more[0], self.MORE_KEY))
 
     def _nearest(self, line: ChartLine, year: float) -> Optional[Tuple[date, float]]:
         """Find the point of a line nearest a year.
@@ -616,7 +651,11 @@ class TimeSeriesChart(QWidget):
         """
         if event is not None and event.button() is Qt.MouseButton.LeftButton:
             key = next((key for box, key in self.legend if box.contains(event.position())), None)
-            if key is not None:
+            if key == self.MORE_KEY:
+                self.legend_open = not self.legend_open
+                self.logger.debug("Time chart legend %s.", "unfolded" if self.legend_open else "folded")
+                self.update()
+            elif key is not None:
                 self.hidden ^= {key}
                 self.logger.debug("Time chart line %s %s.", key, "hidden" if key in self.hidden else "shown")
                 self.update()

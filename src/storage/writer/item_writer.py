@@ -8,7 +8,6 @@ from types import TracebackType
 from typing import ClassVar, Dict, Iterable, List, Optional, Set, Tuple, Type
 
 # Third Party Imports.
-from pydantic import JsonValue
 from sqlalchemy import BigInteger, LargeBinary, any_, bindparam, delete, func, insert, or_, select, text, update
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as upsert
@@ -26,11 +25,13 @@ from models.taxonomy.labels.resolved_label import ResolvedLabel
 from storage.engine.database import Database
 from storage.engine.dataset_lock import DatasetLock
 from storage.exception import StorageLockError, StorageWriteError
+from storage.internals.items.item_version_values import ItemVersionValues
 from storage.mappers.item_mapper import ItemMapper, RowValue
 from storage.repositories.taxonomy.item_categorizer import ItemCategorizer
 from storage.tables.base import ITEM_REVISION
 from storage.writer.claim_state import ClaimState
 from storage.writer.crawl_recorder import CrawlRecorder
+from storage.writer.internals.versions.item_version_update import ItemVersionUpdate
 
 
 class ItemWriter[T: CategorizedItem]:
@@ -85,7 +86,7 @@ class ItemWriter[T: CategorizedItem]:
         Once the crawl is over, the stored items it did not find are marked deleted, unless it looks partial.
     """
 
-    DELETE_BATCH: ClassVar[int] = 10_000
+    DELETE_BATCH: ClassVar[int] = 10000
 
     def __init__(
         self,
@@ -120,13 +121,13 @@ class ItemWriter[T: CategorizedItem]:
         self.flush_interval = flush_interval
         self.label = f"{provider} {kind.value}"
         self.logger = logger if logger else getLogger(__name__)
-        self.history = ItemHistory[T](self.label, self.logger)
+        self.history = ItemHistory[T](self.label)
         self.claims: Dict[str, int] = {}
         self.states: Dict[int, ClaimState] = {}
         self.undo_claims: Dict[str, Optional[int]] = {}
         self.undo_states: Dict[int, Optional[ClaimState]] = {}
-        self.recorder = CrawlRecorder(self.logger)
-        self.lock = DatasetLock(self.logger)
+        self.recorder = CrawlRecorder()
+        self.lock = DatasetLock()
         self.buffer: Dict[str, T] = {}
         self.connection: Optional[AsyncConnection] = None
         self.crawl_id = 0
@@ -241,6 +242,25 @@ class ItemWriter[T: CategorizedItem]:
         updated = sum(1 for state in self.states.values() if state.updated and not state.new)
         return added, updated
 
+    def _version(self, row_id: int, item: T, fingerprint: bytes) -> ItemVersionValues:
+        """Build the version of an item found by the crawl.
+
+        Args:
+            row_id (int): The item identifier.
+            item (T): The dated item.
+            fingerprint (bytes): The hash of its content fields.
+
+        Returns:
+            ItemVersionValues: The values of the version row.
+        """
+        return ItemVersionValues(
+            item_id=row_id,
+            crawl_id=self.crawl_id,
+            recorded_at=self.crawled_at,
+            fingerprint=fingerprint,
+            content=self.mapper.content(item),
+        )
+
     async def _connect(self) -> AsyncConnection:
         """Get the connection of the crawl, opening a new one (and taking the lock again) when it was lost.
 
@@ -345,26 +365,6 @@ class ItemWriter[T: CategorizedItem]:
                 index.setdefault(bytes(row["name_hash"]), row_id)
         return rows, index
 
-    def _version(self, row_id: int, item: T, fingerprint: bytes) -> Dict[str, RowValue]:
-        """Build the version of an item found by the crawl.
-
-        Args:
-            row_id (int): The item identifier.
-            item (T): The dated item.
-            fingerprint (bytes): The hash of its content fields.
-
-        Returns:
-            Dict[str, RowValue]: The values of the version row.
-        """
-        content: JsonValue = self.mapper.content(item)
-        return {
-            "item_id": row_id,
-            "crawl_id": self.crawl_id,
-            "recorded_at": self.crawled_at,
-            "fingerprint": fingerprint,
-            "content": content,
-        }
-
     async def _insert(
         self, connection: AsyncConnection, items: List[Tuple[str, T]], labels: Dict[str, ResolvedLabel]
     ) -> List[Tuple[str, int, T]]:
@@ -415,13 +415,13 @@ class ItemWriter[T: CategorizedItem]:
         await connection.execute(statement, rows)
 
     async def _write_versions(
-        self, connection: AsyncConnection, versions: List[Dict[str, RowValue]], reverted: List[int]
+        self, connection: AsyncConnection, versions: List[ItemVersionValues], reverted: List[int]
     ) -> None:
         """Write the versions found by the crawl, and remove those of the items it found back unchanged.
 
         Args:
             connection (AsyncConnection): The connection, in a transaction.
-            versions (List[Dict[str, RowValue]]): The new versions.
+            versions (List[ItemVersionValues]): The new versions.
             reverted (List[int]): The items streamed again with the content they had before the crawl.
         """
         self.logger.debug("Writing %d %s versions, removing %d.", len(versions), self.label, len(reverted))
@@ -431,7 +431,9 @@ class ItemWriter[T: CategorizedItem]:
             await connection.execute(
                 statement.on_conflict_do_update(
                     index_elements=[table.c.item_id, table.c.crawl_id],
-                    set_={"fingerprint": statement.excluded.fingerprint, "content": statement.excluded.content},
+                    set_=ItemVersionUpdate(
+                        fingerprint=statement.excluded.fingerprint, content=statement.excluded.content
+                    ),
                 ),
                 versions,
             )
@@ -457,7 +459,7 @@ class ItemWriter[T: CategorizedItem]:
         rows, index = await self._candidates(connection, hashes, streamed)
         new: List[Tuple[str, T]] = []
         changed: List[Tuple[int, Dict[str, RowValue]]] = []
-        versions: List[Dict[str, RowValue]] = []
+        versions: List[ItemVersionValues] = []
         reverted: List[int] = []
         for key, item_hashes, item in keyed:
             row_id = self.claims.get(key)
@@ -475,7 +477,7 @@ class ItemWriter[T: CategorizedItem]:
             dated = self.history.date(item, prior, self.crawled_at, self.baseline)
             fingerprint = dated.fingerprint_hash()
             values = self.mapper.to_row(dated, self.provider, fingerprint)
-            values.update(self.categorizer.columns(dated, labels, stored, fingerprint))
+            values.update(self.categorizer.row_values(self.categorizer.columns(dated, labels, stored, fingerprint)))
             versioned = state.versioned if state is not None else False
             is_changed = self.mapper.differs(values, stored)
             if is_changed:

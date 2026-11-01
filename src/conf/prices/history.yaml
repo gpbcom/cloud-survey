@@ -1,0 +1,20 @@
+# What the price history analyses must know about the stored history (docs/technical/23-price-history.md).
+#
+# key_resets: the spans when the price keys or fingerprints of a provider changed for a code reason (a parser
+# change), not a price reason. The rows closed in a span are left out of the price changes. `provider` absent means
+# every provider. A reset waiting for its first crawl spans until that crawl: narrow `until` to its day once run.
+key_resets:
+  - {provider: huawei-cloud, since: 2026-10-29, reason: "new key scheme of the calculator prices between the first two crawls"}
+  - {provider: google-cloud-platform, since: 2026-10-29, reason: "tier scope and period added to the attributes"}
+  - {provider: tencent-cloud, since: 2026-10-29, reason: "stock status in the attributes (now volatile)"}
+  - {provider: volcano-engine, since: 2026-10-29, until: 2026-10-30, reason: "unit text and specifications re-parsed"}
+  - {provider: alibaba-cloud, since: 2026-10-29, until: 2026-10-30, reason: "page unit text held the pattern, not the words"}
+  - {provider: baidu-ai-cloud, since: 2026-10-30, reason: "table context added to the attributes (now volatile)"}
+  - {provider: cloud-ru, since: 2026-10-29, until: 2026-10-30, reason: "instance specifications re-parsed"}
+  - {provider: aruba-cloud, since: 2026-10-29, reason: "page attributes re-read"}
+  - {provider: selectel, since: 2026-10-29, reason: "unit periods re-parsed"}
+  - {provider: t-cloud-public, since: 2026-10-29, until: 2026-10-30, reason: "unit factors re-parsed"}
+  - {provider: gcore, since: 2026-10-29, until: 2026-10-30, reason: "unit periods re-parsed"}
+  - {provider: arsys, since: 2026-10-29, reason: "statement of the missing prices reworded"}
+  - {since: 2026-10-31, until: 2026-11-30, reason: "stable keys: page tables keyed by their header, Google tiers by their start, one Tencent key form, volatile attributes out of the fingerprints, AWS transfer columns kept"}
+  - {since: 2026-11-01, reason: "page parser: zero amounts without a free word dropped (script placeholders), Chinese month words read (Baidu 月起 now monthly)"}

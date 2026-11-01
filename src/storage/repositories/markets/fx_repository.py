@@ -15,6 +15,9 @@ from models.markets.values.fx_rate import FxRate
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.mappers.row_store import RowStore
+from storage.repositories.markets.internals.fx.fx_rate_key import FxRateKey
+from storage.repositories.markets.internals.fx.fx_rate_update import FxRateUpdate
+from storage.repositories.markets.internals.fx.fx_rate_values import FxRateValues
 from storage.tables.base import Base
 from storage.tables.markets.fx_rate_row import FxRateRow
 
@@ -77,7 +80,7 @@ class FxRateRepository:
         Raises:
             StorageReadError: If the rate cannot be read.
         """
-        return await self.rows.read({"currency": currency, "day": day})
+        return await self.rows.read(FxRateKey(currency=currency, day=day))
 
     async def update(self, value: FxRate) -> bool:
         """Replace one rate (that of the same currency and day).
@@ -107,7 +110,7 @@ class FxRateRepository:
         Raises:
             StorageWriteError: If the rate cannot be deleted.
         """
-        return await self.rows.delete({"currency": currency, "day": day})
+        return await self.rows.delete(FxRateKey(currency=currency, day=day))
 
     async def upsert(self, rates: Sequence[FxRate]) -> int:
         """Write rates, replacing those of the same currency and day.
@@ -123,7 +126,7 @@ class FxRateRepository:
         """
         unique: Dict[Tuple[str, date], FxRate] = {(rate.currency, rate.day): rate for rate in rates}
         rows = [
-            {"currency": rate.currency, "day": rate.day, "usd_per_unit": rate.usd_per_unit, "source": rate.source.value}
+            FxRateValues(currency=rate.currency, day=rate.day, usd_per_unit=rate.usd_per_unit, source=rate.source.value)
             for rate in unique.values()
         ]
         if not rows:
@@ -136,11 +139,11 @@ class FxRateRepository:
                     await connection.execute(
                         statement.on_conflict_do_update(
                             index_elements=[table.c.currency, table.c.day],
-                            set_={
-                                "usd_per_unit": statement.excluded.usd_per_unit,
-                                "source": statement.excluded.source,
-                                "fetched_at": func.now(),
-                            },
+                            set_=FxRateUpdate(
+                                usd_per_unit=statement.excluded.usd_per_unit,
+                                source=statement.excluded.source,
+                                fetched_at=func.now(),
+                            ),
                         )
                     )
         except SQLAlchemyError as e:

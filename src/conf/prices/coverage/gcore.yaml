@@ -80,3 +80,43 @@ statements:
     model: included
     reason: 'A hub page for Gcore hosting, priced through VDS Hosting and Dedicated server hosting.'
     source: 'https://gcore.com/hosting'
+  - product: 'AI Inference'
+    model: not-public
+    reason: 'No price on its page, in the HTML or once rendered, and the Gcore pricing page opens on colocation only (other tabs need clicks).'
+    source: 'https://gcore.com/everywhere-inference'
+  - product: 'Containers'
+    model: not-public
+    reason: 'No price on its page, in the HTML or once rendered, and the Gcore pricing page opens on colocation only (other tabs need clicks).'
+    source: 'https://gcore.com/cloud/container-as-a-service'
+  - product: 'DDoS Protection'
+    model: not-public
+    reason: 'Basic L3/4 protection is free with the pay-as-you-go plan, the paid plans are not priced on its page, plain or rendered.'
+    source: 'https://gcore.com/ddos-protection'
+  - product: 'Dedicated server hosting'
+    model: not-public
+    reason: 'No price on its page, in the HTML or once rendered, and the Gcore pricing page opens on colocation only (other tabs need clicks).'
+    source: 'https://gcore.com/hosting/dedicated'
+  - product: 'Fast Edge'
+    model: not-public
+    reason: 'No price on its page, in the HTML or once rendered, and the Gcore pricing page opens on colocation only (other tabs need clicks).'
+    source: 'https://gcore.com/fastedge'
+  - product: 'GPU-Powered Dedicated Servers'
+    model: not-public
+    reason: 'No price on its page, in the HTML or once rendered, and the Gcore pricing page opens on colocation only (other tabs need clicks).'
+    source: 'https://gcore.com/hosting/dedicated/gpu'
+  - product: 'Storage'
+    model: not-public
+    reason: 'No price on its page, in the HTML or once rendered, and the Gcore pricing page opens on colocation only (other tabs need clicks).'
+    source: 'https://gcore.com/storage'
+  - product: 'Streaming'
+    model: not-public
+    reason: 'No price on its page, in the HTML or once rendered, and the Gcore pricing page opens on colocation only (other tabs need clicks).'
+    source: 'https://gcore.com/streaming-platform'
+  - product: 'Video CDN for live streaming and video hosting'
+    model: not-public
+    reason: 'No price on its page, in the HTML or once rendered, and the Gcore pricing page opens on colocation only (other tabs need clicks).'
+    source: 'https://gcore.com/cdn/video-cdn'
+  - product: 'Video hosting platform for developers and businesses'
+    model: not-public
+    reason: 'No price on its page, in the HTML or once rendered, and the Gcore pricing page opens on colocation only (other tabs need clicks).'
+    source: 'https://gcore.com/streaming-platform/video-hosting'

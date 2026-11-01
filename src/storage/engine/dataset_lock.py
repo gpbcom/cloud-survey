@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 # First Party Imports.
 from models.storage.enums import DatasetKind
+from storage.internals.locks.lock_pair_parameters import LockPairParameters
 
 
 class DatasetLock:
@@ -79,7 +80,7 @@ class DatasetLock:
         first, second = self._keys(kind, dataset)
         result = await connection.execute(
             text("SELECT pg_try_advisory_lock(:first, :second)"),
-            {"first": first, "second": second},
+            LockPairParameters(first=first, second=second),
         )
         taken = bool(result.scalar())
         self.logger.debug("Lock of the %s %s %s.", dataset, kind.value, "taken" if taken else "held by another crawl")
@@ -94,7 +95,9 @@ class DatasetLock:
             dataset (str): The cloud provider, or the statistics source.
         """
         first, second = self._keys(kind, dataset)
-        await connection.execute(text("SELECT pg_advisory_unlock(:first, :second)"), {"first": first, "second": second})
+        await connection.execute(
+            text("SELECT pg_advisory_unlock(:first, :second)"), LockPairParameters(first=first, second=second)
+        )
         self.logger.debug("Lock of the %s %s released.", dataset, kind.value)
 
     async def acquire_for_transaction(self, connection: AsyncConnection, kind: DatasetKind, dataset: str) -> bool:
@@ -111,7 +114,7 @@ class DatasetLock:
         """
         first, second = self._keys(kind, dataset)
         result = await connection.execute(
-            text("SELECT pg_try_advisory_xact_lock(:first, :second)"), {"first": first, "second": second}
+            text("SELECT pg_try_advisory_xact_lock(:first, :second)"), LockPairParameters(first=first, second=second)
         )
         taken = bool(result.scalar())
         self.logger.debug(

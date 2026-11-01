@@ -15,6 +15,7 @@ from models.drivers.enums import MetricSource
 from models.drivers.metrics.manual_metric_set import ManualMetricSet
 from models.drivers.metrics.provider_metric_value import ProviderMetricValue
 from storage.exception import StorageImportError
+from storage.repositories.metrics.internals.metrics.metric_source_update import MetricSourceUpdate
 
 
 class ManualMetricLoader:
@@ -57,6 +58,6 @@ class ManualMetricLoader:
         except (OSError, yaml.YAMLError, ValidationError) as e:
             self.logger.error("The manual provider metrics %s cannot be read: %s", self.path, e)
             raise StorageImportError(str(self.path), f"invalid manual provider metrics ({e})") from e
-        manual = [value.model_copy(update={"source": MetricSource.MANUAL}) for value in values]
+        manual = [value.model_copy(update=MetricSourceUpdate(source=MetricSource.MANUAL)) for value in values]
         self.logger.info("%d manual provider metrics read from %s.", len(manual), self.path)
         return manual

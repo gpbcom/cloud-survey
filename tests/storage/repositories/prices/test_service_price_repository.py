@@ -158,11 +158,54 @@ class TestLinksAndCoverage:
         ec2 = next(product for product, (name, _) in products.items() if name == "Amazon EC2")
 
         assert await storage.prices.unlinked_services(PROVIDER) == [("Amazon EC2", SOURCE, "")]
-        assert await storage.prices.link_products(PROVIDER, [("Amazon EC2", SOURCE, "", ec2)]) == 2
-        assert await storage.prices.unlinked_services(PROVIDER) == []
+        assert await storage.price_links.add(PROVIDER, [("Amazon EC2", SOURCE, "", ec2)]) == 1
         assert await storage.prices.coverage(PROVIDER) == [("Amazon EC2", True, False), ("Amazon S3", False, False)]
-        assert await storage.prices.unlink_products(PROVIDER) == 2
-        assert len(await storage.prices.unlinked_services(PROVIDER)) == 1
+        assert await storage.prices.crawled_products(PROVIDER, "#price-coverage") == {"Amazon EC2"}
+        assert [row.sku_key for row in await storage.prices.list({"product_id": [ec2]})] == ["a", "b"]
+        assert await storage.prices.count({"product_id": [ec2]}) == 2
+        assert await storage.prices.values("region", {"product_id": [ec2]}) == ["us-east-1"]
+        assert await storage.price_links.replace(PROVIDER, []) == 0
+        assert await storage.prices.coverage(PROVIDER) == [("Amazon EC2", False, False), ("Amazon S3", False, False)]
+        assert await storage.prices.count({"product_id": [ec2]}) == 0
 
     async def test_no_link_writes_nothing(self, storage: Storage) -> None:
-        assert await storage.prices.link_products(PROVIDER, []) == 0
+        assert await storage.price_links.add(PROVIDER, []) == 0
+        assert await storage.prices.link_rows(PROVIDER, []) == 0
+
+    async def test_the_first_row_link_matching_a_row_wins_in_one_scan(self, storage: Storage) -> None:
+        async with storage.catalogues.writer(CloudProvider.AWS, datetime(2026, 10, 1, tzinfo=UTC), 60.0) as writer:
+            for name in ("Amazon EC2", "Amazon EBS", "AWS Graviton"):
+                await writer.add(CloudProduct(name=name, description=name, url=f"https://aws.example/{name}"))
+            await writer.finish()
+        await crawl(storage, "run-1", [price("ebs-gp3"), price("c7g-large"), price("m7i-large"), price("linked")])
+        products = {
+            name: product for product, (name, _) in (await storage.catalogues.live_pages(CloudProvider.AWS)).items()
+        }
+        linked = next(row for row in await storage.prices.list({"provider": [PROVIDER]}) if row.sku_key == "linked")
+        await storage.prices.update(linked.model_copy(update={"product_id": products["Amazon EC2"], "edited": True}))
+        links = [("ebs", products["Amazon EBS"]), ("c7g|ebs|linked", products["AWS Graviton"])]
+
+        count = await storage.prices.link_rows(PROVIDER, links)
+        again = await storage.prices.link_rows(PROVIDER, links)
+
+        by_key = {row.sku_key: row.product_id for row in await storage.prices.list({"provider": [PROVIDER]})}
+        assert (count, again) == (2, 0), "only the prices whose product changes are written"
+        assert by_key == {
+            "ebs-gp3": products["Amazon EBS"],
+            "c7g-large": products["AWS Graviton"],
+            "m7i-large": None,
+            "linked": products["Amazon EC2"],
+        }, "a price a person changed keeps its product"
+        assert await storage.prices.link_rows(PROVIDER, [("ebs", products["Amazon EBS"])]) == 1
+        assert await storage.prices.link_rows(PROVIDER, []) == 1, "the product of a row no link names is cleared"
+        assert await storage.prices.count({"product_id": [products["Amazon EC2"]]}) == 1
+
+
+async def test_the_churn_tells_attribute_changes_from_price_changes(storage: Storage) -> None:
+    started = datetime.now(UTC)
+    await crawl(storage, "run-1", [price("a"), price("b")])
+    changed_attribute = price("a").model_copy(update={"attributes": {"tenancy": "Dedicated"}})
+
+    await crawl(storage, "run-2", [changed_attribute, price("b", "0.20")])
+
+    assert await storage.prices.churn(PROVIDER, started) == (2, 1)

@@ -16,6 +16,9 @@ from models.storage.enums import CrawlStatus, DatasetKind
 from storage.tables.base import ITEM_REVISION, Base
 from storage.tables.datasets.crawl_row import CrawlRow
 from storage.tables.datasets.dataset_row import DatasetRow
+from storage.writer.internals.datasets.dataset_finish_update import DatasetFinishUpdate
+from storage.writer.internals.datasets.dataset_size_update import DatasetSizeUpdate
+from storage.writer.internals.datasets.dataset_start_update import DatasetStartUpdate
 
 
 class CrawlRecorder:
@@ -90,12 +93,12 @@ class CrawlRecorder:
             .returning(self.crawls.c.id)
         )
         crawl_id = int(inserted.scalar_one())
-        values = {
-            "crawled_at": started_at,
-            "in_progress": status is CrawlStatus.RUNNING,
-            "current_crawl_id": crawl_id if status is CrawlStatus.RUNNING else None,
-            "revision": ITEM_REVISION.next_value(),
-        }
+        values = DatasetStartUpdate(
+            crawled_at=started_at,
+            in_progress=status is CrawlStatus.RUNNING,
+            current_crawl_id=crawl_id if status is CrawlStatus.RUNNING else None,
+            revision=ITEM_REVISION.next_value(),
+        )
         if label is not None:
             values["label"] = label
         statement = upsert(self.datasets).values(kind=kind.value, dataset=dataset, **values)
@@ -137,7 +140,7 @@ class CrawlRecorder:
         await connection.execute(
             statement.on_conflict_do_update(
                 index_elements=[self.datasets.c.kind, self.datasets.c.dataset],
-                set_={"size": size, "revision": ITEM_REVISION.next_value()},
+                set_=DatasetSizeUpdate(size=size, revision=ITEM_REVISION.next_value()),
             )
         )
 
@@ -165,12 +168,12 @@ class CrawlRecorder:
                 error=error or None,
             )
         )
-        values = {
-            "in_progress": False,
-            "current_crawl_id": None,
-            "size": summary.size,
-            "revision": ITEM_REVISION.next_value(),
-        }
+        values = DatasetFinishUpdate(
+            in_progress=False,
+            current_crawl_id=None,
+            size=summary.size,
+            revision=ITEM_REVISION.next_value(),
+        )
         if summary.status in (CrawlStatus.SUCCEEDED, CrawlStatus.PARTIAL, CrawlStatus.IMPORTED):
             values["last_crawl_id"] = summary.crawl_id
         await connection.execute(

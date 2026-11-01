@@ -1,0 +1,501 @@
+{
+ "items": [
+  {
+   "item": {
+    "id": "acquisition-cards-interactive-free-tier-products-v2#amazon-ec2",
+    "locale": "en_US",
+    "directoryId": "acquisition-cards-interactive-free-tier-products-v2",
+    "name": "amazon-ec2",
+    "dateCreated": "2025-07-10T20:48:35+0000",
+    "dateUpdated": "2026-08-27T22:24:51+0000",
+    "additionalFields": {
+     "primaryCTALink": "https://aws.amazon.com/ec2/?did=ft_card2&trk=ft_ec2",
+     "heading": "Amazon EC2",
+     "body": "<p>Resizable compute capacity in the Cloud.</p>",
+     "title": "Amazon EC2",
+     "ctaLabel": "Learn more",
+     "badge": "{\"value\":[\"Compute\"]}",
+     "secondaryCTALink": "https://aws.amazon.com/ec2/pricing/?did=ft_card2&trk=ft_ec2",
+     "price": "Available on both plans",
+     "publishedDate": "2099-01-01T00:00:00Z",
+     "ctaLink": "https://aws.amazon.com/ec2/?did=ft_card2&trk=ft_ec2",
+     "bodyBack": "<p>Use credits to access Amazon EC2 features in both Free and Paid plans. Free plan eligible instances include: </p> \n <p>T3.micro, T3.small, T4g.micro, T4g.small, C7i-flex.large, M7i-flex.large</p>",
+     "primaryCTALabel": "Learn more",
+     "secondaryCTALabel": "Pricing"
+    }
+   },
+   "tags": [
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-categories#containers",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-categories",
+     "name": "Containers",
+     "description": "description placeholder",
+     "dateCreated": "2025-05-01T17:29:06+0000",
+     "dateUpdated": "2025-07-08T22:27:22+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-categories#webapps",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-categories",
+     "name": "Webapps",
+     "description": "description placeholder",
+     "dateCreated": "2025-05-01T17:29:08+0000",
+     "dateUpdated": "2025-07-08T22:27:21+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-categories#compute",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-categories",
+     "name": "Compute",
+     "description": "description placeholder",
+     "dateCreated": "2025-05-01T17:29:06+0000",
+     "dateUpdated": "2025-07-08T22:27:22+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#paid-plan",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Paid plan",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-05T09:53:13+0000",
+     "dateUpdated": "2025-07-05T09:53:13+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#available-on-both-plans",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Available on both plans",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-14T18:39:13+0000",
+     "dateUpdated": "2025-07-14T18:39:13+0000"
+    }
+   ]
+  },
+  {
+   "item": {
+    "id": "acquisition-cards-interactive-free-tier-products-v2#aws-transform",
+    "locale": "en_US",
+    "directoryId": "acquisition-cards-interactive-free-tier-products-v2",
+    "name": "aws-transform",
+    "dateCreated": "2026-01-27T20:53:08+0000",
+    "dateUpdated": "2026-04-01T16:46:35+0000",
+    "additionalFields": {
+     "primaryCTALink": "https://aws.amazon.com/transform/?did=ft_card2&trk=ft_transform",
+     "heading": "AWS Transform",
+     "title": "AWS Transform",
+     "body": "<p>The first agentic AI service to accelerate the transformation of Windows, mainframe, VMware, and more.</p>",
+     "ctaLabel": "Learn more",
+     "badge": "{\"value\":[\"Migration\"]}",
+     "secondaryCTALink": "https://aws.amazon.com/transform/pricing/?did=ft_card2&trk=ft_transform",
+     "price": "Available on both plans",
+     "publishedDate": "2098-12-29T00:00:00Z",
+     "ctaLink": "https://aws.amazon.com/transform/?did=ft_card2&trk=ft_transform",
+     "bodyBack": "<p>AWS Transform is an always free service on the Free and Paid plan.</p>\n",
+     "secondaryCTALabel": "Pricing",
+     "primaryCTALabel": "Learn more"
+    }
+   },
+   "tags": [
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#always-free",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Always free",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-07T22:48:26+0000",
+     "dateUpdated": "2025-07-07T22:48:26+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#paid-plan",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Paid plan",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-05T09:53:13+0000",
+     "dateUpdated": "2025-07-05T09:53:13+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-categories#migration",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-categories",
+     "name": "Migration",
+     "description": "description placeholder",
+     "dateCreated": "2025-06-30T19:51:22+0000",
+     "dateUpdated": "2025-07-08T22:27:23+0000"
+    }
+   ]
+  },
+  {
+   "item": {
+    "id": "acquisition-cards-interactive-free-tier-products-v2#dynamodb",
+    "locale": "en_US",
+    "directoryId": "acquisition-cards-interactive-free-tier-products-v2",
+    "name": "dynamodb",
+    "dateCreated": "2025-07-10T20:45:53+0000",
+    "dateUpdated": "2026-05-15T21:33:47+0000",
+    "additionalFields": {
+     "primaryCTALink": "https://aws.amazon.com/dynamodb/?did=ft_card2&trk=ft_dynamodb",
+     "heading": "Amazon DynamoDB",
+     "title": "Amazon DynamoDB",
+     "body": "<p>Serverless, NoSQL, fully managed database with single-digit millisecond performance at any scale.</p>",
+     "ctaLabel": "Learn more",
+     "badge": "{\"value\":[\"Databases\"]}",
+     "secondaryCTALink": "https://aws.amazon.com/dynamodb/pricing/?did=ft_card2&trk=ft_dynamodb",
+     "price": "Available on both plans",
+     "publishedDate": "2098-12-29T00:00:00Z",
+     "ctaLink": "https://aws.amazon.com/dynamodb/?did=ft_card2&trk=ft_dynamodb",
+     "bodyBack": "<p>Amazon DynamoDB is an always free service on the Free and Paid plan. Use your credits to evaluate beyond these monthly limits:</p> <p>25 GB of storage</p><p>25 provisioned Write Capacity Units (WCU)</p><p>25 provisioned Read Capacity Units (RCU)</p>",
+     "secondaryCTALabel": "Pricing",
+     "primaryCTALabel": "Learn more"
+    }
+   },
+   "tags": [
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#paid-plan",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Paid plan",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-05T09:53:13+0000",
+     "dateUpdated": "2025-07-05T09:53:13+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#available-on-both-plans",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Available on both plans",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-14T18:39:13+0000",
+     "dateUpdated": "2025-07-14T18:39:13+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-categories#serverless",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-categories",
+     "name": "Serverless",
+     "description": "description placeholder",
+     "dateCreated": "2025-05-01T17:29:08+0000",
+     "dateUpdated": "2025-07-08T22:27:23+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#always-free",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Always free",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-07T22:48:26+0000",
+     "dateUpdated": "2025-07-07T22:48:26+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-categories#databases",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-categories",
+     "name": "Databases",
+     "description": "description placeholder",
+     "dateCreated": "2025-05-01T17:29:06+0000",
+     "dateUpdated": "2025-07-08T22:19:01+0000"
+    }
+   ]
+  },
+  {
+   "item": {
+    "id": "acquisition-cards-interactive-free-tier-products-v2#aws-lambda",
+    "locale": "en_US",
+    "directoryId": "acquisition-cards-interactive-free-tier-products-v2",
+    "name": "aws-lambda",
+    "dateCreated": "2025-07-10T20:45:55+0000",
+    "dateUpdated": "2026-10-19T15:51:55+0000",
+    "additionalFields": {
+     "primaryCTALink": "https://aws.amazon.com/lambda/?did=ft_card2&trk=ft_lambda",
+     "heading": "AWS Lambda",
+     "body": "<p>Run code without thinking about servers or clusters</p>",
+     "title": "AWS Lambda",
+     "ctaLabel": "Learn more",
+     "badge": "{\"value\":[\"Compute\"]}",
+     "secondaryCTALink": "https://aws.amazon.com/lambda/pricing/?did=ft_card2&trk=ft_lambda",
+     "price": "Available on both plans",
+     "publishedDate": "2098-12-26T23:00:00Z",
+     "ctaLink": "https://aws.amazon.com/lambda/?did=ft_card2&trk=ft_lambda",
+     "bodyBack": "<p>AWS Lambda is an always free service on the Free and Paid plan. Use your credits to evaluate beyond these monthly limits:</p> <p>1,000,000 free requests per month</p><p>Up to 400,000 GB-seconds or 3.2 million seconds of compute time per month</p>",
+     "primaryCTALabel": "Learn more",
+     "secondaryCTALabel": "Pricing"
+    }
+   },
+   "tags": [
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-categories#webapps",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-categories",
+     "name": "Webapps",
+     "description": "description placeholder",
+     "dateCreated": "2025-05-01T17:29:08+0000",
+     "dateUpdated": "2025-07-08T22:27:21+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#always-free",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Always free",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-07T22:48:26+0000",
+     "dateUpdated": "2025-07-07T22:48:26+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-categories#compute",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-categories",
+     "name": "Compute",
+     "description": "description placeholder",
+     "dateCreated": "2025-05-01T17:29:06+0000",
+     "dateUpdated": "2025-07-08T22:27:22+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-categories#serverless",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-categories",
+     "name": "Serverless",
+     "description": "description placeholder",
+     "dateCreated": "2025-05-01T17:29:08+0000",
+     "dateUpdated": "2025-07-08T22:27:23+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#paid-plan",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Paid plan",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-05T09:53:13+0000",
+     "dateUpdated": "2025-07-05T09:53:13+0000"
+    }
+   ]
+  },
+  {
+   "item": {
+    "id": "acquisition-cards-interactive-free-tier-products-v2#amazon-comprehend",
+    "locale": "en_US",
+    "directoryId": "acquisition-cards-interactive-free-tier-products-v2",
+    "name": "amazon-comprehend",
+    "dateCreated": "2025-07-10T20:48:11+0000",
+    "dateUpdated": "2026-05-15T21:33:40+0000",
+    "additionalFields": {
+     "primaryCTALink": "https://aws.amazon.com/comprehend/?did=ft_card2&trk=ft_comprehend",
+     "heading": "Amazon Comprehend",
+     "title": "Amazon Comprehend",
+     "body": "Continuously trained and fully managed natural language processing (NLP).",
+     "ctaLabel": "Learn more",
+     "badge": "{\"value\":[\"AI-ML\"]}",
+     "secondaryCTALink": "https://aws.amazon.com/comprehend/pricing/?did=ft_card2&trk=ft_comprehend",
+     "price": "Paid plan exclusive",
+     "publishedDate": "2025-07-11T00:00:00Z",
+     "ctaLink": "https://aws.amazon.com/comprehend/?did=ft_card2&trk=ft_comprehend",
+     "bodyBack": "<p>Evaluate Amazon Comprehend with a 12-month free trial on the Paid plan. The trial includes:</p>\n <p>50K units of text (5M characters) for each API per month</p>\n <p>5 Topic Modeling Jobs up to 1MB each per month</p>",
+     "secondaryCTALabel": "Pricing",
+     "primaryCTALabel": "Learn more"
+    }
+   },
+   "tags": [
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#paid-plan-exclusive",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "paid-plan-exclusive",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-14T18:39:12+0000",
+     "dateUpdated": "2025-10-30T21:57:27+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#paid-plan",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Paid plan",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-05T09:53:13+0000",
+     "dateUpdated": "2025-07-05T09:53:13+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-categories#ai",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-categories",
+     "name": "AI",
+     "description": "description placeholder",
+     "dateCreated": "2025-05-01T17:30:05+0000",
+     "dateUpdated": "2025-07-08T22:27:21+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-categories#ai-ml",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-categories",
+     "name": "AI-ML",
+     "description": "description placeholder",
+     "dateCreated": "2025-05-01T17:29:06+0000",
+     "dateUpdated": "2025-07-08T22:27:23+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#short-term-trial",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Short-term trial",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-07T22:48:26+0000",
+     "dateUpdated": "2025-07-07T22:48:26+0000"
+    }
+   ]
+  },
+  {
+   "item": {
+    "id": "acquisition-cards-interactive-free-tier-products-v2#amazon-macie",
+    "locale": "en_US",
+    "directoryId": "acquisition-cards-interactive-free-tier-products-v2",
+    "name": "amazon-macie",
+    "dateCreated": "2025-07-10T20:47:17+0000",
+    "dateUpdated": "2026-05-15T22:16:31+0000",
+    "additionalFields": {
+     "primaryCTALink": "https://aws.amazon.com/macie/?did=ft_card2&trk=ft_macie",
+     "heading": "Amazon Macie",
+     "title": "Amazon Macie",
+     "body": "<p>Automated sensitive data discovery and evaluation of your Amazon S3 security posture.</p>",
+     "ctaLabel": "Learn more",
+     "badge": "{\"value\":[\"Security-Identity-Compliance\"]}",
+     "secondaryCTALink": "https://aws.amazon.com/macie/pricing/?did=ft_card2&trk=ft_macie",
+     "price": "Paid plan exclusive",
+     "publishedDate": "2025-07-11T00:00:00Z",
+     "ctaLink": "https://aws.amazon.com/macie/?did=ft_card2&trk=ft_macie",
+     "bodyBack": "<p>Evaluate Amazon Macie with a 30-day free trial with the Paid plan. The trial includes:</p>\n <p>30 days of free automated data discovery</p>\n <p>Inspect up to 150 GB per account</p>",
+     "secondaryCTALabel": "Pricing",
+     "primaryCTALabel": "Learn more"
+    }
+   },
+   "tags": [
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#short-term-trial",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Short-term trial",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-07T22:48:26+0000",
+     "dateUpdated": "2025-07-07T22:48:26+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-categories#security-identity-compliance",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-categories",
+     "name": "Security-Identity-Compliance",
+     "description": "description placeholder",
+     "dateCreated": "2025-05-01T17:29:07+0000",
+     "dateUpdated": "2025-07-08T22:27:23+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#paid-plan-exclusive",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "paid-plan-exclusive",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-14T18:39:12+0000",
+     "dateUpdated": "2025-10-30T21:57:27+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#paid-plan",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Paid plan",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-05T09:53:13+0000",
+     "dateUpdated": "2025-07-05T09:53:13+0000"
+    }
+   ]
+  },
+  {
+   "item": {
+    "id": "acquisition-cards-interactive-free-tier-products-v2#amazon-open-search",
+    "locale": "en_US",
+    "directoryId": "acquisition-cards-interactive-free-tier-products-v2",
+    "name": "amazon-open-search",
+    "dateCreated": "2025-07-11T23:24:36+0000",
+    "dateUpdated": "2026-10-19T15:52:20+0000",
+    "additionalFields": {
+     "badge": "{\"value\":[\"Analytics\"]}",
+     "primaryCTALink": "https://aws.amazon.com/opensearch-service/?did=ft_card2&trk=ft_opensearch",
+     "secondaryCTALink": "https://aws.amazon.com/opensearch-service/pricing/?did=ft_card2&trk=ft_opensearch",
+     "price": "Paid plan exclusive",
+     "publishedDate": "2025-07-11T00:00:00Z",
+     "body": "<p>Simplify AI-powered search, observability, and vector database operations with a secure, cost-effective managed service.</p>",
+     "ctaLink": "https://aws.amazon.com/opensearch-service/?did=ft_card2&trk=ft_opensearch",
+     "title": "Amazon OpenSearch Service",
+     "ctaLabel": "Learn more",
+     "primaryCTALabel": "Learn more",
+     "secondaryCTALabel": "Pricing"
+    }
+   },
+   "tags": [
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#paid-plan",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Paid plan",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-05T09:53:13+0000",
+     "dateUpdated": "2025-07-05T09:53:13+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#always-free",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "Always free",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-07T22:48:26+0000",
+     "dateUpdated": "2025-07-07T22:48:26+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-categories#analytics",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-categories",
+     "name": "Analytics",
+     "description": "description placeholder",
+     "dateCreated": "2025-05-01T17:30:05+0000",
+     "dateUpdated": "2025-07-08T22:27:21+0000"
+    },
+    {
+     "id": "GLOBAL#local-tags-free-tier-products-plan-type#paid-plan-exclusive",
+     "locale": "en_US",
+     "tagNamespaceId": "GLOBAL#local-tags-free-tier-products-plan-type",
+     "name": "paid-plan-exclusive",
+     "description": "description placeholder",
+     "dateCreated": "2025-07-14T18:39:12+0000",
+     "dateUpdated": "2025-10-30T21:57:27+0000"
+    }
+   ]
+  }
+ ],
+ "metadata": {
+  "count": 7,
+  "totalHits": 186
+ },
+ "fieldTypes": {
+  "date": "Date",
+  "language": "Text",
+  "title": "Text",
+  "body": "Text",
+  "ctaLabel": "Text",
+  "mediaThumbnail": "Text",
+  "price": "Text",
+  "ctaLink": "URL",
+  "bodyBack": "LongText",
+  "secondaryCTALabel": "Text",
+  "primaryCTALink": "URL",
+  "level": "Text",
+  "heading": "Text",
+  "mediaType": "Text",
+  "mediaAlt": "Text",
+  "mediaSrc": "URL",
+  "durationMinutes": "Number",
+  "badge": "JSON",
+  "secondaryCTALink": "URL",
+  "namePerson": "Text",
+  "location": "Text",
+  "time": "Text",
+  "publishedDate": "DateTime",
+  "durationReadtime": "Number",
+  "primaryCTALabel": "Text"
+ }
+}

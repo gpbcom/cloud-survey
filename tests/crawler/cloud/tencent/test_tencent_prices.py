@@ -89,7 +89,7 @@ async def test_a_flat_hourly_price_is_one_row_and_sold_out_types_state_it(
 ) -> None:
     request = call(calls, crawler, "ap-shanghai", "POSTPAID_BY_HOUR")
     found = prices(await read(crawler, price_page(request.url, "tencent-cvm-postpaid.json", request.meta)))
-    flat = found["ap-shanghai-8/MA9m.MEDIUM16/POSTPAID_BY_HOUR"]
+    flat = found["ap-shanghai-8/MA9m.MEDIUM16/POSTPAID_BY_HOUR/0"]
     sold_out = next(price for price in found.values() if price.instance_type == "MA9m.48XLARGE1152")
 
     assert (flat.price, flat.tier_end, flat.family) == (Decimal("0.81"), None, "MA9m")

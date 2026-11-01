@@ -9,7 +9,16 @@ from scrapling.spiders import Request, Response
 
 from crawler.cloud.base import PriceItem
 from crawler.cloud.civo.crawler import CivoCrawler
-from models.cloud.enums import CloudProvider, PriceModel, PriceSourceKind, PriceSourceStatus, PriceTerm, PriceUnit
+from models.cloud.enums import (
+    CloudProvider,
+    FreeTierKind,
+    PriceModel,
+    PriceSourceKind,
+    PriceSourceStatus,
+    PriceTerm,
+    PriceUnit,
+)
+from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 
 PricePage = Callable[[str, str, Dict[str, JsonValue]], Response]
@@ -37,8 +46,23 @@ async def found(crawler: CivoCrawler, price_page: PricePage) -> Dict[str, Servic
 async def test_the_page_is_recorded(crawler: CivoCrawler, found: Dict[str, ServicePrice]) -> None:
     source = crawler.price_reads[crawler.PRICING_URL]
 
-    assert (source.status, source.rows) == (PriceSourceStatus.FETCHED, len(found))
+    assert (source.status, source.rows) == (PriceSourceStatus.FETCHED, len(found) + 1)
     assert {price.source_kind for price in found.values()} == {PriceSourceKind.PAGE}
+
+
+async def test_the_page_states_the_sign_up_credit(crawler: CivoCrawler, price_page: PricePage) -> None:
+    response = price_page(crawler.PRICING_URL, "civo-pricing.html", {})
+    results: List[Union[PriceItem, Request]] = [result async for result in crawler._parse_prices(response)]
+
+    [credit] = [item["model"] for item in results if isinstance(item, dict) and isinstance(item["model"], FreeTier)]
+    assert (credit.free_key, credit.kind, credit.quantity, credit.currency) == (
+        "account/credit",
+        FreeTierKind.CREDIT,
+        Decimal(250),
+        "USD",
+    )
+    assert credit.duration_days is None
+    assert credit.source_url == crawler.PRICING_URL
 
 
 async def test_a_gpu_has_on_demand_and_commitment_prices(found: Dict[str, ServicePrice]) -> None:

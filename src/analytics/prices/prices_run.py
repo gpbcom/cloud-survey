@@ -45,7 +45,7 @@ class PricesRun:
         self.logger = logger if logger else getLogger(__name__)
         self.runner = runner
         self.settings = settings if settings else PricesSettings()
-        self.collector = PriceCollector(runner.storage, self.logger)
+        self.collector = PriceCollector(runner.storage)
 
     ############################
     # Internal Helpers Methods #

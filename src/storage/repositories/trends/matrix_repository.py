@@ -9,7 +9,8 @@ from sqlalchemy import ColumnElement, Row, Select, distinct, func, literal_colum
 from sqlalchemy.exc import SQLAlchemyError
 
 # First Party Imports.
-from models.cloud.enums import CloudProvider
+from models.cloud.enums import CloudProvider, DateSource
+from models.ecosystems.data.marketplace_listing import MarketplaceListing
 from models.storage.enums import DatasetKind
 from models.storage.pages.item_query import ItemQuery
 from models.trends.enums import MatrixCell, SeriesGrouping
@@ -17,6 +18,7 @@ from models.trends.matrix.metric_matrix import MetricMatrix
 from storage.engine.database import Database
 from storage.exception import StorageReadError
 from storage.mappers.item_query_builder import ItemQueryBuilder
+from storage.repositories.trends.internals.queries.include_deleted_update import IncludeDeletedUpdate
 from storage.repositories.trends.stored_items import StoredItems, StoredTrendItem, TrendItem, TrendPage
 from storage.repositories.trends.trend_statements import TrendStatements
 from storage.tables.base import Base
@@ -32,6 +34,7 @@ class MatrixRepository:
 
     Attributes:
         LIMIT (ClassVar[int]): The default largest number of rows and columns kept, the largest first.
+        NO_PUBLISHER (ClassVar[str]): The publisher of a product (a catalogue has none).
         database (Database): The open database.
         items (StoredItems): The counted items (the CRUDL operations of the repository).
         statements (TrendStatements): The statement builder of the software table.
@@ -49,6 +52,7 @@ class MatrixRepository:
     """
 
     LIMIT: ClassVar[int] = 12
+    NO_PUBLISHER: ClassVar[str] = "NULL"
 
     def __init__(self, database: Database, items: StoredItems, logger: Optional[Logger] = None) -> None:
         """Initialize the repository.
@@ -85,7 +89,7 @@ class MatrixRepository:
             List[ColumnElement[bool]]: The conditions the items must meet.
         """
         chosen = builder if builder is not None else self.builder
-        return chosen.filters(query.model_copy(update={"include_deleted": False}))
+        return chosen.filters(query.model_copy(update=IncludeDeletedUpdate(include_deleted=False)))
 
     def _publisher(self) -> ColumnElement[str]:
         """Get the publisher of the software, compared case and spaces aside.
@@ -106,6 +110,8 @@ class MatrixRepository:
             List[str]: The kept keys, the largest first.
         """
         ordered = sorted(totals, key=lambda key: (-totals[key], key))
+        if limit is not None and len(ordered) > limit:
+            self.logger.debug("Keeping the %d largest of %d keys.", limit, len(ordered))
         return ordered if limit is None else ordered[:limit]
 
     async def _read(self, statement: Select[str, str, int], what: str) -> Sequence[CellRow]:
@@ -121,6 +127,7 @@ class MatrixRepository:
         Raises:
             StorageReadError: If the software cannot be counted.
         """
+        self.logger.debug("Counting the %s.", what)
         try:
             async with self.database.connect() as connection:
                 return (await connection.execute(statement)).all()
@@ -162,6 +169,7 @@ class MatrixRepository:
         Raises:
             StorageReadError: If the item cannot be read.
         """
+        self.logger.debug("Reading the %s item %d counted by the matrices.", kind.value, item_id)
         return await self.items.read(kind, item_id)
 
     async def update(self, kind: DatasetKind, item_id: int, item: TrendItem) -> Optional[StoredTrendItem]:
@@ -210,6 +218,7 @@ class MatrixRepository:
         Raises:
             StorageReadError: If the kind holds no item, or the items cannot be read.
         """
+        self.logger.debug("Listing a page of the %s items counted by the matrices.", kind.value)
         return await self.items.list(kind, query)
 
     async def cells(
@@ -241,7 +250,7 @@ class MatrixRepository:
         products = kind is DatasetKind.CATALOGUE
         statements = self.product_statements if products else self.statements
         source, row_key, column_key = statements.keys(rows, columns)
-        publisher: ColumnElement[str] = literal_column("NULL") if products else self._publisher()
+        publisher: ColumnElement[str] = literal_column(self.NO_PUBLISHER) if products else self._publisher()
         base = (
             select(
                 row_key.label("row"),
@@ -277,6 +286,18 @@ class MatrixRepository:
         }
         self.logger.debug(
             "Marketplace matrix counted: %d rows by %d columns (%s).", len(kept_rows), len(kept_columns), cell.value
+        )
+        if not counts:
+            self.logger.warning("No %s item matches the matrix query.", kind.value)
+        self.logger.info(
+            "The %s matrix of %s by %s is counted: %d of %d rows, %d of %d columns kept.",
+            kind.value,
+            rows.value,
+            columns.value,
+            len(kept_rows),
+            len(row_totals),
+            len(kept_columns),
+            len(column_totals),
         )
         return MetricMatrix(
             rows=kept_rows,
@@ -330,4 +351,58 @@ class MatrixRepository:
                 union = totals[left] + totals[right] - common
                 cells[left][right] = (common / union * 100 if union else 0.0) if jaccard else common
         self.logger.debug("Publisher overlap of %d marketplaces counted.", len(kept))
+        self.logger.info(
+            "The publisher overlap is counted: %d of %d marketplaces kept (%s).",
+            len(kept),
+            len(totals),
+            "Jaccard" if jaccard else "shared publishers",
+        )
         return MetricMatrix(rows=kept, columns=kept, cells=cells, total_rows=len(totals), total_columns=len(totals))
+
+    async def publisher_listings(self) -> List[MarketplaceListing]:
+        """Read every marketplace listing with a publisher, reduced to its publisher, dates and categories.
+
+        Returns:
+            List[MarketplaceListing]: The listings, live or delisted, in marketplace order.
+
+        Raises:
+            StorageReadError: If the software cannot be read.
+
+        Notes:
+            - Only a listing date published by the marketplace (`added_from = website`) gives a year: a date observed
+              by a crawl only means "on or before" and is left out.
+            - The publishers are only trimmed: the analyses compare them their own way.
+        """
+        table = self.statements.table
+        statement = (
+            select(
+                table.c.provider,
+                func.trim(table.c.publisher),
+                table.c.added_at,
+                table.c.added_from,
+                table.c.deleted_at,
+                table.c.service_categories,
+            )
+            .where(table.c.publisher.is_not(None), func.trim(table.c.publisher) != "")
+            .order_by(table.c.provider, table.c.id)
+        )
+        try:
+            async with self.database.connect() as connection:
+                rows = (await connection.execute(statement)).all()
+        except SQLAlchemyError as e:
+            self.logger.error("The marketplace publishers cannot be read: %s", e)
+            raise StorageReadError("marketplace publishers", str(e)) from e
+        listings = [
+            MarketplaceListing(
+                provider=CloudProvider(provider),
+                publisher=publisher[:300],
+                year=added_at.year if added_at is not None and added_from == DateSource.WEBSITE.value else None,
+                deleted=deleted_at.year if deleted_at is not None else None,
+                categories=list(categories or []),
+            )
+            for provider, publisher, added_at, added_from, deleted_at, categories in rows
+        ]
+        if not listings:
+            self.logger.warning("No marketplace listing with a publisher: crawl the marketplaces first.")
+        self.logger.debug("%d marketplace listings with a publisher read.", len(listings))
+        return listings

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 import asyncio
+import hashlib
 import html
 import json
 import logging
@@ -13,6 +14,7 @@ from typing import (
     AsyncGenerator,
     ClassVar,
     Dict,
+    FrozenSet,
     Iterable,
     Iterator,
     List,
@@ -50,6 +52,7 @@ from models.cloud.dated_item import DatedItem
 from models.cloud.enums import (
     CloudProvider,
     DateCaveat,
+    FreeTierKind,
     LaunchPrecision,
     PriceFactKind,
     PriceModel,
@@ -133,9 +136,19 @@ class BaseCloudCrawler(Spider):
             stealth one) before being read, for a provider whose prices load client-side.
         RENDER_WAIT_MS (ClassVar[int]): The wait after a rendered page is idle, for its late price widgets.
         RENDER_TIMEOUT_MS (ClassVar[int]): The longest wait for a rendered page.
+        PRICE_LOG_LEVEL (ClassVar[int]): The level of the crawler logger in price mode: the crawl engine logs every
+            scraped item at DEBUG, a dump per price (gigabytes over the AWS offer files).
         TEXT_LINE_LIMIT (ClassVar[int]): The longest text line read for a price (longer ones are prose).
+        GONE_STATUSES (ClassVar[FrozenSet[int]]): The answers of a price source the provider removed (often still
+            listed by its own menus): a warning, not an error, its prices kept.
+        KEY_LIMIT (ClassVar[int]): The longest price key (`ServicePrice.sku_key`): a page price whose row and column
+            make it longer is keyed by their hash, stable from capture to capture, its duplicates numbered within it.
+        UNIT_RAW_LIMIT (ClassVar[int]): The longest raw unit text (`ServicePrice.unit_raw`).
         STARTING (ClassVar[re.Pattern[str]]): The words of a starting price, e.g. `from` or `от`.
-        MONEY (ClassVar[re.Pattern[str]]): An amount of money with its currency sign or code, before or after it.
+        FREE_WORDS (ClassVar[re.Pattern[str]]): The words stating a price is free, e.g. `free` or `免费`: a zero
+            amount without them is a placeholder the page fills by script (e.g. `0.00 €`), not a price.
+        MONEY (ClassVar[re.Pattern[str]]): An amount of money with its currency sign or code, before or after it (a
+            code in capitals and whole, so that a bandwidth such as `5 Gbps` is not an amount of pounds).
         CURRENCY_SIGNS (ClassVar[Dict[str, str]]): The ISO currency of each sign or code (case ignored).
         PERIOD_WORDS (ClassVar[Tuple[Tuple[re.Pattern[str], PriceUnit, PriceUnit], ...]]): The words of a billing
             period, its unit, and its unit for a size (per GB).
@@ -147,6 +160,22 @@ class BaseCloudCrawler(Spider):
         CONTEXT_CURRENCIES (ClassVar[Tuple[Tuple[re.Pattern[str], str], ...]]): The words stating the currency of
             a table, and its ISO code.
         SIZE_WORD (ClassVar[re.Pattern[str]]): The words of a price per GB.
+        FREE_META (ClassVar[str]): The request meta naming the free tier source of a price request, for a
+            provider reading several.
+        FREE_AMOUNT (ClassVar[re.Pattern[str]]): A free quantity: a number, its magnitude (`K`, `million`) and its
+            unit word (e.g. `1,000,000 free requests`, `400,000 GB-seconds`, `1 000 000` Russian requests).
+        FREE_NOT_UNITS (ClassVar[FrozenSet[str]]): The words following a number which are not its unit (`10 to 50`).
+        FREE_SCALES (ClassVar[Dict[str, Decimal]]): The value of each magnitude word (case ignored).
+        FREE_UNITS (ClassVar[Tuple[Tuple[re.Pattern[str], PriceUnit, Decimal], ...]]): The normalized unit of a free
+            quantity unit word, and the normalized units in one (1,024 GiB in a TB), `UNIT` when none matches.
+        FREE_PERIODS (ClassVar[Tuple[Tuple[re.Pattern[str], str], ...]]): The words of the period a free quantity
+            renews over, and the period stored.
+        FREE_DURATION (ClassVar[re.Pattern[str]]): A duration, e.g. `12-month`, `30 days`, `one (1) month`.
+        FREE_DURATION_DAYS (ClassVar[Dict[str, int]]): The days in each duration unit (its first letters).
+        FREE_NUMBER_WORDS (ClassVar[Dict[str, int]]): The value of the numbers written in words in a duration.
+        FREE_SLUG (ClassVar[re.Pattern[str]]): The characters dropped from the key of a free offer (digits included,
+            so that a changed quantity keeps its key).
+        FREE_SLUG_LIMIT (ClassVar[int]): The longest key part made of a text.
         retry_delay (ClassVar[float]): The delay between two attempts of a failed fetch, in seconds.
         DESCRIPTION_LIMIT (ClassVar[int]): The longest description kept, longer ones are shortened.
         LAUNCH_TIMEOUT (ClassVar[int]): How long a page of a dated source is waited for, in seconds.
@@ -171,6 +200,7 @@ class BaseCloudCrawler(Spider):
         price_reads (Dict[str, PriceSource]): The price sources read in this crawl, by source (read whole or
             unchanged): only the rows of those read whole are closed when a crawl no longer finds them.
         price_failures (Set[str]): The price sources which failed in this crawl.
+        price_gone (Set[str]): Those of them the provider removed (`GONE_STATUSES`), a warning rather than an error.
         price_count (int): The prices and free offers streamed in this crawl.
         price_products (Dict[str, Optional[str]]): The page of each live catalogue product of the provider, by
             name, in price mode.
@@ -240,12 +270,20 @@ class BaseCloudCrawler(Spider):
     PRODUCT_PAGE_JS: ClassVar[bool] = False
     RENDER_WAIT_MS: ClassVar[int] = 1500
     RENDER_TIMEOUT_MS: ClassVar[int] = 60000
+    PRICE_LOG_LEVEL: ClassVar[int] = logging.INFO
     TEXT_LINE_LIMIT: ClassVar[int] = 160
+    GONE_STATUSES: ClassVar[FrozenSet[int]] = frozenset({404, 410})
+    KEY_LIMIT: ClassVar[int] = 400
+    UNIT_RAW_LIMIT: ClassVar[int] = 120
     STARTING: ClassVar[re.Pattern[str]] = re.compile(r"^(from|starting|à partir|ab|от|起)\b|\bfrom\b", re.I)
+    FREE_WORDS: ClassVar[re.Pattern[str]] = re.compile(
+        r"\bfree\b|\bincluded\b|\bgratuit|\bgratis\b|\bkostenlos|\binclus|\bincluso|бесплатн|включен|免费|0元",
+        re.I,
+    )
     MONEY: ClassVar[re.Pattern[str]] = re.compile(
-        r"(?P<before>US\$|€|\$|£|₽|¥|CHF|EUR|USD|GBP|RUB|CNY)\s?(?P<first>\d(?:[\d\s\u00a0\u202f.,']*\d)?)"
-        r"|(?P<second>\d(?:[\d\s\u00a0\u202f.,']*\d)?)\s?(?P<after>€|\$|£|₽|\u0440\u0443\u0431\.?|¥|元|CHF|EUR|USD|GBP|RUB|CNY)",
-        re.IGNORECASE,
+        r"(?P<before>US\$|€|\$|£|₽|¥|\b(?:CHF|EUR|USD|GBP|RUB|CNY)\b)\s?(?P<first>\d(?:[\d\s\u00a0\u202f.,']*\d)?)"
+        r"|(?P<second>\d(?:[\d\s\u00a0\u202f.,']*\d)?)\s?"
+        r"(?P<after>€|\$|£|₽|(?i:\u0440\u0443\u0431)\.?|¥|元|\b(?:CHF|EUR|USD|GBP|RUB|CNY)\b)"
     )
     CURRENCY_SIGNS: ClassVar[Dict[str, str]] = {
         "us$": "USD",
@@ -265,12 +303,16 @@ class BaseCloudCrawler(Spider):
     }
     PERIOD_WORDS: ClassVar[Tuple[Tuple[re.Pattern[str], PriceUnit, PriceUnit], ...]] = (
         (
-            re.compile(r"/\s*h(?:ou)?r?\b|per hour|hourly|\bhour\b|/\s*час|в час|小时", re.I),
+            re.compile(r"/\s*h(?:ou)?r?\b|per hour|hourly|\bhour\b|/\s*час|в час|小时|/\s*时", re.I),
             PriceUnit.HOUR,
             PriceUnit.GIB_HOUR,
         ),
         (
-            re.compile(r"/\s*mo(?:nth)?\b|per month|monthly|\bmonth\b|/\s*мес|в месяц|30 дней|每月|/月", re.I),
+            re.compile(
+                r"/\s*mo(?:nth)?\b|per month|monthly|\bmonth\b|/\s*мес|в месяц|30 дней"
+                r"|每月|/\s*月|元/月|月起|包月|个月",
+                re.I,
+            ),
             PriceUnit.MONTH,
             PriceUnit.GIB_MONTH,
         ),
@@ -319,7 +361,132 @@ class BaseCloudCrawler(Spider):
         (re.compile(r"₽|\bRUB\b|\u0440\u0443\u0431", re.I), "RUB"),
         (re.compile(r"£|\bGBP\b", re.I), "GBP"),
     )
-    SIZE_WORD: ClassVar[re.Pattern[str]] = re.compile(r"\bper (?:1 ?)?GB\b|/\s*(?:1 ?)?GB\b|\bGB/|за ГБ|/GiB", re.I)
+    SIZE_WORD: ClassVar[re.Pattern[str]] = re.compile(
+        r"\bper (?:1 ?)?GB\b|/\s*(?:1 ?)?GB\b|\bGB/|\u0437\u0430 \u0413\u0411|/GiB", re.I
+    )
+    FREE_META: ClassVar[str] = "price_free_tier"
+    FREE_AMOUNT: ClassVar[re.Pattern[str]] = re.compile(
+        r"(?<![\w.,])(?P<number>\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?![\d.,])|\d+(?:[.,]\d+)*|\.\d+)"
+        r"(?![\d]|[.,]\d|[\s-]*(?:day|week|month|year)s?\b)\s*"
+        r"(?P<scale>thousand|million|billion|\u0442\u044b\u0441\.?|\u043c\u043b\u043d\.?"
+        r"|\u043c\u0438\u043b\u043b\u0438\u043e\u043d\w*"
+        r"|[KMB](?![A-Za-z]))?\s*"
+        r"(?:(?:free|additional|of)\s+)?"
+        r"(?P<unit>[^\W\d_][\w-]*(?:[×*][\w-]+)?(?:\s(?:hours?|seconds?|minutes?|\u0447\u0430\u0441\w*)\b)?)?",
+        re.IGNORECASE,
+    )
+    FREE_NOT_UNITS: ClassVar[FrozenSet[str]] = frozenset(
+        {
+            "a",
+            "an",
+            "and",
+            "or",
+            "to",
+            "of",
+            "per",
+            "in",
+            "for",
+            "with",
+            "up",
+            "the",
+            "always",
+            "free",
+            "each",
+            "monthly",
+            "daily",
+        }
+    )
+    FREE_SCALES: ClassVar[Dict[str, Decimal]] = {
+        "k": Decimal(1000),
+        "thousand": Decimal(1000),
+        "\u0442\u044b\u0441": Decimal(1000),
+        "m": Decimal(1_000_000),
+        "million": Decimal(1_000_000),
+        "\u043c\u043b\u043d": Decimal(1_000_000),
+        "b": Decimal(1_000_000_000),
+        "\u043c\u0438\u043b\u043b\u0438\u043e\u043d": Decimal(1_000_000),
+        "\u043c\u0438\u043b\u043b\u0438\u043e\u043d\u0430": Decimal(1_000_000),
+        "\u043c\u0438\u043b\u043b\u0438\u043e\u043d\u043e\u0432": Decimal(1_000_000),
+        "billion": Decimal(1_000_000_000),
+    }
+    FREE_UNITS: ClassVar[Tuple[Tuple[re.Pattern[str], PriceUnit, Decimal], ...]] = (
+        (re.compile(r"(?:GB|GiB)[ -]?s(?:ec(?:ond)?s?)?", re.I), PriceUnit.GIB_SECOND, Decimal(1)),
+        (re.compile(r"vCPU[ -]?s(?:ec(?:ond)?s?)?", re.I), PriceUnit.VCPU_SECOND, Decimal(1)),
+        (
+            re.compile(r"(?:vCPU|vCore|OCPU)[ ×x*-]?(?:hours?|\u0447\u0430\u0441\w*)", re.I),
+            PriceUnit.VCPU_HOUR,
+            Decimal(1),
+        ),
+        (re.compile(r"(?:GB|GiB)[ ×x*-]?hours?", re.I), PriceUnit.GIB_HOUR, Decimal(1)),
+        (re.compile(r"(?:GB|GiB)[ -]?mo(?:nths?)?", re.I), PriceUnit.GIB_MONTH, Decimal(1)),
+        (re.compile(r"TB|TiB|terabytes?|\u0422\u0411", re.I), PriceUnit.GIB, Decimal(1024)),
+        (re.compile(r"GB|GiB|gigabytes?|\u0413\u0411", re.I), PriceUnit.GIB, Decimal(1)),
+        (re.compile(r"MB|MiB|megabytes?|\u041c\u0411", re.I), PriceUnit.GIB, Decimal(1) / Decimal(1024)),
+        (re.compile(r"(?:\w+[ -])?(?:hours?|hrs?|\u0447\u0430\u0441\w*)", re.I), PriceUnit.HOUR, Decimal(1)),
+        (
+            re.compile(r"(?:\w+[ -])?(?:minutes?|mins?|\u043c\u0438\u043d\u0443\u0442\w*)", re.I),
+            PriceUnit.MINUTE,
+            Decimal(1),
+        ),
+        (re.compile(r"seconds?|secs?", re.I), PriceUnit.SECOND, Decimal(1)),
+        (
+            re.compile(
+                r"(?:\w+[ -])?(?:requests?|calls?|invocations?|operations?|executions?|queries|transactions?"
+                r"|\u0437\u0430\u043f\u0440\u043e\u0441\w*|\u043e\u043f\u0435\u0440\u0430\u0446\w*"
+                r"|\u0432\u044b\u0437\u043e\u0432\w*)",
+                re.I,
+            ),
+            PriceUnit.REQUEST,
+            Decimal(1),
+        ),
+        (re.compile(r"characters?|\u0441\u0438\u043c\u0432\u043e\u043b\w*", re.I), PriceUnit.CHARACTER, Decimal(1)),
+        (re.compile(r"tokens?|\u0442\u043e\u043a\u0435\u043d\w*", re.I), PriceUnit.TOKEN, Decimal(1)),
+        (re.compile(r"images?", re.I), PriceUnit.IMAGE, Decimal(1)),
+    )
+    FREE_PERIODS: ClassVar[Tuple[Tuple[re.Pattern[str], str], ...]] = (
+        (
+            re.compile(
+                r"\b(?:per|a|each|every|/)\s*month\b|\bmonthly\b|\bmonth\b"
+                r"|\u0432 \u043c\u0435\u0441\u044f\u0446|\u0435\u0436\u0435\u043c\u0435\u0441\u044f\u0447\u043d\w*"
+                r"|\u043a\u0430\u0436\u0434\w* \u043c\u0435\u0441\u044f\u0446\w*|\u6bcf\u6708",
+                re.I,
+            ),
+            "month",
+        ),
+        (
+            re.compile(
+                r"\b(?:per|a|each|every|/)\s*day\b|\bdaily\b|\u0432 (?:\u0441\u0443\u0442\u043a\u0438"
+                r"|\u0434\u0435\u043d\u044c)|\u6bcf\u5929",
+                re.I,
+            ),
+            "day",
+        ),
+        (re.compile(r"\b(?:per|an|each|every|/)\s*hour\b|\bhourly\b|\u0432 \u0447\u0430\u0441", re.I), "hour"),
+        (
+            re.compile(r"\b(?:per|a|each|every|/)\s*year\b|\byearly\b|\bannually\b|\u0432 \u0433\u043e\u0434", re.I),
+            "year",
+        ),
+    )
+    FREE_DURATION: ClassVar[re.Pattern[str]] = re.compile(
+        r"\b(?P<count>\d+|one|two|three|six|twelve)[\s-]*(?:\(\d+\)\s*)?"
+        r"(?P<unit>days?|weeks?|months?|years?|\u0434\u043d\w*|\u043d\u0435\u0434\u0435\u043b\w*"
+        r"|\u043c\u0435\u0441\u044f\u0446\w*|\u0433\u043e\u0434\w*|\u043b\u0435\u0442)\b",
+        re.IGNORECASE,
+    )
+    FREE_DURATION_DAYS: ClassVar[Dict[str, int]] = {
+        "da": 1,
+        "\u0434\u043d": 1,
+        "we": 7,
+        "\u043d\u0435": 7,
+        "mo": 30,
+        "\u043c\u0435": 30,
+        "ye": 365,
+        "\u0433\u043e": 365,
+        "\u043b\u0435": 365,
+    }
+    FREE_NUMBER_WORDS: ClassVar[Dict[str, int]] = {"one": 1, "two": 2, "three": 3, "six": 6, "twelve": 12}
+    FREE_SLUG: ClassVar[re.Pattern[str]] = re.compile(r"[\W\d_]+")
+    FREE_SLUG_LIMIT: ClassVar[int] = 80
 
     name: str = "default-crawler"
     catalogue_url: ClassVar[str] = ""
@@ -358,6 +525,7 @@ class BaseCloudCrawler(Spider):
         self.price_sources: Dict[str, PriceSource] = {}
         self.price_reads: Dict[str, PriceSource] = {}
         self.price_failures: Set[str] = set()
+        self.price_gone: Set[str] = set()
         self.price_count = 0
         self.price_stream_lock = asyncio.Lock()
         self.logger.debug(
@@ -832,13 +1000,13 @@ class BaseCloudCrawler(Spider):
                 found = pattern.search(text)
                 if found is not None:
                     return unit, factor, found.group(0)
-            sized = bool(self.SIZE_WORD.search(text))
+            size = self.SIZE_WORD.search(text)
             for pattern, unit, sized_unit in self.PERIOD_WORDS:
                 found = pattern.search(text)
                 if found is not None:
-                    return (sized_unit if sized else unit), Decimal(1), found.group(0)
-            if sized:
-                return PriceUnit.GIB, Decimal(1), self.SIZE_WORD.pattern
+                    return (sized_unit if size else unit), Decimal(1), found.group(0)
+            if size is not None:
+                return PriceUnit.GIB, Decimal(1), size.group(0)
         return PriceUnit.OTHER, Decimal(1), PriceUnit.OTHER.value
 
     def _table_contexts(self, response: Response, selector: str = "table") -> List[str]:
@@ -855,6 +1023,7 @@ class BaseCloudCrawler(Spider):
         for table in response.css(selector):
             texts = [self._clean_text(str(text)) for text in table.xpath(self.TABLE_CONTEXT)]
             contexts.append(" ".join(reversed([text for text in texts if text]))[:300])
+        self.logger.debug("%d table contexts read from the %s page %s.", len(contexts), self.name, response.url)
         return contexts
 
     def _context_currency(self, *texts: str) -> Optional[str]:
@@ -887,6 +1056,23 @@ class BaseCloudCrawler(Spider):
             return money
         return Decimal(cell.replace(",", "")), currency
 
+    def _table_signature(self, heading: str, header: List[str]) -> str:
+        """Name a price table by what it is, not where it stands on the page.
+
+        Args:
+            heading (str): The heading of the table.
+            header (List[str]): The text of its header columns.
+
+        Returns:
+            str: Eight hexadecimal digits of the hash of the heading and header text (case and spaces aside).
+
+        Notes:
+            The keys of a table's prices hold it, not the table's rank on the page: a table added or removed above
+            leaves the other keys as they are, so a crawl and an archived capture of the page give the same keys.
+        """
+        text = " | ".join(" ".join(part.split()).casefold() for part in (heading, *header))
+        return hashlib.blake2s(text.encode(TextEncoding.UTF_8), digest_size=4).hexdigest()
+
     def _product_page_prices(self, response: Response) -> Iterator[ServicePrice]:
         """Read the price tables of a catalogue product page: one price per cell holding an amount.
 
@@ -905,6 +1091,7 @@ class BaseCloudCrawler(Spider):
         product = str(response.meta.get(self.PRODUCT_PAGE_META) or "")
         url = str(response.url).split("#")[0]
         path = urlparse(url).path.strip("/") or urlparse(url).netloc
+        self.logger.debug("Reading the price tables of the %s product page %s (product %r).", self.name, url, product)
         contexts = self._table_contexts(response)
         seen: Dict[str, int] = {}
         for number, (heading, rows) in enumerate(self._price_tables(response)):
@@ -917,6 +1104,7 @@ class BaseCloudCrawler(Spider):
                 " ".join(row[index] for row in rows[:first] if index < len(row) and row[index]).strip()
                 for index in range(width)
             ]
+            signature = self._table_signature(heading, header)
             for row in rows[first:]:
                 label = next((cell for cell in row if cell and self._cell_money(cell, currency) is None), "")
                 for index, cell in enumerate(row):
@@ -924,13 +1112,18 @@ class BaseCloudCrawler(Spider):
                     if money is None:
                         continue
                     column = header[index] if index < len(header) else ""
+                    if money[0] == 0 and not self.FREE_WORDS.search(f"{cell} {column} {label}"):
+                        self.logger.debug("Zero placeholder skipped on %s: %r (%r).", url, cell, column)
+                        continue
                     unit, factor, written = self._page_unit(cell, column, label, f"{heading} {context}")
-                    key = f"page/{path}/{number}/{label}/{column or index}"[:900]
+                    key = f"page/{path}/{signature}/{label}/{column or index}"
+                    if len(key) > self.KEY_LIMIT:
+                        key = f"page/{path}/{signature}/{self._table_signature(label, [column or str(index)])}"
                     count = seen.get(key, 0)
                     seen[key] = count + 1
                     fact = self._price_fact(
                         {
-                            "sku_key": key if not count else f"{key}#{count}",
+                            "sku_key": key if not count else f"{key[: self.KEY_LIMIT - len(str(count)) - 1]}#{count}",
                             "service": product,
                             "family": heading[:120] or None,
                             "region": "global",
@@ -941,7 +1134,7 @@ class BaseCloudCrawler(Spider):
                                 "column": column[:200],
                             },
                             "unit": unit,
-                            "unit_raw": f"{cell} ({written})"[:200],
+                            "unit_raw": f"{cell} ({written})"[: self.UNIT_RAW_LIMIT],
                             "unit_factor": factor,
                             "price": money[0],
                             "currency": money[1],
@@ -953,6 +1146,7 @@ class BaseCloudCrawler(Spider):
                     )
                     if fact is not None:
                         yield fact
+        self.logger.debug("%d price cells read from the tables of the %s page %s.", len(seen), self.name, url)
 
     def _page_text_prices(self, response: Response) -> Iterator[ServicePrice]:
         """Read the prices written in the text of a product page without price table (cards, lists).
@@ -999,17 +1193,22 @@ class BaseCloudCrawler(Spider):
             if unit is PriceUnit.OTHER:
                 self.logger.debug("Amount without unit or period skipped on %s: %r.", url, line)
                 continue
-            key = f"text/{path}/{label}"[:900]
+            if money[0] == 0 and not self.FREE_WORDS.search(f"{line} {after} {label}"):
+                self.logger.debug("Zero placeholder skipped on %s: %r.", url, line)
+                continue
+            key = f"text/{path}/{label}"
+            if len(key) > self.KEY_LIMIT:
+                key = f"text/{path}/{self._table_signature(label, [])}"
             count = seen.get(key, 0)
             seen[key] = count + 1
             fact = self._price_fact(
                 {
-                    "sku_key": key if not count else f"{key}#{count}",
+                    "sku_key": key if not count else f"{key[: self.KEY_LIMIT - len(str(count)) - 1]}#{count}",
                     "service": product,
                     "region": "global",
                     "attributes": {"label": label[:200], "text": line, "starting": bool(self.STARTING.search(line))},
                     "unit": unit,
-                    "unit_raw": f"{line} ({written})"[:200],
+                    "unit_raw": f"{line} ({written})"[: self.UNIT_RAW_LIMIT],
                     "unit_factor": factor,
                     "price": money[0],
                     "currency": money[1],
@@ -1177,7 +1376,16 @@ class BaseCloudCrawler(Spider):
                     found,
                 )
                 return
-            self.logger.error("The %s price source %s failed (HTTP %s).", self.name, response.url, response.status)
+            if response.status in self.GONE_STATUSES:
+                self.price_gone.add(response.url)
+                self.logger.warning(
+                    "The %s price source %s is gone (HTTP %s): its prices are kept.",
+                    self.name,
+                    response.url,
+                    response.status,
+                )
+            else:
+                self.logger.error("The %s price source %s failed (HTTP %s).", self.name, response.url, response.status)
             self.price_failures.add(response.url)
             return
         if response.meta.get(self.PRODUCT_PAGE_META):
@@ -1268,6 +1476,197 @@ class BaseCloudCrawler(Spider):
             shortened = head[: self.DESCRIPTION_LIMIT - 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "\u2026"
         self.logger.debug("Description shortened from %d to %d characters.", len(text), len(shortened))
         return shortened
+
+    def _page_text(self, element: Selector) -> str:
+        """Read the text of a page or of an element, scripts and styles left out, whitespaces collapsed.
+
+        Args:
+            element (Selector): The page or the element.
+
+        Returns:
+            str: Its text, empty when it has none.
+        """
+        return self._clean_text(element.get_all_text(separator=" ", strip=True))
+
+    def _free_number(self, number: str) -> Optional[Decimal]:
+        """Read the number of a free quantity, written with thousands separators or a decimal comma.
+
+        Args:
+            number (str): The number, e.g. `1,000,000`, `1 000 000`, `0.5`, `.5` or `0,5`.
+
+        Returns:
+            Optional[Decimal]: The number, `None` when unreadable.
+        """
+        digits = re.sub(r"[ \u00a0\u202f]", "", number)
+        if digits.count(",") > 1 or re.fullmatch(r"\d{1,3}(?:,\d{3})+", digits):
+            digits = digits.replace(",", "")
+        elif "," in digits:
+            digits = digits.replace(",", ".")
+        try:
+            return Decimal(digits)
+        except ArithmeticError:
+            self.logger.debug("The free quantity %r is unreadable.", number)
+            return None
+
+    def _free_allowance(self, text: str) -> Tuple[Optional[Decimal], Optional[PriceUnit], Optional[str], Optional[str]]:
+        """Read the free quantity a text states, its unit and the period it renews over.
+
+        Args:
+            text (str): The text, e.g. `1,000,000 free requests per month` or `5 GB of storage`.
+
+        Returns:
+            Tuple[Optional[Decimal], Optional[PriceUnit], Optional[str], Optional[str]]: The quantity in the
+                normalized unit (1 TB as 1,024 GiB), the normalized unit, the unit word as written and the period
+                (`month`, `day`, `hour`, `year`), each `None` when the text does not state it.
+
+        Notes:
+            The first number followed by a unit word wins, else the first number alone (a word such as `to` or `or`
+            is not a unit). A unit word matching no known unit is a count of units (`UNIT`, e.g. `10,000 MAUs`).
+        """
+        period = next((name for pattern, name in self.FREE_PERIODS if pattern.search(text)), None)
+        matches = list(self.FREE_AMOUNT.finditer(text))
+        match = next(
+            (
+                found
+                for found in matches
+                if found.group("unit") and found.group("unit").casefold() not in self.FREE_NOT_UNITS
+            ),
+            matches[0] if matches else None,
+        )
+        if match is None:
+            self.logger.debug("No free quantity in %r.", text[:80])
+            return None, None, None, period
+        number = self._free_number(match.group("number"))
+        if number is None:
+            return None, None, None, period
+        scale = (match.group("scale") or "").casefold().rstrip(".")
+        number *= self.FREE_SCALES.get(scale, Decimal(1))
+        written = match.group("unit")
+        if not written or written.casefold() in self.FREE_NOT_UNITS:
+            return number, None, None, period
+        for pattern, unit, factor in self.FREE_UNITS:
+            if pattern.fullmatch(written):
+                return number * factor, unit, written, period
+        return number, PriceUnit.UNIT, written, period
+
+    def _free_duration(self, text: str) -> Optional[int]:
+        """Read the duration a text states, in days.
+
+        Args:
+            text (str): The text, e.g. `a 12-month free trial`, `valid for 30 days`, `one (1) month`.
+
+        Returns:
+            Optional[int]: The days of its first duration (a month as 30 days, a year as 365), `None` without one.
+        """
+        match = self.FREE_DURATION.search(text)
+        if match is None:
+            self.logger.debug("No free duration in %r.", text[:80])
+            return None
+        count = match.group("count").casefold()
+        number = self.FREE_NUMBER_WORDS.get(count) or int(count)
+        days = self.FREE_DURATION_DAYS.get(match.group("unit").casefold()[:2], 1)
+        return number * days if number > 0 else None
+
+    def _free_slug(self, text: str) -> str:
+        """Turn a text into a part of the key of a free offer: its words in lower case, digits dropped.
+
+        Args:
+            text (str): The text, e.g. `1 GB of outbound data transfer per day`.
+
+        Returns:
+            str: Its slug, e.g. `gb-of-outbound-data-transfer-per-day`, `offer` when it has no word.
+
+        Notes:
+            The digits are dropped so that a changed quantity keeps the key of its offer (a new version of it, not
+            another offer).
+        """
+        slug = self.FREE_SLUG.sub("-", text.casefold()).strip("-")[: self.FREE_SLUG_LIMIT].strip("-")
+        return slug or "offer"
+
+    def _free_key(self, seen: Dict[str, int], *parts: str) -> str:
+        """Build the key of a free offer from texts, unique within a source.
+
+        Args:
+            seen (Dict[str, int]): How many offers of the source got each key so far (updated).
+            *parts (str): The texts, e.g. the service then the limit line.
+
+        Returns:
+            str: Their slugs joined by `/`, numbered from the second offer getting the same key (`-2`).
+        """
+        key = "/".join(self._free_slug(part) for part in parts)
+        seen[key] = seen.get(key, 0) + 1
+        return key if seen[key] == 1 else f"{key}-{seen[key]}"
+
+    def _free_offer(self, fields: PriceFields, text: str) -> Optional[FreeTier]:
+        """Validate a free offer whose quantity, unit and period are read from its text (its conditions).
+
+        Args:
+            fields (PriceFields): The raw fields of the offer (key, service, kind, source...), overriding those read
+                from the text.
+            text (str): The text stating the offer, e.g. `First 50 GiB of log data per project per month.`.
+
+        Returns:
+            Optional[FreeTier]: The offer, `None` when a field is malformed.
+        """
+        quantity, unit, written, period = self._free_allowance(text)
+        self.logger.debug(
+            "%s free offer %r read: %s %s per %s.", self.name, fields.get("free_key"), quantity, unit, period
+        )
+        read: PriceFields = {
+            "quantity": quantity,
+            "unit": unit,
+            "unit_raw": written[:120] if written else None,
+            "period": period,
+            "conditions": self._shorten(text) if text else None,
+        }
+        return self._free_fact({**read, **fields})
+
+    def _free_credit(self, text: str, fields: PriceFields) -> Optional[FreeTier]:
+        """Validate the sign-up credit a text states: its amount, its currency and how long it lasts.
+
+        Args:
+            text (str): The text, e.g. `$300 in free Welcome credit which is valid for 90 days`.
+            fields (PriceFields): The raw fields of the offer (source at least), overriding those read from the text.
+
+        Returns:
+            Optional[FreeTier]: The credit (`account/credit` key, `account` service), `None` when the text states no
+                amount or a field is malformed.
+        """
+        money = self._money(text)
+        if money is None:
+            self.logger.warning("The %s credit text %r states no amount.", self.name, text[:120])
+            return None
+        amount, currency = money
+        read: PriceFields = {
+            "free_key": "account/credit",
+            "service": "account",
+            "kind": FreeTierKind.CREDIT,
+            "quantity": amount,
+            "currency": currency,
+            "duration_days": self._free_duration(text),
+            "conditions": self._shorten(text),
+        }
+        self.logger.debug("%s credit read: %s %s.", self.name, amount, currency)
+        return self._free_fact({**read, **fields})
+
+    def _page_credit(self, page: Selector, texts: Sequence[re.Pattern[str]], fields: PriceFields) -> Optional[FreeTier]:
+        """Read the sign-up credit a page states in one of the texts it may state it with.
+
+        Args:
+            page (Selector): The page.
+            texts (Sequence[re.Pattern[str]]): The texts stating the credit, the most complete first (e.g. with how
+                long it lasts).
+            fields (PriceFields): The raw fields of the offer (source at least).
+
+        Returns:
+            Optional[FreeTier]: The credit, `None` when the page states none (logged).
+        """
+        text = self._page_text(page)
+        found = next((match for pattern in texts if (match := pattern.search(text))), None)
+        if found is None:
+            self.logger.warning("The %s page %s states no sign-up credit.", self.name, fields.get("source_url"))
+            return None
+        return self._free_credit(found.group(0), fields)
 
     def _valid_url(self, url: Optional[str], name: Optional[str]) -> Optional[str]:
         """Get a scraped page URL, if it is an absolute http(s) link.
@@ -1739,7 +2138,9 @@ class BaseCloudCrawler(Spider):
         curated = self.curated.get(self._name_key(name))
         launched = curated.launch_date() if curated is not None else None
         if curated is None or launched is None:
+            self.logger.debug("The launch dates catalogue has no launch for the %s product %r.", self.name, name)
             return None
+        self.logger.debug("Curated launch of the %s product %r: %s.", self.name, name, launched.date().isoformat())
         return launched, DateCaveat.YEAR_ONLY if curated.precision() is LaunchPrecision.YEAR else DateCaveat.CURATED
 
     async def _sourced(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
@@ -1890,11 +2291,16 @@ class BaseCloudCrawler(Spider):
                 self.name,
                 self._rendered_session_id(),
             )
+        self.logger.setLevel(self.PRICE_LOG_LEVEL)
+        self.logger.info(
+            "The %s price crawl logs at %s and above.", self.name, logging.getLevelName(self.PRICE_LOG_LEVEL)
+        )
         self.prices_mode = True
         self.price_provider = provider
         self.price_sources = dict(sources)
         self.price_reads = {}
         self.price_failures = set()
+        self.price_gone = set()
         self.price_count = 0
         self.price_products = dict(products or {})
         self.price_pages = {name: list(urls) for name, urls in (pages or {}).items() if urls}

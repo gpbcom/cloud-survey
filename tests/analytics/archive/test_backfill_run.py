@@ -1,0 +1,178 @@
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from typing import AsyncIterator, Dict, List, NamedTuple
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+
+from analytics.archive.backfill_run import ArchiveBackfillRun
+from crawler.archive.archived_sources.crawler import ArchivedSourceCrawler
+from crawler.cloud.base import PriceItem
+from models.archive.config.archive_config import ArchiveConfig
+from models.archive.config.archive_target import ArchiveTarget
+from models.archive.enums import ArchiveName
+from models.archive.survey.archive_survey import ArchiveSurvey
+from models.archive.survey.archive_survey_row import ArchiveSurveyRow
+from models.archive.survey.offer_version import OfferVersion
+from models.cloud.enums import CloudProvider, PriceSourceKind, PriceUnit
+from models.cloud.prices.facts.service_price import ServicePrice
+
+FILE = "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/{offer}/{version}/{region}/index.csv"
+
+
+class Usage(NamedTuple):
+    total: int
+    used: int
+    free: int
+
+
+@pytest.fixture
+def run() -> ArchiveBackfillRun:
+    return ArchiveBackfillRun(MagicMock())
+
+
+def test_a_step_of_zero_reads_every_version_before_the_live_crawls(run: ArchiveBackfillRun) -> None:
+    history = [OfferVersion(version=f"2016{month:02d}01000000", begins=date(2016, month, 1)) for month in (1, 2, 12)]
+
+    picked = run._steps(history, 0, datetime(2016, 12, 1, tzinfo=UTC))
+
+    assert [version.begins.month for version in picked] == [1, 2]
+
+
+def test_without_configured_offers_every_offer_is_read_the_key_ones_first(run: ArchiveBackfillRun) -> None:
+    config = ArchiveConfig(aws_key_offers=["AmazonS3", "AmazonEC2", "AmazonGone"])
+
+    offers = run._offers(config, ["AWSLambda", "AmazonEC2", "AmazonS3", "AmazonRDS"])
+
+    assert offers == ["AmazonS3", "AmazonEC2", "AWSLambda", "AmazonRDS"]
+    assert run._offers(ArchiveConfig(aws_backfill_offers=["AmazonRDS"]), ["AmazonEC2"]) == ["AmazonRDS"]
+
+
+def test_a_version_is_bounded_by_the_next_one_merged_of_its_region(run: ArchiveBackfillRun) -> None:
+    done: Dict[str, int] = {
+        FILE.format(offer="AmazonEC2", version="20160101", region="us-east-1"): 10,
+        FILE.format(offer="AmazonEC2", version="20160401", region="us-east-1"): 12,
+        FILE.format(offer="AmazonEC2", version="20160701", region="us-east-1"): 0,
+        FILE.format(offer="AmazonEC2", version="20160401", region="eu-west-1"): 8,
+    }
+    begins = {f"2016{month:02d}01": date(2016, month, 1) for month in (1, 2, 4, 7)}
+
+    merged = run._merged_versions(done)
+
+    assert merged == {("AmazonEC2", "us-east-1"): ["20160101", "20160401"], ("AmazonEC2", "eu-west-1"): ["20160401"]}
+    versions: List[str] = merged[("AmazonEC2", "us-east-1")]
+    assert run._bound(begins, versions, date(2016, 2, 1)) == datetime(2016, 4, 1, tzinfo=UTC)
+    assert run._bound(begins, versions, date(2016, 4, 1)) is None
+
+
+def test_the_backfill_stops_when_the_disk_is_almost_full(run: ArchiveBackfillRun) -> None:
+    config = ArchiveConfig(disk_path="/", min_free_disk_gb=60)
+    gigabyte = ArchiveBackfillRun.GIGABYTE
+
+    with patch("analytics.archive.backfill_run.shutil.disk_usage", return_value=Usage(0, 0, 59 * gigabyte)):
+        assert run._disk_full(config)
+    with patch("analytics.archive.backfill_run.shutil.disk_usage", return_value=Usage(0, 0, 61 * gigabyte)):
+        assert not run._disk_full(config)
+
+
+def source_price(key: str, url: str, day: date) -> ServicePrice:
+    return ServicePrice(
+        provider=CloudProvider.OVH,
+        sku_key=key,
+        service="Public Cloud",
+        unit=PriceUnit.HOUR,
+        unit_raw="hour",
+        price=Decimal("0.1"),
+        currency="EUR",
+        source_url=url,
+        source_kind=PriceSourceKind.ARCHIVED_SOURCE,
+        captured=day,
+    )
+
+
+def storage() -> MagicMock:
+    store = MagicMock()
+    store.prices.stage = AsyncMock(return_value=1)
+    store.prices.backfill = AsyncMock(return_value=(0, 1))
+    store.prices.live_start = AsyncMock(return_value=datetime(2026, 10, 1, tzinfo=UTC))
+    store.prices.end_backfill = AsyncMock(return_value=0)
+    store.price_sources.upsert = AsyncMock()
+    return store
+
+
+async def test_each_source_capture_is_one_snapshot_merged_whole_only_when_complete() -> None:
+    target = ArchiveTarget(url="eu.api.ovh.com/1.0/order/catalog/public/cloud?ovhSubsidiary=FR", kind="source")
+    crawler = ArchivedSourceCrawler(CloudProvider.OVH, [target], ArchiveConfig(), None)
+    first, second = (
+        f"https://web.archive.org/web/{stamp}id_/https://{target.url}" for stamp in ("20200101", "20210101")
+    )
+    crawler.snapshots = {first: (target.url, "2020-01-01"), second: (target.url, "2021-01-01")}
+    crawler.whole = {(target.url, "2021-01-01")}
+    crawler.bounds = {(target.url, "2020-01-01"): date(2021, 1, 1)}
+    items = [
+        crawler._price_item(source_price(key, url, day))
+        for key, url, day in (
+            ("a", first, date(2020, 1, 1)),
+            ("b", first, date(2020, 1, 1)),
+            ("a", second, date(2021, 1, 1)),
+        )
+    ]
+
+    async def stream() -> AsyncIterator[PriceItem]:
+        for item in items:
+            yield item
+
+    store = storage()
+    done: Dict[str, int] = {}
+    with patch.object(crawler, "stream", stream):
+        result = await ArchiveBackfillRun(store)._replay_target(CloudProvider.OVH, target, crawler, done)
+
+    calls = store.prices.backfill.await_args_list
+    assert result == (0, 2)
+    assert [(call.args[2], call.kwargs["whole"], call.kwargs["until"]) for call in calls] == [
+        (datetime(2020, 1, 1, tzinfo=UTC), False, datetime(2021, 1, 1, tzinfo=UTC)),
+        (datetime(2021, 1, 1, tzinfo=UTC), True, None),
+    ]
+    assert PriceSourceKind.ARCHIVED_SOURCE.value in calls[0].args[3]
+    assert PriceSourceKind.COMMONCRAWL.value in calls[0].args[3]
+    assert [len(call.args[1]) for call in store.prices.stage.await_args_list] == [2, 1]
+
+
+def test_aws_sources_are_never_replayed(run: ArchiveBackfillRun) -> None:
+    assert run._live(CloudProvider.AWS, ArchiveConfig()) is None
+    live = run._live(CloudProvider.OVH, ArchiveConfig(request_delay_ms=2000))
+    assert live is not None
+    assert live.prices_mode
+    assert live.download_delay == 2.0
+
+
+def test_the_sources_read_are_those_captured_in_each_archive() -> None:
+    config = ArchiveConfig.model_validate(
+        {
+            "common_crawl": {"providers": ["civo"]},
+            "providers": {
+                "civo": [
+                    {"url": "www.civo.com/pricing"},
+                    {"url": "www.civo.com/pricing", "kind": "source"},
+                    {"url": "api.civo.com/prices", "kind": "source"},
+                ]
+            },
+        }
+    )
+    rows = [
+        ArchiveSurveyRow(
+            provider="civo", url="www.civo.com/pricing", match="exact", kind=kind, captures=3, archive=name
+        )
+        for kind, name in (("page", "wayback"), ("source", "wayback"), ("page", "common-crawl"))
+    ]
+    files = MagicMock()
+    files.survey.return_value = ArchiveSurvey(rows=rows)
+    run = ArchiveBackfillRun(MagicMock(), files)
+
+    wayback = run._archived(CloudProvider.CIVO, config, ArchiveName.WAYBACK)
+    common = run._archived(CloudProvider.CIVO, config, ArchiveName.COMMON_CRAWL)
+
+    assert [(target.url, target.kind.value) for target in wayback] == [("www.civo.com/pricing", "source")]
+    assert [(target.url, target.kind.value) for target in common] == [("www.civo.com/pricing", "page")]

@@ -2,9 +2,8 @@ from __future__ import annotations
 
 # Standard Library Imports.
 import unicodedata
-from datetime import date
 from logging import Logger, getLogger
-from typing import ClassVar, Dict, List, Optional, Sequence, Tuple, Union, cast
+from typing import ClassVar, Dict, List, Optional, Sequence, Tuple, cast
 
 # Third Party Imports.
 from sqlalchemy import Select, Table, delete, func, literal, select, text
@@ -26,7 +25,20 @@ from models.storage.records.record_page import RecordPage
 from models.storage.records.record_query import RecordQuery
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
+from storage.internals.rows.row_key import RowKey
 from storage.mappers.record_pager import RecordPager, RecordValue
+from storage.repositories.companies.internals.companies.company_scope_parameters import CompanyScopeParameters
+from storage.repositories.companies.internals.patents.links.patent_assignee_values import PatentAssigneeValues
+from storage.repositories.companies.internals.patents.links.patent_citation_values import PatentCitationValues
+from storage.repositories.companies.internals.patents.links.patent_class_values import PatentClassValues
+from storage.repositories.companies.internals.patents.links.patent_company_values import PatentCompanyValues
+from storage.repositories.companies.internals.patents.links.patent_inventor_values import PatentInventorValues
+from storage.repositories.companies.internals.patents.patent_detail_update import PatentDetailUpdate
+from storage.repositories.companies.internals.patents.patent_detail_values import PatentDetailValues
+from storage.repositories.companies.internals.patents.patent_update import PatentUpdate
+from storage.repositories.companies.internals.patents.patent_values import PatentValues
+from storage.repositories.companies.internals.windows.patent_window_update import PatentWindowUpdate
+from storage.repositories.companies.internals.windows.patent_window_values import PatentWindowValues
 from storage.tables.base import Base
 from storage.tables.companies.graph.patent_citation_row import PatentCitationRow
 from storage.tables.companies.graph.patent_window_row import PatentWindowRow
@@ -36,7 +48,6 @@ from storage.tables.companies.patents.patent_company_row import PatentCompanyRow
 from storage.tables.companies.patents.patent_inventor_row import PatentInventorRow
 from storage.tables.companies.patents.patent_row import PatentRow
 
-type Row = Dict[str, Optional[Union[str, int, bool, date]]]
 type YearKey = Tuple[str, CompanyIndicator, int]
 
 
@@ -136,61 +147,61 @@ class PatentRepository:
         letters = "".join(char if char.isalnum() else " " for char in decomposed if not unicodedata.combining(char))
         return " ".join(letters.split())[:200]
 
-    async def _insert(self, connection: AsyncConnection, table: Table, rows: List[Row]) -> None:
+    async def _insert(self, connection: AsyncConnection, table: Table, rows: Sequence[RowKey]) -> None:
         """Insert rows, the ones already stored left as they are.
 
         Args:
             connection (AsyncConnection): The open connection, in a transaction.
             table (Table): The table.
-            rows (List[Row]): The rows.
+            rows (Sequence[RowKey]): The rows (the values of their columns).
         """
         for start in range(0, len(rows), self.CHUNK):
             await connection.execute(upsert(table).values(rows[start : start + self.CHUNK]).on_conflict_do_nothing())
 
-    def _record_row(self, record: PatentRecord) -> Row:
+    def _record_row(self, record: PatentRecord) -> PatentValues:
         """Write a search row as a `patents` row.
 
         Args:
             record (PatentRecord): The publication.
 
         Returns:
-            Row: The row.
+            PatentValues: The row.
         """
-        return {
-            "publication_number": record.publication_number,
-            "country": record.publication_number[:2],
-            "title": record.title,
-            "assignee": record.assignee,
-            "priority_date": record.priority_date,
-            "filing_date": record.filing_date,
-            "publication_date": record.publication_date,
-            "grant_date": record.grant_date,
-            "source_url": record.source_url,
-        }
+        return PatentValues(
+            publication_number=record.publication_number,
+            country=record.publication_number[:2],
+            title=record.title,
+            assignee=record.assignee,
+            priority_date=record.priority_date,
+            filing_date=record.filing_date,
+            publication_date=record.publication_date,
+            grant_date=record.grant_date,
+            source_url=record.source_url,
+        )
 
-    def _detail_row(self, detail: PatentDetail) -> Row:
+    def _detail_row(self, detail: PatentDetail) -> PatentDetailValues:
         """Write a page as a `patents` row.
 
         Args:
             detail (PatentDetail): The publication's page.
 
         Returns:
-            Row: The row.
+            PatentDetailValues: The row.
         """
-        return {
-            "publication_number": detail.publication_number,
-            "country": detail.publication_number[:2],
-            "title": detail.title,
-            "assignee": detail.assignees_original[0][:300] if detail.assignees_original else None,
-            "priority_date": detail.priority_date,
-            "filing_date": detail.filing_date,
-            "publication_date": detail.publication_date,
-            "grant_date": detail.grant_date,
-            "family_id": detail.family_id,
-            "abstract": detail.abstract,
-            "claims": detail.claims,
-            "source_url": detail.source_url,
-        }
+        return PatentDetailValues(
+            publication_number=detail.publication_number,
+            country=detail.publication_number[:2],
+            title=detail.title,
+            assignee=detail.assignees_original[0][:300] if detail.assignees_original else None,
+            priority_date=detail.priority_date,
+            filing_date=detail.filing_date,
+            publication_date=detail.publication_date,
+            grant_date=detail.grant_date,
+            family_id=detail.family_id,
+            abstract=detail.abstract,
+            claims=detail.claims,
+            source_url=detail.source_url,
+        )
 
     def _patent_selection(self) -> Select[Tuple[RecordValue, ...]]:
         """Select the columns of the listed publications, with the companies whose search found each.
@@ -273,12 +284,16 @@ class PatentRepository:
         rows = [self._record_row(record) for record in unique.values()]
         if not rows:
             return 0
-        links: List[Row] = [
-            {"publication_number": record.publication_number, "company": record.company, "query": record.query}
+        links = [
+            PatentCompanyValues(
+                publication_number=record.publication_number, company=record.company, query=record.query
+            )
             for record in records
         ]
-        inventors: List[Row] = [
-            {"publication_number": number, "position": position, "name": name[:200], "name_key": self._name_key(name)}
+        inventors = [
+            PatentInventorValues(
+                publication_number=number, position=position, name=name[:200], name_key=self._name_key(name)
+            )
             for number, record in unique.items()
             for position, name in enumerate(record.inventors)
         ]
@@ -291,15 +306,15 @@ class PatentRepository:
                     await connection.execute(
                         statement.on_conflict_do_update(
                             index_elements=[table.c.publication_number],
-                            set_={
-                                "title": func.coalesce(table.c.title, excluded.title),
-                                "assignee": func.coalesce(excluded.assignee, table.c.assignee),
-                                "priority_date": func.coalesce(excluded.priority_date, table.c.priority_date),
-                                "filing_date": func.coalesce(excluded.filing_date, table.c.filing_date),
-                                "publication_date": func.coalesce(excluded.publication_date, table.c.publication_date),
-                                "grant_date": func.coalesce(excluded.grant_date, table.c.grant_date),
-                                "fetched_at": func.now(),
-                            },
+                            set_=PatentUpdate(
+                                title=func.coalesce(table.c.title, excluded.title),
+                                assignee=func.coalesce(excluded.assignee, table.c.assignee),
+                                priority_date=func.coalesce(excluded.priority_date, table.c.priority_date),
+                                filing_date=func.coalesce(excluded.filing_date, table.c.filing_date),
+                                publication_date=func.coalesce(excluded.publication_date, table.c.publication_date),
+                                grant_date=func.coalesce(excluded.grant_date, table.c.grant_date),
+                                fetched_at=func.now(),
+                            ),
                         )
                     )
                 await self._insert(connection, self.companies, links)
@@ -327,33 +342,35 @@ class PatentRepository:
             return 0
         numbers = list(unique)
         rows = [self._detail_row(detail) for detail in unique.values()]
-        inventors: List[Row] = [
-            {"publication_number": number, "position": position, "name": name[:200], "name_key": self._name_key(name)}
+        inventors = [
+            PatentInventorValues(
+                publication_number=number, position=position, name=name[:200], name_key=self._name_key(name)
+            )
             for number, detail in unique.items()
             for position, name in enumerate(detail.inventors)
         ]
-        assignees: List[Row] = [
-            {"publication_number": number, "position": position, "original": original, "name": name[:300]}
+        assignees = [
+            PatentAssigneeValues(publication_number=number, position=position, original=original, name=name[:300])
             for number, detail in unique.items()
             for original, names in ((True, detail.assignees_original), (False, detail.assignees_current))
             for position, name in enumerate(names)
         ]
-        classes: List[Row] = [
-            {"publication_number": number, "cpc": code, "main": index == 0}
+        classes = [
+            PatentClassValues(publication_number=number, cpc=code, main=index == 0)
             for number, detail in unique.items()
             for index, code in enumerate(detail.cpc)
         ]
-        citations: List[Row] = [
-            {
-                "publication_number": number,
-                "other": citation.publication_number,
-                "kind": citation.kind.value,
-                "examiner": citation.examiner,
-                "other_priority_date": citation.priority_date,
-                "other_publication_date": citation.publication_date,
-                "other_assignee": citation.assignee,
-                "other_title": citation.title,
-            }
+        citations = [
+            PatentCitationValues(
+                publication_number=number,
+                other=citation.publication_number,
+                kind=citation.kind.value,
+                examiner=citation.examiner,
+                other_priority_date=citation.priority_date,
+                other_publication_date=citation.publication_date,
+                other_assignee=citation.assignee,
+                other_title=citation.title,
+            )
             for number, detail in unique.items()
             for citation in detail.citations
         ]
@@ -366,19 +383,19 @@ class PatentRepository:
                     await connection.execute(
                         statement.on_conflict_do_update(
                             index_elements=[table.c.publication_number],
-                            set_={
-                                "title": func.coalesce(excluded.title, table.c.title),
-                                "assignee": func.coalesce(table.c.assignee, excluded.assignee),
-                                "priority_date": func.coalesce(excluded.priority_date, table.c.priority_date),
-                                "filing_date": func.coalesce(excluded.filing_date, table.c.filing_date),
-                                "publication_date": func.coalesce(excluded.publication_date, table.c.publication_date),
-                                "grant_date": func.coalesce(excluded.grant_date, table.c.grant_date),
-                                "family_id": excluded.family_id,
-                                "abstract": excluded.abstract,
-                                "claims": excluded.claims,
-                                "detail_fetched_at": func.now(),
-                                "fetched_at": func.now(),
-                            },
+                            set_=PatentDetailUpdate(
+                                title=func.coalesce(excluded.title, table.c.title),
+                                assignee=func.coalesce(table.c.assignee, excluded.assignee),
+                                priority_date=func.coalesce(excluded.priority_date, table.c.priority_date),
+                                filing_date=func.coalesce(excluded.filing_date, table.c.filing_date),
+                                publication_date=func.coalesce(excluded.publication_date, table.c.publication_date),
+                                grant_date=func.coalesce(excluded.grant_date, table.c.grant_date),
+                                family_id=excluded.family_id,
+                                abstract=excluded.abstract,
+                                claims=excluded.claims,
+                                detail_fetched_at=func.now(),
+                                fetched_at=func.now(),
+                            ),
                         )
                     )
                 for linked in (self.inventors, self.assignees, self.classes, self.citations):
@@ -405,17 +422,17 @@ class PatentRepository:
         Raises:
             StorageWriteError: If the windows cannot be written.
         """
-        rows: List[Row] = [
-            {
-                "company": window.company,
-                "query": window.query,
-                "after": window.after,
-                "before": window.before,
-                "country": window.country or "",
-                "expected": window.expected,
-                "fetched": window.fetched,
-                "status": window.status.value,
-            }
+        rows = [
+            PatentWindowValues(
+                company=window.company,
+                query=window.query,
+                after=window.after,
+                before=window.before,
+                country=window.country or "",
+                expected=window.expected,
+                fetched=window.fetched,
+                status=window.status.value,
+            )
             for window in windows
         ]
         if not rows:
@@ -435,12 +452,12 @@ class PatentRepository:
                                 table.c.before,
                                 table.c.country,
                             ],
-                            set_={
-                                "expected": excluded.expected,
-                                "fetched": excluded.fetched,
-                                "status": excluded.status,
-                                "searched_at": func.now(),
-                            },
+                            set_=PatentWindowUpdate(
+                                expected=excluded.expected,
+                                fetched=excluded.fetched,
+                                status=excluded.status,
+                                searched_at=func.now(),
+                            ),
                         )
                     )
         except SQLAlchemyError as e:
@@ -535,7 +552,7 @@ class PatentRepository:
             The filings, families and citations are counted by priority year (the year of the invention), the
             grants by grant year. The citations count only the publications whose page was read.
         """
-        parameters = {"all_companies": not companies, "companies": list(companies or [])}
+        parameters = CompanyScopeParameters(all_companies=not companies, companies=list(companies or []))
         try:
             async with self.database.connect() as connection:
                 rows = (await connection.execute(text(self.YEARLY), parameters)).all()

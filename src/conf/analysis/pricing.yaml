@@ -1,0 +1,91 @@
+# Scope of the price indicators and price dynamics (Analysis tab "Price history", and the generated blocks of
+# docs/analysis/price-history.md written by `uv run render-prices-doc`).
+
+# The first month computed.
+first_month: 2010-01-01
+# The compute price index: on-demand hourly prices of plain virtual machines with a vCPU count.
+compute:
+  # The operating systems kept (lower case); a row without system is kept too.
+  systems: [linux, ubuntu linux, amazon linux, open linux, standard, rocky linux]
+  # The services left out (`ILIKE` patterns): not plain virtual machines.
+  excluded: ["%dedicated%", "%bare metal%", "%baremetal%", "%gpu%"]
+  # The only regions kept for the providers whose history is partial: those of their backfill, so the live months
+  # (every region) do not change the mix of the index.
+  regions:
+    amazon-web-services: [us-east-1, eu-west-1]
+# The internet egress price: the first paid tier, per region, of the rows matching each provider's rule.
+egress:
+  - {provider: amazon-web-services, services: ["AWS Data Transfer"], attributes: {Transfer Type: "AWS Outbound"}}
+  - {provider: microsoft-azure, services: ["Bandwidth"], attributes: {meterName: "Standard Data Transfer Out"}}
+  - {provider: google-cloud-platform, services: ["Compute Engine"], attributes: {description: "Network % Data Transfer Out to Internet%"}}
+  - {provider: oracle-cloud, services: ["Networking - Virtual Cloud Networks"]}
+  - {provider: ibm-cloud, services: ["Virtual Private Cloud"]}
+  - {provider: ovh-cloud, services: ["bandwidth_instance_out"]}
+  - {provider: gcore, services: ["Egress traffic"]}
+  - {provider: arsys, services: ["Data transfer"]}
+  - {provider: krystal, services: ["Katapult Cloud"]}
+# The regions of the European Union in the egress event study (`ILIKE` patterns on the region).
+eu_regions: ["eu-%", "%europe%", "%france%", "%germany%", "%frankfurt%", "%paris%", "%milan%", "%stockholm%", "%ireland%", "%spain%", "%madrid%", "%warsaw%"]
+# The dated rules whose effect on the egress prices is measured (EU regions against the others).
+events:
+  - {key: data-act-in-force, day: 2024-01-11, title: "EU Data Act enters into force"}
+  - {key: data-act-applies, day: 2025-09-12, title: "EU Data Act applies (switching charges limited to cost)"}
+  - {key: data-act-free-switching, day: 2027-01-12, title: "EU Data Act: switching charges abolished"}
+# The months on each side of an event compared.
+event_window_months: 12
+# The fewest months a compute index needs for the reactions and the back-tests.
+min_months: 24
+# The providers of the document tables.
+focus:
+  - amazon-web-services
+  - microsoft-azure
+  - google-cloud-platform
+  - alibaba-cloud
+  - huawei-cloud
+  - tencent-cloud
+  - oracle-cloud
+  - ibm-cloud
+  - ovh-cloud
+  - scaleway
+  - exoscale
+  - stackit
+  - t-cloud-public
+  - cloud-ru
+# The price evolution chart (the "Prices" view of the market and price evolution card).
+evolution:
+  # The taxonomy category offered first: without a service picked, a provider's line is the median of its services
+  # of that category.
+  default_category: virtual-machines
+  # The most services making a provider's line (and offered per provider in the service picker).
+  max_products: 400
+  # The most lines drawn at once.
+  max_lines: 12
+  # The most prices of a service read per price file or page (EC2 alone has millions: its median is that of a sample
+  # spread over its files).
+  sample_per_link: 300
+  # The most priced items a line follows, each through its whole history (the lines of the large services follow a
+  # sample of their items).
+  max_items: 300
+  # The most items a line takes per price file or page, before keeping `max_items` (those of the region the pricing
+  # pages show first).
+  items_per_link: 100
+  # The longest a price evolution query may run, in seconds (EC2 alone has about 600,000 prices).
+  timeout_s: 180
+  # The first month drawn.
+  since: 2010-01-01
+  # The time each unit over time stands for (`hours`), by family (`gib` for the GiB-hours, `vcpu` for the vCPU-hours...):
+  # a price is compared in another unit of its family, e.g. a monthly price in the unit `hour` (a month is 730 hours,
+  # as the providers bill it).
+  durations:
+    second: {hours: 0.000277777778}
+    minute: {hours: 0.0166666667}
+    hour: {hours: 1}
+    month: {hours: 730}
+    year: {hours: 8760}
+    gib-second: {family: gib, hours: 0.000277777778}
+    gib-hour: {family: gib, hours: 1}
+    gib-month: {family: gib, hours: 730}
+    vcpu-second: {family: vcpu, hours: 0.000277777778}
+    vcpu-hour: {family: vcpu, hours: 1}
+    unit-hour: {family: unit, hours: 1}
+    unit-month: {family: unit, hours: 730}

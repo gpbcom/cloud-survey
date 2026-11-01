@@ -253,3 +253,16 @@ class OracleProductsField(StrEnum):
     VALUE = "value"
     RANGE_MIN = "rangeMin"
     RANGE_MAX = "rangeMax"
+
+
+@unique
+class OracleFreeSource(StrEnum):
+    """Enums representing the free tier sources of Oracle Cloud, the value of the free tier request meta.
+
+    Attributes:
+        ALWAYS_FREE (str): The Always Free resources page of the documentation.
+        FREE_TIER (str): The Free Tier overview page of the documentation, stating the Free Trial credit.
+    """
+
+    ALWAYS_FREE = "always-free"
+    FREE_TIER = "free-tier"

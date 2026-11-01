@@ -24,7 +24,7 @@ def crawler() -> VKCloudCrawler:
 
 @pytest.fixture
 async def found(crawler: VKCloudCrawler, price_page: PricePage) -> Dict[str, ServicePrice]:
-    [request] = [request async for request in crawler._price_requests()]
+    [request, _] = [request async for request in crawler._price_requests()]
     results: List[Union[PriceItem, Request]] = [
         result async for result in crawler._parse_prices(price_page(request.url, "vkcloud-pricelist.html", {}))
     ]

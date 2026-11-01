@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from logging import Logger, getLogger
-from typing import List, Optional, Sequence, Tuple
+from typing import ClassVar, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
 from sqlalchemy import Table
@@ -14,6 +14,8 @@ from models.curated.records.curated_record import CuratedRecord
 from storage.engine.database import Database
 from storage.repositories.curated.curated_rows import CuratedRows
 from storage.repositories.curated.curated_state_repository import CuratedStateRepository
+from storage.repositories.curated.records.internals.records.curated_record_key import CuratedRecordKey
+from storage.repositories.curated.records.internals.records.dataset_filter import DatasetFilter
 from storage.tables.base import Base
 from storage.tables.curated.records.curated_record_row import CuratedRecordRow
 
@@ -22,11 +24,19 @@ class CuratedRecordRepository:
     """Read and write the curated records: the sections of the chronology and of the markets catalogue.
 
     Attributes:
+        FILES (ClassVar[Tuple[Tuple[str, CuratedFile], ...]]): The prefix of a dataset and the bundle file of its
+            rows.
         database (Database): The open database.
         table (Table): The `curated_records` table.
         rows (CuratedRows[CuratedRecord]): The operations on the table.
         logger (Logger): The repository logger.
     """
+
+    FILES: ClassVar[Tuple[Tuple[str, CuratedFile], ...]] = (
+        ("chronology-", CuratedFile.CHRONOLOGY),
+        ("markets-", CuratedFile.MARKETS),
+        ("launch-", CuratedFile.LAUNCHES),
+    )
 
     def __init__(self, database: Database, state: CuratedStateRepository, logger: Optional[Logger] = None) -> None:
         """Initialize the repository.
@@ -44,7 +54,7 @@ class CuratedRecordRepository:
             self.table,
             CuratedRecord,
             "curated record",
-            {"chronology-": CuratedFile.CHRONOLOGY, "markets-": CuratedFile.MARKETS, "launch-": CuratedFile.LAUNCHES},
+            self.FILES,
             ["dataset", "position"],
             state,
             file_column="dataset",
@@ -83,7 +93,7 @@ class CuratedRecordRepository:
         Raises:
             StorageReadError: If it cannot be read.
         """
-        return await self.rows.read({"dataset": dataset.value, "key": key})
+        return await self.rows.read(CuratedRecordKey(dataset=dataset.value, key=key))
 
     async def update(self, value: CuratedRecord) -> bool:
         """Replace one curated record (that of the same key).
@@ -112,7 +122,7 @@ class CuratedRecordRepository:
         Raises:
             StorageWriteError: If it cannot be removed.
         """
-        return await self.rows.delete({"dataset": dataset.value, "key": key})
+        return await self.rows.delete(CuratedRecordKey(dataset=dataset.value, key=key))
 
     async def list(self, datasets: Optional[Sequence[CuratedDataset]] = None) -> List[CuratedRecord]:
         """List the curated records, in their order.
@@ -126,7 +136,7 @@ class CuratedRecordRepository:
         Raises:
             StorageReadError: If they cannot be read.
         """
-        return await self.rows.list({"dataset": [item.value for item in datasets or []]})
+        return await self.rows.list(DatasetFilter(dataset=[item.value for item in datasets or []]))
 
     async def upsert(
         self,

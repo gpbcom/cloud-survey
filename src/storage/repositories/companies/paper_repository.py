@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from datetime import date, datetime
+from datetime import datetime
 from logging import Logger, getLogger
-from typing import ClassVar, Dict, List, Optional, Sequence, Set, Tuple, Union, cast
+from typing import ClassVar, Dict, List, Optional, Sequence, Set, Tuple, cast
 
 # Third Party Imports.
 from sqlalchemy import Select, String, Table, delete, func, literal, select, text
@@ -24,13 +24,22 @@ from models.storage.records.record_query import RecordQuery
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.mappers.record_pager import RecordPager, RecordValue
+from storage.repositories.companies.internals.companies.company_scope_parameters import CompanyScopeParameters
+from storage.repositories.companies.internals.papers.paper_author_values import PaperAuthorValues
+from storage.repositories.companies.internals.papers.paper_company_values import PaperCompanyValues
+from storage.repositories.companies.internals.papers.paper_link_update import PaperLinkUpdate
+from storage.repositories.companies.internals.papers.paper_update import PaperUpdate
+from storage.repositories.companies.internals.papers.paper_values import PaperValues
+from storage.repositories.companies.internals.researchers.confirm_parameters import ConfirmParameters
+from storage.repositories.companies.internals.researchers.researcher_update import ResearcherUpdate
+from storage.repositories.companies.internals.researchers.researcher_values import ResearcherValues
+from storage.repositories.companies.internals.researchers.sweep_parameters import SweepParameters
 from storage.tables.base import Base
 from storage.tables.companies.papers.paper_author_row import PaperAuthorRow
 from storage.tables.companies.papers.paper_company_row import PaperCompanyRow
 from storage.tables.companies.papers.research_paper_row import ResearchPaperRow
 from storage.tables.companies.papers.researcher_profile_row import ResearcherProfileRow
 
-type Row = Dict[str, Optional[Union[str, int, float, bool, date]]]
 type YearKey = Tuple[str, CompanyIndicator, int]
 
 
@@ -206,35 +215,35 @@ class PaperRepository:
         unique: Dict[str, PaperRecord] = {record.openalex_id: record for record in records}
         if not unique:
             return 0
-        rows: List[Row] = [
-            {
-                "openalex_id": record.openalex_id,
-                "doi": record.doi,
-                "title": record.title,
-                "publication_year": record.publication_year,
-                "publication_date": record.publication_date,
-                "type": record.type,
-                "venue": record.venue,
-                "language": record.language,
-                "cited_by_count": record.cited_by_count,
-                "fwci": record.fwci,
-                "is_oa": record.is_oa,
-                "topic": record.topic,
-                "source_url": record.source_url,
-            }
+        rows = [
+            PaperValues(
+                openalex_id=record.openalex_id,
+                doi=record.doi,
+                title=record.title,
+                publication_year=record.publication_year,
+                publication_date=record.publication_date,
+                type=record.type,
+                venue=record.venue,
+                language=record.language,
+                cited_by_count=record.cited_by_count,
+                fwci=record.fwci,
+                is_oa=record.is_oa,
+                topic=record.topic,
+                source_url=record.source_url,
+            )
             for record in unique.values()
         ]
-        links: List[Row] = [{"openalex_id": record.openalex_id, "company": record.company} for record in records]
-        authors: List[Row] = [
-            {
-                "openalex_id": record.openalex_id,
-                "position": authorship.position,
-                "author_id": authorship.author_id,
-                "name": authorship.name,
-                "orcid": authorship.orcid,
-                "institutions": ",".join(authorship.institutions),
-                "company_affiliated": authorship.company_affiliated,
-            }
+        links = [PaperCompanyValues(openalex_id=record.openalex_id, company=record.company) for record in records]
+        authors = [
+            PaperAuthorValues(
+                openalex_id=record.openalex_id,
+                position=authorship.position,
+                author_id=authorship.author_id,
+                name=authorship.name,
+                orcid=authorship.orcid,
+                institutions=",".join(authorship.institutions),
+                company_affiliated=authorship.company_affiliated,
+            )
             for record in unique.values()
             for authorship in record.authorships
         ]
@@ -247,16 +256,16 @@ class PaperRepository:
                     await connection.execute(
                         statement.on_conflict_do_update(
                             index_elements=[table.c.openalex_id],
-                            set_={
-                                "doi": excluded.doi,
-                                "title": excluded.title,
-                                "cited_by_count": excluded.cited_by_count,
-                                "fwci": excluded.fwci,
-                                "is_oa": excluded.is_oa,
-                                "topic": excluded.topic,
-                                "venue": excluded.venue,
-                                "fetched_at": func.now(),
-                            },
+                            set_=PaperUpdate(
+                                doi=excluded.doi,
+                                title=excluded.title,
+                                cited_by_count=excluded.cited_by_count,
+                                fwci=excluded.fwci,
+                                is_oa=excluded.is_oa,
+                                topic=excluded.topic,
+                                venue=excluded.venue,
+                                fetched_at=func.now(),
+                            ),
                         )
                     )
                 for start in range(0, len(links), self.CHUNK):
@@ -264,7 +273,7 @@ class PaperRepository:
                     await connection.execute(
                         linked.on_conflict_do_update(
                             index_elements=[self.companies.c.openalex_id, self.companies.c.company],
-                            set_={"linked_at": func.now()},
+                            set_=PaperLinkUpdate(linked_at=func.now()),
                         )
                     )
                 await connection.execute(delete(self.authors).where(self.authors.c.openalex_id.in_(list(unique))))
@@ -291,20 +300,20 @@ class PaperRepository:
             StorageWriteError: If the profiles cannot be written.
         """
         unique = {(record.author_id, record.company): record for record in records}
-        rows: List[Row] = [
-            {
-                "author_id": record.author_id,
-                "company": record.company,
-                "name": record.name,
-                "orcid": record.orcid,
-                "works_count": record.works_count,
-                "cited_by_count": record.cited_by_count,
-                "h_index": record.h_index,
-                "institution": record.institution,
-                "current_affiliation": record.current_affiliation,
-                "affiliation_years": record.affiliation_years,
-                "source_url": record.source_url,
-            }
+        rows = [
+            ResearcherValues(
+                author_id=record.author_id,
+                company=record.company,
+                name=record.name,
+                orcid=record.orcid,
+                works_count=record.works_count,
+                cited_by_count=record.cited_by_count,
+                h_index=record.h_index,
+                institution=record.institution,
+                current_affiliation=record.current_affiliation,
+                affiliation_years=record.affiliation_years,
+                source_url=record.source_url,
+            )
             for record in unique.values()
         ]
         if not rows:
@@ -318,18 +327,18 @@ class PaperRepository:
                     await connection.execute(
                         statement.on_conflict_do_update(
                             index_elements=[table.c.author_id, table.c.company],
-                            set_={
-                                "name": excluded.name,
-                                "orcid": excluded.orcid,
-                                "works_count": excluded.works_count,
-                                "cited_by_count": excluded.cited_by_count,
-                                "h_index": excluded.h_index,
-                                "institution": excluded.institution,
-                                "current_affiliation": excluded.current_affiliation,
-                                "affiliation_years": excluded.affiliation_years,
-                                "source_url": excluded.source_url,
-                                "fetched_at": func.now(),
-                            },
+                            set_=ResearcherUpdate(
+                                name=excluded.name,
+                                orcid=excluded.orcid,
+                                works_count=excluded.works_count,
+                                cited_by_count=excluded.cited_by_count,
+                                h_index=excluded.h_index,
+                                institution=excluded.institution,
+                                current_affiliation=excluded.current_affiliation,
+                                affiliation_years=excluded.affiliation_years,
+                                source_url=excluded.source_url,
+                                fetched_at=func.now(),
+                            ),
                         )
                     )
         except SQLAlchemyError as e:
@@ -350,7 +359,7 @@ class PaperRepository:
         Raises:
             StorageReadError: If the papers cannot be read.
         """
-        parameters = {"all_companies": not companies, "companies": list(companies or [])}
+        parameters = CompanyScopeParameters(all_companies=not companies, companies=list(companies or []))
         try:
             async with self.database.connect() as connection:
                 rows = (await connection.execute(text(self.YEARLY), parameters)).all()
@@ -583,7 +592,7 @@ class PaperRepository:
         """
         if not companies:
             return 0
-        parameters = {"companies": list(companies), "years": years, "papers": papers}
+        parameters = ConfirmParameters(companies=list(companies), years=years, papers=papers)
         table = self.researchers
         try:
             async with self.database.connect() as connection, connection.begin():
@@ -632,7 +641,7 @@ class PaperRepository:
         if not companies:
             return 0, 0
         links, researchers = self.companies, self.researchers
-        parameters = {"companies": list(companies), "since": since}
+        parameters = SweepParameters(companies=list(companies), since=since)
         removed_links = removed_people = 0
         try:
             async with self.database.connect() as connection, connection.begin():

@@ -23,6 +23,7 @@ from crawler.cloud.vkcloud.enums import (
 )
 from crawler.exception import CatalogueFormatError
 from models.cloud.enums import PriceModel, PriceSourceKind, PriceTerm, PriceUnit
+from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
 from models.cloud.products.product import CloudProduct
@@ -42,6 +43,10 @@ class VKCloudCrawler(BaseCloudCrawler):
         dates_sitemaps (ClassVar[Tuple[str, ...]]): The sitemap dating the product pages.
         name_prefixes (ClassVar[Tuple[str, ...]]): The brand prefixes ignored when comparing product names.
         PRICELIST_URL (ClassVar[str]): The price list page, the price source.
+        FREE_BONUS_URL (ClassVar[str]): The welcome bonus page, stating the credit of a new account.
+        FREE_CREDIT_TEXTS (ClassVar[Tuple[re.Pattern[str], ...]]): The texts of the bonus page stating the amount of
+            the welcome bonus of an individual.
+        FREE_DURATION_TEXT (ClassVar[re.Pattern[str]]): The text of the bonus page stating how long it lasts.
         PERIODS (ClassVar[Tuple[VkCloudPriceColumn, ...]]): The price columns, the one read first when a row has
             several (the price per minute being the same price).
         COLUMNS (ClassVar[Tuple[VkCloudPriceColumn, ...]]): The columns recognized by their header, the longer
@@ -78,6 +83,9 @@ class VKCloudCrawler(BaseCloudCrawler):
         per 30 days (or per day, or per usage). The price per 30 days is kept (per month), the price per minute
         being an attribute. A row may restart the columns of its table. A discounted price gives its former price as
         an attribute. A price given on request is a quote.
+        The free offer is the welcome bonus of a new account (5,000 bonus rubles for an individual, 12,000 for a
+        company, for 60 days), read from the text of the bonus page (`FREE_BONUS_URL`), a source of its own: the
+        amount of an individual, the company one being in its conditions.
     """
 
     MENU_COMPONENT: ClassVar[VkCloudCmsComponent] = VkCloudCmsComponent.HEADER_MENU
@@ -85,6 +93,12 @@ class VKCloudCrawler(BaseCloudCrawler):
     LEGACY_HOSTS: ClassVar[FrozenSet[VkCloudHost]] = frozenset({VkCloudHost.LEGACY, VkCloudHost.LEGACY_WWW})
     SITE_HOST: ClassVar[VkCloudHost] = VkCloudHost.CURRENT
     PRICELIST_URL: ClassVar[str] = "https://cloud.vk.ru/pricelist/"
+    FREE_BONUS_URL: ClassVar[str] = "https://cloud.vk.ru/bonus/"
+    FREE_CREDIT_TEXTS: ClassVar[Tuple[re.Pattern[str], ...]] = (
+        re.compile(r"Приветственные бонусы[^:]{0,80}: \d[\d ]* ₽ для физических лиц и [\d ]+ ₽ — для юридических"),
+        re.compile(r"\d[\d ]* ₽ для физических лиц"),
+    )
+    FREE_DURATION_TEXT: ClassVar[re.Pattern[str]] = re.compile(r"Бонус выдается на срок \d+ дн\w*")
     PERIODS: ClassVar[Tuple[VkCloudPriceColumn, ...]] = (
         VkCloudPriceColumn.PER_30_DAYS,
         VkCloudPriceColumn.PER_ONE_DAY,
@@ -401,6 +415,7 @@ class VKCloudCrawler(BaseCloudCrawler):
                 of each row priced on request (in a table without price column too).
         """
         service = title.strip(" *") or self.name
+        self.logger.debug("Reading the %d rows of the %s price table %r.", len(rows), self.name, service)
         columns: Dict[int, VkCloudPriceColumn] = {}
         group = ""
         seen: Dict[str, int] = {}
@@ -416,15 +431,44 @@ class VKCloudCrawler(BaseCloudCrawler):
             count = seen.get(fact.sku_key, 0)
             seen[fact.sku_key] = count + 1
             yield fact if not count else fact.model_copy(update={"sku_key": f"{fact.sku_key}#{count}"})
+        if not seen:
+            self.logger.debug("The %s price table %r has no priced row.", self.name, service)
 
     async def _price_requests(self) -> AsyncGenerator[Request]:
-        """Request the price list page.
+        """Request the price list page, then the welcome bonus page.
 
         Yields:
-            Request: Its request.
+            Request: Their requests.
         """
         self.logger.info("Reading the %s prices from %s.", self.name, self.PRICELIST_URL)
         yield self._price_request(self.PRICELIST_URL)
+        self.logger.info("Reading the %s welcome bonus from %s.", self.name, self.FREE_BONUS_URL)
+        yield self._price_request(self.FREE_BONUS_URL, {self.FREE_META: True})
+
+    def _free_bonus(self, response: Response) -> Iterator[FreeTier]:
+        """Read the welcome bonus of a new account stated by the bonus page.
+
+        Args:
+            response (Response): The bonus page.
+
+        Yields:
+            FreeTier: The bonus of an individual, lasting the days the page states, when the page states it.
+        """
+        lasting = self.FREE_DURATION_TEXT.search(self._page_text(response))
+        credit = self._page_credit(
+            response,
+            self.FREE_CREDIT_TEXTS,
+            {
+                "duration_days": self._free_duration(lasting.group(0)) if lasting is not None else None,
+                "source_url": self.FREE_BONUS_URL,
+                "source_kind": PriceSourceKind.PAGE,
+            },
+        )
+        if credit is None:
+            return
+        self._record_price_source(self.FREE_BONUS_URL, 1)
+        self.logger.info("The %s welcome bonus is read: %s %s.", self.name, credit.quantity, credit.currency)
+        yield credit
 
     async def _extract_prices(self, response: Response) -> AsyncGenerator[PriceFact]:
         """Read the tables of the price list page.
@@ -437,7 +481,14 @@ class VKCloudCrawler(BaseCloudCrawler):
 
         Raises:
             CatalogueFormatError: If the page has no price table.
+
+        Notes:
+            The bonus page (`FREE_META`) is read by `_free_bonus` instead.
         """
+        if response.meta.get(self.FREE_META):
+            for credit in self._free_bonus(response):
+                yield credit
+            return
         tables = self._price_tables(response)
         if not tables:
             self.logger.error("The %s price list %s has no table.", self.name, response.url)

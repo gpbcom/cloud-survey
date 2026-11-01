@@ -26,11 +26,13 @@ from crawler.cloud.yandex.enums import (
     YandexServiceGroup,
     YandexUnitPart,
 )
+from crawler.enums import TextEncoding
 from crawler.exception import CatalogueFormatError
 
 # First Party Imports.
 from crawler.tls.ca_bundle import CaBundle
-from models.cloud.enums import PriceModel, PriceSourceKind, PriceUnit
+from models.cloud.enums import FreeTierKind, PriceModel, PriceSourceKind, PriceUnit
+from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
 from models.cloud.products.product import CloudProduct
@@ -74,6 +76,15 @@ class YandexCloudCrawler(BaseCloudCrawler):
         THING_UNITS (ClassVar[Dict[str, Tuple[PriceUnit, Decimal]]]): The unit of a bare thing or period.
         VAT_ATTRIBUTE (ClassVar[str]): The attribute telling whether the price includes the VAT.
         VAT_INCLUDED (ClassVar[str]): The ruble prices include it.
+        FREE_URL (ClassVar[str]): The Markdown source of the free tier page of the billing documentation.
+        FREE_SECTION (ClassVar[re.Pattern[str]]): The heading of a service section, its name and its anchor.
+        FREE_LINK (ClassVar[re.Pattern[str]]): A Markdown link, replaced by its text.
+        FREE_MARKUP (ClassVar[re.Pattern[str]]): The Markdown emphasis marks, removed.
+        FREE_BULLET (ClassVar[re.Pattern[str]]): A Markdown list item, its text.
+        FREE_SKIPPED (ClassVar[re.Pattern[str]]): The lines of a section which state no free amount (the closing
+            boilerplate, notes, quotes, sub-headings).
+        FREE_EXCLUDED (ClassVar[FrozenSet[str]]): The sections which are not services (the cost examples).
+        FREE_PERIOD (ClassVar[str]): The period the free amounts renew over (reset at the end of each month).
         price_rows (int): The prices read, in price mode.
 
     Notes:
@@ -95,6 +106,13 @@ class YandexCloudCrawler(BaseCloudCrawler):
         SKU of every service, one price per rate (tier, a free first tier being free), in rubles VAT included,
         page by page (`nextPageToken`). Its pricing unit is normalized from its parts (`10k*request`). The list is
         one source, recorded once its last page is read.
+        The free offers are read from the Markdown source of the free tier page of the billing documentation
+        (`FREE_URL`, a source of its own): one always-free offer per statement of a service section (its list items
+        and its sentences, the description, the closing boilerplate and the sentences introducing a list without
+        amount left out), e.g. `First 1 GB of storage per month` for Object Storage, renewed every month. The page
+        is that of the international installation, the Markdown of the Russian one being missing (the HTML pages of
+        both redirect a browser to a captcha). The introductory grant of new accounts is suspended (no credit
+        stated).
     """
 
     SITE_URL: ClassVar[str] = "https://yandex.cloud"
@@ -121,6 +139,16 @@ class YandexCloudCrawler(BaseCloudCrawler):
         f"{SITE_URL}/api/priceList/getPriceList?installationCode=ru&currency=RUB&lang=en&pageSize=1000"
     )
     PRICE_CURRENCY: ClassVar[str] = "RUB"
+    FREE_URL: ClassVar[str] = "https://docs.yandex.cloud/int/en/billing/concepts/serverless-free-tier.md"
+    FREE_SECTION: ClassVar[re.Pattern[str]] = re.compile(
+        r"^## (?P<name>.+?)\s*\{#(?P<anchor>[\w-]+)\}\s*$", re.MULTILINE
+    )
+    FREE_LINK: ClassVar[re.Pattern[str]] = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+    FREE_MARKUP: ClassVar[re.Pattern[str]] = re.compile(r"\*\*|__|`")
+    FREE_BULLET: ClassVar[re.Pattern[str]] = re.compile(r"^\s*[*-]\s+(?P<text>.+)$")
+    FREE_SKIPPED: ClassVar[re.Pattern[str]] = re.compile(r"^(?:After you spend|The unused balance|\{%|>|#|\|)")
+    FREE_EXCLUDED: ClassVar[FrozenSet[str]] = frozenset({"examples"})
+    FREE_PERIOD: ClassVar[str] = "month"
     UNIT_COUNT: ClassVar[re.Pattern[str]] = re.compile(r"^(\d+)([km])?$")
     MULTIPLIERS: ClassVar[Dict[str, Decimal]] = {"k": Decimal(1000), "m": Decimal(1_000_000)}
     THING_PERIOD_UNITS: ClassVar[Dict[Tuple[str, str], Tuple[PriceUnit, Decimal]]] = {
@@ -353,6 +381,11 @@ class YandexCloudCrawler(BaseCloudCrawler):
             return external.strip()
         slug = self._as_text(service.get(YandexServiceField.SLUG))
         if not slug:
+            self.logger.debug(
+                "The %s service %r has neither an external website nor a slug.",
+                self.name,
+                service.get(YandexServiceField.NAME),
+            )
             return None
         locale = urlparse(response.url).path.strip("/").split("/")[0] or YandexLocale.ENGLISH
         return f"{self.SITE_URL}/{locale}/services/{slug}"
@@ -415,6 +448,7 @@ class YandexCloudCrawler(BaseCloudCrawler):
         request = super()._product_page_request(url, name, updated, categories)
         if request is None:
             return None
+        self.logger.debug("Requesting the %s service page %s first (primary priority).", self.name, request.url)
         return Request(request.url, meta=request.meta, priority=self.PRIMARY_PRIORITY)
 
     def _description_requests(self, response: Response) -> List[Request]:
@@ -533,15 +567,84 @@ class YandexCloudCrawler(BaseCloudCrawler):
             if fact is not None:
                 yield fact
 
-    async def _price_requests(self) -> AsyncGenerator[Request]:
-        """Request the first page of the price list.
+    def _free_statements(self, section: str) -> List[str]:
+        """Read the statements of a free tier section: its list items and sentences, description and boilerplate out.
+
+        Args:
+            section (str): The Markdown of the section, its heading excluded.
+
+        Returns:
+            List[str]: Its statements, links replaced by their text, e.g. `First 1 GB of storage per month`.
+        """
+        statements: List[str] = []
+        described = False
+        for raw in section.splitlines():
+            line = self._clean_text(self.FREE_MARKUP.sub("", self.FREE_LINK.sub(r"\1", raw)))
+            if not line or self.FREE_SKIPPED.match(line):
+                continue
+            bullet = self.FREE_BULLET.match(line)
+            if bullet is not None:
+                statements.append(bullet.group("text"))
+            elif not described:
+                described = True
+            elif not line.endswith(":") or any(character.isdigit() for character in line):
+                statements.append(line.rstrip(":"))
+        if not statements:
+            self.logger.debug("A %s free tier section states nothing.", self.name)
+        return statements
+
+    def _free_tiers(self, response: Response) -> Iterator[FreeTier]:
+        """Read the free tier page: one always-free offer per statement of each service section.
+
+        Args:
+            response (Response): The Markdown source of the page.
 
         Yields:
-            Request: The request of the first page.
+            FreeTier: Each free amount, renewed every month unless it says otherwise.
+        """
+        text = response.body.decode(TextEncoding.UTF_8, errors=TextEncoding.REPLACE)
+        headings = list(self.FREE_SECTION.finditer(text))
+        count = 0
+        for index, heading in enumerate(headings):
+            anchor = heading.group("anchor")
+            if anchor in self.FREE_EXCLUDED:
+                continue
+            end = headings[index + 1].start() if index + 1 < len(headings) else len(text)
+            statements = self._free_statements(text[heading.end() : end])
+            seen: Dict[str, int] = {}
+            for statement in statements:
+                offer = self._free_offer(
+                    {
+                        "free_key": self._free_key(seen, anchor, statement) if len(statements) > 1 else anchor,
+                        "service": heading.group("name"),
+                        "kind": FreeTierKind.ALWAYS_FREE,
+                        "source_url": self.FREE_URL,
+                        "source_kind": PriceSourceKind.DOCS,
+                    },
+                    statement,
+                )
+                if offer is not None and offer.period is None:
+                    offer = offer.model_copy(update={"period": self.FREE_PERIOD})
+                if offer is not None:
+                    count += 1
+                    yield offer
+        if not count:
+            self.logger.warning("The Yandex Cloud free tier page %s states no free amount: not recorded.", response.url)
+            return
+        self._record_price_source(self.FREE_URL, count)
+        self.logger.info("The Yandex Cloud free tier page is read: %d offers.", count)
+
+    async def _price_requests(self) -> AsyncGenerator[Request]:
+        """Request the first page of the price list, then the free tier page.
+
+        Yields:
+            Request: The request of the first page, then that of the free tier page.
         """
         self.price_rows = 0
         self.logger.info("Reading the Yandex Cloud prices from %s.", self.PRICES_URL)
         yield self._price_request(self.PRICES_URL)
+        self.logger.info("Reading the Yandex Cloud free tiers from %s.", self.FREE_URL)
+        yield self._price_request(self.FREE_URL, {self.FREE_META: True})
 
     async def _extract_prices(self, response: Response) -> AsyncGenerator[PriceFact]:
         """Read a page of the price list: the next page first, then its prices.
@@ -554,7 +657,14 @@ class YandexCloudCrawler(BaseCloudCrawler):
 
         Raises:
             CatalogueFormatError: If the page lists no SKUs.
+
+        Notes:
+            The free tier page (`FREE_META`) is read by `_free_tiers` instead.
         """
+        if response.meta.get(self.FREE_META):
+            for offer in self._free_tiers(response):
+                yield offer
+            return
         data = self._json_body(response)
         skus = data.get(YandexPriceField.SKUS) if isinstance(data, dict) else None
         if not isinstance(data, dict) or not isinstance(skus, list):

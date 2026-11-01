@@ -19,6 +19,7 @@ from models.trends.metric_series import MetricSeries
 from storage.engine.database import Database
 from storage.exception import StorageReadError
 from storage.mappers.item_query_builder import ItemQueryBuilder
+from storage.repositories.trends.internals.queries.include_deleted_update import IncludeDeletedUpdate
 from storage.repositories.trends.stored_items import StoredItems, StoredTrendItem, TrendItem, TrendPage
 from storage.repositories.trends.trend_statements import TrendStatements
 from storage.tables.base import Base
@@ -94,7 +95,7 @@ class TrendRepository:
         Returns:
             List[ColumnElement[bool]]: The conditions the items must meet.
         """
-        return self.builders[kind].filters(query.model_copy(update={"include_deleted": True}))
+        return self.builders[kind].filters(query.model_copy(update=IncludeDeletedUpdate(include_deleted=True)))
 
     def _supported(
         self,

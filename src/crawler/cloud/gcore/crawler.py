@@ -13,10 +13,11 @@ from scrapling.spiders import Request, Response
 
 # First Party Imports.
 from crawler.cloud.base import BaseCloudCrawler, PriceFact
-from crawler.cloud.gcore.enums import GcoreMachineKind, GcoreMenuTab, GcorePriceField
+from crawler.cloud.gcore.enums import GcoreMachineKind, GcoreMenuTab, GcorePriceField, GcoreTrialAvailability
 from crawler.enums import HtmlAttribute, PageMetaName
 from crawler.exception import CatalogueFormatError
-from models.cloud.enums import PriceModel, PriceSourceKind, PriceUnit
+from models.cloud.enums import FreeTierKind, PriceModel, PriceSourceKind, PriceUnit
+from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
 from models.cloud.products.product import CloudProduct
@@ -33,6 +34,8 @@ class GcoreCrawler(BaseCloudCrawler):
         TITLE_SUFFIX (ClassVar[re.Pattern[str]]): The tagline or brand suffix of a page heading or title.
         PRICES_URL (ClassVar[str]): The cloud pricing API of the website (no key), every location, in euros.
         PRICE_KIND (ClassVar[str]): The request meta holding the kind of machine of a listing.
+        FREE_URL (ClassVar[str]): The trial conditions page of the documentation.
+        FREE_PLAN (ClassVar[re.Pattern[str]]): The name of a free plan in the trial conditions table.
         PRICE_CURRENCY (ClassVar[str]): The currency read.
         NUMBER (ClassVar[re.Pattern[str]]): A price written as text, e.g. `2,052.28`.
         COUNT (ClassVar[re.Pattern[str]]): The count a hardware text starts with, e.g. `16` of `16GB RAM`.
@@ -56,6 +59,10 @@ class GcoreCrawler(BaseCloudCrawler):
         In price mode it reads the cloud pricing API the pricing page loads (`PRICES_URL`), once for the virtual
         machines and once for the bare metal servers, each a source: an hourly and a monthly price per flavor and
         location (load balancers included), and the traffic price of the bare metal locations.
+        The free offers are read from the trial conditions table of the documentation (`FREE_URL`, a source of its
+        own): a trial per service with one (`Available`), lasting the days its details state (e.g. `14 days or 300
+        GB, whichever ends first` for CDN), and an always-free offer per free plan (`CDN (Free)`, a 1 TB traffic
+        limit). The other rows (no trial, a paid plan) are skipped.
     """
 
     SITEMAP_URL: ClassVar[str] = "https://gcore.com/sitemap-main.xml"
@@ -97,6 +104,8 @@ class GcoreCrawler(BaseCloudCrawler):
     name_prefixes: ClassVar[Tuple[str, ...]] = ("Gcore ",)
     PRICES_URL: ClassVar[str] = "https://bff.gcore.pro/cloud/pricing-cloud?location=all&currency=EUR&vmType={kind}"
     PRICE_KIND: ClassVar[str] = "price_kind"
+    FREE_URL: ClassVar[str] = "https://gcore.com/docs/account-settings/billing/trial-conditions"
+    FREE_PLAN: ClassVar[re.Pattern[str]] = re.compile(r"\(Free\)")
     PRICE_CURRENCY: ClassVar[str] = "EUR"
     NUMBER: ClassVar[re.Pattern[str]] = re.compile(r"^\d[\d,]*(?:\.\d+)?$")
     COUNT: ClassVar[re.Pattern[str]] = re.compile(r"^\s*(\d+)")
@@ -150,6 +159,8 @@ class GcoreCrawler(BaseCloudCrawler):
         heading = response.css("h1").first
         title = self._clean_text(heading.get_all_text(separator=" ", strip=True)) if heading is not None else None
         title = title or self._meta_content(response, PageMetaName.OG_TITLE)
+        if not title:
+            self.logger.warning("The %s product page %s has neither a heading nor a title.", self.name, response.url)
         return self._page_title(title) if title else None
 
     def _menu_entries(self, response: Response) -> List[Tuple[str, str, str, List[str]]]:
@@ -210,9 +221,12 @@ class GcoreCrawler(BaseCloudCrawler):
         Yields:
             Iterator[CloudProduct]: Each valid product of the menus, once.
         """
+        found = 0
         for name, description, url, tabs in self._menu_entries(response):
             if product := self._build_product(name, description, url, categories=tabs):
+                found += 1
                 yield product
+        self.logger.debug("%d valid products in the %s menus of %s.", found, self.name, response.url)
 
     def _sitemap_requests(self, response: Response) -> List[Request]:
         """Request the allowlisted product pages of the sitemap which were not found in the menu.
@@ -314,16 +328,59 @@ class GcoreCrawler(BaseCloudCrawler):
             if fact is not None:
                 yield fact
 
-    async def _price_requests(self) -> AsyncGenerator[Request]:
-        """Request the pricing of the virtual machines and of the bare metal servers.
+    def _free_trials(self, response: Response) -> Iterator[FreeTier]:
+        """Read the trial conditions table: a trial per service with one, an always-free offer per free plan.
+
+        Args:
+            response (Response): The trial conditions page.
 
         Yields:
-            Request: The request of each listing.
+            FreeTier: Each trial or free plan.
+        """
+        count = 0
+        seen: Dict[str, int] = {}
+        for _, rows in self._price_tables(response):
+            for row in rows[1:]:
+                if len(row) < 3 or not row[0]:
+                    continue
+                service, trial, details = row[0], row[1], row[2]
+                fields: Dict[str, RawValue] = {
+                    "free_key": self._free_key(seen, service),
+                    "service": service,
+                    "source_url": self.FREE_URL,
+                    "source_kind": PriceSourceKind.DOCS,
+                }
+                if trial == GcoreTrialAvailability.AVAILABLE:
+                    fields.update(
+                        {"kind": FreeTierKind.TRIAL_DAYS, "duration_days": self._free_duration(details), "period": None}
+                    )
+                elif self.FREE_PLAN.search(service):
+                    fields["kind"] = FreeTierKind.ALWAYS_FREE
+                else:
+                    self.logger.debug("The Gcore service %s has no trial nor free plan.", service)
+                    continue
+                offer = self._free_offer(fields, details)
+                if offer is not None:
+                    count += 1
+                    yield offer
+        if not count:
+            self.logger.warning("The Gcore trial conditions page %s lists no trial: not recorded.", response.url)
+            return
+        self._record_price_source(self.FREE_URL, count)
+        self.logger.info("The Gcore trial conditions are read: %d offers.", count)
+
+    async def _price_requests(self) -> AsyncGenerator[Request]:
+        """Request the pricing of the virtual machines and of the bare metal servers, then the trial conditions.
+
+        Yields:
+            Request: The request of each listing, then that of the trial conditions page.
         """
         for kind in GcoreMachineKind:
             source = self.PRICES_URL.format(kind=kind.value)
             self.logger.info("Reading the Gcore %s prices from %s.", kind.value, source)
             yield self._price_request(source, {self.PRICE_KIND: kind.value})
+        self.logger.info("Reading the Gcore trials from %s.", self.FREE_URL)
+        yield self._price_request(self.FREE_URL, {self.FREE_META: True})
 
     async def _extract_prices(self, response: Response) -> AsyncGenerator[PriceFact]:
         """Read a listing of the pricing API.
@@ -336,7 +393,14 @@ class GcoreCrawler(BaseCloudCrawler):
 
         Raises:
             CatalogueFormatError: If it has no price tables.
+
+        Notes:
+            The trial conditions page (`FREE_META`) is read by `_free_trials` instead.
         """
+        if response.meta.get(self.FREE_META):
+            for offer in self._free_trials(response):
+                yield offer
+            return
         data = self._json_body(response)
         tables = data.get(GcorePriceField.BODY) if isinstance(data, dict) else None
         if not isinstance(tables, list):
@@ -366,6 +430,7 @@ class GcoreCrawler(BaseCloudCrawler):
         Returns:
             Iterator[CloudProduct]: The valid products of the menus.
         """
+        self.logger.debug("Extracting the %s menu products of %s.", self.name, response.url)
         return self._menu_products(response)
 
     async def parse(self, response: Response) -> AsyncGenerator[Union[Dict[str, JsonValue], Request]]:
@@ -384,6 +449,7 @@ class GcoreCrawler(BaseCloudCrawler):
             EmptyCatalogueError: If the home page menus hold no product.
         """
         if response.url == self.SITEMAP_URL:
+            self.logger.debug("Reading the %s sitemap %s for its product pages.", self.name, response.url)
             for request in self._sitemap_requests(response):
                 yield request
             return

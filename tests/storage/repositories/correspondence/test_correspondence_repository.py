@@ -143,6 +143,21 @@ class TestMatching:
         assert await repository.apply_answer("kubernetes", [again], [products["AKS"]]) == 0
         assert await scalar(storage, "SELECT count(*) FROM service_concepts") == 1
 
+    async def test_a_concept_of_the_same_name_is_reused_from_another_category(
+        self, storage: Storage, products: Dict[str, int]
+    ) -> None:
+        await match_machines(storage, products)
+        repository = storage.correspondences
+        (concept,) = (await repository.bucket("virtual-machines", 60)).concepts
+
+        again = answer("virtual Machines", (products["Cloud Run"], "partial", 60))
+        assert await repository.apply_answer("serverless", [again], [products["Cloud Run"]]) == 1
+
+        assert await scalar(storage, "SELECT count(*) FROM service_concepts") == 1
+        read = await repository.read(concept.id)
+        assert read is not None
+        assert "Cloud Run" in [member.name for member in read.members]
+
     async def test_a_removed_service_is_never_filed_again(self, storage: Storage, products: Dict[str, int]) -> None:
         await match_kubernetes(storage, products)
         repository = storage.correspondences

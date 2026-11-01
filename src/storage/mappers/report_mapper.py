@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from logging import Logger, getLogger
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 # Third Party Imports.
 from sqlalchemy import Column, Table
@@ -10,6 +10,7 @@ from sqlalchemy.engine import RowMapping
 
 # First Party Imports.
 from models.stats.market_report import MarketReport
+from storage.mappers.internals.reports.market_report_values import MarketReportValues
 from storage.mappers.item_mapper import RowValue
 
 
@@ -38,7 +39,7 @@ class ReportMapper:
     # Publicly Exposed Methods #
     ############################
 
-    def to_row(self, report: MarketReport, source: str, position: int, crawl_id: int) -> Dict[str, RowValue]:
+    def to_row(self, report: MarketReport, source: str, position: int, crawl_id: int) -> MarketReportValues:
         """Convert a report to the values of its row.
 
         Args:
@@ -48,14 +49,29 @@ class ReportMapper:
             crawl_id (int): The crawl writing the report.
 
         Returns:
-            Dict[str, RowValue]: The column values, but the identifier.
+            MarketReportValues: The column values, but the identifier.
         """
         self.logger.debug(
             "Report %s %s %s stored at position %d.", report.period, report.region.value, report.segment.value, position
         )
-        row: Dict[str, RowValue] = report.model_dump(mode="json")
-        row.update(published=report.published, source=source, position=position, crawl_id=crawl_id)
-        return row
+        return MarketReportValues(
+            period=report.period,
+            region=report.region.value,
+            segment=report.segment.value,
+            currency=report.currency,
+            market_size_bn=report.market_size_bn,
+            twelve_month_bn=report.twelve_month_bn,
+            growth_pct=report.growth_pct,
+            shares=[share.model_dump(mode="json") for share in report.shares],
+            mentions=[mention.model_dump(mode="json") for mention in report.mentions],
+            methodology_break=report.methodology_break,
+            source_url=report.source_url,
+            title=report.title,
+            published=report.published,
+            source=source,
+            position=position,
+            crawl_id=crawl_id,
+        )
 
     def to_model(self, row: RowMapping) -> MarketReport:
         """Convert a row to its report.

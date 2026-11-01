@@ -13,6 +13,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 from models.storage.enums import StorageTable
 from storage.tables.base import Base
 from storage.tables.item_columns import ItemColumns
+from storage.tables.items.internals.options.category_path_operators import CategoryPathOperators
+from storage.tables.items.internals.options.fill_factor import FillFactor
+from storage.tables.items.internals.options.name_operators import NameOperators
+from storage.tables.items.internals.options.search_operators import SearchOperators
+from storage.tables.items.internals.options.table_storage import TableStorage
 
 
 class SoftwareRow(ItemColumns, Base):
@@ -43,20 +48,22 @@ class SoftwareRow(ItemColumns, Base):
         Index("ix_software_service_categories", "service_categories", postgresql_using="gin"),
         Index("ix_software_service_domains", "service_domains", postgresql_using="gin"),
         Index("ix_software_source_label_ids", "source_label_ids", postgresql_using="gin"),
-        Index("ix_software_name_trgm", "name", postgresql_using="gin", postgresql_ops={"name": "gin_trgm_ops"}),
+        Index(
+            "ix_software_name_trgm", "name", postgresql_using="gin", postgresql_ops=NameOperators(name="gin_trgm_ops")
+        ),
         Index(
             "ix_software_search_trgm",
             literal_column("((name || ' ') || coalesce(publisher, ''))").label("search"),
             postgresql_using="gin",
-            postgresql_ops={"search": "gin_trgm_ops"},
+            postgresql_ops=SearchOperators(search="gin_trgm_ops"),
         ),
         Index(
             "ix_software_marketplace_category_paths",
             "marketplace_category_paths",
             postgresql_using="gin",
-            postgresql_ops={"marketplace_category_paths": "jsonb_path_ops"},
+            postgresql_ops=CategoryPathOperators(marketplace_category_paths="jsonb_path_ops"),
         ),
-        {"postgresql_with": {"fillfactor": 85}},
+        TableStorage(postgresql_with=FillFactor(fillfactor=85)),
     )
 
     publisher: Mapped[Optional[str]] = mapped_column(Text)

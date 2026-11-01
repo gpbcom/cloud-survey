@@ -39,7 +39,7 @@ def crawler() -> CloudRuCrawler:
 
 @pytest.fixture
 async def documents(crawler: CloudRuCrawler, price_page: PricePage) -> List[Request]:
-    [request] = [request async for request in crawler._price_requests()]
+    [request, _] = [request async for request in crawler._price_requests()]
     results = await read(crawler, price_page(request.url, "cloudru-tariffs-index.html", {}))
     return [result for result in results if isinstance(result, Request)]
 

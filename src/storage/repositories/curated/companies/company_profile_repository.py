@@ -2,19 +2,19 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from logging import Logger, getLogger
-from typing import List, Optional, Sequence, Tuple
+from typing import ClassVar, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
 from sqlalchemy import Table
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from models.curated.companies.company_profile import CompanyProfile
-
 # First Party Imports.
+from models.curated.companies.company_profile import CompanyProfile
 from models.curated.enums import CuratedFile
 from storage.engine.database import Database
 from storage.repositories.curated.curated_rows import CuratedRows
 from storage.repositories.curated.curated_state_repository import CuratedStateRepository
+from storage.repositories.internals.companies.company_key import CompanyKey
 from storage.tables.base import Base
 from storage.tables.curated.companies.company_profile_row import CompanyProfileRow
 
@@ -23,11 +23,15 @@ class CompanyProfileRepository:
     """Read and write the companies crawled: their catalogue entry, without their identifiers.
 
     Attributes:
+        FILES (ClassVar[Tuple[Tuple[str, CuratedFile], ...]]): The bundle file of every row, under the empty
+            prefix.
         database (Database): The open database.
         table (Table): The `company_profiles` table.
         rows (CuratedRows[CompanyProfile]): The operations on the table.
         logger (Logger): The repository logger.
     """
+
+    FILES: ClassVar[Tuple[Tuple[str, CuratedFile], ...]] = (("", CuratedFile.COMPANIES),)
 
     def __init__(self, database: Database, state: CuratedStateRepository, logger: Optional[Logger] = None) -> None:
         """Initialize the repository.
@@ -45,7 +49,7 @@ class CompanyProfileRepository:
             self.table,
             CompanyProfile,
             "company profile",
-            {"": CuratedFile.COMPANIES},
+            self.FILES,
             ["position"],
             state,
             file_column=None,
@@ -83,7 +87,7 @@ class CompanyProfileRepository:
         Raises:
             StorageReadError: If it cannot be read.
         """
-        return await self.rows.read({"company": company})
+        return await self.rows.read(CompanyKey(company=company))
 
     async def update(self, value: CompanyProfile) -> bool:
         """Replace one company profile (that of the same key).
@@ -111,7 +115,7 @@ class CompanyProfileRepository:
         Raises:
             StorageWriteError: If it cannot be removed.
         """
-        return await self.rows.delete({"company": company})
+        return await self.rows.delete(CompanyKey(company=company))
 
     async def list(self) -> List[CompanyProfile]:
         """List the company profiles, in their order.

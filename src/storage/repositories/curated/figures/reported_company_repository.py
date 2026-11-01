@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from logging import Logger, getLogger
-from typing import List, Optional, Sequence, Tuple
+from typing import ClassVar, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
 from sqlalchemy import Table
@@ -14,6 +14,7 @@ from models.curated.figures.reported_company_record import ReportedCompanyRecord
 from storage.engine.database import Database
 from storage.repositories.curated.curated_rows import CuratedRows
 from storage.repositories.curated.curated_state_repository import CuratedStateRepository
+from storage.repositories.internals.companies.company_key import CompanyKey
 from storage.tables.base import Base
 from storage.tables.curated.figures.reported_company_row import ReportedCompanyRow
 
@@ -22,11 +23,15 @@ class ReportedCompanyRepository:
     """Read and write the companies whose figures were researched by hand (currency, fiscal year end, scale).
 
     Attributes:
+        FILES (ClassVar[Tuple[Tuple[str, CuratedFile], ...]]): The bundle file of every row, under the empty
+            prefix.
         database (Database): The open database.
         table (Table): The `reported_companies` table.
         rows (CuratedRows[ReportedCompanyRecord]): The operations on the table.
         logger (Logger): The repository logger.
     """
+
+    FILES: ClassVar[Tuple[Tuple[str, CuratedFile], ...]] = (("", CuratedFile.FIGURES),)
 
     def __init__(self, database: Database, state: CuratedStateRepository, logger: Optional[Logger] = None) -> None:
         """Initialize the repository.
@@ -44,7 +49,7 @@ class ReportedCompanyRepository:
             self.table,
             ReportedCompanyRecord,
             "researched company",
-            {"": CuratedFile.FIGURES},
+            self.FILES,
             ["position"],
             state,
             file_column=None,
@@ -82,7 +87,7 @@ class ReportedCompanyRepository:
         Raises:
             StorageReadError: If it cannot be read.
         """
-        return await self.rows.read({"company": company})
+        return await self.rows.read(CompanyKey(company=company))
 
     async def update(self, value: ReportedCompanyRecord) -> bool:
         """Replace one researched company (that of the same key).
@@ -110,7 +115,7 @@ class ReportedCompanyRepository:
         Raises:
             StorageWriteError: If it cannot be removed.
         """
-        return await self.rows.delete({"company": company})
+        return await self.rows.delete(CompanyKey(company=company))
 
     async def list(self) -> List[ReportedCompanyRecord]:
         """List the researched companies, in their order.

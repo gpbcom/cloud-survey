@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import html
 import json
 import re
 
@@ -26,6 +27,8 @@ from crawler.cloud.aws.enums import (
     AwsDirectoryParameterValue,
     AwsDocsLink,
     AwsDocsSection,
+    AwsFreePlan,
+    AwsFreeSource,
     AwsHtmlTag,
     AwsLeaseLength,
     AwsOfferField,
@@ -41,7 +44,8 @@ from crawler.enums import HtmlAttribute
 from crawler.exception import CatalogueFormatError, PriceDownloadError
 
 # First Party Imports.
-from models.cloud.enums import DateCaveat, PriceModel, PriceSourceKind, PriceTerm, PriceUnit
+from models.cloud.enums import DateCaveat, FreeTierKind, PriceModel, PriceSourceKind, PriceTerm, PriceUnit
+from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
 from models.cloud.products.product import CloudProduct
@@ -95,9 +99,24 @@ class AWSCrawler(BaseCloudCrawler):
         NUMBER (ClassVar[re.Pattern[str]]): A tier bound written as a number (not `Inf`).
         NOT_APPLICABLE (ClassVar[str]): The value of a column which does not apply.
         NO_UNIT (ClassVar[str]): The unit written for a row without unit.
+        UNIT_FIXES (ClassVar[Tuple[Tuple[re.Pattern[str], str], ...]]): The usage types whose unit a price file
+            mislabels, with the unit the other regions give them (S3 tag storage is `GB-Mo` in Taipei, `Tag-Mo`
+            elsewhere: read as a storage price per GiB, it won every object storage quote).
         ATTRIBUTE_LENGTH (ClassVar[int]): The longest attribute value kept.
         KEPT_COLUMNS (ClassVar[Tuple[AwsPriceColumn, ...]]): The columns kept as attributes.
+        FREE_TIER_PAGE_SIZE (ClassVar[int]): The free tier offers read per directory page.
+        FREE_TIER_QUERY (ClassVar[Dict[str, str]]): The free tier directory search parameters, page excluded.
+        FREE_TIER_SOURCE (ClassVar[str]): The free tier directory, the source of its offers.
+        FREE_PAGE_URL (ClassVar[str]): The free tier page, stating the sign-up credit.
+        FREE_PAGE_META (ClassVar[str]): The request meta holding the page of the free tier directory.
+        FREE_LINE_BREAK (ClassVar[re.Pattern[str]]): The tags ending a line of a free tier card.
+        FREE_TAG (ClassVar[re.Pattern[str]]): A tag of a free tier card, removed from its text.
+        FREE_MONTHS (ClassVar[re.Pattern[str]]): A trial lasting months (else days).
+        FREE_CREDIT_TEXTS (ClassVar[Tuple[re.Pattern[str], ...]]): The texts of the free tier page stating the
+            sign-up credit, the most complete first (with how long the free plan lasts).
         headlines (List[Tuple[str, datetime]]): The headlines of the announcements, lower-case, oldest first.
+        free_pages (Set[int]): The pages of the free tier directory not read yet, in price mode.
+        free_rows (int): The free tier offers read from the directory, in price mode.
 
     Notes:
         The main source is the JSON directory API behind the https://aws.amazon.com/products/ page, read page after
@@ -128,6 +147,12 @@ class AWSCrawler(BaseCloudCrawler):
         instance of shared tenancy are kept (`SAVINGS_KEPT_OPERATION`, `SAVINGS_KEPT_USAGE`): the other operating
         systems, tenancies and reservation accounting lines repeat the discount, 40 times the rows (about 45
         million).
+        The free offers are read from the free tier directory of the same directory search API (`FREE_TIER_SOURCE`,
+        about 190 cards, 100 a page, recorded once every page is read), one offer per limit line of a card back
+        (`bodyBack`, e.g. `1,000,000 free requests per month`), its kind told by the plan type tags: always free, a
+        short-term trial (in months or days, as its first line says), else a product usable with the credits only
+        (one credit offer per card, without amount). The sign-up credit (up to $200, for the 6 months of the free
+        plan) is read from the text of the free tier page (`FREE_PAGE_URL`), a source of its own.
     """
 
     API_URL: ClassVar[str] = "https://aws.amazon.com/api/dirs/items/search"
@@ -141,6 +166,26 @@ class AWSCrawler(BaseCloudCrawler):
         AwsDirectoryParameter.SORT_ORDER: AwsDirectoryParameterValue.ASCENDING,
         AwsDirectoryParameter.SIZE: str(PAGE_SIZE),
     }
+    FREE_TIER_PAGE_SIZE: ClassVar[int] = 100
+    FREE_TIER_QUERY: ClassVar[Dict[str, str]] = {
+        AwsDirectoryParameter.DIRECTORY_ID: AwsDirectoryParameterValue.FREE_TIER_DIRECTORY,
+        AwsDirectoryParameter.LOCALE: AwsDirectoryParameterValue.ENGLISH,
+        AwsDirectoryParameter.SORT_BY: AwsDirectoryParameterValue.PUBLISHED_DATE_FIELD,
+        AwsDirectoryParameter.SORT_ORDER: AwsDirectoryParameterValue.DESCENDING,
+        AwsDirectoryParameter.SIZE: str(FREE_TIER_PAGE_SIZE),
+    }
+    FREE_TIER_SOURCE: ClassVar[str] = (
+        f"{API_URL}?{AwsDirectoryParameter.DIRECTORY_ID.value}={AwsDirectoryParameterValue.FREE_TIER_DIRECTORY.value}"
+    )
+    FREE_PAGE_URL: ClassVar[str] = "https://aws.amazon.com/free/"
+    FREE_PAGE_META: ClassVar[str] = "free_page"
+    FREE_LINE_BREAK: ClassVar[re.Pattern[str]] = re.compile(r"<\s*/?\s*(?:p|li|ul|ol|br|div)\b[^>]*>", re.IGNORECASE)
+    FREE_TAG: ClassVar[re.Pattern[str]] = re.compile(r"<[^>]+>")
+    FREE_MONTHS: ClassVar[re.Pattern[str]] = re.compile(r"\b\d+[\s-]*months?\b", re.IGNORECASE)
+    FREE_CREDIT_TEXTS: ClassVar[Tuple[re.Pattern[str], ...]] = (
+        re.compile(r"up to \$\s?\d[\d,]*\s+in credits\.\s+Get access to [^.]{0,120}?for up to \w+ months"),
+        re.compile(r"up to \$\s?\d[\d,]*\s+in credits"),
+    )
     DOCS_URL: ClassVar[str] = "https://docs.aws.amazon.com/"
     DOCS_EXCLUDED_SECTIONS: ClassVar[FrozenSet[AwsDocsSection]] = frozenset(
         {
@@ -228,6 +273,7 @@ class AWSCrawler(BaseCloudCrawler):
     NUMBER: ClassVar[re.Pattern[str]] = re.compile(r"^\d+(?:\.\d+)?$")
     NOT_APPLICABLE: ClassVar[str] = "NA"
     NO_UNIT: ClassVar[str] = "none"
+    UNIT_FIXES: ClassVar[Tuple[Tuple[re.Pattern[str], str], ...]] = ((re.compile(r"TagStorage-TagHrs$"), "Tag-Mo"),)
     ATTRIBUTE_LENGTH: ClassVar[int] = 300
     KEPT_COLUMNS: ClassVar[Tuple[AwsPriceColumn, ...]] = (
         AwsPriceColumn.PRICE_DESCRIPTION,
@@ -239,6 +285,9 @@ class AWSCrawler(BaseCloudCrawler):
         AwsPriceColumn.OFFERING_CLASS,
         AwsPriceColumn.USAGE_TYPE,
         AwsPriceColumn.OPERATION,
+        AwsPriceColumn.FROM_LOCATION,
+        AwsPriceColumn.TO_LOCATION,
+        AwsPriceColumn.TRANSFER_TYPE,
     )
 
     name = "aws"
@@ -258,6 +307,8 @@ class AWSCrawler(BaseCloudCrawler):
         super().__init__(crawldir=crawldir, interval=interval)
         self.whats_new: Optional[Dict[str, datetime]] = None
         self.headlines: List[Tuple[str, datetime]] = []
+        self.free_pages: Set[int] = set()
+        self.free_rows = 0
 
     ############################
     # Internal Helpers Methods #
@@ -421,6 +472,9 @@ class AWSCrawler(BaseCloudCrawler):
         Args:
             page (Page): The browser page.
         """
+        self.logger.debug(
+            "Blocking the %s documentation script %s to keep the full list.", self.name, self.DOCS_APP_SCRIPT
+        )
         await page.route(self.DOCS_APP_SCRIPT, self._abort)
 
     def _complement_request(self, url: str) -> Request:
@@ -630,6 +684,7 @@ class AWSCrawler(BaseCloudCrawler):
         Raises:
             CatalogueFormatError: If the page has no `items` list.
         """
+        self.logger.debug("Merging the categories of the %s directory page %s.", self.name, response.url)
         yield from self._merge_categories(self._directory_entries(response))
 
     def _docs_entries(self, response: Response) -> Iterator[CloudProduct]:
@@ -669,6 +724,7 @@ class AWSCrawler(BaseCloudCrawler):
         Yields:
             Iterator[CloudProduct]: Each valid service of the page, with the titles of all the sections listing it.
         """
+        self.logger.debug("Merging the sections of the %s documentation home page %s.", self.name, response.url)
         yield from self._merge_categories(self._docs_entries(response))
 
     def _price_unit(self, unit: str, upfront: bool) -> Tuple[PriceUnit, Decimal]:
@@ -694,6 +750,23 @@ class AWSCrawler(BaseCloudCrawler):
         self.logger.debug("The AWS price unit %r has no known unit: kept as other.", unit)
         return PriceUnit.OTHER, Decimal(1)
 
+    def _unit_text(self, row: Dict[str, str]) -> str:
+        """Read the unit of a row of a price file, corrected when its usage type is a known mislabel.
+
+        Args:
+            row (Dict[str, str]): The row, by column.
+
+        Returns:
+            str: The unit, as AWS writes it (`UNIT_FIXES` applied).
+        """
+        unit = row.get(AwsPriceColumn.UNIT) or ""
+        usage = row.get(AwsPriceColumn.USAGE_TYPE) or ""
+        for pattern, fixed in self.UNIT_FIXES:
+            if pattern.search(usage) and unit != fixed:
+                self.logger.debug("The AWS unit %r of the usage %s is read as %r.", unit, usage, fixed)
+                return fixed
+        return unit
+
     def _row_price(self, row: Dict[str, str], offer: str, region: str, source: str) -> Optional[ServicePrice]:
         """Read the price of a row of a price file.
 
@@ -715,7 +788,7 @@ class AWSCrawler(BaseCloudCrawler):
             self.logger.debug("An AWS %s row of %s has no price: skipped.", offer, region)
             return None
         reserved = row.get(AwsPriceColumn.TERM_TYPE) == AwsTermType.RESERVED
-        unit_text = row.get(AwsPriceColumn.UNIT) or ""
+        unit_text = self._unit_text(row)
         upfront = reserved and self.UPFRONT.search(row.get(AwsPriceColumn.PRICE_DESCRIPTION) or "") is not None
         unit, factor = self._price_unit(unit_text, upfront)
         vcpu = row.get(AwsPriceColumn.VCPU) or ""
@@ -855,14 +928,178 @@ class AWSCrawler(BaseCloudCrawler):
         if header is None:
             self.logger.warning("The AWS price file %s has no header row.", url)
 
-    async def _price_requests(self) -> AsyncGenerator[Request]:
-        """Request the offer index of the Price List bulk API.
+    def _free_lines(self, fragment: JsonValue) -> List[str]:
+        """Split the HTML fragment of a free tier card back into its text lines.
+
+        Args:
+            fragment (JsonValue): The card back (`bodyBack`), e.g. `<p>... monthly limits:</p><p>25 GB of storage</p>`.
+
+        Returns:
+            List[str]: Its non-empty lines, entities decoded and whitespaces collapsed.
+        """
+        if not isinstance(fragment, str):
+            return []
+        lines = (self.FREE_TAG.sub(" ", part) for part in self.FREE_LINE_BREAK.split(fragment))
+        return [text for text in (self._clean_text(html.unescape(line)) for line in lines) if text]
+
+    def _free_directory_offers(self, entry: Dict[str, JsonValue]) -> List[FreeTier]:
+        """Read the free offers of a free tier directory card: one per limit line of its back.
+
+        Args:
+            entry (Dict[str, JsonValue]): The directory entry (its item and its tags).
+
+        Returns:
+            List[FreeTier]: Its always-free or trial offers, one per line stating a quantity (one for the card when
+                none does), else its credit offer, empty when the card has no name.
+        """
+        item = self._as_object(entry.get(AwsDirectoryField.ITEM))
+        card = self._as_object(item.get(AwsDirectoryField.ADDITIONAL_FIELDS))
+        name = self._as_text(item.get(AwsDirectoryField.NAME))
+        title = self._as_text(card.get(AwsCardField.TITLE)) or name
+        if not name or not title:
+            self.logger.warning("An AWS free tier card has no name: skipped.")
+            return []
+        tags = entry.get(AwsDirectoryField.TAGS)
+        plans = {
+            self._as_text(tag.get(AwsTagField.NAME))
+            for tag in (tags if isinstance(tags, list) else [])
+            if isinstance(tag, dict) and tag.get(AwsTagField.TAG_NAMESPACE_ID) == AwsTagNamespace.FREE_TIER_PLAN
+        }
+        lines = self._free_lines(card.get(AwsCardField.BODY_BACK))
+        intro = lines[0] if lines else ""
+        availability = self._as_text(card.get(AwsCardField.PRICE)) or ""
+        fields: Dict[str, RawValue] = {
+            "service": title,
+            "source_url": self.FREE_TIER_SOURCE,
+            "source_kind": PriceSourceKind.API,
+        }
+        if AwsFreePlan.ALWAYS_FREE in plans:
+            fields["kind"] = FreeTierKind.ALWAYS_FREE
+        elif AwsFreePlan.SHORT_TERM_TRIAL in plans:
+            months = bool(self.FREE_MONTHS.search(intro))
+            fields.update(
+                {
+                    "kind": FreeTierKind.TRIAL_MONTHS if months else FreeTierKind.TRIAL_DAYS,
+                    "duration_days": self._free_duration(intro),
+                }
+            )
+        else:
+            self.logger.debug("The AWS free tier card %s is usable with the credits only.", name)
+            offer = self._free_fact(
+                {
+                    **fields,
+                    "free_key": f"{name}/credits",
+                    "kind": FreeTierKind.CREDIT,
+                    "conditions": self._shorten(" ".join(filter(None, [availability, *lines]))) or None,
+                }
+            )
+            return [offer] if offer is not None else []
+        limits = [line for line in lines[1:] if any(character.isdigit() for character in line)] or [intro]
+        seen: Dict[str, int] = {}
+        offers: List[FreeTier] = []
+        for line in limits:
+            # An always-free limit renews as its card says (`monthly limits`), a trial lasts once.
+            text = f"{line} ({intro})" if fields["kind"] is FreeTierKind.ALWAYS_FREE and line != intro else line
+            context = " ".join(filter(None, [availability, intro, line if line != intro else ""]))
+            offer = self._free_offer(
+                {
+                    **fields,
+                    "free_key": self._free_key(seen, name, line) if len(limits) > 1 else name,
+                    "conditions": self._shorten(context) or None,
+                },
+                text,
+            )
+            if offer is not None:
+                offers.append(offer)
+        self.logger.debug("AWS free tier card %s: %d offers (%s).", name, len(offers), fields["kind"])
+        return offers
+
+    def _free_directory_url(self, page: int) -> str:
+        """Build the URL of a page of the free tier directory.
+
+        Args:
+            page (int): The page, from 0.
+
+        Returns:
+            str: Its URL.
+        """
+        return f"{self.API_URL}?{urlencode({**self.FREE_TIER_QUERY, AwsDirectoryParameter.PAGE: page})}"
+
+    def _free_directory(self, response: Response) -> Iterator[PriceFact]:
+        """Read a page of the free tier directory: the following pages first (from the first one), then its offers.
+
+        Args:
+            response (Response): The page.
 
         Yields:
-            Request: The request of the offer index.
+            PriceFact: The requests of the following pages, then the free offers of the page.
+
+        Raises:
+            CatalogueFormatError: If the page is not a JSON object listing entries.
         """
+        data = self._json_body(response)
+        items = data.get(AwsDirectoryField.ITEMS) if isinstance(data, dict) else None
+        if not isinstance(data, dict) or not isinstance(items, list):
+            self.logger.error("The AWS free tier directory page %s lists no entries.", response.url)
+            raise CatalogueFormatError(self.name, response.url, "the free tier directory page lists no entries")
+        page = response.meta.get(self.FREE_PAGE_META)
+        page = page if isinstance(page, int) else 0
+        if page == 0:
+            total = self._as_object(data.get(AwsDirectoryField.METADATA)).get(AwsDirectoryField.TOTAL_HITS)
+            pages = -(-total // self.FREE_TIER_PAGE_SIZE) if isinstance(total, int) else 1
+            self.free_pages = set(range(1, pages))
+            self.logger.info("The AWS free tier directory lists %s offers in %d pages.", total, pages)
+            for following in sorted(self.free_pages):
+                yield self._price_request(
+                    self._free_directory_url(following),
+                    {self.FREE_META: AwsFreeSource.DIRECTORY, self.FREE_PAGE_META: following},
+                )
+        read = 0
+        for entry in items:
+            for offer in self._free_directory_offers(entry) if isinstance(entry, dict) else []:
+                read += 1
+                yield offer
+        self.free_rows += read
+        self.free_pages.discard(page)
+        self.logger.debug("AWS free tier page %d: %d offers, %d pages left.", page, read, len(self.free_pages))
+        if not self.free_pages:
+            self._record_price_source(self.FREE_TIER_SOURCE, self.free_rows)
+            self.logger.info("The AWS free tier directory is read whole: %d offers.", self.free_rows)
+
+    def _free_page(self, response: Response) -> Iterator[FreeTier]:
+        """Read the sign-up credit stated by the free tier page.
+
+        Args:
+            response (Response): The free tier page.
+
+        Yields:
+            FreeTier: The credit, when the page states it.
+        """
+        offer = self._page_credit(
+            response, self.FREE_CREDIT_TEXTS, {"source_url": self.FREE_PAGE_URL, "source_kind": PriceSourceKind.PAGE}
+        )
+        if offer is None:
+            return
+        self._record_price_source(self.FREE_PAGE_URL, 1)
+        self.logger.info("%s sign-up credit read from the free tier page %s.", self.name, self.FREE_PAGE_URL)
+        yield offer
+
+    async def _price_requests(self) -> AsyncGenerator[Request]:
+        """Request the offer index of the Price List bulk API, then the free tier directory and page.
+
+        Yields:
+            Request: The request of the offer index, of the first free tier directory page and of the free tier
+                page.
+        """
+        self.free_pages = set()
+        self.free_rows = 0
         self.logger.info("Reading the AWS prices from %s.", self.OFFER_INDEX_URL)
         yield self._price_request(self.OFFER_INDEX_URL, {self.PRICE_OFFER: ""})
+        self.logger.info("Reading the AWS free tiers from %s and %s.", self.FREE_TIER_SOURCE, self.FREE_PAGE_URL)
+        yield self._price_request(
+            self._free_directory_url(0), {self.FREE_META: AwsFreeSource.DIRECTORY, self.FREE_PAGE_META: 0}
+        )
+        yield self._price_request(self.FREE_PAGE_URL, {self.FREE_META: AwsFreeSource.PAGE})
 
     async def _extract_prices(self, response: Response) -> AsyncGenerator[PriceFact]:
         """Read the offer index (requesting each region index), or a region index (streaming each changed file).
@@ -876,7 +1113,19 @@ class AWSCrawler(BaseCloudCrawler):
 
         Raises:
             CatalogueFormatError: If an index is not a JSON object.
+
+        Notes:
+            A free tier source (`FREE_META`) is read by `_free_directory` or `_free_page` instead.
         """
+        match response.meta.get(self.FREE_META):
+            case AwsFreeSource.DIRECTORY:
+                for fact in self._free_directory(response):
+                    yield fact
+                return
+            case AwsFreeSource.PAGE:
+                for credit in self._free_page(response):
+                    yield credit
+                return
         data = self._json_body(response)
         if not isinstance(data, dict):
             self.logger.error("The AWS index %s is not an object.", response.url)

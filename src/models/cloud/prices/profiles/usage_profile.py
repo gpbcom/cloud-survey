@@ -1,19 +1,21 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from typing import ClassVar, List
+from typing import ClassVar, List, Optional
 
 # Third Party Imports.
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 # First Party Imports.
-from models.cloud.enums import PriceOrigin
+from models.cloud.enums import CompanySegment, PriceOrigin
 from models.cloud.prices.exception import (
     InvalidDescriptionError,
     InvalidEditedError,
+    InvalidEmployeesError,
     InvalidItemsError,
     InvalidNameError,
     InvalidOriginError,
+    InvalidSegmentError,
     PriceCheckError,
 )
 from models.cloud.prices.price_field_check import PriceFieldCheck, RawValue
@@ -27,6 +29,8 @@ class UsageProfile(BaseModel):
         CHECK (ClassVar[PriceFieldCheck]): The checks of the raw fields (each field raises its own error).
         name (str): The name of the profile, its key.
         description (str): What workload it stands for.
+        segment (Optional[CompanySegment]): The kind of organization running it, `None` when it is not one.
+        employees (str): The size of that organization, e.g. `10-50`, empty when unknown.
         items (List[UsageItem]): Its consumptions per month.
         origin (PriceOrigin): Who wrote it.
         edited (bool): Whether a person changed it.
@@ -38,6 +42,8 @@ class UsageProfile(BaseModel):
 
     name: str = Field(description="The name of the profile.")
     description: str = Field(default="", description="What workload it stands for.")
+    segment: Optional[CompanySegment] = Field(default=None, description="The kind of organization running it.")
+    employees: str = Field(default="", description="The size of that organization.")
     items: List[UsageItem] = Field(default_factory=list, description="Its consumptions per month.")
     origin: PriceOrigin = Field(default=PriceOrigin.USER, description="Who wrote it.")
     edited: bool = Field(default=False, description="Whether a person changed it.")
@@ -77,6 +83,45 @@ class UsageProfile(BaseModel):
             return cls.CHECK.text(value, 1000, minimum=0)
         except PriceCheckError as e:
             raise InvalidDescriptionError(e.value, e.expected) from e
+
+    @field_validator("segment", mode="before")
+    def validate_segment(cls, value: RawValue) -> RawValue:
+        """Validate the raw company segment: a `CompanySegment` value, or nothing (blank).
+
+        Args:
+            value (RawValue): The raw company segment.
+
+        Returns:
+            RawValue: The checked company segment, `None` when blank.
+
+        Raises:
+            InvalidSegmentError: If it is not a `CompanySegment` value, or nothing.
+        """
+        blank = isinstance(value, str) and not value.strip()
+        try:
+            return cls.CHECK.choice(
+                None if blank else value, [member.value for member in CompanySegment], optional=True
+            )
+        except PriceCheckError as e:
+            raise InvalidSegmentError(e.value, e.expected) from e
+
+    @field_validator("employees", mode="before")
+    def validate_employees(cls, value: RawValue) -> RawValue:
+        """Validate the raw company size: a text of 0 to 40 characters.
+
+        Args:
+            value (RawValue): The raw company size, e.g. `10-50`.
+
+        Returns:
+            RawValue: The checked company size.
+
+        Raises:
+            InvalidEmployeesError: If it is not a text of 0 to 40 characters.
+        """
+        try:
+            return cls.CHECK.text(value, 40, minimum=0)
+        except PriceCheckError as e:
+            raise InvalidEmployeesError(e.value, e.expected) from e
 
     @field_validator("items", mode="before")
     def validate_items(cls, value: RawValue) -> RawValue:

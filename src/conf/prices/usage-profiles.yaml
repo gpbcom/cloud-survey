@@ -1,0 +1,303 @@
+# The usage profiles shipped with the explorer: workloads whose monthly cost is compared across the providers
+# (Correspondences tab > Workload costs, Prices > Usage profiles). Read by UsageProfileSeeder at every start: a
+# profile missing from the database is written, a shipped profile nobody changed is written again when this file
+# changes it, a profile a person changed or deleted is left alone (Prices > Usage profiles > Restore default
+# profiles… brings the shipped ones back).
+#
+# Each profile:
+#   name         its key, at most 120 characters
+#   segment      startup, scale-up, sme, mid-market, large-enterprise or public-sector (CompanySegment)
+#   employees    the size of the organization, free text (e.g. 10–50)
+#   description  what the workload stands for, in plain English
+#   items        its consumptions per month, each:
+#     label      what it stands for
+#     concept    a service concept of the Correspondences tab, its exact name (or family: a price family)
+#     unit       a PriceUnit value: hour for a machine or a managed service (machines × 730 hours a month),
+#                gib-month for storage, gib for traffic, request for queries, month for a monthly subscription
+#     quantity   the quantity per month, in that unit
+#     minimums   the least vcpu, memory_gib and storage_gib of a candidate price (optional)
+#     os         the operating system or engine the price must name, one of operating_systems (optional)
+#     model      on-demand (default), spot, reserved, savings-plan or commitment
+#     term       none (default), 1y or 3y…
+
+profiles:
+  # SMEs and mid-market companies: the first profiles shipped.
+  - name: Small web application
+    segment: sme
+    employees: 10–50
+    description: Two Linux virtual machines (2 vCPU, 4 GiB) behind a load balancer, 100 GiB of object storage.
+    items:
+      - {label: Web servers, concept: Virtual machines, unit: hour, quantity: 1460, minimums: {vcpu: 2, memory_gib: 4}, os: Linux}
+      - {label: Load balancer, concept: Load balancer, unit: hour, quantity: 730}
+      - {label: Static assets, concept: Object storage, unit: gib-month, quantity: 100}
+  - name: Kubernetes cluster
+    segment: mid-market
+    employees: 250–1000
+    description: Three Linux worker nodes (4 vCPU, 16 GiB) and a managed control plane.
+    items:
+      - {label: Worker nodes, concept: Virtual machines, unit: hour, quantity: 2190, minimums: {vcpu: 4, memory_gib: 16}, os: Linux}
+      - {label: Control plane, concept: Managed Kubernetes, unit: hour, quantity: 730}
+  - name: Database host
+    segment: mid-market
+    employees: 250–1000
+    description: One memory-optimized Linux virtual machine (8 vCPU, 64 GiB) and 500 GiB of block storage.
+    items:
+      - {label: Database server, concept: Virtual machines, unit: hour, quantity: 730, minimums: {vcpu: 8, memory_gib: 64}, os: Linux}
+      - {label: Data volume, concept: Persistent block volumes, unit: gib-month, quantity: 500}
+  - name: Data archive
+    segment: sme
+    employees: 10–50
+    description: 10 TiB of object storage.
+    items:
+      - {label: Archive, concept: Object storage, unit: gib-month, quantity: 10240}
+  - name: Compute fleet
+    segment: mid-market
+    employees: 250–1000
+    description: Ten general purpose Linux virtual machines (2 vCPU, 8 GiB), all month.
+    items:
+      - {label: Fleet, concept: Virtual machines, unit: hour, quantity: 7300, minimums: {vcpu: 2, memory_gib: 8}, os: Linux}
+
+  # Startups: one product, a small team, the cheapest setup that holds.
+  - name: Startup MVP SaaS
+    segment: startup
+    employees: 1–10
+    description: A first SaaS product on one Linux virtual machine (2 vCPU, 4 GiB) with a small managed PostgreSQL database and 50 GiB of object storage for uploads.
+    items:
+      - {label: Application server, concept: Virtual machines, unit: hour, quantity: 730, minimums: {vcpu: 2, memory_gib: 4}, os: Linux}
+      - {label: Database, concept: Managed PostgreSQL, unit: hour, quantity: 730, minimums: {vcpu: 2, memory_gib: 4}}
+      - {label: Uploads, concept: Object storage, unit: gib-month, quantity: 50}
+  - name: Startup mobile backend
+    segment: startup
+    employees: 5–20
+    description: The API of a mobile app on two Linux virtual machines (2 vCPU, 4 GiB) with managed PostgreSQL, a Redis cache, 200 GiB of user media and 500 GiB a month delivered through a CDN.
+    items:
+      - {label: API servers, concept: Virtual machines, unit: hour, quantity: 1460, minimums: {vcpu: 2, memory_gib: 4}, os: Linux}
+      - {label: Database, concept: Managed PostgreSQL, unit: hour, quantity: 730, minimums: {vcpu: 2, memory_gib: 8}}
+      - {label: Session cache, concept: Managed Redis cache, unit: hour, quantity: 730, minimums: {memory_gib: 2}}
+      - {label: User media, concept: Object storage, unit: gib-month, quantity: 200}
+      - {label: Media delivery, concept: Content delivery network, unit: gib, quantity: 500}
+  - name: Startup AI inference API
+    segment: startup
+    employees: 5–20
+    description: A model served behind an API on one GPU virtual machine (8 vCPU, 32 GiB) all month, a small Linux gateway behind a load balancer and 500 GiB of model weights and logs.
+    items:
+      - {label: Inference server, concept: GPU virtual machines, unit: hour, quantity: 730, minimums: {vcpu: 8, memory_gib: 32}, os: Linux}
+      - {label: API gateway server, concept: Virtual machines, unit: hour, quantity: 730, minimums: {vcpu: 2, memory_gib: 4}, os: Linux}
+      - {label: Load balancer, concept: Load balancer, unit: hour, quantity: 730}
+      - {label: Model weights and logs, concept: Object storage, unit: gib-month, quantity: 500}
+  - name: Startup e-commerce launch
+    segment: startup
+    employees: 1–10
+    description: An online shop at launch on two Linux virtual machines (2 vCPU, 8 GiB) behind a load balancer, a managed MySQL database, 100 GiB of product images and 1 TiB a month through a CDN.
+    items:
+      - {label: Shop servers, concept: Virtual machines, unit: hour, quantity: 1460, minimums: {vcpu: 2, memory_gib: 8}, os: Linux}
+      - {label: Load balancer, concept: Load balancer, unit: hour, quantity: 730}
+      - {label: Catalogue database, concept: Managed MySQL, unit: hour, quantity: 730, minimums: {vcpu: 2, memory_gib: 8}}
+      - {label: Product images, concept: Object storage, unit: gib-month, quantity: 100}
+      - {label: Storefront delivery, concept: Content delivery network, unit: gib, quantity: 1024}
+
+  # Scale-ups: a growing product, high availability, the first data and media workloads.
+  - name: Scale-up SaaS on Kubernetes
+    segment: scale-up
+    employees: 50–250
+    description: A multi-zone SaaS on managed Kubernetes with six Linux worker nodes (4 vCPU, 16 GiB), a highly available PostgreSQL pair, a Redis cache, 1 TiB of volumes, 2 TiB of object storage and 5 TiB a month through a CDN.
+    items:
+      - {label: Control plane, concept: Managed Kubernetes, unit: hour, quantity: 730}
+      - {label: Worker nodes, concept: Virtual machines, unit: hour, quantity: 4380, minimums: {vcpu: 4, memory_gib: 16}, os: Linux}
+      - {label: Load balancer, concept: Load balancer, unit: hour, quantity: 730}
+      - {label: Database primary and standby, concept: Managed PostgreSQL, unit: hour, quantity: 1460, minimums: {vcpu: 4, memory_gib: 16}}
+      - {label: Cache, concept: Managed Redis cache, unit: hour, quantity: 730, minimums: {memory_gib: 8}}
+      - {label: Persistent volumes, concept: Persistent block volumes, unit: gib-month, quantity: 1024}
+      - {label: Object storage, concept: Object storage, unit: gib-month, quantity: 2048}
+      - {label: Internet egress through the CDN, concept: Content delivery network, unit: gib, quantity: 5120}
+  - name: Scale-up data platform
+    segment: scale-up
+    employees: 50–250
+    description: An event pipeline on a three-broker managed Kafka cluster, eight Linux processing nodes (8 vCPU, 64 GiB), a 50 TiB data lake in object storage, a managed data warehouse and a PostgreSQL metadata store.
+    items:
+      - {label: Event brokers, concept: Managed Apache Kafka, unit: hour, quantity: 2190, minimums: {vcpu: 4, memory_gib: 16}}
+      - {label: Processing nodes, concept: Virtual machines, unit: hour, quantity: 5840, minimums: {vcpu: 8, memory_gib: 64}, os: Linux}
+      - {label: Data lake, concept: Object storage, unit: gib-month, quantity: 51200}
+      - {label: Warehouse, concept: Managed data warehouse, unit: hour, quantity: 730}
+      - {label: Metadata store, concept: Managed PostgreSQL, unit: hour, quantity: 730, minimums: {vcpu: 2, memory_gib: 8}}
+  - name: Scale-up media streaming
+    segment: scale-up
+    employees: 50–250
+    description: A video service transcoding on four compute-optimized Linux virtual machines (16 vCPU, 32 GiB), keeping 20 TiB of media and streaming about 100 TiB a month through a CDN.
+    items:
+      - {label: Transcoding servers, concept: Virtual machines, unit: hour, quantity: 2920, minimums: {vcpu: 16, memory_gib: 32}, os: Linux}
+      - {label: Origin load balancer, concept: Load balancer, unit: hour, quantity: 730}
+      - {label: Media library, concept: Object storage, unit: gib-month, quantity: 20480}
+      - {label: Streaming egress, concept: Content delivery network, unit: gib, quantity: 102400}
+  - name: Scale-up B2B API platform
+    segment: scale-up
+    employees: 50–250
+    description: A partner API on four Linux virtual machines (4 vCPU, 8 GiB) behind two load balancers, a PostgreSQL pair (8 vCPU, 32 GiB), a Redis rate-limit cache, 500 GiB of object storage and 50 million DNS queries.
+    items:
+      - {label: API servers, concept: Virtual machines, unit: hour, quantity: 2920, minimums: {vcpu: 4, memory_gib: 8}, os: Linux}
+      - {label: Load balancers, concept: Load balancer, unit: hour, quantity: 1460}
+      - {label: Database primary and standby, concept: Managed PostgreSQL, unit: hour, quantity: 1460, minimums: {vcpu: 8, memory_gib: 32}}
+      - {label: Rate-limit cache, concept: Managed Redis cache, unit: hour, quantity: 730, minimums: {memory_gib: 4}}
+      - {label: Exports and documents, concept: Object storage, unit: gib-month, quantity: 500}
+      - {label: DNS queries, concept: Authoritative DNS hosting, unit: request, quantity: 50000000}
+
+  # SMEs: established small businesses, office IT and a web presence.
+  - name: SME office IT on Windows
+    segment: sme
+    employees: 20–100
+    description: The office IT of a small business moved to the cloud, a Windows file server (4 vCPU, 16 GiB) and a Windows domain controller (2 vCPU, 8 GiB) with 1 TiB of volumes, 2 TiB of backups and a VPN to the office.
+    items:
+      - {label: File server, concept: Virtual machines, unit: hour, quantity: 730, minimums: {vcpu: 4, memory_gib: 16}, os: Windows}
+      - {label: Domain controller, concept: Virtual machines, unit: hour, quantity: 730, minimums: {vcpu: 2, memory_gib: 8}, os: Windows}
+      - {label: File shares, concept: Persistent block volumes, unit: gib-month, quantity: 1024}
+      - {label: Backups, concept: Cloud backup service, unit: gib-month, quantity: 2048}
+      - {label: Office VPN, concept: Site-to-site VPN, unit: hour, quantity: 730}
+  - name: SME web shop
+    segment: sme
+    employees: 10–50
+    description: An established web shop on one Linux virtual machine (2 vCPU, 8 GiB) with a managed MySQL database, 50 GiB of images, 200 GiB a month through a CDN and 200 GiB of backups.
+    items:
+      - {label: Shop server, concept: Virtual machines, unit: hour, quantity: 730, minimums: {vcpu: 2, memory_gib: 8}, os: Linux}
+      - {label: Shop database, concept: Managed MySQL, unit: hour, quantity: 730, minimums: {vcpu: 2, memory_gib: 4}}
+      - {label: Product images, concept: Object storage, unit: gib-month, quantity: 50}
+      - {label: Storefront delivery, concept: Content delivery network, unit: gib, quantity: 200}
+      - {label: Backups, concept: Cloud backup service, unit: gib-month, quantity: 200}
+  - name: SME backup and archive
+    segment: sme
+    employees: 10–100
+    description: The off-site copy of a small business, 5 TiB of backups, 20 TiB of archives kept for years and 2 TiB of documents at hand.
+    items:
+      - {label: Backups, concept: Cloud backup service, unit: gib-month, quantity: 5120}
+      - {label: Long-term archive, concept: Archive object storage, unit: gib-month, quantity: 20480}
+      - {label: Documents at hand, concept: Object storage, unit: gib-month, quantity: 2048}
+
+  # Mid-market: business applications, analytics and continuity.
+  - name: Mid-market ERP on Windows and SQL Server
+    segment: mid-market
+    employees: 250–1000
+    description: An ERP on four Windows application servers (8 vCPU, 32 GiB) and a managed SQL Server pair (8 vCPU, 64 GiB), with 2 TiB of volumes, 6 TiB of backups, a load balancer and a VPN to the sites.
+    items:
+      - {label: Application servers, concept: Virtual machines, unit: hour, quantity: 2920, minimums: {vcpu: 8, memory_gib: 32}, os: Windows}
+      - {label: Database primary and replica, concept: Managed SQL Server, unit: hour, quantity: 1460, minimums: {vcpu: 8, memory_gib: 64}}
+      - {label: Application volumes, concept: Persistent block volumes, unit: gib-month, quantity: 2048}
+      - {label: Backups, concept: Cloud backup service, unit: gib-month, quantity: 6144}
+      - {label: Load balancer, concept: Load balancer, unit: hour, quantity: 730}
+      - {label: Site VPN, concept: Site-to-site VPN, unit: hour, quantity: 730}
+  - name: Mid-market analytics warehouse
+    segment: mid-market
+    employees: 250–1000
+    description: Reporting on a two-node managed data warehouse fed by two Linux ETL servers (4 vCPU, 16 GiB) from 10 TiB of raw files in object storage, with a small PostgreSQL staging database.
+    items:
+      - {label: Warehouse nodes, concept: Managed data warehouse, unit: hour, quantity: 1460}
+      - {label: ETL servers, concept: Virtual machines, unit: hour, quantity: 1460, minimums: {vcpu: 4, memory_gib: 16}, os: Linux}
+      - {label: Raw files, concept: Object storage, unit: gib-month, quantity: 10240}
+      - {label: Staging database, concept: Managed PostgreSQL, unit: hour, quantity: 730, minimums: {vcpu: 4, memory_gib: 16}}
+  - name: Mid-market disaster recovery site
+    segment: mid-market
+    employees: 250–1000
+    description: A warm standby of the main datacenter, four Linux virtual machines (4 vCPU, 16 GiB) running all month, a PostgreSQL replica, 10 TiB of replicated volumes, 20 TiB of backup copies and a VPN.
+    items:
+      - {label: Standby servers, concept: Virtual machines, unit: hour, quantity: 2920, minimums: {vcpu: 4, memory_gib: 16}, os: Linux}
+      - {label: Database replica, concept: Managed PostgreSQL, unit: hour, quantity: 730, minimums: {vcpu: 4, memory_gib: 16}}
+      - {label: Replicated volumes, concept: Persistent block volumes, unit: gib-month, quantity: 10240}
+      - {label: Backup copies, concept: Object storage, unit: gib-month, quantity: 20480}
+      - {label: Replication VPN, concept: Site-to-site VPN, unit: hour, quantity: 730}
+
+  # Large enterprises: datacenter exits, data and AI at scale, global reach.
+  - name: Enterprise datacenter lift-and-shift
+    segment: large-enterprise
+    employees: 5000+
+    description: A datacenter moved as it is, forty Linux and twenty Windows virtual machines (4 vCPU, 16 GiB), four Linux database hosts (8 vCPU, 64 GiB), 40 TiB of volumes, 60 TiB of backups, load balancers and redundant VPNs.
+    items:
+      - {label: Linux servers, concept: Virtual machines, unit: hour, quantity: 29200, minimums: {vcpu: 4, memory_gib: 16}, os: Linux}
+      - {label: Windows servers, concept: Virtual machines, unit: hour, quantity: 14600, minimums: {vcpu: 4, memory_gib: 16}, os: Windows}
+      - {label: Database hosts, concept: Virtual machines, unit: hour, quantity: 2920, minimums: {vcpu: 8, memory_gib: 64}, os: Linux}
+      - {label: Server volumes, concept: Persistent block volumes, unit: gib-month, quantity: 40960}
+      - {label: Backups, concept: Cloud backup service, unit: gib-month, quantity: 61440}
+      - {label: Load balancers, concept: Load balancer, unit: hour, quantity: 2920}
+      - {label: Redundant VPN tunnels, concept: Site-to-site VPN, unit: hour, quantity: 1460}
+  - name: Enterprise data lake
+    segment: large-enterprise
+    employees: 5000+
+    description: A company-wide data lake with 500 TiB in object storage, 1 PiB archived, twenty Linux processing nodes (16 vCPU, 128 GiB), a six-broker Kafka cluster and a four-node managed data warehouse.
+    items:
+      - {label: Lake storage, concept: Object storage, unit: gib-month, quantity: 512000}
+      - {label: Cold archive, concept: Archive object storage, unit: gib-month, quantity: 1048576}
+      - {label: Processing nodes, concept: Virtual machines, unit: hour, quantity: 14600, minimums: {vcpu: 16, memory_gib: 128}, os: Linux}
+      - {label: Ingestion brokers, concept: Managed Apache Kafka, unit: hour, quantity: 4380, minimums: {vcpu: 8, memory_gib: 32}}
+      - {label: Warehouse nodes, concept: Managed data warehouse, unit: hour, quantity: 2920}
+  - name: Enterprise ML training on GPUs
+    segment: large-enterprise
+    employees: 5000+
+    description: A machine learning team training on eight GPU virtual machines (32 vCPU, 256 GiB) all month, with 200 TiB of datasets, 50 TiB of shared file storage, 20 TiB of scratch volumes and three Linux orchestration servers.
+    items:
+      - {label: Training nodes, concept: GPU virtual machines, unit: hour, quantity: 5840, minimums: {vcpu: 32, memory_gib: 256}, os: Linux}
+      - {label: Datasets, concept: Object storage, unit: gib-month, quantity: 204800}
+      - {label: Shared file system, concept: Managed NFS file storage, unit: gib-month, quantity: 51200}
+      - {label: Scratch volumes, concept: Persistent block volumes, unit: gib-month, quantity: 20480}
+      - {label: Orchestration servers, concept: Virtual machines, unit: hour, quantity: 2190, minimums: {vcpu: 4, memory_gib: 16}, os: Linux}
+  - name: Enterprise HPC burst
+    segment: large-enterprise
+    employees: 5000+
+    description: Simulation peaks sent to the cloud, a hundred compute-optimized Linux virtual machines (32 vCPU, 128 GiB) for 120 hours a month, with 20 TiB of shared file storage and 50 TiB of results in object storage.
+    items:
+      - {label: Compute nodes, concept: Virtual machines, unit: hour, quantity: 12000, minimums: {vcpu: 32, memory_gib: 128}, os: Linux}
+      - {label: Shared file system, concept: Managed NFS file storage, unit: gib-month, quantity: 20480}
+      - {label: Results, concept: Object storage, unit: gib-month, quantity: 51200}
+  - name: Enterprise global web platform
+    segment: large-enterprise
+    employees: 10000+
+    description: A customer-facing platform in three regions, managed Kubernetes with thirty Linux nodes (8 vCPU, 32 GiB), four large PostgreSQL instances, Redis caches, 100 TiB of object storage, about 500 TiB a month through a CDN and 200 million DNS queries.
+    items:
+      - {label: Control planes, concept: Managed Kubernetes, unit: hour, quantity: 2190}
+      - {label: Worker nodes, concept: Virtual machines, unit: hour, quantity: 21900, minimums: {vcpu: 8, memory_gib: 32}, os: Linux}
+      - {label: Regional load balancers, concept: Load balancer, unit: hour, quantity: 2190}
+      - {label: Databases, concept: Managed PostgreSQL, unit: hour, quantity: 2920, minimums: {vcpu: 16, memory_gib: 128}}
+      - {label: Caches, concept: Managed Redis cache, unit: hour, quantity: 2190, minimums: {memory_gib: 32}}
+      - {label: Object storage, concept: Object storage, unit: gib-month, quantity: 102400}
+      - {label: Internet egress through the CDN, concept: Content delivery network, unit: gib, quantity: 512000}
+      - {label: DNS queries, concept: Authoritative DNS hosting, unit: request, quantity: 200000000}
+
+  # Public sector: sovereignty and long retention.
+  - name: Public sector sovereign hosting
+    segment: public-sector
+    employees: 1000–5000
+    description: The citizen services of an administration hosted by a provider under European jurisdiction, twelve Linux virtual machines (4 vCPU, 16 GiB), managed Kubernetes, a PostgreSQL pair, 5 TiB of volumes, 20 TiB of documents and 20 TiB of backups.
+    items:
+      - {label: Application servers, concept: Virtual machines, unit: hour, quantity: 8760, minimums: {vcpu: 4, memory_gib: 16}, os: Linux}
+      - {label: Control plane, concept: Managed Kubernetes, unit: hour, quantity: 730}
+      - {label: Load balancers, concept: Load balancer, unit: hour, quantity: 1460}
+      - {label: Database primary and standby, concept: Managed PostgreSQL, unit: hour, quantity: 1460, minimums: {vcpu: 8, memory_gib: 32}}
+      - {label: Volumes, concept: Persistent block volumes, unit: gib-month, quantity: 5120}
+      - {label: Documents, concept: Object storage, unit: gib-month, quantity: 20480}
+      - {label: Backups, concept: Cloud backup service, unit: gib-month, quantity: 20480}
+  - name: Public sector records archive
+    segment: public-sector
+    employees: 500–5000
+    description: The legal records of a public body kept for decades, 200 TiB archived, 10 TiB of access copies, 10 TiB of backups and a small Linux consultation portal (2 vCPU, 8 GiB).
+    items:
+      - {label: Records archive, concept: Archive object storage, unit: gib-month, quantity: 204800}
+      - {label: Access copies, concept: Object storage, unit: gib-month, quantity: 10240}
+      - {label: Backups, concept: Cloud backup service, unit: gib-month, quantity: 10240}
+      - {label: Consultation portal, concept: Virtual machines, unit: hour, quantity: 1460, minimums: {vcpu: 2, memory_gib: 8}, os: Linux}
+
+# The operating systems and engines an item may require (the choices of the profile form): a price qualifies when its
+# operating system contains the one chosen, so Windows also takes the Windows Server prices.
+operating_systems:
+  - Linux
+  - Windows
+  - RHEL
+  - SUSE
+  - Ubuntu Pro
+  - SQL Server
+  - PostgreSQL
+  - MySQL
+  - MariaDB
+  - Oracle
+
+# The price families an item may name instead of a concept (the choices of the profile form), as the prices write them.
+families:
+  - Compute Instance
+  - Compute Instance (bare metal)
+  - Database Instance
+  - Cache Instance

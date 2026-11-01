@@ -1,0 +1,72 @@
+# Scope of the niche-dynamics analysis (Analysis tab "Niche dynamics", and the generated blocks of
+# docs/analysis/market-models/10-niche-dynamics-cooperation.md written by `uv run render-niches-doc`).
+# The measures are described in that chapter (§10.1 and §10.2).
+
+# The fewest dated products a provider needs in a year to be compared that year.
+min_products: 15
+# The first year computed.
+first_year: 2010
+# Taxonomy domains left out: they are not resources of their own.
+excluded_domains: [unclassified, other]
+# The providers whose mutual overlap is averaged in the market summary.
+leaders: [amazon-web-services, microsoft-azure, google-cloud-platform]
+# The providers of the breadth table and of the overlap matrix of the document.
+focus:
+  - amazon-web-services
+  - microsoft-azure
+  - google-cloud-platform
+  - alibaba-cloud
+  - huawei-cloud
+  - oracle-cloud
+  - ibm-cloud
+  - ovh-cloud
+# The pairs followed year by year: the pressure of `rival` on `provider`.
+pairs:
+  - {provider: amazon-web-services, rival: microsoft-azure}
+  - {provider: microsoft-azure, rival: amazon-web-services}
+  - {provider: amazon-web-services, rival: google-cloud-platform}
+  - {provider: google-cloud-platform, rival: amazon-web-services}
+  - {provider: alibaba-cloud, rival: amazon-web-services}
+  - {provider: amazon-web-services, rival: alibaba-cloud}
+  - {provider: huawei-cloud, rival: alibaba-cloud}
+  - {provider: oracle-cloud, rival: amazon-web-services}
+  - {provider: ibm-cloud, rival: amazon-web-services}
+  - {provider: amazon-web-services, rival: ibm-cloud}
+  - {provider: ovh-cloud, rival: amazon-web-services}
+  - {provider: amazon-web-services, rival: ovh-cloud}
+  - {provider: ovh-cloud, rival: ibm-cloud}
+# The years shown in the tables of the document.
+doc_years: [2012, 2014, 2016, 2018, 2020, 2022, 2024, 2026]
+# The short name of each provider in the document.
+labels:
+  amazon-web-services: AWS
+  microsoft-azure: Azure
+  google-cloud-platform: Google
+  alibaba-cloud: Alibaba
+  huawei-cloud: Huawei
+  oracle-cloud: Oracle
+  ibm-cloud: IBM
+  ovh-cloud: OVH
+  tencent-cloud: Tencent
+  baidu-ai-cloud: Baidu
+  volcano-engine: Volcano Engine
+  china-telecom-cloud: China Telecom Cloud
+  scaleway: Scaleway
+  stackit: STACKIT
+  t-cloud-public: T Cloud Public
+  yandex-cloud: Yandex Cloud
+  cloud-ru: Cloud.ru
+  selectel: Selectel
+  vk-cloud: VK Cloud
+  combell: Combell
+  deep-post-luxembourg: DEEP
+  arsys: Arsys
+  gcore: Gcore
+  aruba-cloud: Aruba Cloud
+  proximus-nxt: Proximus NXT
+  exoscale: Exoscale
+  infomaniak: Infomaniak
+  civo: Civo
+  seeweb: Seeweb
+  krystal: Krystal
+  gigas: Gigas

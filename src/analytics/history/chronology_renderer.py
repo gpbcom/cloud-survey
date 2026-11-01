@@ -115,8 +115,9 @@ class ChronologyRenderer:
             "the Catalogues explorer, export it (`uv run curated export`) and run it again: a test checks that this "
             "page matches.",
             "",
-            'This page prints the chronology drawn in the Analysis tab, card "Leaders of digital infrastructure": '
-            "who led each segment of computing and digital infrastructure, from when to when, and the notable events "
+            'This page prints the chronology drawn in the Analysis tab, card "Cloud Provider general trends", view '
+            '"Leaders": who led each segment of computing and digital infrastructure, from when to when, and the '
+            "notable events "
             "drawn there as dashed markers, the way mega-trends draws its policy shocks. The market shares and stock "
             "values of these companies over time, worldwide and by area, are in "
             "[market-shares-and-stocks.md](market-shares-and-stocks.md).",

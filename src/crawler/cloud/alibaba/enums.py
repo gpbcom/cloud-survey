@@ -304,3 +304,41 @@ class AlibabaBandwidthUnit(StrEnum):
     MONTH = "Month"
     HOUR = "Hour"
     GB = "GB"
+
+
+@unique
+class AlibabaFreeCardField(StrEnum):
+    """Enums representing the fields of a card of the Alibaba Cloud free trial page.
+
+    Attributes:
+        CARD_ARRAY (str): The cards of a render data block.
+        UUID (str): The identifier of a card (the page lists some twice).
+        TITLE (str): The product name.
+        SPECIFICATION (str): The free offer, e.g. `USD 90 Free Credits (Valid for 3 Months)` or `Always Free`.
+        DESC (str): The description of the offer.
+        CHECK_LIST (str): The filter tags of the card, its kind among them.
+        HIDE_CARD (str): Whether the card is hidden (`yes`).
+    """
+
+    CARD_ARRAY = "cardArray"
+    UUID = "uuid"
+    TITLE = "title"
+    SPECIFICATION = "specification"
+    DESC = "desc"
+    CHECK_LIST = "checkList"
+    HIDE_CARD = "hideCard"
+
+
+@unique
+class AlibabaFreeTag(StrEnum):
+    """Enums representing the filter tags of an Alibaba Cloud free trial card telling its kind.
+
+    Attributes:
+        ALWAYS_FREE (str): Free without end.
+        LIMITED_FREE (str): Free for a while (a trial or a credit).
+        HIDDEN (str): The value of `hideCard` for a hidden card.
+    """
+
+    ALWAYS_FREE = "always_free"
+    LIMITED_FREE = "limited_free"
+    HIDDEN = "yes"

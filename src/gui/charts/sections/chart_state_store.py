@@ -20,6 +20,7 @@ class ChartStateStore:
         settings (Optional[QSettings]): The persistent settings, `None` to remember for the session only.
         expanded_states (Dict[str, bool]): The expanded state of each chart key, without persistent settings.
         saved_axes (Dict[str, ChartAxes]): The axes of each chart key, without persistent settings.
+        selected_views (Dict[str, str]): The view shown by each card with views, without persistent settings.
         logger (Logger): The store logger.
 
     Notes:
@@ -42,6 +43,7 @@ class ChartStateStore:
         self.settings = settings
         self.expanded_states: Dict[str, bool] = {}
         self.saved_axes: Dict[str, ChartAxes] = {}
+        self.selected_views: Dict[str, str] = {}
 
     ############################
     # Publicly Exposed Methods #
@@ -119,3 +121,32 @@ class ChartStateStore:
         else:
             self.settings.setValue(f"{key}/axes", axes.model_dump_json())
             self.settings.setValue(f"{key}/version", self.VERSION)
+
+    def view(self, key: str) -> Optional[str]:
+        """Get the view a card with several views showed last.
+
+        Args:
+            key (str): The card key.
+
+        Returns:
+            Optional[str]: The key of the view, `None` for a card never switched.
+        """
+        if self.settings is None:
+            self.logger.debug("View of the card %s read from the session.", key)
+            return self.selected_views.get(key)
+        value = self.settings.value(f"{key}/view", "")
+        self.logger.debug("Card %s left on the view %r.", key, value)
+        return str(value) if value else None
+
+    def set_view(self, key: str, view: str) -> None:
+        """Remember the view a card with several views shows.
+
+        Args:
+            key (str): The card key.
+            view (str): The key of the view.
+        """
+        self.logger.debug("Card %s shows the view %s.", key, view)
+        if self.settings is None:
+            self.selected_views[key] = view
+        else:
+            self.settings.setValue(f"{key}/view", view)

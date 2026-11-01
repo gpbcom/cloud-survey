@@ -16,6 +16,9 @@ from scrapling.spiders import Request, Response
 # First Party Imports.
 from crawler.cloud.azure.enums import (
     AzureCssClass,
+    AzureFreeCardField,
+    AzureFreePeriod,
+    AzureFreeSource,
     AzureHtmlTag,
     AzureLearnLabel,
     AzurePriceField,
@@ -28,7 +31,8 @@ from crawler.cloud.azure.enums import (
 from crawler.cloud.base import BaseCloudCrawler, PriceFact
 from crawler.enums import HtmlAttribute
 from crawler.exception import CatalogueFormatError
-from models.cloud.enums import DateCaveat, PriceModel, PriceSourceKind, PriceTerm, PriceUnit
+from models.cloud.enums import DateCaveat, FreeTierKind, PriceModel, PriceSourceKind, PriceTerm, PriceUnit
+from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
 from models.cloud.products.product import CloudProduct
@@ -65,6 +69,14 @@ class AzureCrawler(BaseCloudCrawler):
             compute prices, then every other family.
         FILTER_PARAMETER (ClassVar[str]): The filter parameter of the API.
         PRICE_SOURCE (ClassVar[str]): The request meta holding the listing of a page.
+        FREE_SERVICES_URL (ClassVar[str]): The cards of the free services page
+            (https://azure.microsoft.com/en-us/pricing/free-services/), as its taxonomy content servlet serves them.
+        FREE_ACCOUNT_URL (ClassVar[str]): The Azure free account page, stating the sign-up credit.
+        FREE_PERIODS_KINDS (ClassVar[Dict[AzureFreePeriod, Tuple[FreeTierKind, Optional[int]]]]): The kind and the
+            duration (days) of the offers of each free period.
+        FREE_PERIOD (ClassVar[str]): The period of a free amount stating none (the page states monthly amounts).
+        FREE_CREDIT_TEXTS (ClassVar[Tuple[re.Pattern[str], ...]]): The texts of the free account page stating the
+            sign-up credit and how long it lasts.
         price_rows (Dict[str, int]): The prices read from each listing, in price mode.
 
     Notes:
@@ -84,6 +96,12 @@ class AzureCrawler(BaseCloudCrawler):
         reservation is priced for its whole term, so it is per year, its factor being the years of its term. The
         API refuses to skip a million items: it is read as filtered listings (`PRICE_FILTERS`), each a source
         recorded once its last page is read.
+        The free offers are read from the cards of the free services page (`FREE_SERVICES_URL`, the JSON its
+        script loads, about 85 cards), one offer per card: its free amount (`paragraph`, e.g. `1 million
+        requests`), always free or free for the first 12 months of a new account (`FREE_PERIODS_KINDS`), monthly
+        unless it says otherwise. A service may have both (`azure-cosmos-db`): the key is the card slug and its
+        kind. The sign-up credit ($200 for 30 days) is read from the text of the free account page
+        (`FREE_ACCOUNT_URL`). Each is a source of its own.
     """
 
     LEARN_URL: ClassVar[str] = "https://learn.microsoft.com/en-us/azure/?product=all"
@@ -157,6 +175,20 @@ class AzureCrawler(BaseCloudCrawler):
     )
     FILTER_PARAMETER: ClassVar[str] = "$filter"
     PRICE_SOURCE: ClassVar[str] = "price_source"
+    FREE_SERVICES_URL: ClassVar[str] = (
+        "https://azure.microsoft.com/mscascadesvlt/en-us/"
+        "TAXONOMY_bade_dynamic-search-results-card-view_azure_products.cascadecontent.json"
+    )
+    FREE_ACCOUNT_URL: ClassVar[str] = "https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account"
+    FREE_PERIODS_KINDS: ClassVar[Dict[AzureFreePeriod, Tuple[FreeTierKind, Optional[int]]]] = {
+        AzureFreePeriod.ALWAYS_FREE: (FreeTierKind.ALWAYS_FREE, None),
+        AzureFreePeriod.TWELVE_MONTHS: (FreeTierKind.TRIAL_MONTHS, 365),
+    }
+    FREE_PERIOD: ClassVar[str] = "month"
+    FREE_CREDIT_TEXTS: ClassVar[Tuple[re.Pattern[str], ...]] = (
+        re.compile(r"Get free services and an? \$\s?\d[\d,]* credit to explore Azure for up to \d+ days"),
+        re.compile(r"\$\s?\d[\d,]* credit to use on Azure services within \d+ days"),
+    )
 
     def __init__(self, crawldir: Optional[Union[str, Path]] = None, interval: float = 300.0) -> None:
         """Initialize the crawler.
@@ -258,7 +290,12 @@ class AzureCrawler(BaseCloudCrawler):
         months = [update.get(AzureUpdateField.PREVIEW), update.get(AzureUpdateField.GENERAL_AVAILABILITY)]
         dates = [self._update_date(month, self.MONTH_FORMAT, 7) for month in months]
         dates.append(self._update_date(update.get(AzureUpdateField.CREATED), self.CREATED_FORMAT, 19))
-        return [date for date in dates if date is not None]
+        readable = [date for date in dates if date is not None]
+        if not readable:
+            self.logger.debug(
+                "The %s update naming %r states no readable date.", self.name, update.get(AzureUpdateField.PRODUCTS)
+            )
+        return readable
 
     def _first_update(self, payload: JsonValue, name: str) -> Optional[Tuple[datetime, DateCaveat]]:
         """Read the launch of a product from the earliest Azure updates naming it.
@@ -339,6 +376,7 @@ class AzureCrawler(BaseCloudCrawler):
         Yields:
             Iterator[CloudProduct]: Each valid product, with the categories of all its cards.
         """
+        self.logger.debug("Merging the categories of the %s products page %s.", self.name, response.url)
         yield from self._merge_categories(self._products_page_cards(response))
 
     def _learn_category(self, card: Selector) -> Optional[str]:
@@ -391,6 +429,7 @@ class AzureCrawler(BaseCloudCrawler):
         Yields:
             Iterator[CloudProduct]: Each valid product, with the categories of all its cards.
         """
+        self.logger.debug("Merging the categories of the %s Microsoft Learn directory %s.", self.name, response.url)
         yield from self._merge_categories(self._learn_cards(response))
 
     def _measure_unit(self, measure: str) -> Tuple[PriceUnit, Decimal]:
@@ -523,11 +562,99 @@ class AzureCrawler(BaseCloudCrawler):
         """
         return f"{self.PRICES_URL}&{urlencode({self.FILTER_PARAMETER: query})}"
 
-    async def _price_requests(self) -> AsyncGenerator[Request]:
-        """Request the first page of each filtered listing of the Retail Prices API.
+    def _free_card(self, card: Dict[str, JsonValue]) -> Optional[FreeTier]:
+        """Read the free offer of a free services card.
+
+        Args:
+            card (Dict[str, JsonValue]): The card.
+
+        Returns:
+            Optional[FreeTier]: Its offer, `None` when the card names no service or no free period.
+        """
+        slug = self._as_text(card.get(AzureFreeCardField.ID))
+        content = self._as_object(card.get(AzureFreeCardField.CONTENT))
+        service = self._as_text(content.get(AzureFreeCardField.TITLE)) or self._as_text(
+            card.get(AzureFreeCardField.NAME)
+        )
+        tags = card.get(AzureFreeCardField.FILTER_TAGS)
+        period = next(
+            (
+                AzureFreePeriod(tag)
+                for tag in (tags if isinstance(tags, list) else [])
+                if isinstance(tag, str) and tag in set(AzureFreePeriod)
+            ),
+            None,
+        )
+        if not slug or not service or period is None:
+            self.logger.debug("The Azure free services card %s has no service or free period: skipped.", slug)
+            return None
+        kind, days = self.FREE_PERIODS_KINDS[period]
+        amount = self._clean_text(self._as_text(content.get(AzureFreeCardField.PARAGRAPH)))
+        eyebrow = self._clean_text(self._as_text(content.get(AzureFreeCardField.EYEBROW)))
+        offer = self._free_offer(
+            {
+                "free_key": f"{slug}/{kind.value}",
+                "service": service,
+                "kind": kind,
+                "duration_days": days,
+                "conditions": self._shorten(" | ".join(filter(None, [amount, eyebrow]))) or None,
+                "source_url": self.FREE_SERVICES_URL,
+                "source_kind": PriceSourceKind.PAGE,
+            },
+            amount,
+        )
+        if offer is not None and offer.quantity is not None and offer.period is None:
+            return offer.model_copy(update={"period": self.FREE_PERIOD})
+        return offer
+
+    def _free_services(self, response: Response) -> Iterator[FreeTier]:
+        """Read the free services cards, one offer each.
+
+        Args:
+            response (Response): The cards (a JSON list).
 
         Yields:
-            Request: The request of the first page of each listing.
+            FreeTier: The offer of each card naming a service and a free period.
+
+        Raises:
+            CatalogueFormatError: If the response is not a JSON list.
+        """
+        cards = self._json_body(response)
+        if not isinstance(cards, list):
+            self.logger.error("The Azure free services %s are not a list of cards.", response.url)
+            raise CatalogueFormatError(self.name, response.url, "the free services are not a list of cards")
+        offers = [offer for card in cards if isinstance(card, dict) and (offer := self._free_card(card)) is not None]
+        yield from offers
+        if not offers:
+            self.logger.warning("The Azure free services %s list no free offer: not recorded.", response.url)
+            return
+        self._record_price_source(self.FREE_SERVICES_URL, len(offers))
+        self.logger.info("The Azure free services are read: %d offers from %d cards.", len(offers), len(cards))
+
+    def _free_account(self, response: Response) -> Iterator[FreeTier]:
+        """Read the sign-up credit stated by the free account page.
+
+        Args:
+            response (Response): The free account page.
+
+        Yields:
+            FreeTier: The credit, when the page states it.
+        """
+        credit = self._page_credit(
+            response, self.FREE_CREDIT_TEXTS, {"source_url": self.FREE_ACCOUNT_URL, "source_kind": PriceSourceKind.PAGE}
+        )
+        if credit is None:
+            return
+        self._record_price_source(self.FREE_ACCOUNT_URL, 1)
+        self.logger.info("%s sign-up credit read from the free account page %s.", self.name, self.FREE_ACCOUNT_URL)
+        yield credit
+
+    async def _price_requests(self) -> AsyncGenerator[Request]:
+        """Request the first page of each filtered listing of the Retail Prices API, then the free tier sources.
+
+        Yields:
+            Request: The request of the first page of each listing, then those of the free services cards and of
+                the free account page.
         """
         self.price_rows = {}
         for query in self.PRICE_FILTERS:
@@ -535,6 +662,9 @@ class AzureCrawler(BaseCloudCrawler):
             self.price_rows[source] = 0
             self.logger.info("Reading the Azure prices of the listing %s.", query)
             yield self._price_request(source, {self.PRICE_SOURCE: source})
+        self.logger.info("Reading the Azure free offers from %s.", self.FREE_SERVICES_URL)
+        yield self._price_request(self.FREE_SERVICES_URL, {self.FREE_META: AzureFreeSource.SERVICES})
+        yield self._price_request(self.FREE_ACCOUNT_URL, {self.FREE_META: AzureFreeSource.ACCOUNT})
 
     async def _extract_prices(self, response: Response) -> AsyncGenerator[PriceFact]:
         """Read a page of a filtered listing: the next page first, then its prices.
@@ -547,7 +677,19 @@ class AzureCrawler(BaseCloudCrawler):
 
         Raises:
             CatalogueFormatError: If the page lists no prices.
+
+        Notes:
+            A free tier source (`FREE_META`) is read by `_free_services` or `_free_account` instead.
         """
+        match response.meta.get(self.FREE_META):
+            case AzureFreeSource.SERVICES:
+                for offer in self._free_services(response):
+                    yield offer
+                return
+            case AzureFreeSource.ACCOUNT:
+                for credit in self._free_account(response):
+                    yield credit
+                return
         data = self._json_body(response)
         items = data.get(AzurePriceField.ITEMS) if isinstance(data, dict) else None
         if not isinstance(data, dict) or not isinstance(items, list):

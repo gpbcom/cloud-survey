@@ -21,6 +21,8 @@ from crawler.cloud.alibaba.enums import (
     AlibabaCardsSection,
     AlibabaCardsSectionField,
     AlibabaCrawlerMeta,
+    AlibabaFreeCardField,
+    AlibabaFreeTag,
     AlibabaHelpArticleSlug,
     AlibabaHelpBlock,
     AlibabaNavCategoryField,
@@ -33,8 +35,10 @@ from crawler.cloud.alibaba.enums import (
 from crawler.cloud.base import BaseCloudCrawler, PriceFact
 from crawler.enums import HtmlAttribute, PageMetaName, TextEncoding
 from crawler.exception import CatalogueFormatError
-from models.cloud.enums import PriceModel, PriceSourceKind, PriceTerm, PriceUnit
+from models.cloud.enums import FreeTierKind, PriceModel, PriceSourceKind, PriceTerm, PriceUnit
+from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
+from models.cloud.prices.price_field_check import RawValue
 from models.cloud.products.product import CloudProduct
 
 
@@ -88,6 +92,11 @@ class AlibabaCloudCrawler(BaseCloudCrawler):
         MODEL_PRICES_URL (ClassVar[str]): The Model Studio pricing page (the token prices of every model, by region).
         MODEL_SERVICE (ClassVar[str]): The service of those prices.
         DIRECTORY_META (ClassVar[str]): The request meta marking the pricing directory request.
+        FREE_URL (ClassVar[str]): The free trial page, its cards embedded as render data.
+        FREE_CARDS_DATA (ClassVar[str]): The CSS selector of the render data blocks of the free trial page.
+        FREE_CREDIT (ClassVar[re.Pattern[str]]): The free offer of a card which is a credit (`USD 90 Free Credits`).
+        FREE_ALWAYS (ClassVar[re.Pattern[str]]): The free offer of a card free without end.
+        FREE_MONTHS (ClassVar[re.Pattern[str]]): A free offer lasting months (else days).
         PRICE_LOADER_URL (ClassVar[str]): The loader of the international ECS price list, naming its versioned
             price files.
         PRICE_FILE_URL (ClassVar[re.Pattern[str]]): A price file named by the loader.
@@ -136,6 +145,10 @@ class AlibabaCloudCrawler(BaseCloudCrawler):
         the instance types (hourly, monthly and 1 to 5 years paid at once, discounted), the disks (per 100 GB,
         monthly and hourly) and the bandwidth (per Mbps value, or per GB of traffic), in dollars. Each file is a
         source versioned by its path: an unchanged one is not downloaded again.
+        The free offers are read from the cards of the free trial page (`FREE_URL`, a source of its own, its cards
+        embedded as JSON render data, about 90 shown): one offer per card, a credit when its offer is one (`USD
+        90 Free Credits (Valid for 3 Months)` for ECS), always free when tagged `always_free` or saying so, else a
+        trial lasting the months or days it states (`2C4G 1 Month`). The hidden cards are skipped.
     """
 
     NAV_URL: ClassVar[str] = (
@@ -192,6 +205,11 @@ class AlibabaCloudCrawler(BaseCloudCrawler):
     MODEL_PRICES_URL: ClassVar[str] = "https://www.alibabacloud.com/help/en/model-studio/model-pricing"
     MODEL_SERVICE: ClassVar[str] = "Model Studio"
     DIRECTORY_META: ClassVar[str] = "price_directory"
+    FREE_URL: ClassVar[str] = "https://www.alibabacloud.com/en/free"
+    FREE_CARDS_DATA: ClassVar[str] = "div.render-container-data::attr(data-data)"
+    FREE_CREDIT: ClassVar[re.Pattern[str]] = re.compile(r"\b(?:USD|US\$|\$)\s?\d[\d,.]*.*\bcredits?\b", re.IGNORECASE)
+    FREE_ALWAYS: ClassVar[re.Pattern[str]] = re.compile(r"\balways free\b", re.IGNORECASE)
+    FREE_MONTHS: ClassVar[re.Pattern[str]] = re.compile(r"\b\d+[\s-]*months?\b", re.IGNORECASE)
     PRICE_FILE_URL: ClassVar[re.Pattern[str]] = re.compile(r"'(https://g\.alicdn\.com/[^']+\.js)'")
     FILE_VERSION: ClassVar[re.Pattern[str]] = re.compile(r"/(\d+\.\d+\.\d+)/")
     PRICE_FILE: ClassVar[str] = "price_file"
@@ -452,6 +470,7 @@ class AlibabaCloudCrawler(BaseCloudCrawler):
         Raises:
             CatalogueFormatError: If the page embeds no product cards.
         """
+        self.logger.debug("Merging the categories of the %s product cards of %s.", self.name, response.url)
         yield from self._merge_categories(self._card_entries(response))
 
     def _help_entries(self, response: Response) -> List[Tuple[str, str, str]]:
@@ -699,7 +718,10 @@ class AlibabaCloudCrawler(BaseCloudCrawler):
         """
         title = self._clean_text(response.css("head > title::text").get())
         title = title or self._meta_content(response, PageMetaName.OG_TITLE) or ""
-        return self._page_title(title) or None
+        name = self._page_title(title)
+        if not name:
+            self.logger.warning("The %s product page %s states no product name.", self.name, response.url)
+        return name or None
 
     def _page_product(self, response: Response) -> Optional[CloudProduct]:
         """Extract the product of a product page, skipping the retired products.
@@ -772,6 +794,9 @@ class AlibabaCloudCrawler(BaseCloudCrawler):
             try:
                 price = Decimal(str(amount))
             except ArithmeticError:
+                self.logger.debug(
+                    "The %s amount %r of the instance %r is unreadable, skipped.", self.name, amount, instance
+                )
                 continue
             fact = self._price_fact(
                 {
@@ -812,6 +837,9 @@ class AlibabaCloudCrawler(BaseCloudCrawler):
         Yields:
             ServicePrice: A price per instance type, region, operating system and period.
         """
+        if not isinstance(data, dict):
+            self.logger.warning("The %s instance prices of %s are not an object, none is read.", self.name, source)
+        self.logger.debug("Reading the %s instance prices of %s.", self.name, source)
         for system, regions in (data if isinstance(data, dict) else {}).items():
             for region, generations in (regions if isinstance(regions, dict) else {}).items():
                 for generation, networks in (generations if isinstance(generations, dict) else {}).items():
@@ -832,6 +860,9 @@ class AlibabaCloudCrawler(BaseCloudCrawler):
         Yields:
             ServicePrice: A monthly and an hourly price per region, disk use and category.
         """
+        if not isinstance(data, dict):
+            self.logger.warning("The %s disk prices of %s are not an object, none is read.", self.name, source)
+        self.logger.debug("Reading the %s disk prices of %s.", self.name, source)
         for region, kinds in (data if isinstance(data, dict) else {}).items():
             for kind, rows in kinds.items() if isinstance(kinds, dict) else []:
                 for row in rows if isinstance(rows, list) else []:
@@ -843,6 +874,9 @@ class AlibabaCloudCrawler(BaseCloudCrawler):
                         try:
                             price = Decimal(str(amount))
                         except ArithmeticError:
+                            self.logger.debug(
+                                "The %s disk amount %r of %s is unreadable, skipped.", self.name, amount, region
+                            )
                             continue
                         fact = self._price_fact(
                             {
@@ -874,6 +908,9 @@ class AlibabaCloudCrawler(BaseCloudCrawler):
         Yields:
             ServicePrice: A price per region, bandwidth value and unit.
         """
+        if not isinstance(data, dict):
+            self.logger.warning("The %s bandwidth prices of %s are not an object, none is read.", self.name, source)
+        self.logger.debug("Reading the %s bandwidth prices of %s.", self.name, source)
         for region, kinds in (data if isinstance(data, dict) else {}).items():
             for rows in kinds.values() if isinstance(kinds, dict) else []:
                 for row in rows if isinstance(rows, list) else []:
@@ -883,6 +920,9 @@ class AlibabaCloudCrawler(BaseCloudCrawler):
                         unit = self.BANDWIDTH_UNITS[AlibabaBandwidthUnit(str(row[2]))]
                         price = Decimal(str(row[3]))
                     except ValueError, ArithmeticError:
+                        self.logger.debug(
+                            "The %s bandwidth row %r of %s is unreadable, skipped.", self.name, row[:4], region
+                        )
                         continue
                     fact = self._price_fact(
                         {
@@ -940,18 +980,103 @@ class AlibabaCloudCrawler(BaseCloudCrawler):
         for url, name in pages.items():
             yield self._price_request(url, {self.PRODUCT_PAGE_META: name})
 
+    def _free_cards(self, response: Response) -> List[Dict[str, JsonValue]]:
+        """Read the cards of the free trial page, each once (the page embeds some twice), the hidden ones skipped.
+
+        Args:
+            response (Response): The free trial page.
+
+        Returns:
+            List[Dict[str, JsonValue]]: The cards shown, in page order.
+        """
+        cards: Dict[str, Dict[str, JsonValue]] = {}
+        for raw in response.css(self.FREE_CARDS_DATA).getall():
+            try:
+                data: JsonValue = json.loads(str(raw))
+            except json.JSONDecodeError:
+                self.logger.debug("Skipping a render data block of %s, not JSON.", response.url)
+                continue
+            listed = self._as_object(data).get(AlibabaFreeCardField.CARD_ARRAY)
+            for card in listed if isinstance(listed, list) else []:
+                fields = self._as_object(card)
+                key = self._as_text(fields.get(AlibabaFreeCardField.UUID)) or self._as_text(
+                    fields.get(AlibabaFreeCardField.TITLE)
+                )
+                if key and fields.get(AlibabaFreeCardField.HIDE_CARD) != AlibabaFreeTag.HIDDEN:
+                    cards.setdefault(key, fields)
+        return list(cards.values())
+
+    def _free_card(self, card: Dict[str, JsonValue], seen: Dict[str, int]) -> Optional[FreeTier]:
+        """Read the free offer of a card of the free trial page.
+
+        Args:
+            card (Dict[str, JsonValue]): The card.
+            seen (Dict[str, int]): How many offers of the page got each key so far (updated).
+
+        Returns:
+            Optional[FreeTier]: Its offer, `None` when it names no product or states no offer.
+        """
+        service = self._clean_text(self._as_text(card.get(AlibabaFreeCardField.TITLE)))
+        offer = self._clean_text(self._as_text(card.get(AlibabaFreeCardField.SPECIFICATION)))
+        if not service or not offer:
+            self.logger.debug("An Alibaba Cloud free trial card names no product or offer: skipped.")
+            return None
+        description = self._clean_text(self._as_text(card.get(AlibabaFreeCardField.DESC)))
+        tags = card.get(AlibabaFreeCardField.CHECK_LIST)
+        fields: Dict[str, RawValue] = {
+            "free_key": self._free_key(seen, service),
+            "service": service,
+            "conditions": self._shorten(" | ".join(filter(None, [offer, description]))),
+            "source_url": self.FREE_URL,
+            "source_kind": PriceSourceKind.PAGE,
+        }
+        if self.FREE_CREDIT.search(offer):
+            return self._free_credit(offer, fields)
+        if (isinstance(tags, list) and AlibabaFreeTag.ALWAYS_FREE in tags) or self.FREE_ALWAYS.search(offer):
+            return self._free_offer({**fields, "kind": FreeTierKind.ALWAYS_FREE}, offer)
+        months = bool(self.FREE_MONTHS.search(offer))
+        return self._free_offer(
+            {
+                **fields,
+                "kind": FreeTierKind.TRIAL_MONTHS if months else FreeTierKind.TRIAL_DAYS,
+                "duration_days": self._free_duration(offer),
+                "period": None,
+            },
+            offer,
+        )
+
+    def _free_offers(self, response: Response) -> Iterator[FreeTier]:
+        """Read the free trial page: one offer per card shown.
+
+        Args:
+            response (Response): The free trial page.
+
+        Yields:
+            FreeTier: The offer of each card.
+        """
+        seen: Dict[str, int] = {}
+        offers = [offer for card in self._free_cards(response) if (offer := self._free_card(card, seen)) is not None]
+        yield from offers
+        if not offers:
+            self.logger.warning("The Alibaba Cloud free trial page %s shows no offer: not recorded.", response.url)
+            return
+        self._record_price_source(self.FREE_URL, len(offers))
+        self.logger.info("The Alibaba Cloud free trial page is read: %d offers.", len(offers))
+
     async def _price_requests(self) -> AsyncGenerator[Request]:
-        """Request the loader of the ECS price list, the pricing directory and the Model Studio pricing page.
+        """Request the loader of the ECS price list, the pricing directory, the Model Studio and free trial pages.
 
         Yields:
             Request: The loader, directory and Model Studio requests (the pricing pages and the Model Studio page
-                being read by the base reader of product pages).
+                being read by the base reader of product pages), then the free trial page request.
         """
         self.logger.info("Reading the Alibaba Cloud ECS prices from %s.", self.PRICE_LOADER_URL)
         yield self._price_request(self.PRICE_LOADER_URL)
         self.logger.info("Reading the Alibaba Cloud pricing pages listed by %s.", self.PRICING_DIRECTORY_URL)
         yield self._price_request(self.PRICING_DIRECTORY_URL, {self.DIRECTORY_META: True})
         yield self._price_request(self.MODEL_PRICES_URL, {self.PRODUCT_PAGE_META: self.MODEL_SERVICE})
+        self.logger.info("Reading the Alibaba Cloud free offers from %s.", self.FREE_URL)
+        yield self._price_request(self.FREE_URL, {self.FREE_META: True})
 
     async def _extract_prices(self, response: Response) -> AsyncGenerator[PriceFact]:
         """Read the loader (requesting each changed price file), a price file, or the pricing directory.
@@ -964,7 +1089,14 @@ class AlibabaCloudCrawler(BaseCloudCrawler):
 
         Raises:
             CatalogueFormatError: If a price file assigns no JSON object, or the directory holds no entries.
+
+        Notes:
+            The free trial page (`FREE_META`) is read by `_free_offers` instead.
         """
+        if response.meta.get(self.FREE_META):
+            for offer in self._free_offers(response):
+                yield offer
+            return
         if response.meta.get(self.DIRECTORY_META):
             for request in self._directory_pages(response):
                 yield request

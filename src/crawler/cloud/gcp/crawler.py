@@ -26,7 +26,8 @@ from crawler.cloud.gcp.enums import (
 )
 from crawler.enums import HtmlAttribute, TextEncoding
 from crawler.exception import CatalogueFormatError
-from models.cloud.enums import DateCaveat, PriceModel, PriceSourceKind, PriceUnit
+from models.cloud.enums import DateCaveat, FreeTierKind, PriceModel, PriceSourceKind, PriceUnit
+from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
 from models.cloud.products.product import CloudProduct
@@ -66,10 +67,22 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
             project.
         NO_PRICE (ClassVar[str]): What the search writes for a SKU without price.
         NO_PRICE_REASON (ClassVar[str]): Why such a SKU has no price.
+        NO_PRICE_TIER (ClassVar[str]): The tier part of the key of a SKU without price.
         PRICE_UNITS (ClassVar[Dict[GcpPriceUnit, Tuple[PriceUnit, Decimal]]]): The normalized unit of a written unit,
             and the normalized units in one.
         GLOBAL_REGION (ClassVar[str]): The region of a SKU without region.
         MULTI_REGION (ClassVar[str]): The region of a SKU of several regions (listed in its attributes).
+        FREE_URL (ClassVar[str]): The free features page: the Free Trial credit, the Free Tier usage limits and the
+            product-specific free trials.
+        FREE_ROWS (ClassVar[str]): The CSS selector of the products of the Free Tier usage limits table.
+        FREE_LINES (ClassVar[str]): The XPath of the limit lines of a product's cell (its list items, not those of a
+            nested list).
+        FREE_TRIALS (ClassVar[str]): The CSS selector of the headings of the product-specific free trials.
+        FREE_TRIAL_TEXT (ClassVar[str]): The XPath of the paragraph stating a product-specific free trial, from its
+            heading.
+        FREE_TRIAL_PREFIX (ClassVar[re.Pattern[str]]): The words before the product name in a free trial heading.
+        FREE_CREDIT_TEXTS (ClassVar[Tuple[re.Pattern[str], ...]]): The texts stating the Free Trial credit, the most
+            complete first.
         price_rows (int): The prices read, in price mode.
 
     Notes:
@@ -92,6 +105,10 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
         by page (`pageToken`): every SKU of every service, its prices written out, one per tier of the monthly
         usage of an account (`for 0 gibibyte to 5 gibibyte`). The search is one source, recorded once its last page
         is read.
+        The free offers are read from the free features page (`FREE_URL`), a source of its own: the Free Trial
+        credit ($300 for 90 days), one always-free offer per line of the Free Tier usage limits table (e.g. `1 TiB
+        of querying per month` for BigQuery, one per product when its limits are not a list), and one trial per
+        product-specific free trial (e.g. a 90-day Spanner instance).
     """
 
     PRODUCT_LINKS: ClassVar[str] = 'a[track-type="nav"][track-metadata-position="nav - products"]'
@@ -136,6 +153,7 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
     )
     NO_PRICE: ClassVar[str] = "Non existing price"
     NO_PRICE_REASON: ClassVar[str] = "The Google Cloud SKUs page states no price for the SKU."
+    NO_PRICE_TIER: ClassVar[str] = "none"
     PRICE_UNITS: ClassVar[Dict[GcpPriceUnit, Tuple[PriceUnit, Decimal]]] = {
         GcpPriceUnit.HOUR: (PriceUnit.HOUR, Decimal(1)),
         GcpPriceUnit.MINUTE: (PriceUnit.MINUTE, Decimal(1)),
@@ -157,6 +175,16 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
     }
     GLOBAL_REGION: ClassVar[str] = "global"
     MULTI_REGION: ClassVar[str] = "multi-region"
+    FREE_URL: ClassVar[str] = "https://cloud.google.com/free/docs/free-cloud-features"
+    FREE_ROWS: ClassVar[str] = "table tr[id]"
+    FREE_LINES: ClassVar[str] = "./ul/li | ./ol/li"
+    FREE_TRIALS: ClassVar[str] = 'h3[id^="try-"]'
+    FREE_TRIAL_TEXT: ClassVar[str] = "following-sibling::p[1]"
+    FREE_TRIAL_PREFIX: ClassVar[re.Pattern[str]] = re.compile(r"^Try\s+", re.IGNORECASE)
+    FREE_CREDIT_TEXTS: ClassVar[Tuple[re.Pattern[str], ...]] = (
+        re.compile(r"\$\s?\d[\d,]* in free Welcome credit which is valid for \d+ days"),
+        re.compile(r"\$\s?\d[\d,]* Welcome credit to spend over \d+ days"),
+    )
 
     def __init__(self, crawldir: Optional[Union[str, Path]] = None, interval: float = 300.0) -> None:
         """Initialize the crawler.
@@ -198,6 +226,7 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
         """
         path = self._release_notes_path(url) if url else None
         if not path:
+            self.logger.debug("The %s page %s has no release notes on a Google Cloud host.", self.name, url)
             return []
         return [self.RELEASE_NOTES_URL.format(path=path, page=page) for page in self.RELEASE_NOTES_PAGES]
 
@@ -213,6 +242,7 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
         try:
             parsed = datetime.strptime(text.strip(), self.HEADING_DATE_FORMAT).replace(tzinfo=UTC)
         except ValueError:
+            self.logger.debug("The release notes heading date %r is unreadable.", text[:80])
             return None
         return parsed if self.EARLIEST_DATE <= parsed <= datetime.now(UTC) else None
 
@@ -242,11 +272,14 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
             Optional[Tuple[datetime, DateCaveat]]: The launch and its caveat, `None` when the product has no
                 readable release notes.
         """
+        self.logger.debug("Dating the %s product %r from its release notes.", self.name, product.name)
         for page in self._release_notes_pages(product.url):
             response = await self._fetch_launch_page(page)
             launched = self._earliest_note(response) if response is not None else None
             if launched is not None:
+                self.logger.debug("The %s product %r is dated from %s.", self.name, product.name, page)
                 return self._announced(launched)
+        self.logger.debug("No readable release note dates the %s product %r.", self.name, product.name)
         return None
 
     def _url_key(self, url: str) -> str:
@@ -291,6 +324,7 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
             label = category.attrib.get(self.CATEGORY_LABEL) or category.get_all_text(separator=" ", strip=True)
             identifier = int(category.attrib.get(GcpHtmlAttribute.CATEGORY_ID, 0))
             labels[identifier] = labels.get(identifier) or self._clean_text(label)
+        self.logger.debug("%d %s catalogue category labels in %s.", len(labels), self.name, response.url)
         return dict(sorted(labels.items()))
 
     def _catalogue_data(self, response: Response) -> JsonValue:
@@ -441,6 +475,7 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
         Yields:
             Iterator[CloudProduct]: Each valid product of the menu, with the categories of all its links.
         """
+        self.logger.debug("Merging the categories of the %s products menu of %s.", self.name, response.url)
         yield from self._merge_categories(self._menu_links(response))
 
     def _is_home_page(self, response: Response) -> bool:
@@ -494,6 +529,22 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
             self.logger.debug("The Google Cloud price unit %r has no known unit: kept as other.", unit)
             return PriceUnit.OTHER, Decimal(1)
 
+    def _tier_key(self, sku: Dict[str, JsonValue], tier: str, seen: Dict[str, int]) -> str:
+        """Name a tier of a SKU by where it starts, not by its rank in the SKU's list of prices.
+
+        Args:
+            sku (Dict[str, JsonValue]): The SKU.
+            tier (str): The tier: its start, with its period when written, or the no-price mark.
+            seen (Dict[str, int]): The keys given so far for the SKU, counted (a tier written twice is suffixed).
+
+        Returns:
+            str: `sku/start[/period]`, with `#n` from the second identical one.
+        """
+        key = f"{sku.get(GcpSkuField.SKU_ID)}/{tier}"
+        count = seen.get(key, 0)
+        seen[key] = count + 1
+        return key if not count else f"{key}#{count}"
+
     def _sku_prices(self, service: Dict[str, JsonValue], sku: Dict[str, JsonValue]) -> Iterator[ServicePrice]:
         """Read the prices of a SKU, one per tier.
 
@@ -509,12 +560,13 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
         regions = [region for region in regions if isinstance(region, str)] if isinstance(regions, list) else []
         region = regions[0] if len(regions) == 1 else self.MULTI_REGION if regions else self.GLOBAL_REGION
         written = sku.get(GcpSkuField.PRICES)
-        for index, text in enumerate(written if isinstance(written, list) else []):
+        seen: Dict[str, int] = {}
+        for text in written if isinstance(written, list) else []:
             match = self.WRITTEN_PRICE.match(text) if isinstance(text, str) else None
             if text == self.NO_PRICE:
                 fact = self._price_fact(
                     {
-                        "sku_key": f"{sku.get(GcpSkuField.SKU_ID)}/{index}",
+                        "sku_key": self._tier_key(sku, self.NO_PRICE_TIER, seen),
                         "service": service.get(GcpSkuField.CATEGORY),
                         "family": service.get(GcpSkuField.CATEGORY),
                         "region": region,
@@ -545,8 +597,9 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
                 )
                 if value
             }
+            start = format(Decimal(match["start"].replace(",", "")).normalize(), "f") if match["start"] else "0"
             fields: Dict[str, RawValue] = {
-                "sku_key": f"{sku.get(GcpSkuField.SKU_ID)}/{index}",
+                "sku_key": self._tier_key(sku, f"{start}/{match['period']}" if match["period"] else start, seen),
                 "service": service.get(GcpSkuField.CATEGORY),
                 "family": service.get(GcpSkuField.CATEGORY),
                 "region": region,
@@ -571,15 +624,102 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
             if fact is not None:
                 yield fact
 
-    async def _price_requests(self) -> AsyncGenerator[Request]:
-        """Request the first page of the SKU search, every SKU in dollars.
+    def _free_limits(self, response: Response) -> Iterator[FreeTier]:
+        """Read the Free Tier usage limits table: one always-free offer per limit line of a product.
+
+        Args:
+            response (Response): The free features page.
 
         Yields:
-            Request: The request of the first page.
+            FreeTier: Each limit, e.g. `28 hours per day of F1 instances.` for App Engine, the text of the product's
+                cell when its limits are not a list.
+        """
+        for row in response.css(self.FREE_ROWS):
+            cells = row.css("td")
+            product = row.attrib.get(HtmlAttribute.ID.value, "")
+            service = self._page_text(cells[0]) if len(cells) > 1 else ""
+            if not product or not service:
+                self.logger.debug("Skipping a %s free limits row without product or service.", self.name)
+                continue
+            lines = [text for text in (self._page_text(item) for item in cells[1].xpath(self.FREE_LINES)) if text]
+            lines = lines or [self._page_text(cells[1])]
+            seen: Dict[str, int] = {}
+            for line in lines:
+                offer = self._free_offer(
+                    {
+                        "free_key": self._free_key(seen, product, line) if len(lines) > 1 else product,
+                        "service": service,
+                        "kind": FreeTierKind.ALWAYS_FREE,
+                        "source_url": self.FREE_URL,
+                        "source_kind": PriceSourceKind.DOCS,
+                    },
+                    line,
+                )
+                if offer is not None:
+                    yield offer
+
+    def _free_trials(self, response: Response) -> Iterator[FreeTier]:
+        """Read the product-specific free trials, e.g. `Create a 90-day Spanner free trial instance`.
+
+        Args:
+            response (Response): The free features page.
+
+        Yields:
+            FreeTier: Each trial, lasting the days its paragraph states.
+        """
+        for heading in response.css(self.FREE_TRIALS):
+            paragraph = heading.xpath(self.FREE_TRIAL_TEXT).first
+            text = self._page_text(paragraph) if paragraph is not None else ""
+            product = heading.attrib.get(HtmlAttribute.ID.value, "")
+            if not text:
+                self.logger.warning("The Google Cloud free trial %s states nothing.", product)
+                continue
+            offer = self._free_offer(
+                {
+                    "free_key": f"trial/{product}",
+                    "service": self.FREE_TRIAL_PREFIX.sub("", self._page_text(heading)),
+                    "kind": FreeTierKind.TRIAL_DAYS,
+                    "duration_days": self._free_duration(text),
+                    "period": None,
+                    "source_url": self.FREE_URL,
+                    "source_kind": PriceSourceKind.DOCS,
+                },
+                text,
+            )
+            if offer is not None:
+                yield offer
+
+    def _free_offers(self, response: Response) -> Iterator[FreeTier]:
+        """Read the free features page: the Free Trial credit, the usage limits, then the product trials.
+
+        Args:
+            response (Response): The free features page.
+
+        Yields:
+            FreeTier: Each free offer of the page.
+        """
+        credit = self._page_credit(
+            response, self.FREE_CREDIT_TEXTS, {"source_url": self.FREE_URL, "source_kind": PriceSourceKind.DOCS}
+        )
+        offers = [*([credit] if credit is not None else []), *self._free_limits(response), *self._free_trials(response)]
+        yield from offers
+        if len(offers) <= 1:
+            self.logger.warning("The Google Cloud free features page lists no usage limit: not recorded.")
+            return
+        self._record_price_source(self.FREE_URL, len(offers))
+        self.logger.info("The Google Cloud free features page is read: %d free offers.", len(offers))
+
+    async def _price_requests(self) -> AsyncGenerator[Request]:
+        """Request the first page of the SKU search, every SKU in dollars, then the free features page.
+
+        Yields:
+            Request: The request of the first page, then that of the free features page.
         """
         self.price_rows = 0
         self.logger.info("Reading the Google Cloud prices from %s.", self.PRICES_URL)
         yield self._price_request(self.PRICES_URL)
+        self.logger.info("Reading the Google Cloud free offers from %s.", self.FREE_URL)
+        yield self._price_request(self.FREE_URL, {self.FREE_META: True})
 
     async def _extract_prices(self, response: Response) -> AsyncGenerator[PriceFact]:
         """Read a page of the SKU search: the next page first, then its prices.
@@ -592,7 +732,14 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
 
         Raises:
             CatalogueFormatError: If the page is not a JSON object listing services.
+
+        Notes:
+            The free features page (`FREE_META`) is read by `_free_offers` instead.
         """
+        if response.meta.get(self.FREE_META):
+            for offer in self._free_offers(response):
+                yield offer
+            return
         data = self._sku_page(response)
         services = data.get(GcpSkuField.SKUS)
         if not isinstance(services, list):
@@ -632,7 +779,9 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
             CatalogueFormatError: If a category page does not embed the catalogue data.
         """
         if GcpCatalogueParameter.PDS in parse_qs(urlparse(response.url).query):
+            self.logger.debug("Extracting the %s category products of %s.", self.name, response.url)
             return self._category_products(response)
+        self.logger.debug("Extracting the %s products menu of %s.", self.name, response.url)
         return self._menu_products(response)
 
     async def parse(self, response: Response) -> AsyncGenerator[Union[Dict[str, JsonValue], Request]]:

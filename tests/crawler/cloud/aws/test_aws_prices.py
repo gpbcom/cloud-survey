@@ -203,3 +203,13 @@ async def test_a_savings_plan_keeps_the_linux_shared_rates(
     )
     source = crawler.SAVINGS_FILE_URL.format(offer="AWSComputeSavingsPlan", region="eu-west-3")
     assert (rate.source_url, crawler.price_reads[source].version) == (source, "20261028180249")
+
+
+def test_a_mislabeled_unit_is_read_as_the_other_regions_write_it() -> None:
+    crawler = AWSCrawler()
+    taipei = {"Unit": "GB-Mo", "usageType": "APE2-TagStorage-TagHrs"}
+    storage = {"Unit": "GB-Mo", "usageType": "APE2-TimedStorage-ByteHrs"}
+
+    assert crawler._unit_text(taipei) == "Tag-Mo"
+    assert crawler._unit_text(storage) == "GB-Mo"
+    assert crawler._price_unit(crawler._unit_text(taipei), False)[0] is PriceUnit.UNIT_MONTH

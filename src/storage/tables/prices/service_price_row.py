@@ -19,16 +19,21 @@ class ServicePriceRow(PriceColumns, Base):
 
     Attributes:
         id (Mapped[int]): The row identifier.
-        product_id (Mapped[Optional[int]]): The catalogue product it prices, once linked.
+        product_id (Mapped[Optional[int]]): The catalogue product of this very price (a row link), `NULL` when
+            it is that of its service (`price_links`).
         origin (Mapped[str]): Who wrote it (`crawler`, `user`).
         edited (Mapped[bool]): Whether a person changed it: a crawl never closes nor replaces it.
         valid_from (Mapped[datetime]): Since when it applies.
         valid_to (Mapped[Optional[datetime]]): Until when it applied, `NULL` while it is current.
+        compare_key (Mapped[Optional[str]]): The priced item of a page price, read from its texts
+            (`PriceComparator`), that follows its history across sources, `NULL` for the API prices.
 
     Notes:
         The current prices are the rows without `valid_to`: a partial unique index keeps one per provider and
         `sku_key`, and the indexes of the readings (by service and region, by unit and model, the workload
-        candidates by typed attribute) are partial on the current rows too.
+        candidates by typed attribute) are partial on the current rows too. The prices of a service link are
+        found by `ix_service_prices_link` (provider, service, source and product detail), the unpriced statements
+        by the small `ix_service_prices_unpriced`.
     """
 
     __tablename__ = StorageTable.SERVICE_PRICES
@@ -49,8 +54,49 @@ class ServicePriceRow(PriceColumns, Base):
             "memory_gib",
             postgresql_where=text("valid_to IS NULL AND vcpu IS NOT NULL"),
         ),
-        Index("ix_service_prices_product", "product_id", postgresql_where=text("valid_to IS NULL")),
+        Index(
+            "ix_service_prices_product",
+            "product_id",
+            postgresql_where=text("valid_to IS NULL AND product_id IS NOT NULL"),
+        ),
+        Index(
+            "ix_service_prices_link",
+            "provider",
+            "service",
+            "source_url",
+            text("coalesce(attributes ->> 'productName', '')"),
+            postgresql_where=text("valid_to IS NULL"),
+        ),
+        Index(
+            "ix_service_prices_unpriced",
+            "provider",
+            "service",
+            "source_url",
+            text("coalesce(attributes ->> 'productName', '')"),
+            postgresql_where=text("valid_to IS NULL AND price IS NULL"),
+        ),
         Index("ix_service_prices_history", "provider", "sku_key", "valid_from"),
+        Index(
+            "ix_service_prices_compare",
+            "provider",
+            "compare_key",
+            "valid_from",
+            postgresql_where=text("compare_key IS NOT NULL AND compare_key <> ''"),
+        ),
+        Index(
+            "ix_service_prices_uncompared",
+            "provider",
+            "id",
+            postgresql_where=text(
+                "compare_key IS NULL AND source_kind IN ('page', 'wayback', 'commoncrawl', 'docs', 'document')"
+            ),
+        ),
+        Index(
+            "ix_service_prices_archived",
+            "provider",
+            "compare_key",
+            postgresql_where=text("compare_key <> '' AND source_kind IN ('wayback', 'commoncrawl')"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
@@ -61,3 +107,4 @@ class ServicePriceRow(PriceColumns, Base):
     edited: Mapped[bool] = mapped_column(Boolean, server_default=false())
     valid_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     valid_to: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    compare_key: Mapped[Optional[str]] = mapped_column(String(300))

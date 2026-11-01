@@ -1,0 +1,209 @@
+[
+ {
+  "id": "batch",
+  "name": "Batch",
+  "filterTags": [
+   "category:category-compute",
+   "azure_free_period:always_free"
+  ],
+  "content": {
+   "title": "Batch",
+   "paragraph": "Free",
+   "eyebrow": "Compute | Always free",
+   "image": {
+    "src": ""
+   },
+   "action": {
+    "text": "Learn more",
+    "englishText": "Learn more",
+    "href": "https://azure.microsoft.com/products/batch/",
+    "ariaLabel": "Batch",
+    "isOpenNewTab": false
+   }
+  }
+ },
+ {
+  "id": "azure-blob-storage",
+  "name": "Azure Blob Storage",
+  "filterTags": [
+   "category:category-storage",
+   "azure_free_period:12_months_free"
+  ],
+  "content": {
+   "title": "Azure Blob Storage",
+   "paragraph": "5 GB locally redundant storage (LRS) hot block with 20,000 read and 10,000 write operations",
+   "eyebrow": "Storage | 12 months free",
+   "image": {
+    "src": ""
+   },
+   "action": {
+    "text": "Learn more",
+    "englishText": "Learn more",
+    "href": "https://azure.microsoft.com/en-us/products/storage/blobs/",
+    "ariaLabel": "Azure Blob Storage",
+    "isOpenNewTab": false
+   }
+  }
+ },
+ {
+  "id": "app-service",
+  "name": "App Service",
+  "filterTags": [
+   "category:category-compute",
+   "azure_free_period:always_free"
+  ],
+  "content": {
+   "title": "App Service",
+   "paragraph": "Up to 10 web or API apps with 1 GB storage and 1 hour per day",
+   "eyebrow": "Compute | Always free",
+   "image": {
+    "src": ""
+   },
+   "action": {
+    "text": "Learn more",
+    "englishText": "Learn more",
+    "href": "https://azure.microsoft.com/en-us/products/app-service/",
+    "ariaLabel": "App Service",
+    "isOpenNewTab": false
+   }
+  }
+ },
+ {
+  "id": "azure-cosmos-db",
+  "name": "Azure Cosmos DB",
+  "filterTags": [
+   "category:category-databases",
+   "azure_free_period:12_months_free"
+  ],
+  "content": {
+   "title": "Azure Cosmos DB",
+   "paragraph": "400 request units per-second provisioned throughput with 25 GB storage",
+   "eyebrow": "Databases | 12 months free",
+   "image": {
+    "src": ""
+   },
+   "action": {
+    "text": "Learn more",
+    "englishText": "Learn more",
+    "href": "https://azure.microsoft.com/en-us/products/cosmos-db/",
+    "ariaLabel": "Azure Cosmos DB",
+    "isOpenNewTab": false
+   }
+  }
+ },
+ {
+  "id": "translator",
+  "name": "Translator",
+  "filterTags": [
+   "category:category-azure-translator-in-foundry-tools",
+   "azure_free_period:always_free"
+  ],
+  "content": {
+   "title": "Translator",
+   "paragraph": "2 million characters of any combination of standard translation and custom translation training free per month",
+   "eyebrow": "Azure Translator in Foundry Tools | Always free",
+   "image": {
+    "src": ""
+   },
+   "action": {
+    "text": "Learn more",
+    "englishText": "Learn more",
+    "href": "https://azure.microsoft.com/en-us/products/ai-foundry/tools/translator",
+    "ariaLabel": "Translator",
+    "isOpenNewTab": false
+   }
+  }
+ },
+ {
+  "id": "linux-virtual-machines",
+  "name": "Linux Virtual Machines",
+  "filterTags": [
+   "category:category-compute",
+   "azure_free_period:12_months_free"
+  ],
+  "content": {
+   "title": "Linux Virtual Machines",
+   "paragraph": "750 hours each ofB2pts v2 (Arm-based) and B2ats v2 (AMD-based) burstable VMs",
+   "eyebrow": "Compute | 12 months free",
+   "image": {
+    "src": ""
+   },
+   "action": {
+    "text": "Learn more",
+    "englishText": "Learn more",
+    "href": "https://azure.microsoft.com/en-us/products/virtual-machines/linux/",
+    "ariaLabel": "Linux Virtual Machines",
+    "isOpenNewTab": false
+   }
+  }
+ },
+ {
+  "id": "azure-functions",
+  "name": "Azure Functions",
+  "filterTags": [
+   "category:category-compute",
+   "azure_free_period:always_free"
+  ],
+  "content": {
+   "title": "Azure Functions",
+   "paragraph": "1 million requests",
+   "eyebrow": "Compute | Always free",
+   "image": {
+    "src": ""
+   },
+   "action": {
+    "text": "Learn more",
+    "englishText": "Learn more",
+    "href": "https://azure.microsoft.com/en-us/products/functions/",
+    "ariaLabel": "Azure Functions",
+    "isOpenNewTab": false
+   }
+  }
+ },
+ {
+  "id": "azure-sql-database",
+  "name": "Azure SQL Database",
+  "filterTags": [
+   "category:category-databases",
+   "azure_free_period:always_free"
+  ],
+  "content": {
+   "title": "Azure SQL Database",
+   "paragraph": "Get up to 10 databases with 100,000 vCore seconds of serverless tier and 32 GB of storage each",
+   "eyebrow": "Databases | Always free",
+   "image": {
+    "src": ""
+   },
+   "action": {
+    "text": "Learn more",
+    "englishText": "Learn more",
+    "href": "https://azure.microsoft.com/en-us/products/azure-sql/database",
+    "ariaLabel": "Azure SQL Database",
+    "isOpenNewTab": false
+   }
+  }
+ },
+ {
+  "id": "azure-cosmos-db",
+  "name": "Azure Cosmos DB",
+  "filterTags": [
+   "category:category-databases",
+   "azure_free_period:always_free"
+  ],
+  "content": {
+   "title": "Azure Cosmos DB",
+   "paragraph": "1,000 request units per-second provisioned throughput with 25 GB storage",
+   "eyebrow": "Databases | Always free",
+   "image": {
+    "src": ""
+   },
+   "action": {
+    "text": "Learn more",
+    "englishText": "Learn more",
+    "href": "https://azure.microsoft.com/en-us/products/cosmos-db/",
+    "ariaLabel": "Azure Cosmos DB",
+    "isOpenNewTab": false
+   }
+  }
+ }
+]

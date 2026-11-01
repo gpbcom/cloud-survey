@@ -1,0 +1,1291 @@
+1C hosting infrastructure
+3D content generation
+5G edge computing
+5G messaging
+A/B testing platform
+AI accelerator chips
+AI agent development platform
+AI agent identity
+AI agent memory store
+AI agent observability
+AI agent platform
+AI agent sandbox
+AI agent security
+AI agent workstation
+AI app templates and tools
+AI appliances
+AI assistant for work
+AI assistant on dedicated server
+AI backend as a service
+AI brand recommendation optimization
+AI business intelligence insights
+AI call center voice solutions
+AI cloud desktop
+AI code assistant
+AI code documentation and testing
+AI coding assistant
+AI content creation assistant
+AI content safety guardrails
+AI content security
+AI context search
+AI customer service assistant
+AI data catalog
+AI data lake
+AI e-commerce content creation
+AI for SAP
+AI gateway
+AI governance and risk
+AI image generation
+AI incident response agent
+AI infrastructure for agents
+AI marketing video creation
+AI marketplace
+AI model security evaluation
+AI multimedia toolkit
+AI music platform
+AI recruiting assistant
+AI search engine
+AI security zone
+AI supercomputing platform
+AI training platform
+AI translation
+AI translation platform
+AI triage guidance
+AI video drama creation
+AI video dubbing
+AI video generation
+AI web search API
+AI website builder
+AI website chat assistant
+AI-enabled databases
+AI-native database service
+AI-powered IDE
+AI-powered IT operations
+AML compliance platform
+API explorer and developer portal
+API explorer and developer tool
+API gateway
+API lifecycle management platform
+API management
+API security
+API security and protection
+Access governance
+Access policy analysis
+Access transparency logs
+Additional managed databases
+Agent assist
+Agent development platform
+Agent memory and context
+Agent sandbox execution
+Agent security and governance
+Agent-based backup
+Agentic cloud governance
+Agriculture data platform
+Analytical MPP data warehouse
+Analytical database
+Analytics-optimized table storage
+Anomaly detection
+Anti money laundering AI
+Anti money laundering detection
+Anti-DDoS with WAF
+Anti-money laundering compliance
+Anti-money laundering solution
+App configuration and feature flags
+App hardening and security testing
+App privacy compliance review
+Application (L7) load balancer
+Application and data integration platform
+Application configuration management
+Application containerization and migration
+Application disaster recovery traffic control
+Application gateway
+Application high availability
+Application load balancer
+Application modernization
+Application modernization tools
+Application operations management
+Application orchestration
+Application performance monitoring
+Application platform as a service
+Application profiling
+Application security agent
+Application security testing platform
+Application streaming
+Application tracing
+Application tracing and debugging
+Architecture and professional services
+Archive object storage
+Archive storage
+Artifact and package repository
+Artifact registry
+Assured open source packages
+Attested cloud for Russian compliance
+Audit log collection
+Audit logging
+Audit logging of user activity
+Audit trail
+Authoritative DNS hosting
+Auto scaling
+Automated code review
+Automotive cockpit AI
+Autonomous Linux
+Autonomous database
+Autonomous database on customer premises
+Autonomous incident response agent
+Backup and disaster recovery
+Backup and recovery
+Backup management
+Backup software licenses
+Backup storage
+Bandwidth package billing
+Bare metal cloud cluster
+Bare metal for Oracle workloads
+Bare metal private cloud
+Bare metal servers
+Bastion host
+Batch AI inference API
+Batch and streaming data integration
+Best practice advisor
+Big data analytics platform
+Big data development platform
+Big data visualization
+Billing and cost details
+Block SAN storage
+Block storage
+Block volume backup
+Blockchain BaaS platform
+Blockchain as a service
+Blockchain deployment templates
+Blockchain evidence notarization
+Blockchain evidence storage
+Blockchain node hosting
+Blockchain service
+Blockchain trusted computing
+Blockchain trusted evidence storage
+Bot and fraud protection
+Bot protection
+Bring your own IP
+Browser-based cloud shell
+Browser-based command shell
+Business intelligence and visualization
+Business intelligence dashboards
+Business internet and WiFi package
+Business license OCR
+Business license filing services
+Business mailbox hosting
+Business phone tax benefit
+CAPTCHA bot protection
+CDN edge peak protection service
+CDN point of presence hosting
+CDN/PoP node infrastructure
+CI/CD pipelines
+CLI and SDKs
+Call recording
+Carbon footprint analysis
+Carbon footprint reporting
+Central virtual network management
+Certificate management service
+Certified SAP infrastructure
+Certified data center segment
+Certified private cloud
+Change data capture replication
+Chaos engineering
+Chaos engineering fault injection
+Chat app messaging API
+ChatOps for cloud
+Chatbot platform
+Client VPN
+Clinical text analysis
+Cloud IAM
+Cloud IDE
+Cloud IP telephony
+Cloud activity audit logging
+Cloud activity audit trail
+Cloud and security copilots
+Cloud application hosting
+Cloud apps marketplace
+Cloud automation service
+Cloud backup
+Cloud backup service
+Cloud best practice advisor
+Cloud billing and cost management
+Cloud broadcast production
+Cloud carbon footprint reporting
+Cloud command line interface
+Cloud contact center
+Cloud cost and resource advisor
+Cloud cost management
+Cloud data warehouse
+Cloud developer workstations
+Cloud development workstations
+Cloud disaster recovery
+Cloud document management
+Cloud firewall
+Cloud gaming platform
+Cloud hardware security module
+Cloud hosting for websites
+Cloud migration assessment
+Cloud migration platform
+Cloud network appliances
+Cloud network firewall
+Cloud network interconnect hub
+Cloud phones
+Cloud resale operations platform
+Cloud reseller operations platform
+Cloud resource inventory analytics
+Cloud resource monitoring
+Cloud router
+Cloud security center
+Cloud security posture management
+Cloud security services
+Cloud server with online office
+Cloud service health dashboard
+Cloud service status monitoring
+Cloud storage gateway
+Cloud strategy consulting
+Cloud usage optimization advisor
+Cloud voice calling and notifications
+Cloud-native IDE plugin
+Cloud-native MySQL-compatible database
+Cloud-native PostgreSQL-compatible database
+Cloud-native SIEM and SOC
+Cloud-native relational database
+Code and artifact signing
+Code and model repository
+Code editor
+Code quality analysis
+Code security analysis
+Code security scanning
+Code signing
+Collaborative office platform
+Colocation and housing
+Colocation rack hosting
+Compliance audit automation
+Compliance controls for workloads
+Compliance reports and audit
+Compliance reports portal
+Compliant secure cloud hosting
+Compute fleet management
+Compute resource optimization
+Confidential computing
+Confidential ledger
+Confidential secure enclave
+Configuration deployment
+Configuration parameter store
+Contact center analytics
+Contact center as a service
+Container app deployment CLI
+Container application platform
+Container image registry
+Container orchestration platform
+Container persistent storage
+Container registry
+Container security
+Container service on instances
+Content delivery and edge acceleration
+Content delivery network
+Content moderation
+Continuous delivery to Kubernetes
+Conversational AI orchestration
+Conversational bot builder
+Conversational chatbot builder
+Conversational digital assistant
+Cost management
+Critical communications
+Cross-region resource move
+Cryptographic services
+Cryptography developer tools
+Custom cloud operating system
+Custom foundation model building
+Custom server procurement
+Custom software development services
+Custom vision models
+Customer data platform
+Customer identity and authentication
+Customer identity management
+Cybersecurity consulting
+DDoS protection
+DDoS protection at the edge
+DDoS protection with WAF
+DNS
+DNS hosting
+DNS traffic routing
+DNSSEC
+Data catalog
+Data clean rooms
+Data development and governance platform
+Data encryption service
+Data exfiltration perimeter
+Data governance
+Data governance and catalog
+Data governance and development suite
+Data governance catalog
+Data governance platform
+Data integration ETL
+Data labeling
+Data lake acceleration
+Data lake dashboards
+Data lake management
+Data lake metadata management
+Data lake storage
+Data lakehouse ingestion
+Data lakehouse platform
+Data load and transform studio
+Data marketplace
+Data movement connector
+Data pipeline orchestration
+Data replication and integration
+Data science virtual machines
+Data security center
+Data security governance
+Data sharing service
+Data strategy consulting
+Data streaming
+Data virtualization
+Data warehouse
+Data workflow orchestration
+Database audit
+Database backup
+Database backup and recovery
+Database connection tools
+Database expert services
+Database management console
+Database migration
+Database migration and replication
+Database migration and sync service
+Database on virtual machines
+Database recovery protection
+Database replication service
+Database security
+Database security and audit
+Database security and auditing
+Database security and compliance
+Database security management
+Datacenter colocation
+Datacenter consulting and turnkey build
+Dedicated block storage
+Dedicated cloud
+Dedicated cloud resources
+Dedicated hardware firewall
+Dedicated hosts
+Dedicated hosts in VPC
+Dedicated private connectivity
+Dedicated private network connection
+Dedicated rack colocation
+Dedicated server network disks
+Dedicated servers
+Dedicated virtualization hosts
+Dedicated web hosting server
+Deep learning VM images
+Deep learning container images
+Deep learning containers
+Deep learning framework
+Desktop IDE
+DevOps CI/CD pipeline
+DevOps as a service
+DevOps development platform
+DevOps managed services
+DevOps toolchain
+Developer test environments
+Development environment provisioning
+Device and vehicle security
+Digital collectibles platform
+Digital content production
+Digital humans
+Digital threat monitoring
+Digital twin platform
+Disaster recovery
+Disaster recovery orchestration
+Distributed ML training
+Distributed NoSQL game database
+Distributed block and object storage
+Distributed cloud on own infrastructure
+Distributed database middleware
+Distributed job scheduling
+Distributed relational database
+Document data extraction
+Document database
+Document database service
+Document image processing
+Document intelligence
+Document parsing and extraction
+Domain monitoring and protection
+Domain privacy protection
+Domain registration
+Domain transfer
+Drive and photo service
+Dynamic and whole-site acceleration
+Dynamic route exchange
+DynamoDB-compatible database
+EDI B2B integration
+Edge AI video analytics device
+Edge Kubernetes
+Edge application management
+Edge cloud computing
+Edge compute nodes
+Edge compute zones
+Edge computing management
+Edge data center management
+Edge intelligence platform
+Edge network function management
+Edge security acceleration
+Edge serverless compute
+Education document recognition
+Egress proxy gateway
+Elastic IP and bandwidth
+Elastic public IP addresses
+Electronic invoicing software
+Electronic shelf labels
+Email antivirus and antispam
+Email backup
+Email delivery service
+Email marketing platform
+Email migration
+Email migration tool
+Email security filtering
+Encrypted enterprise messaging
+End user messaging
+Endpoint antivirus
+Endpoint health checks
+Endpoint health monitoring
+Energy data platform
+Enterprise AI assistant
+Enterprise application lifecycle PaaS
+Enterprise browser and devices
+Enterprise container software platform
+Enterprise knowledge Q&A
+Enterprise knowledge community
+Enterprise learning community
+Enterprise search
+Entity resolution
+Error reporting
+Event bus
+Event notification routing
+Event notifications
+Event routing and topics
+Event session API
+Event ticket sales
+Exadata database service
+External attack surface analysis
+External attack surface management
+External health checks
+Face attribute recognition
+Face comparison
+Face detection
+Face detection and analysis
+Face liveness detection
+Face recognition
+Fault injection testing
+File storage
+Financial crime detection AI
+Financial data analytics
+Financial invoice recognition
+Firewall policy management
+Flat-rate service plans
+Fleet application management
+Foundation model API access
+Foundation model APIs
+Foundation model training infrastructure
+Fraud and risk detection
+Fraud detection
+Full-site acceleration
+Fully managed IT solutions
+Fully managed hosting solutions
+Function as a service
+GDPR compliance software
+GPU Kubernetes
+GPU bare metal servers
+GPU clusters
+GPU instances
+GPU instances and clusters
+GPU software platform
+GPU virtual machines
+Game engine
+Game network security
+Game server DDoS protection
+Game server hosting
+Game streaming
+Game voice chat
+Game voice chat SDK
+Gaming dedicated servers
+Gateway load balancer
+General cloud storage
+General text recognition OCR
+Generative AI model APIs
+Generative AI model platform
+Generative AI model studio
+Generative AI platform
+Generic managed database service
+Genomics and omics analysis
+Genomics and omics platform
+Geospatial AI data platform
+Geospatial analysis platform
+Geospatial population analytics
+Git repository hosting
+Global network acceleration
+Global network accelerator
+Global network backbone
+Global traffic management
+Google Cloud APIs
+Governed environment blueprints
+Graph analytics engine
+Graph database and analytics
+Ground station as a service
+Guest Wi-Fi
+HPC cluster network
+HPC compute instances
+Hardware firewall
+Hardware key storage HSM
+Hardware root of trust
+Hardware security module
+Health data store and analytics
+Healthcare AI assistant
+Healthcare AI assistants
+Healthcare FHIR API
+Healthcare data interoperability
+Healthcare data platform
+Healthcare generative AI
+Healthcare virtual assistant bot
+Hierarchical directory store
+High-performance file system for S3
+High-throughput data transfer terminal
+Host security
+Hosted NAS appliance
+Hosted business email
+Hosting reseller program
+Hosting with preinstalled CMS
+Human body and behavior analysis
+Human review of ML predictions
+Hybrid and private storage
+Hybrid capacity billing integration
+Hybrid classical-quantum computing
+Hybrid cloud infrastructure
+Hybrid cloud on-premises cluster
+Hybrid cloud platform services
+Hybrid cloud storage
+Hybrid network connectivity
+ICP filing
+ID and card recognition
+ID card OCR
+IP address management
+IPv6 gateway
+IT service management integration
+Iceberg lakehouse storage
+Identity and access management
+Identity as a service
+Identity-aware access proxy
+Image analysis
+Image analysis AI
+Image analysis AI service
+Image and video analysis
+Image enhancement and effects
+Image generation
+Image hosting and processing
+In-app messaging
+In-database machine learning
+Industrial IoT data collection
+Industrial equipment anomaly detection
+Information protection and classification
+Information system attestation
+Infrastructure as code deployment
+Infrastructure as code orchestration
+Infrastructure as code tooling
+Infrastructure cloud replication
+Infrastructure resource orchestration
+Instant messaging SDK
+Integrated DevOps platform
+Integrated productivity suite
+Intelligent IT operations
+Intelligent document analysis platform
+Intelligent enterprise search
+Intelligent media management
+Intelligent search development platform
+Intelligent traffic signal control
+Interactive classroom
+Internal developer platform
+Intrusion detection and prevention
+Invoice and receipt recognition
+IoT and OT security
+IoT application platform
+IoT cellular connectivity
+IoT device connectivity hub
+IoT device management
+IoT device operating system
+IoT device security
+IoT edge computing
+IoT edge runtime
+IoT hardware button
+IoT hub
+IoT platform
+IoT voice assistant platform
+Isolated network virtualization
+Isolated on-premises cloud
+Java fleet management
+Java runtime
+KVM virtualization platform
+Kafka connectors and replication
+Key management
+Key management service
+Key-value and wide-column NoSQL database
+Knative serverless on Kubernetes
+Kubernetes autoscaling
+Kubernetes load balancer
+Kubernetes persistent storage
+Kubernetes-managed cloud resources
+Kubernetes-native pipeline framework
+LAMP cloud hosting
+LLM KV cache storage
+LLM application firewall
+LLM fine-tuning
+LLM inference KV cache
+LLM knowledge Q&A engine
+Lakehouse storage engine
+Language understanding AI
+Layer 2 network extension
+Ledger database
+Legacy machine learning service
+License management
+License plate recognition
+Lightweight virtual servers
+Linux distribution
+Live video encoding
+Live video streaming
+Live video transcoding
+Live video transport
+Load and performance testing
+Load balancer
+Load balancing
+Load testing
+Local SSD storage
+Location and mapping
+Location and maps services
+Log analytics service
+Log audit
+Log management
+Log management service
+Log streaming
+Logistics mapping services
+Logistics transport management
+Low-code app builder
+Low-code application builder
+Low-code application platform
+ML development platform
+ML learning devices
+ML lifecycle platform
+ML notebooks
+MQTT messaging
+Mac mini servers
+Machine image management
+Machine learning platform
+Machine translation
+Machine vision device management
+Malicious URL detection
+Managed Apache Airflow
+Managed Apache Doris
+Managed Apache Doris warehouse
+Managed Apache Flink
+Managed Apache HBase
+Managed Apache Kafka
+Managed Apache Pulsar
+Managed Apache Spark
+Managed CI/CD pipelines
+Managed Cassandra database
+Managed ClickHouse
+Managed Cloud Foundry
+Managed ETL data integration
+Managed Elasticsearch
+Managed Grafana
+Managed GraphQL API
+Managed Greenplum data warehouse
+Managed HBase database
+Managed HDFS file storage
+Managed HPC clusters
+Managed Hadoop/MapReduce clusters
+Managed IT infrastructure services
+Managed IT operations
+Managed InfluxDB
+Managed Kafka streaming
+Managed Kubernetes
+Managed Kubernetes on bare metal
+Managed MCP servers
+Managed ML notebooks
+Managed MQTT messaging
+Managed MariaDB
+Managed Memcached
+Managed Microsoft Active Directory
+Managed Milvus vector search
+Managed MongoDB-compatible document database
+Managed MySQL
+Managed NFS file storage
+Managed Odoo hosting
+Managed OpenSearch
+Managed OpenShift
+Managed OpenZFS file storage
+Managed PostgreSQL
+Managed Prometheus
+Managed RAG
+Managed RabbitMQ
+Managed Redis cache
+Managed RocketMQ
+Managed SD-WAN
+Managed SQL Server
+Managed SQL database
+Managed Spring Boot apps
+Managed Tarantool
+Managed Trino SQL engine
+Managed VMware private cloud
+Managed Valkey
+Managed Windows file server
+Managed WooCommerce hosting
+Managed WordPress hosting
+Managed WordPress setup
+Managed applications marketplace
+Managed batch computing
+Managed big data clusters
+Managed blockchain
+Managed blockchain network
+Managed cloud web hosting
+Managed data lakehouse platform
+Managed data processing
+Managed data streaming platform
+Managed data warehouse
+Managed database on dedicated server
+Managed directory service
+Managed directory services
+Managed distributed SQL database
+Managed enterprise message broker
+Managed file storage
+Managed file transfer
+Managed in-memory cache
+Managed infrastructure operations
+Managed job scheduling
+Managed key-value store
+Managed ledger database
+Managed log platform
+Managed message broker
+Managed message queue
+Managed message queues
+Managed messaging broker
+Managed metastore
+Managed model inference
+Managed multicloud reseller
+Managed network firewall
+Managed notebooks
+Managed observability
+Managed office connectivity bundle
+Managed printing devices
+Managed relational database
+Managed relational databases
+Managed search service
+Managed security service
+Managed service mesh
+Managed streaming data platform
+Managed system administration
+Managed threat detection
+Managed time series database
+Managed vector database
+Managed voice call routing
+Managed web app hosting
+Managed web app hosting PaaS
+Managed web hosting
+Managed workplace service
+Management console mobile app
+Maps and location APIs
+Market insight agent
+Marketing analytics platform
+Marketing automation platform
+Marketing managed operations service
+Marketing phone numbers
+Master data management
+Media asset hosting and delivery
+Media content protection
+Media player SDK
+Media storage
+Media storage and origin
+Medical document recognition
+Medical image analysis
+Medical imaging management
+Meetings and team chat
+Memory optimized virtual machines
+Memory-optimised virtual machines
+Message queue
+Message queue service
+Metadata management
+Metric anomaly detection
+Microservice application platform
+Microservice engine
+Microservice governance engine
+Microservices engine
+Microsoft 365 backup
+Microsoft 365 data export connector
+Microsoft 365 subscriptions
+Migration hub and assessment
+Migration platform
+Mini program super app platform
+Mobile 5G internet access
+Mobile HTTP DNS
+Mobile and web app development platform
+Mobile and web app testing
+Mobile app CI/CD
+Mobile app device testing
+Mobile app testing
+Mobile console app
+Mobile crash reporting
+Mobile device fleet management
+Mobile device management
+Mobile live streaming SDK
+Mobile network acceleration
+Mobile network extension
+Mobile super app platform
+Model as a service platform
+Model deployment and inference
+Model inference hosting
+Model training and inference platform
+Monitoring and observability
+Multi-account governance
+Multi-account landing zone governance
+Multi-account single sign-on
+Multi-channel notifications
+Multi-cluster Kubernetes management
+Multi-cluster container management
+Multi-cluster container platform
+Multi-datacenter high availability
+Multi-model database
+Multi-protocol enterprise file storage
+Multi-site agency hosting
+Multi-site high availability
+Multi-tenant delegated management
+Multichannel marketing communications
+Multicloud Oracle database
+Multicloud backup
+Multicloud interconnect
+Multicloud management platform
+Multicloud private interconnect
+Multimodal AI development platform
+Multimodal content understanding
+Multimodal data lake
+Multimodal document and image understanding
+NAT gateway
+NFS datastore for private cloud
+NLP language generation
+Natural language business insights
+Network (L4) load balancer
+Network block storage
+Network data transfer billing
+Network disks for dedicated servers
+Network firewall
+Network function management
+Network intrusion detection
+Network monitoring and diagnostics
+Network peering and interconnection
+Network security appliance
+Network security management
+No-code ML model builder
+No-code SaaS integration
+NoSQL multi-model database
+NoSQL table storage
+Node.js hosting
+Notification service
+Number authentication and tagging
+Nutanix disaster recovery to object storage
+Nutanix hyperconverged private cloud
+OCR API service
+OS image catalog
+OS images and licenses
+OS patch and fleet management
+Object storage
+Object storage file cache
+Object storage migration
+Observability platform
+Office and collaboration suite
+Offline GIS platform
+Offline OCR SDK
+Offline data transfer and migration
+Offline data transfer appliance
+Offline speech synthesis SDK
+Offline visual AI SDKs
+On-premises OCR deployment
+On-premises cloud infrastructure
+On-premises edge hardware
+On-premises media software
+On-premises private cloud platform
+On-premises sovereign cloud
+Online booking system
+Online data transfer
+Online storage data transfer
+OpenJDK distribution
+OpenStack cloud
+Operations management and automation
+Operations monitoring dashboards
+Operations task automation
+Optimization recommendations
+Oracle Exadata database
+Oracle private cloud appliance database
+Outsourced bookkeeping
+Package artifact repository
+Palm-based identity
+Palm-based identity access
+Parallel file system
+Parallel file system for HPC
+Partner program management
+Partner program portal
+Passive security protection
+Patch and update management
+Payment cryptography
+Penetration testing
+Penetration testing service
+Persistent block volumes
+Personalized recommendation engine
+Personalized recommendations
+Phone number security and privacy
+Phone number verification
+Planning and forecasting analytics
+Policy governance and compliance
+PostgreSQL pgvector
+Power Systems virtual servers
+Prebuilt digital employee agents
+Preconfigured AI server images
+Preconfigured deep learning VM images
+Predictive maintenance
+PrestaShop hosting
+Privacy-preserving computing
+Privacy-preserving data collaboration
+Private AI assistant
+Private AI cloud
+Private DNS
+Private certificate authority
+Private cloud
+Private cloud appliance
+Private cloud security suite
+Private cloud stack
+Private cloud with Kubernetes
+Private connection to provider
+Private endpoint network interface
+Private enterprise connectivity
+Private service endpoint
+Private service endpoints
+Product and campaign analytics
+Product growth analytics
+Professional TV for hospitality
+Professional TV solutions
+Provider backbone network
+Provider-built Linux distribution
+Provider-optimized Linux OS
+Pub/sub notifications
+Public DNS resolver
+Public VMware cloud
+Public compute power service
+Public safety platform
+Publish-subscribe messaging
+Push notifications
+Quantum computing platform
+Quantum emulators
+Quantum processing unit access
+Question answering bots
+Queue storage
+RAG knowledge base
+RISC-V servers
+Real-time WebSocket messaging
+Real-time analytical data warehouse
+Real-time analytics database
+Real-time audio video communication
+Real-time bidding network
+Real-time collaboration framework
+Real-time collaboration service
+Real-time communication SDK
+Real-time data replication
+Red Hat Enterprise Linux
+Remote attestation
+Remote display protocol
+Render farm management
+Research assistant platform
+Research collaboration portal
+Reserved capacity for VPC servers
+Reserved compute capacity
+Resilience and chaos testing
+Resource configuration compliance tracking
+Resource configuration tracking
+Resource hierarchy management
+Resource inventory and change tracking
+Resource monitoring and alerting
+Resource monitoring and metrics
+Resource orchestration templates
+Resource quota management
+Resource scheduling
+Resource search and discovery
+Resource sharing
+Resource sharing across accounts
+Resource sharing manager
+Resource tag management
+Resource tagging
+Robotic process automation
+SAP HANA hosting
+SAP cloud hosting
+SAP hosting
+SCION network access
+SD-WAN branch access
+SDK catalog and tools
+SMS messaging service
+SQL Server on virtual machines
+SQL database DevOps
+SQL database DevOps platform
+SQL workflow development
+SSH key management
+SSL certificates
+SSL gateway
+SSL/TLS certificate purchase
+SSL/TLS certificates
+SaaS application integration
+SaaS security observability
+Search API
+Secondary subnets
+Secrets management
+Secure CDN
+Secure access service edge
+Secure enterprise browser
+Secure remote access bastion
+Secure remote browser
+Secure video meetings
+Secure workplace platform
+Security and compliance posture management
+Security consulting and incident response
+Security data lake
+Security health check
+Security investigation
+Security key hardware
+Security keys and multi-factor authentication
+Security operations platform
+Security operations service platform
+Security posture awareness
+Security posture management
+Security risk and insurance assessment
+Security training
+Security training and certification
+Security zones policy enforcement
+Self-managed Keycloak server
+Semantic analytics modeling
+Semantic and hybrid search
+Sensitive data discovery
+Server and OS protection
+Server and VM backup
+Server backup
+Server colocation
+Server image management
+Server migration
+Server migration service
+Server-side ad insertion
+Server-side tagging
+Serverless AI model API
+Serverless GPU
+Serverless Kubernetes
+Serverless PostgreSQL database
+Serverless SQL database
+Serverless Spark data processing
+Serverless application platform
+Serverless application tooling
+Serverless container apps
+Serverless container instances
+Serverless containers
+Serverless data lake analytics
+Serverless data lake query
+Serverless document database
+Serverless event bus
+Serverless functions
+Serverless microservice platform
+Serverless query analytics
+Serverless token-based inference
+Serverless workflow orchestration
+Service catalog
+Service discovery
+Service health notifications
+Service mesh
+Service perimeter controls
+Service quota management
+Service registry and governance
+Service-to-service connectivity
+Shared file storage
+Shared internet bandwidth
+Shared web hosting
+Short URL service
+Short video SDK
+Short video creation SDK
+Simple application server
+Simple message queue
+Site-to-site VPN
+Snapshot lifecycle automation
+Social media management
+Software artifact repository
+Software copyright registration
+Software license management
+Software-defined storage for VMware
+Sole-tenant compute nodes
+Sovereign AI
+Sovereign collaboration suite
+Sovereign data lakehouse
+Sovereign public cloud
+Speech analytics
+Speech large models
+Speech recognition
+Speech-to-speech AI inference
+Stack and application monitoring
+Static web app hosting
+Storage area network
+Storage capacity plans
+Storage gateway
+Storage gateway for file access
+Storage intelligent tiering
+Storage management tools
+Storage usage insights
+Storage virtualization for VMware
+Storage-based disaster recovery
+Stream processing
+Streaming analytics service
+Streaming data delivery
+Streaming data processing
+Supply chain AI assistant
+Supply chain management application
+Task queue and scheduler
+Team file sharing and drive
+Technical support plans
+Telco network orchestration
+Telecom data analytics
+Telecom data platform
+Telecom network automation
+Telecom operator network platform
+Telecom security
+Telecom subscriber insights
+Telemetry routing
+Temporary access credentials
+Temporary access request management
+Terraform provider
+Test management toolkit
+Text analysis AI
+Text analysis AI service
+Text analysis NLP
+Text generation API
+Text-to-speech synthesis
+Thin client devices
+Thin client virtual desktop devices
+Third-party data marketplace
+Third-party observability platform
+Threat intelligence
+Time series database
+Time series forecasting
+Token service platform
+Tourism industry server solution
+Trademark registration
+Traffic routing management
+Traffic signal optimization
+Transactional email
+Transactional email delivery
+Transit and enterprise routers
+Transportation management system
+Trusted data space
+UI automation agents
+URL shortening and analytics
+Uncompressed video cloud SDK
+Uncompressed video transport SDK
+Unified cloud resource API
+Unified observability platform
+Unified software development service
+Unmanaged cloud hosting
+Uptime availability checks
+Urban spatiotemporal analytics
+VM backup service
+VM image management
+VM migration
+VM software management
+VM to container migration
+VMware Horizon virtual desktops
+VMware NSX networking
+VMware alternative platform
+VMware backup
+VMware disaster recovery
+VMware migration tools
+VMware vSAN storage
+VMware vSphere management
+VMware virtual datacenter with GPU
+VMware virtual machine encryption
+VPC backup and snapshots
+VPC flow logs
+VPC peering
+VPC security perimeters
+VPC-integrated storage
+VPN gateway
+Vector context database for AI agents
+Vector database
+Vector retrieval database
+Vector retrieval service
+Vector search
+Veeam cloud backup repository
+Vehicle document recognition
+Verifiable credentials
+Video CDN
+Video analysis AI
+Video analytics edge appliance
+Video analytics platform
+Video conferencing
+Video content platform
+Video dubbing translation
+Video generation
+Video inference
+Video meetings
+Video on demand platform
+Video packaging and origination
+Video stream ingestion
+Video stream ingestion and analysis
+Video transcoding
+Virtual data center
+Virtual desktops
+Virtual lab environments
+Virtual machine firewall rules
+Virtual machines
+Virtual machines on Kubernetes
+Virtual machines with DDoS protection
+Virtual next-generation firewall
+Virtual private cloud network
+Virtual private network (VPC)
+Virtual private networking
+Virtual private servers
+Virtual servers in VPC
+Vision AI models
+Visual defect inspection
+Visual search
+Voice recording and transcription assistant
+Volume backup
+Vulnerability management
+Vulnerability scanning
+WHOIS lookup
+Wearable health data integration
+Web app hosting from Git
+Web application acceleration
+Web application firewall
+Web application firewall and DDoS
+Web application firewall with DDoS
+Web end-to-end testing
+Web hosting control panel
+Web management console
+Web tamper protection
+Webex unified communications
+Website backup
+Website builder
+Whole site acceleration
+Wi-Fi access point management
+Wi-Fi access point networking
+Wide-column NoSQL database
+Wide-column and analytic storage
+Windows Server instances
+Windows web hosting
+WordPress on VPS
+WordPress web hosting
+Work item tracking
+Workflow automation
+Workflow automation VPS
+Workflow integration automation
+Workflow orchestration
+Workflow orchestration for data
+Workforce single sign-on
+Zero trust access (SASE)
+Zero trust application access
+Zero trust packet routing
+eKYC identity verification

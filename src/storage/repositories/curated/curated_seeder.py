@@ -15,6 +15,7 @@ from models.curated.enums import CuratedFile
 from models.curated.records.curated_bundle import CuratedBundle
 from storage.engine.database import Database
 from storage.exception import StorageWriteError
+from storage.internals.locks.advisory_lock_parameters import AdvisoryLockParameters
 from storage.repositories.curated.companies.company_identifier_repository import CompanyIdentifierRepository
 from storage.repositories.curated.companies.company_profile_repository import CompanyProfileRepository
 from storage.repositories.curated.curated_state_repository import CuratedStateRepository
@@ -30,6 +31,7 @@ class CuratedSeeder:
 
     Attributes:
         LOCK_KEYS (ClassVar[Tuple[int, int]]): The keys of the advisory lock of the seed (after the taxonomy's).
+        LOCK (ClassVar[str]): The statement taking the advisory lock of the seed until the end of its transaction.
         database (Database): The open database.
         state (CuratedStateRepository): The seed and the revision of each bundle file.
         records (CuratedRecordRepository): The chronology and markets sections.
@@ -49,6 +51,7 @@ class CuratedSeeder:
     """
 
     LOCK_KEYS: ClassVar[Tuple[int, int]] = (5, 0)
+    LOCK: ClassVar[str] = "SELECT pg_advisory_xact_lock(:kind, :key)"
 
     def __init__(
         self,
@@ -154,9 +157,7 @@ class CuratedSeeder:
             kind, key = self.LOCK_KEYS
             try:
                 async with self.database.connect() as connection, connection.begin():
-                    await connection.execute(
-                        text("SELECT pg_advisory_xact_lock(:kind, :key)"), {"kind": kind, "key": key}
-                    )
+                    await connection.execute(text(self.LOCK), AdvisoryLockParameters(kind=kind, key=key))
                     applied[file] = await self._write(connection, part, replace_edited)
                     await self.state.seeded(file, hashes[file], connection)
             except SQLAlchemyError as e:

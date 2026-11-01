@@ -17,6 +17,9 @@ from models.drivers.metrics.provider_metric_value import ProviderMetricValue
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.mappers.row_store import RowStore
+from storage.repositories.internals.measures.measure_update import MeasureUpdate
+from storage.repositories.metrics.internals.metrics.provider_metric_key import ProviderMetricKey
+from storage.repositories.metrics.internals.metrics.provider_metric_values import ProviderMetricValues
 from storage.tables.base import Base
 from storage.tables.metrics.provider_metric_row import ProviderMetricRow
 
@@ -86,7 +89,7 @@ class ProviderMetricRepository:
             StorageReadError: If the measure cannot be read.
         """
         return await self.rows.read(
-            {"provider": provider.value, "period": period, "metric": metric.value, "source": source.value}
+            ProviderMetricKey(provider=provider.value, period=period, metric=metric.value, source=source.value)
         )
 
     async def update(self, value: ProviderMetricValue) -> bool:
@@ -120,7 +123,7 @@ class ProviderMetricRepository:
             StorageWriteError: If the measure cannot be deleted.
         """
         return await self.rows.delete(
-            {"provider": provider.value, "period": period, "metric": metric.value, "source": source.value}
+            ProviderMetricKey(provider=provider.value, period=period, metric=metric.value, source=source.value)
         )
 
     async def upsert(self, values: Sequence[ProviderMetricValue]) -> int:
@@ -136,14 +139,14 @@ class ProviderMetricRepository:
             StorageWriteError: If the measures cannot be written.
         """
         rows = [
-            {
-                "provider": value.provider.value,
-                "period": value.period,
-                "metric": value.metric.value,
-                "source": value.source.value,
-                "value": value.value,
-                "source_url": value.source_url,
-            }
+            ProviderMetricValues(
+                provider=value.provider.value,
+                period=value.period,
+                metric=value.metric.value,
+                source=value.source.value,
+                value=value.value,
+                source_url=value.source_url,
+            )
             for value in {(v.provider, v.period, v.metric, v.source): v for v in values}.values()
         ]
         if not rows:
@@ -156,11 +159,11 @@ class ProviderMetricRepository:
                     await connection.execute(
                         statement.on_conflict_do_update(
                             index_elements=[table.c.provider, table.c.period, table.c.metric, table.c.source],
-                            set_={
-                                "value": statement.excluded.value,
-                                "source_url": statement.excluded.source_url,
-                                "fetched_at": func.now(),
-                            },
+                            set_=MeasureUpdate(
+                                value=statement.excluded.value,
+                                source_url=statement.excluded.source_url,
+                                fetched_at=func.now(),
+                            ),
                         )
                     )
         except SQLAlchemyError as e:

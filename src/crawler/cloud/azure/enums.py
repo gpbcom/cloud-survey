@@ -454,3 +454,52 @@ class AzureUnitSuffix(StrEnum):
     MINUTES = "Minutes"
     DAY = "Day"
     DAYS = "Days"
+
+
+@unique
+class AzureFreeCardField(StrEnum):
+    """Enums representing the fields of a card of the Azure free services (the taxonomy content servlet).
+
+    Attributes:
+        ID (str): The card slug, e.g. `azure-functions` (shared by the always-free and 12-month cards of a service).
+        NAME (str): The service name.
+        FILTER_TAGS (str): The filter tags of the card, its free period among them.
+        CONTENT (str): The displayed content of the card.
+        TITLE (str): The displayed service name, in the content.
+        PARAGRAPH (str): The free amount, in the content, e.g. `1 million requests`.
+        EYEBROW (str): The category and free period, in the content, e.g. `Compute | Always free`.
+    """
+
+    ID = "id"
+    NAME = "name"
+    FILTER_TAGS = "filterTags"
+    CONTENT = "content"
+    TITLE = "title"
+    PARAGRAPH = "paragraph"
+    EYEBROW = "eyebrow"
+
+
+@unique
+class AzureFreePeriod(StrEnum):
+    """Enums representing the free period filter tags of an Azure free service card.
+
+    Attributes:
+        ALWAYS_FREE (str): Free monthly amounts for as long as the account exists.
+        TWELVE_MONTHS (str): Free monthly amounts for the first 12 months of a new account.
+    """
+
+    ALWAYS_FREE = "azure_free_period:always_free"
+    TWELVE_MONTHS = "azure_free_period:12_months_free"
+
+
+@unique
+class AzureFreeSource(StrEnum):
+    """Enums representing the free tier sources of Azure, the value of the free tier request meta.
+
+    Attributes:
+        SERVICES (str): The free services cards (JSON).
+        ACCOUNT (str): The Azure free account page, stating the sign-up credit.
+    """
+
+    SERVICES = "services"
+    ACCOUNT = "account"

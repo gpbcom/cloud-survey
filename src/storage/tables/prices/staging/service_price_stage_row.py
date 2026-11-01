@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 # First Party Imports.
 from models.storage.enums import StorageTable
 from storage.tables.base import Base
+from storage.tables.prices.staging.internals.options.table_prefixes import TablePrefixes
 from storage.tables.prices.staging.price_columns import PriceColumns
 
 
@@ -26,7 +27,7 @@ class ServicePriceStageRow(PriceColumns, Base):
     __tablename__ = StorageTable.SERVICE_PRICE_STAGE
     __table_args__ = (
         Index("ix_service_price_stage_run_sku", "run_id", "sku_key"),
-        {"prefixes": ["UNLOGGED"]},
+        TablePrefixes(prefixes=["UNLOGGED"]),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)

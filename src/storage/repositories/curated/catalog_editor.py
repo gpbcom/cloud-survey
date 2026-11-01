@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from logging import Logger, getLogger
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple, cast
 
 # Third Party Imports.
 from pydantic import BaseModel
@@ -14,6 +14,7 @@ from curated.catalog_checks import CatalogChecks
 from models.curated.enums import CuratedFile
 from models.curated.records.curated_bundle import CuratedBundle
 from storage.exception import StorageWriteError
+from storage.internals.rows.row_key import RowKey
 from storage.mappers.row_store import RowValue
 from storage.repositories.curated.catalog_provider import CatalogProvider
 from storage.repositories.curated.curated_rows import CuratedRows
@@ -83,13 +84,17 @@ class CatalogEditor:
 
         Raises:
             StorageWriteError: If a row cannot be written.
+
+        Notes:
+            - The key of a removed row is built from the key columns of its table, whichever the table: it names
+              columns only known at run time, hence a `RowKey` cast.
         """
         names = [column.name for column in rows.table.primary_key.columns]
         stored: Dict[Tuple[RowValue, ...], Row] = {self._key(rows, value): value for value in before}
         wanted: Dict[Tuple[RowValue, ...], Row] = {self._key(rows, value): value for value in after}
         changes = 0
         for key in stored.keys() - wanted.keys():
-            await rows.delete(dict(zip(names, key, strict=True)))
+            await rows.delete(cast(RowKey, dict(zip(names, key, strict=True))))
             changes += 1
         for key, value in wanted.items():
             if key not in stored:

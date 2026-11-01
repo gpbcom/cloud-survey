@@ -1023,3 +1023,363 @@ compounding:
       title: Foundations catalogue
       text: "The foundation sets used, the providers and the domains kept, and why a provider is left out."
 
+
+niches:
+  # The explanations of the Analysis tab's "Niche dynamics" section and of the generated blocks of
+  # docs/analysis/market-models/10-niche-dynamics-cooperation.md. Every value of NicheControl, NicheColumn and
+  # NicheCard needs an entry (a test checks it).
+
+  controls:
+    - key: run
+      title: Run
+      text: "Read every catalogue with its taxonomy domains and launch dates, then measure the niche of every provider and the overlap of every pair, year by year. It runs in the background."
+    - key: year
+      title: Year
+      text: "The year of the overlap matrix: the catalogues as they stood at the end of that year."
+
+  columns:
+    - key: provider
+      title: Provider
+      text: "The cloud provider."
+    - key: products
+      title: Products
+      text: "Its live products with at least one taxonomy domain kept."
+    - key: dated
+      title: Dated
+      text: "Those with a launch date published by the provider's website. Only they enter the yearly niches."
+    - key: dated-share
+      title: Dated share
+      text: "The share of the live products that are dated. The lower it is, the less the past niches of the provider can be trusted."
+    - key: breadth
+      title: Breadth
+      text: "The Levins niche breadth, 1 / Σ p², where p is the share of the provider's dated products in each domain: 1 for a catalogue in one domain, the number of domains for a catalogue spread evenly."
+    - key: standardized
+      title: Standardized breadth
+      text: "The breadth on a 0 to 1 scale, (B − 1) / (n − 1) over the n domains, comparable across domain sets."
+    - key: occupied
+      title: Domains occupied
+      text: "The domains with at least one dated product of the provider."
+    - key: rival
+      title: Rival
+      text: "The provider pressing on the row's provider."
+    - key: alpha
+      title: Overlap α
+      text: "The MacArthur–Levins overlap Σ pᵢpⱼ / Σ pᵢ²: the pressure of the rival on the provider. It is asymmetric, high when the rival's catalogue covers the provider's domains. It can exceed 1 when the rival is more concentrated on those domains than the provider itself."
+    - key: pianka
+      title: Pianka overlap
+      text: "The symmetric similarity of the two use profiles, from 0 (no shared domain) to 1 (identical profiles). It is the geometric mean of the two α."
+    - key: year
+      title: Year
+      text: "The year: the catalogues as they stood at its end."
+    - key: providers
+      title: Providers compared
+      text: "The providers with enough dated products that year. Its rise mixes new providers with the niches moving."
+    - key: median
+      title: Median α
+      text: "The median of the overlaps between all the providers compared that year."
+    - key: p10
+      title: p10
+      text: "The 10th percentile of those overlaps: the most distinct pairs."
+    - key: p90
+      title: p90
+      text: "The 90th percentile of those overlaps: the most similar pairs."
+    - key: leaders
+      title: Leaders' mean α
+      text: "The mean overlap among the configured leaders (AWS, Azure and Google by default)."
+
+  cards:
+    - key: controls
+      title: Coverage
+      text: "How much of each catalogue is dated, and the run. The niches are measured from catalogue domains and launch dates (market-models chapter 10)."
+    - key: breadth
+      title: Niche breadth
+      text: "How many domains each provider's catalogue is spread over, year by year. A rising breadth is a provider turning generalist."
+    - key: overlap
+      title: Overlap matrix
+      text: "The pressure of each column's provider on each row's, for the year picked. Read by row."
+    - key: pairs
+      title: Pairs over time
+      text: "The overlap of the configured pairs, year by year: rising is convergence (imitation), falling is separation (partitioning)."
+    - key: market
+      title: Market summary
+      text: "The median and spread of all the overlaps each year, and the mean among the leaders."
+
+ecosystems:
+  # The explanations of the Analysis tab's "Ecosystem cooperation" section and of the generated `ecosystems` blocks of
+  # docs/analysis/market-models/10-niche-dynamics-cooperation.md. Every value of EcosystemControl, EcosystemColumn,
+  # EcosystemCard and Precedence needs an entry (a test checks it).
+
+  controls:
+    - key: run
+      title: Run
+      text: "Read every marketplace listing with its publisher and dates, and the platforms' own products, then measure the partners the marketplaces share and who entered each category first. It runs in the background."
+
+  columns:
+    - key: marketplace
+      title: Marketplace
+      text: "The marketplace, named after its cloud provider."
+    - key: listings
+      title: Listings
+      text: "Its live listings with a publisher."
+    - key: publishers
+      title: Publishers
+      text: "Its distinct publishers. Names are compared in lower case, punctuation aside, without trailing legal suffixes such as Inc or GmbH."
+    - key: dated
+      title: Dated
+      text: "The share of its listings with a listing date published by the marketplace. Only they enter the yearly measures."
+    - key: first-year
+      title: First dated year
+      text: "The year of its earliest dated listing. Marketplaces date the listings still published, so older years only show the survivors."
+    - key: multihomed
+      title: Multihomed
+      text: "The share of its publishers also listed on at least one other marketplace: the partners it shares with rival clouds."
+    - key: on-leaders
+      title: On a leader
+      text: "The share of its publishers also listed on a leader's marketplace (AWS, Azure or Google by default), this one aside."
+    - key: share
+      title: Also listed on
+      text: "The share of the row's publishers also listed on the column's marketplace. It is asymmetric, like the niche overlap α: a small marketplace shares most of its publishers with a large one, not the reverse."
+    - key: jaccard
+      title: Jaccard
+      text: "The publishers of both marketplaces over the publishers of either: the symmetric overlap."
+    - key: shared
+      title: Shared publishers
+      text: "The number of publishers listed on both marketplaces."
+    - key: marketplaces
+      title: Marketplaces
+      text: "The number of marketplaces a publisher lists on."
+    - key: year
+      title: Year
+      text: "The year: the dated listings and launches up to its end."
+    - key: platform
+      title: Platform
+      text: "The provider whose own products are compared with the listings of its partners on its marketplace."
+    - key: compared
+      title: Partners-first share
+      text: "Among the categories both sides entered within the usable dates, the share where a partner listed before the platform launched its own product."
+    - key: launches
+      title: Launches
+      text: "The platform's own products launched that year, with a published launch date."
+    - key: into-partners
+      title: Into partners' categories
+      text: "Those launched into a category where a partner had a dated listing in an earlier year."
+    - key: into-share
+      title: Share into partners
+      text: "The share of the year's launches that went into partners' categories."
+    - key: held
+      title: Held by partners
+      text: "The share of the platform's categories where a partner had a dated listing in an earlier year: the share of launches expected in partners' categories if the platform ignored them. A share into partners above it is targeting."
+
+  cards:
+    - key: controls
+      title: Marketplaces
+      text: "Each marketplace's publishers, how much of it is dated, and how many of its publishers list on rival marketplaces too (market-models chapter 10, §10.7)."
+    - key: shared
+      title: Shared publishers
+      text: "The share of each row's publishers also listed on each column's marketplace, today. Read by row."
+    - key: degree
+      title: Multihoming degree
+      text: "How many publishers list on one, two, three or more marketplaces."
+    - key: series
+      title: Shared publishers over time
+      text: "The share of the configured pairs, by year of dated listing: rising is partners spreading over rival clouds. A pair is shown once both marketplaces have enough dated publishers."
+    - key: precedence
+      title: Who entered first
+      text: "Per platform, the taxonomy categories its partners entered before it, and the reverse. Partners-only categories are the complements left to them."
+    - key: encroachment
+      title: Launches into partners' categories
+      text: "Per platform and year, its launches into categories its partners already held, against the share of its categories they held."
+
+  precedence:
+    - key: partners-first
+      title: Partners first
+      text: "A partner's dated listing is older than the platform's first dated product in the category: the platform followed its partners in."
+    - key: same-year
+      title: Same year
+      text: "Both entered the category the same year."
+    - key: platform-first
+      title: Platform first
+      text: "The platform's first product is older than its partners' first dated listing, at a time the marketplace already dated enough partners to tell."
+    - key: before-dates
+      title: Before the dates
+      text: "The platform entered before the marketplace's dates become usable. An older partner may have been delisted, so who came first cannot be told."
+    - key: undated
+      title: Undated
+      text: "Both sides are in the category, but one of them has no published date."
+    - key: partners-only
+      title: Partners only
+      text: "Only partners list in the category: a complement the platform leaves to them."
+    - key: platform-only
+      title: Platform only
+      text: "Only the platform offers products in the category."
+
+pricing:
+  # The explanations of the Analysis tab's "Price history" section and of the generated blocks of
+  # docs/analysis/price-history.md. Every value of PricingControl, PricingColumn, PricingCard and LeftOutReason needs
+  # an entry (a test checks it).
+
+  controls:
+    - key: run
+      title: Run
+      text: "Read the price coverage, the free tiers and the whole stored price history (the archived past included), then measure every indicator and dynamic. It runs in the background and reads the price table once per series (about a minute)."
+    - key: evolution-providers
+      title: Providers
+      text: "The providers drawn. Without a service picked, each provider makes a line: the median of its services of the category. With equivalents, the providers whose equivalent services are added (every provider when all are picked)."
+    - key: evolution-category
+      title: Category
+      text: "The category of the services offered in the service picker, and of the provider lines (the unified taxonomy of the catalogues)."
+    - key: evolution-services
+      title: Services
+      text: "The services drawn, a line each: the monthly median of their prices. Pick one, or several of one or several providers."
+    - key: evolution-unit
+      title: Unit
+      text: "The unit the prices are compared in (per hour, per vCPU-hour, per GiB-month...). Automatic: the most common unit of the services drawn. Prices in another unit are left out."
+    - key: evolution-regions
+      title: Region
+      text: "The only region read, every region when none is picked."
+    - key: evolution-on-demand
+      title: On-demand only
+      text: "Read only the on-demand prices, leaving out the spot, reserved, committed and free prices, so that the lines compare like for like."
+    - key: evolution-equivalents
+      title: Add equivalent services
+      text: "Add a line for each equivalent service of the services picked at the other providers, from the stored correspondences (Correspondences tab). The equivalent lines are dashed and name their correspondence."
+    - key: evolution-partial
+      title: Include partial matches
+      text: "Add also the services matching a correspondence only in part (doing more or less than it)."
+    - key: evolution-mode
+      title: Lines
+      text: "Like-for-like (the default): the month-to-month change of the same priced items (a machine, a plan, in the region the archived pricing pages showed), chained back from the latest median, so that a change of sources or of the mix of items moves no line. Median: the monthly median of the items of each service. Both in US dollars per unit at the month's exchange rate, the prices in another unit of the same family converted (a monthly price per hour, 730 hours). Detail: the prices of the first service picked one by one, in their currency, those with the longest history first."
+    - key: evolution-draw
+      title: Draw
+      text: "Read the prices of what is picked over the stored history (the archived past included) and draw them. It runs in the background: a service with millions of prices is read on a sample spread over its price files."
+    - key: profile
+      title: Usage profile
+      text: "Price a workload instead of services: the monthly cost of the profile at each provider (the sum of each item's quantity times its cheapest compliant price of the month, first tier, free tiers not applied), over the stored history. In the Price history cards, the index, blocs, reactions and backtest follow the profile's cost instead of the compute basket. Manage the profiles in Prices > Usage profiles."
+  reasons:
+    - key: other-unit
+      title: No price in the unit compared
+      text: "These services have no price in the unit compared, nor in a unit converted to it (an hour, a minute and a month convert, a vCPU-hour or a GiB-hour do not): pick their unit to draw them."
+    - key: other-currency
+      title: Priced in another currency
+      text: "The detail draws the prices of one currency, that of the first price: these are in another one."
+    - key: over-lines
+      title: Beyond the lines drawn
+      text: "The chart draws at most max_lines lines (conf/analysis/pricing.yaml), the services picked first, then their equivalents: pick fewer services to draw these."
+    - key: no-history
+      title: No month in the period drawn
+      text: "These services have no price in the months drawn."
+    - key: missing-item
+      title: An item of the profile is not priced
+      text: "The provider has no price for an item of the usage profile (its concept, minimums, system, pricing model and term): its monthly cost cannot be summed. The item is named after the provider."
+
+  columns:
+    - key: provider
+      title: Provider
+      text: "The cloud provider."
+    - key: bloc
+      title: Bloc
+      text: "The geopolitical bloc of the provider's headquarters."
+    - key: products
+      title: Products
+      text: "Its live catalogue products."
+    - key: priced
+      title: Priced
+      text: "The share of its live products with a public price, free included."
+    - key: quote
+      title: Without public price
+      text: "The share of its live products stated without public price: sold on quote, included in another service, or not public."
+    - key: compute
+      title: vCPU-hour
+      text: "The median on-demand price of one vCPU for an hour, over the plain virtual machines (Linux or no system stated, no dedicated server, bare metal or GPU), in US dollars at the month's exchange rate."
+    - key: machines
+      title: Machines
+      text: "The machine prices behind the median."
+    - key: egress
+      title: Egress per GiB
+      text: "The median over the provider's regions of the first paid tier of internet egress, in US dollars per GiB (the rows matching its rule in conf/analysis/pricing.yaml)."
+    - key: regions
+      title: Regions
+      text: "The regions behind the egress median."
+    - key: free-tiers
+      title: Free tiers
+      text: "Its live free tiers and trials."
+    - key: month
+      title: Month
+      text: "The month: the prices valid at its end."
+    - key: first
+      title: First month
+      text: "The first month of the series."
+    - key: index
+      title: Index
+      text: "The compute index: the median vCPU-hour price, 100 at the first month. It moves with the price changes and with the machines offered."
+    - key: increases
+      title: Increases
+      text: "The prices raised that month: a stored price followed by a higher one for the same key."
+    - key: decreases
+      title: Decreases
+      text: "The prices lowered that month."
+    - key: median-change
+      title: Median change
+      text: "The median relative change of the prices changed that month."
+    - key: reset
+      title: Key reset
+      text: "A key reset falls in the month (conf/prices/history.yaml): its changes are a change of keys or fields by the crawler, not of prices."
+    - key: pair
+      title: Pair
+      text: "The two providers whose compute indexes are compared."
+    - key: months
+      title: Months
+      text: "The months both indexes cover."
+    - key: lag
+      title: Lag
+      text: "The lag of the strongest correlation of their monthly log changes, in months: positive when the second provider follows the first."
+    - key: rho
+      title: ρ
+      text: "The Spearman correlation at that lag."
+    - key: leads
+      title: Granger p
+      text: "The Granger p-values of the first leading the second, then the second leading the first. Below 0.05: a lead."
+    - key: event
+      title: Rule
+      text: "The dated rule (EU Data Act dates)."
+    - key: eu-change
+      title: EU regions
+      text: "The mean log change of the EU regions' egress price, the months after the rule against the months before."
+    - key: other-change
+      title: Other regions
+      text: "The same for the provider's other regions."
+    - key: effect
+      title: EU effect
+      text: "The EU change minus the other change, a difference in differences: negative when the rule lowered the EU prices only."
+    - key: naive
+      title: Naive error
+      text: "The mean absolute error of the naive forecast (next month as this month), in log points."
+    - key: drift
+      title: Drift error
+      text: "The same for the drift forecast (this month plus the mean past change)."
+    - key: ratio
+      title: Ratio
+      text: "The drift error over the naive error: below 1 the drift beats the benchmark."
+
+  cards:
+    - key: controls
+      title: Indicators
+      text: "Per provider: how much of its catalogue has a public price, its compute and egress prices and its free tiers, today."
+    - key: blocs
+      title: By bloc
+      text: "The same indicators per geopolitical bloc."
+    - key: index
+      title: Compute index
+      text: "The median vCPU-hour price of each provider, month by month over the stored history, the archived past included."
+    - key: changes
+      title: Price changes
+      text: "How many prices each provider raised and lowered, month by month. Key resets are marked."
+    - key: reactions
+      title: Reactions
+      text: "Whether one provider's compute price changes lead another's, for the indexes long enough."
+    - key: events
+      title: EU Data Act
+      text: "The egress prices of the EU regions against the other regions, before and after each Data Act date."
+    - key: backtest
+      title: Forecast back-test
+      text: "One-month forecasts of each long enough compute index against the naive benchmark."

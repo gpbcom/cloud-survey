@@ -39,6 +39,9 @@ class AwsDirectoryParameterValue(StrEnum):
         FIRST_PAGE (str): The first page number.
         WHATS_NEW_DIRECTORY (str): The directory of the What's New announcements (the dated source).
         POST_DATE_FIELD (str): The publication of an announcement, the sort field of the dated source.
+        FREE_TIER_DIRECTORY (str): The directory of the free tier offers (the https://aws.amazon.com/free/ cards).
+        PUBLISHED_DATE_FIELD (str): The publication of a card, the sort field of the free tier offers.
+        DESCENDING (str): The descending sort order.
     """
 
     PRODUCTS_DIRECTORY = "products-cards-interactive-aws-products-ams"
@@ -48,6 +51,9 @@ class AwsDirectoryParameterValue(StrEnum):
     FIRST_PAGE = "0"
     WHATS_NEW_DIRECTORY = "whats-new-v2"
     POST_DATE_FIELD = "item.additionalFields.postDateTime"
+    FREE_TIER_DIRECTORY = "acquisition-cards-interactive-free-tier-products-v2"
+    PUBLISHED_DATE_FIELD = "item.additionalFields.publishedDate"
+    DESCENDING = "desc"
 
 
 @unique
@@ -62,6 +68,7 @@ class AwsDirectoryField(StrEnum):
         TAGS (str): The tags of an entry.
         DATE_UPDATED (str): The last update of the card of an item.
         ADDITIONAL_FIELDS (str): The card fields of an item.
+        NAME (str): The name of an item, its stable slug (e.g. `aws-lambda`).
     """
 
     METADATA = "metadata"
@@ -71,6 +78,7 @@ class AwsDirectoryField(StrEnum):
     TAGS = "tags"
     DATE_UPDATED = "dateUpdated"
     ADDITIONAL_FIELDS = "additionalFields"
+    NAME = "name"
 
 
 @unique
@@ -83,6 +91,8 @@ class AwsCardField(StrEnum):
         CTA_LINK (str): The link to the product page.
         PUBLISHED_DATE (str): The publication of the card.
         BADGE (str): The category badge, a JSON text.
+        BODY_BACK (str): The back of a free tier card, an HTML fragment stating the offer and its limits.
+        PRICE (str): The plans a free tier offer is available on, e.g. `Paid plan exclusive`.
     """
 
     TITLE = "title"
@@ -90,6 +100,8 @@ class AwsCardField(StrEnum):
     CTA_LINK = "ctaLink"
     PUBLISHED_DATE = "publishedDate"
     BADGE = "badge"
+    BODY_BACK = "bodyBack"
+    PRICE = "price"
 
 
 @unique
@@ -113,11 +125,13 @@ class AwsTagNamespace(StrEnum):
         YEAR (str): The launch year of a product.
         TECHNOLOGY_CATEGORY (str): The technology categories of a product.
         WHATS_NEW_PRODUCT (str): The products a What's New announcement is about.
+        FREE_TIER_PLAN (str): The plan types of a free tier offer (always free, short-term trial...).
     """
 
     YEAR = "GLOBAL#local-tags-year"
     TECHNOLOGY_CATEGORY = "GLOBAL#aws-technology-categories"
     WHATS_NEW_PRODUCT = "whats-new-v2#general-products"
+    FREE_TIER_PLAN = "GLOBAL#local-tags-free-tier-products-plan-type"
 
 
 @unique
@@ -485,6 +499,9 @@ class AwsPriceColumn(StrEnum):
         CAPACITY_STATUS (str): The capacity status of an EC2 line (`Used`, or a reservation accounting line).
         USAGE_TYPE (str): The usage type, e.g. `EUW3-BoxUsage:m5.large`.
         OPERATION (str): The operation, e.g. `RunInstances`.
+        FROM_LOCATION (str): Where a data transfer comes from, e.g. `EU (Paris)`.
+        TO_LOCATION (str): Where it goes, e.g. `External`.
+        TRANSFER_TYPE (str): Its kind, e.g. `AWS Outbound`, `InterRegion Outbound`.
     """
 
     SKU = "SKU"
@@ -515,6 +532,9 @@ class AwsPriceColumn(StrEnum):
     CAPACITY_STATUS = "CapacityStatus"
     USAGE_TYPE = "usageType"
     OPERATION = "operation"
+    FROM_LOCATION = "From Location"
+    TO_LOCATION = "To Location"
+    TRANSFER_TYPE = "Transfer Type"
 
 
 @unique
@@ -591,3 +611,29 @@ class AwsSavingsColumn(StrEnum):
     PRODUCT_FAMILY = "Product Family"
     DISCOUNTED_REGION_CODE = "DiscountedRegionCode"
     DISCOUNTED_INSTANCE_TYPE = "DiscountedInstanceType"
+
+
+@unique
+class AwsFreePlan(StrEnum):
+    """Enums representing the plan type tags of an AWS free tier offer which tell its kind.
+
+    Attributes:
+        ALWAYS_FREE (str): Free within its limits, for every account.
+        SHORT_TERM_TRIAL (str): Free for a while from its first use (days or months).
+    """
+
+    ALWAYS_FREE = "Always free"
+    SHORT_TERM_TRIAL = "Short-term trial"
+
+
+@unique
+class AwsFreeSource(StrEnum):
+    """Enums representing the free tier sources of AWS, the value of the free tier request meta.
+
+    Attributes:
+        DIRECTORY (str): A page of the free tier directory of the directory search API.
+        PAGE (str): The https://aws.amazon.com/free/ page, stating the sign-up credit.
+    """
+
+    DIRECTORY = "directory"
+    PAGE = "page"

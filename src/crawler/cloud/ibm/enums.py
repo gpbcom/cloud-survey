@@ -252,3 +252,19 @@ class IbmPricingType(StrEnum):
 
     FREE = "free"
     LITE = "lite"
+
+
+@unique
+class IbmFreeTab(StrEnum):
+    """Enums representing the tabs of the IBM Cloud free tier page read for their offers.
+
+    Attributes:
+        ALWAYS_FREE (str): The always-free products (Lite plans).
+        FREE_TRIAL (str): The products with a free trial.
+
+    Notes:
+        The `Featured` tab, a selection of the others and of promotions, is not read.
+    """
+
+    ALWAYS_FREE = "Always-free"
+    FREE_TRIAL = "Free trial"

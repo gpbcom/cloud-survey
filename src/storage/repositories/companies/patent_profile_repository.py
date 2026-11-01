@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from datetime import date
 from logging import Logger, getLogger
-from typing import ClassVar, Dict, Optional, Tuple, Union, cast
+from typing import ClassVar, Optional, Tuple, cast
 
 # Third Party Imports.
 from sqlalchemy import Select, Table, delete, func, insert, literal, or_, select, text, update
@@ -18,11 +17,12 @@ from models.storage.records.record_query import RecordQuery
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.mappers.record_pager import RecordPager, RecordValue
+from storage.repositories.companies.internals.profiles.inventor_profile_changes import InventorProfileChanges
+from storage.repositories.companies.internals.profiles.inventor_profile_values import InventorProfileValues
+from storage.repositories.companies.internals.profiles.top_parameters import TopParameters
 from storage.tables.base import Base
 from storage.tables.companies.graph.assignee_profile_row import AssigneeProfileRow
 from storage.tables.companies.graph.inventor_profile_row import InventorProfileRow
-
-type ProfileRow = Dict[str, Optional[Union[str, int, date]]]
 
 
 class PatentProfileRepository:
@@ -140,27 +140,38 @@ class PatentProfileRepository:
     # Internal Helpers Methods #
     ############################
 
-    def _inventor_row(self, profile: InventorProfile) -> ProfileRow:
-        """Write an inventor profile as a row (its companies as a comma-separated text).
+    def _inventor_changes(self, profile: InventorProfile) -> InventorProfileChanges:
+        """Write an inventor profile as the columns of its row, its key aside (its companies as a comma-separated text).
 
         Args:
             profile (InventorProfile): The profile.
 
         Returns:
-            ProfileRow: The row.
+            InventorProfileChanges: The columns.
         """
-        return {
-            "name_key": profile.name_key,
-            "name": profile.name,
-            "publications": profile.publications,
-            "families": profile.families,
-            "first_priority": profile.first_priority,
-            "last_priority": profile.last_priority,
-            "companies": ",".join(profile.companies),
-            "top_cpc": profile.top_cpc,
-            "co_inventors": profile.co_inventors,
-            "citations_received": profile.citations_received,
-        }
+        self.logger.debug("Writing the inventor profile %s as a row.", profile.name_key)
+        return InventorProfileChanges(
+            name=profile.name,
+            publications=profile.publications,
+            families=profile.families,
+            first_priority=profile.first_priority,
+            last_priority=profile.last_priority,
+            companies=",".join(profile.companies),
+            top_cpc=profile.top_cpc,
+            co_inventors=profile.co_inventors,
+            citations_received=profile.citations_received,
+        )
+
+    def _inventor_row(self, profile: InventorProfile) -> InventorProfileValues:
+        """Write an inventor profile as a row.
+
+        Args:
+            profile (InventorProfile): The profile.
+
+        Returns:
+            InventorProfileValues: The row.
+        """
+        return InventorProfileValues(name_key=profile.name_key, **self._inventor_changes(profile))
 
     ############################
     # Publicly Exposed Methods #
@@ -227,8 +238,7 @@ class PatentProfileRepository:
             StorageWriteError: If the profile cannot be written.
         """
         table = self.inventors
-        changes = {key: value for key, value in self._inventor_row(profile).items() if key != "name_key"}
-        statement = update(table).where(table.c.name_key == profile.name_key).values(changes)
+        statement = update(table).where(table.c.name_key == profile.name_key).values(self._inventor_changes(profile))
         try:
             async with self.database.connect() as connection, connection.begin():
                 result = await connection.execute(statement)
@@ -281,9 +291,9 @@ class PatentProfileRepository:
         try:
             async with self.database.connect() as connection, connection.begin():
                 await connection.execute(inventors.delete())
-                await connection.execute(text(self.INVENTORS), {"top": self.TOP})
+                await connection.execute(text(self.INVENTORS), TopParameters(top=self.TOP))
                 await connection.execute(assignees.delete())
-                await connection.execute(text(self.ASSIGNEES), {"top": self.TOP})
+                await connection.execute(text(self.ASSIGNEES), TopParameters(top=self.TOP))
                 counted = (
                     await connection.execute(
                         select(select(func.count()).select_from(inventors).scalar_subquery(), func.count()).select_from(

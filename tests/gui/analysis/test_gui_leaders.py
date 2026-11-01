@@ -169,16 +169,17 @@ class TestHistoryPanel:
 
 
 class TestAnalysisViewLeaders:
-    def test_the_leaders_card_widens(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
+    def test_the_merged_card_widens_with_the_leaders(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
         view = AnalysisView(Theme(), offline_loop)
         qtbot.addWidget(view)
-        chart, table = view.history_sections
+        section = view.evolution_section
+        view.evolution.select("analysis/leaders")
 
-        assert [chart.key, table.key] == ["analysis/leaders", "analysis/leaders/table"]
-        assert table.widen_button is None
-        assert chart.tools is view.history.selector
-        window = chart.open_window()
+        assert section.widen_button is not None
+        assert section.tools is view.evolution.tools
+        window = section.open_window()
         assert window is not None
         assert view.history.chart.window() is window
+        assert view.history.table.window() is window
         window.close_button.click()
         assert view.history.chart.window() is not window

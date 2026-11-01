@@ -14,6 +14,8 @@ from models.storage.usage.llm_call import LlmCall
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.mappers.row_store import RowStore
+from storage.repositories.internals.keys.id_key import IdKey
+from storage.repositories.llm.internals.calls.task_filter import TaskFilter
 from storage.tables.base import Base
 from storage.tables.llm.llm_usage_row import LlmUsageRow
 
@@ -72,7 +74,7 @@ class LlmUsageRepository:
         Raises:
             StorageReadError: If the call cannot be read.
         """
-        return await self.rows.read({"id": call_id})
+        return await self.rows.read(IdKey(id=call_id))
 
     async def update(self, call: LlmCall) -> bool:
         """Replace one call (that of the same identifier).
@@ -103,7 +105,7 @@ class LlmUsageRepository:
         Raises:
             StorageWriteError: If the call cannot be deleted.
         """
-        return await self.rows.delete({"id": call_id})
+        return await self.rows.delete(IdKey(id=call_id))
 
     async def list(
         self, tasks: Optional[List[str]] = None, offset: int = 0, limit: Optional[int] = None
@@ -121,7 +123,7 @@ class LlmUsageRepository:
         Raises:
             StorageReadError: If the calls cannot be read.
         """
-        return await self.rows.list({"task": tasks or []}, offset, limit)
+        return await self.rows.list(TaskFilter(task=tasks or []), offset, limit)
 
     async def record(
         self,

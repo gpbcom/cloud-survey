@@ -15,6 +15,8 @@ from models.cloud.prices.stored.stored_free_tier import StoredFreeTier
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.mappers.row_store import RowStore, RowValue
+from storage.repositories.internals.keys.id_key import IdKey
+from storage.repositories.prices.internals.history.history_revision import HistoryRevision
 from storage.repositories.prices.price_records import PriceRecords
 from storage.repositories.prices.staged_merge import StagedMerge
 from storage.tables.base import Base
@@ -94,7 +96,7 @@ class FreeTierRepository:
             StorageReadError: If it cannot be read.
         """
         self.logger.debug("Reading the free tier %d.", tier_id)
-        found = await self.rows.read({"id": tier_id})
+        found = await self.rows.read(IdKey(id=tier_id))
         if found is None:
             self.logger.warning("No free tier %d.", tier_id)
         return found
@@ -132,7 +134,7 @@ class FreeTierRepository:
             StorageWriteError: If it cannot be removed.
         """
         self.logger.debug("Deleting the free tier %d.", tier_id)
-        deleted = await self.rows.delete({"id": tier_id})
+        deleted = await self.rows.delete(IdKey(id=tier_id))
         if deleted:
             self.logger.info("Free tier %d deleted.", tier_id)
         else:
@@ -277,14 +279,14 @@ class FreeTierRepository:
         """
         fact = FreeTier.model_validate(value.model_dump(include=set(FreeTier.model_fields)))
         revised = value.model_copy(
-            update={
-                "id": None,
-                "valid_from": None,
-                "valid_to": None,
-                "origin": PriceOrigin.USER,
-                "edited": True,
-                "fingerprint": self.records.free_fingerprint(fact),
-            }
+            update=HistoryRevision(
+                id=None,
+                valid_from=None,
+                valid_to=None,
+                origin=PriceOrigin.USER,
+                edited=True,
+                fingerprint=self.records.free_fingerprint(fact),
+            )
         )
         close = (
             update(self.table)

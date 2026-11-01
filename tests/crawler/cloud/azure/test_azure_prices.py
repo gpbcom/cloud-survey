@@ -60,7 +60,7 @@ async def test_the_pages_are_followed_and_the_api_recorded_after_the_last(
 
 
 async def test_the_api_is_read_as_listings_of_fewer_than_a_million_items(crawler: AzureCrawler) -> None:
-    requests = [request async for request in crawler._price_requests()]
+    requests = [request async for request in crawler._price_requests() if crawler.PRICE_SOURCE in request.meta]
 
     assert requests[0].url == SOURCE
     assert [request.meta[crawler.PRICE_SOURCE] for request in requests] == [request.url for request in requests]

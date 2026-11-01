@@ -1,0 +1,89 @@
+# Scope of the ecosystem-cooperation analysis (Analysis tab "Ecosystem cooperation", and the generated blocks of
+# docs/analysis/market-models/10-niche-dynamics-cooperation.md written by `uv run render-ecosystems-doc`).
+# The measures are described in that chapter (§10.7).
+
+# The fewest dated publishers a marketplace needs in a year to enter the yearly measures.
+min_publishers: 25
+# The first year computed.
+first_year: 2015
+# The words dropped from the end of a publisher name before comparing marketplaces ("Fortinet, Inc." = "Fortinet").
+legal_suffixes:
+  [inc, incorporated, llc, ltd, limited, gmbh, mbh, corp, corporation, co, company, sa, sas, sarl, sl, srl, spa, bv,
+   nv, ag, kg, se, plc, pte, pty, pvt, private, oy, ab, as, aps, kk, ltda, lp, llp, ug, sro, ooo]
+own_publishers:
+  amazon-web-services: [amazon web services, amazon, aws]
+  microsoft-azure: [microsoft]
+  google-cloud-platform: [google]
+  oracle-cloud: [oracle]
+  alibaba-cloud: [alibaba cloud, alibaba, aliyun, 阿里云计算有限公司, 阿里云]
+  huawei-cloud: [huawei cloud, huawei, 深圳华为云计算技术有限公司, 华为云计算技术有限公司]
+  ibm-cloud: [ibm]
+  yandex-cloud: [yandex cloud, yandex]
+  baidu-ai-cloud: [baidu, 百度智能云, 北京百度网讯科技有限公司]
+  vk-cloud: [vk cloud, vk]
+  t-cloud-public: [t systems]
+  scaleway: [scaleway]
+# Taxonomy categories left out of the precedence: they are not resources of their own.
+excluded_categories: [other]
+# The leaders' marketplaces, for the share of publishers also listed there.
+leaders: [amazon-web-services, microsoft-azure, google-cloud-platform]
+# The providers whose own launches are compared with their partners' listings.
+platforms:
+  - amazon-web-services
+  - microsoft-azure
+  - google-cloud-platform
+  - oracle-cloud
+  - alibaba-cloud
+  - huawei-cloud
+  - ibm-cloud
+  - yandex-cloud
+# The marketplaces of the shared-publisher matrix of the document.
+focus:
+  - amazon-web-services
+  - microsoft-azure
+  - google-cloud-platform
+  - oracle-cloud
+  - alibaba-cloud
+  - ibm-cloud
+  - baidu-ai-cloud
+  - yandex-cloud
+# The pairs followed year by year: the share of `provider`'s publishers also listed on `rival`'s marketplace.
+pairs:
+  - {provider: amazon-web-services, rival: microsoft-azure}
+  - {provider: microsoft-azure, rival: amazon-web-services}
+  - {provider: amazon-web-services, rival: oracle-cloud}
+  - {provider: oracle-cloud, rival: amazon-web-services}
+  - {provider: microsoft-azure, rival: oracle-cloud}
+  - {provider: oracle-cloud, rival: microsoft-azure}
+  - {provider: yandex-cloud, rival: amazon-web-services}
+  - {provider: yandex-cloud, rival: microsoft-azure}
+# The years shown in the tables of the document.
+doc_years: [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+# The short name of each provider in the document.
+labels:
+  amazon-web-services: AWS
+  microsoft-azure: Azure
+  google-cloud-platform: Google
+  alibaba-cloud: Alibaba
+  huawei-cloud: Huawei
+  oracle-cloud: Oracle
+  ibm-cloud: IBM
+  ovh-cloud: OVH
+  tencent-cloud: Tencent
+  baidu-ai-cloud: Baidu
+  volcano-engine: Volcano Engine
+  china-telecom-cloud: China Telecom Cloud
+  scaleway: Scaleway
+  stackit: STACKIT
+  t-cloud-public: T Cloud Public
+  yandex-cloud: Yandex Cloud
+  cloud-ru: Cloud.ru
+  selectel: Selectel
+  vk-cloud: VK Cloud
+  combell: Combell
+  gcore: Gcore
+  aruba-cloud: Aruba Cloud
+  exoscale: Exoscale
+  infomaniak: Infomaniak
+  civo: Civo
+  krystal: Krystal

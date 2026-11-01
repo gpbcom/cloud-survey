@@ -1,0 +1,95 @@
+# How the priced item of a price is read from its texts, so that its history follows it across sources: the prices of
+# the archived pricing pages (rows and columns of their tables) and those of the live price APIs (instance types and
+# attributes) of the same machine or plan share one comparison key.
+#
+# A key is `name|engine|system|variant|commitment|term|unit`:
+#   - name: the first machine or plan name of the texts that is not a region code (`token`: `Standard_D2s_v3` and `D2s v3` are both `d2s-v3`),
+#     or the whole label (`label`: `Compute - Standard - E4 - OCPU`);
+#   - the qualifiers: the first value whose pattern matches a text (patterns are matched without case);
+#   - unit: the unit of the price, as stored (a monthly and an hourly price are different items).
+# A price without name has no key: its history only follows its own `sku_key`.
+# A provider's block overrides the default fields it names, its qualifier values being added to the default ones.
+
+defaults:
+  name_mode: token
+  name_fields: []
+  page_fields: [row, label]
+  strip:
+    - '^(?:standard|basic)_'
+    - '\(new\)'
+  name_patterns:
+    - '(?<![\w.])([a-z](?=[a-z0-9._-]*\d)[a-z0-9]*(?:[-._][a-z0-9]+)*(?:[ _]v\d+)?)(?!\w)'
+  reject:
+    # Region codes (`europe-west1`, `us-east-1`, `eu-de`): a price named by its region names no item.
+    - '[a-z]+-[a-z]+-?\d+[a-z]?'
+    - '[a-z]{2}-[a-z]{2,6}'
+  label_with_table: false
+  base_systems: [linux]
+  qualifier_fields:
+    - productName
+    - skuName
+    - meterName
+    - description
+    - displayName
+    - translatedName
+    - charge_unit_name
+    - resource_display_name
+    - plan_code
+    - variant
+  page_qualifier_fields: [table, column, row, label]
+  qualifiers:
+    engine:
+      postgresql: ['postgre']
+      mysql: ['mysql']
+      mariadb: ['mariadb']
+      redis: ['redis', 'valkey', 'memorystore']
+      mongodb: ['mongo']
+      kafka: ['kafka']
+      opensearch: ['opensearch', 'elasticsearch']
+      cassandra: ['cassandra']
+      clickhouse: ['clickhouse']
+    system:
+      sql-enterprise: ['sql\s*(?:server\s*)?enterprise']
+      sql-standard: ['sql\s*(?:server\s*)?standard']
+      sql-web: ['sql\s*(?:server\s*)?web']
+      sql-server: ['mssql', 'sql\s*server']
+      rhel: ['red\s*hat', 'rhel']
+      sles: ['suse', 'sles']
+      windows: ['windows']
+      ubuntu-pro: ['ubuntu\s*pro']
+      linux: ['linux']
+    variant:
+      spot: ['\bspot\b', 'low\s*priority', 'preemptible', 'прерываем', '抢占']
+    commitment:
+      committed: ['reserved', '\bcuds?\b', 'commit', 'savings\s*plan', 'cvos']
+    term:
+      1y: ['\b1[\s-]*(?:year|yr)', '1\s*год']
+      3y: ['\b3[\s-]*(?:year|yr)', '3\s*(?:года|лет)']
+
+providers:
+  google-cloud-platform:
+    name_fields: [description]
+  oracle-cloud:
+    name_mode: label
+    name_fields: [displayName]
+  civo:
+    name_mode: label
+    label_with_table: true
+  scaleway:
+    name_patterns:
+      - '(?<![\w.])([a-z](?=[a-z0-9._-]*\d)[a-z0-9]*(?:[-._][a-z0-9]+)*(?:[ _]v\d+)?)(?!\w)'
+      - '(?<![\w.])([a-z]{2,}(?:-[a-z0-9]{1,5}){1,4})(?!\w)'
+
+# The region a provider's pricing pages show by default: an archived page price is that of this region, compared to
+# the API prices of the same region where the archive ends. The providers absent here price the same everywhere.
+page_regions:
+  amazon-web-services: us-east-1
+  microsoft-azure: eastus
+  google-cloud-platform: us-central1
+  ibm-cloud: us-south
+
+# The providers whose current API prices get no stored key, although they have archived pages: the other providers'
+# current API prices get one, to find the items with an archived history (`ix_service_prices_archived`). The AWS
+# price-list archive shares the live keys already, and its millions of live prices would be rewritten for nothing.
+unkeyed_apis:
+  - amazon-web-services

@@ -30,9 +30,12 @@ from models.taxonomy.labels.label_count import LabelCount
 from storage.engine.database import Database
 from storage.engine.dataset_lock import DatasetLock
 from storage.exception import StorageLockError, StorageReadError, StorageWriteError
+from storage.internals.items.item_version_values import ItemVersionValues
 from storage.mappers.item_mapper import ItemMapper, RowValue
 from storage.mappers.item_query_builder import ItemQueryBuilder
 from storage.repositories.dataset_repository import DatasetRepository
+from storage.repositories.internals.items.item_query_reset import ItemQueryReset
+from storage.repositories.internals.items.service_categories_update import ServiceCategoriesUpdate
 from storage.repositories.taxonomy.item_categorizer import ItemCategorizer
 from storage.tables.base import ITEM_REVISION, Base
 from storage.tables.datasets.crawl_row import CrawlRow
@@ -930,13 +933,13 @@ class ItemRepository[T: CategorizedItem]:
                         insert(table).returning(table.c.id, table.c.fingerprint, sort_by_parameter_order=True), rows
                     )
                     versions = [
-                        {
-                            "item_id": int(row["id"]),
-                            "crawl_id": crawl_id,
-                            "recorded_at": crawled_at,
-                            "fingerprint": row["fingerprint"],
-                            "content": self.mapper.content(item),
-                        }
+                        ItemVersionValues(
+                            item_id=int(row["id"]),
+                            crawl_id=crawl_id,
+                            recorded_at=crawled_at,
+                            fingerprint=row["fingerprint"],
+                            content=self.mapper.content(item),
+                        )
                         for item, row in zip(page, result.mappings().all(), strict=True)
                     ]
                     await connection.execute(insert(self.mapper.versions), versions)
@@ -1031,7 +1034,7 @@ class ItemRepository[T: CategorizedItem]:
             StorageReadError: If the categories cannot be counted.
         """
         table = self.mapper.table
-        unfiltered = query.model_copy(update={"service_categories": []})
+        unfiltered = query.model_copy(update=ItemQueryReset(service_categories=[]))
         count = func.count().label("count")
         slug = func.unnest(func.array_cat(table.c.service_categories, table.c.service_domains))
         nodes = slug.table_valued("slug").render_derived()
@@ -1066,7 +1069,7 @@ class ItemRepository[T: CategorizedItem]:
             StorageReadError: If the labels cannot be counted.
         """
         table = self.mapper.table
-        unfiltered = query.model_copy(update={"source_labels": []})
+        unfiltered = query.model_copy(update=ItemQueryReset(source_labels=[]))
         labels = Base.metadata.tables[SourceLabelRow.__tablename__]
         own = labels.alias("own")
         canonical = labels.alias("canonical")
@@ -1134,7 +1137,7 @@ class ItemRepository[T: CategorizedItem]:
     async def unclassified_batch(
         self, limit: int, after: int = 0, provider: Optional[CloudProvider] = None
     ) -> List[StoredItem[T]]:
-        """Read listed items nothing categorized (filed under `other`), for the language model.
+        """Read listed items nothing categorized, for the language model.
 
         Args:
             limit (int): The largest number of items read.
@@ -1146,11 +1149,18 @@ class ItemRepository[T: CategorizedItem]:
 
         Raises:
             StorageReadError: If the items cannot be read.
+
+        Notes:
+            An item is unclassified when it is filed under `other` (nothing known), or under domains only (its
+            categories empty, e.g. a provider label naming `compute` and no category of it).
         """
         table = self.mapper.table
-        query = ItemQuery(providers=[provider] if provider else [], service_categories=["other"])
+        query = ItemQuery(providers=[provider] if provider else [])
         statement = (
-            self._selection().where(*self.builder.filters(query), table.c.id > after).order_by(table.c.id).limit(limit)
+            self._selection()
+            .where(*self.builder.filters(query), self._uncategorized(), table.c.id > after)
+            .order_by(table.c.id)
+            .limit(limit)
         )
         try:
             async with self.database.connect() as connection:
@@ -1175,12 +1185,13 @@ class ItemRepository[T: CategorizedItem]:
             StorageWriteError: If the categories cannot be written.
 
         Notes:
-            Only the items still filed under `other` (and not set by hand) change. The categories are kept until the
-            content of the item changes (`categories_fingerprint`, the content hash they were given for).
+            Only the items still uncategorized (filed under `other` or under domains only, and not set by hand)
+            change. The categories are kept until the content of the item changes (`categories_fingerprint`, the
+            content hash they were given for).
         """
         table = self.mapper.table
         rows = [
-            {"row_id": item_id, "new_categories": slugs, "new_domains": domains}
+            ServiceCategoriesUpdate(row_id=item_id, new_service_categories=slugs, new_service_domains=domains)
             for item_id, (slugs, domains) in sorted(categories.items())
             if slugs
         ]
@@ -1194,8 +1205,8 @@ class ItemRepository[T: CategorizedItem]:
                 table.c.categories_source.is_distinct_from(CategorySource.USER.value),
             )
             .values(
-                service_categories=bindparam("new_categories"),
-                service_domains=bindparam("new_domains"),
+                service_categories=bindparam("new_service_categories"),
+                service_domains=bindparam("new_service_domains"),
                 categories_source=CategorySource.LLM.value,
                 categories_fingerprint=table.c.fingerprint,
                 revision=ITEM_REVISION.next_value(),

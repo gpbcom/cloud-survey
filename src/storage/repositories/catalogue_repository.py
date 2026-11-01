@@ -17,6 +17,7 @@ from models.storage.enums import DatasetKind
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.mappers.item_mapper import ItemMapper
+from storage.repositories.internals.products.launch_date_parameters import LaunchDateParameters
 from storage.repositories.item_repository import ItemRepository
 from storage.repositories.taxonomy.item_categorizer import ItemCategorizer
 from storage.tables.base import ITEM_REVISION, Base
@@ -172,7 +173,9 @@ class CatalogueRepository(ItemRepository[CloudProduct]):
                     return 0
                 stored = (await connection.execute(query)).all()
                 rows = [
-                    {"row_id": item_id, "launched": launches[item_id][0], "caveat": launches[item_id][1].value}
+                    LaunchDateParameters(
+                        row_id=item_id, launched=launches[item_id][0], caveat=launches[item_id][1].value
+                    )
                     for item_id, added_at, added_caveat, added_from in stored
                     if (added_at, added_caveat, added_from)
                     != (launches[item_id][0], launches[item_id][1].value, DateSource.WEBSITE.value)

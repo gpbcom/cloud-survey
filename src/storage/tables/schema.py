@@ -47,6 +47,7 @@ from storage.tables.markets.market_share_row import MarketShareRow
 from storage.tables.markets.stock_price_row import StockPriceRow
 from storage.tables.metrics.provider_metric_row import ProviderMetricRow
 from storage.tables.prices.free_tier_row import FreeTierRow
+from storage.tables.prices.links.price_link_row import PriceLinkRow
 from storage.tables.prices.price_quote_row import PriceQuoteRow
 from storage.tables.prices.price_source_row import PriceSourceRow
 from storage.tables.prices.service_price_row import ServicePriceRow
@@ -69,7 +70,7 @@ class StorageSchema:
         metadata (MetaData): The metadata of every table, index and sequence.
     """
 
-    REVISION: ClassVar[str] = "0022"
+    REVISION: ClassVar[str] = "0025"
     TABLES: ClassVar[Tuple[Type[Base], ...]] = (
         CrawlRow,
         DatasetRow,
@@ -121,6 +122,7 @@ class StorageSchema:
         PriceSourceRow,
         UsageProfileRow,
         PriceQuoteRow,
+        PriceLinkRow,
     )
 
     def __init__(self) -> None:

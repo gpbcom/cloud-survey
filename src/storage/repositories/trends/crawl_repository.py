@@ -15,6 +15,7 @@ from models.storage.crawl_summary import CrawlSummary
 from models.storage.enums import CrawlStatus, DatasetKind
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
+from storage.internals.crawls.crawl_id_values import CrawlIdValues
 from storage.tables.base import Base
 from storage.tables.datasets.crawl_row import CrawlRow
 
@@ -156,7 +157,7 @@ class CrawlRepository:
             self.logger.error("The %s %s crawl cannot be created: %s", crawl.dataset, crawl.kind.value, e)
             raise StorageWriteError("crawls", str(e)) from e
         self.logger.info("Crawl %d of the %s %s created.", crawl_id, crawl.dataset, crawl.kind.value)
-        return await self.read(crawl_id) or crawl.model_copy(update={"crawl_id": crawl_id})
+        return await self.read(crawl_id) or crawl.model_copy(update=CrawlIdValues(crawl_id=crawl_id))
 
     async def update(self, crawl: CrawlSummary) -> bool:
         """Replace the outcome and counts of one crawl (that of the same identifier).

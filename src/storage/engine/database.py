@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from functools import partial
 from logging import Logger, getLogger
-from typing import ClassVar, Dict, Optional
+from typing import ClassVar, Optional
 
 # Third Party Imports.
 from sqlalchemy import text
@@ -13,6 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_en
 
 # First Party Imports.
 from models.configuration.storage.storage_settings import StorageSettings
+from storage.engine.internals.settings.connect_arguments import ConnectArguments
+from storage.engine.internals.settings.server_settings import ServerSettings
 from storage.engine.settings_reader import StorageSettingsReader
 from storage.exception import StorageConnectionError, StorageSchemaError
 from storage.tables.schema import StorageSchema
@@ -24,7 +26,7 @@ class Database:
     Attributes:
         POOL_RECYCLE (ClassVar[int]): After how many seconds a pooled connection is replaced.
         PAGE_SIZE (ClassVar[int]): The number of rows per `INSERT` of the batched writes.
-        SERVER_SETTINGS (ClassVar[Dict[str, str]]): The session settings of every connection (the JIT compilation
+        SERVER_SETTINGS (ClassVar[ServerSettings]): The session settings of every connection (the JIT compilation
             slows the short queries of the crawls down).
         settings (StorageSettings): The storage settings.
         url (str): The database URL without its password, for the logs.
@@ -40,7 +42,7 @@ class Database:
 
     POOL_RECYCLE: ClassVar[int] = 1800
     PAGE_SIZE: ClassVar[int] = 1000
-    SERVER_SETTINGS: ClassVar[Dict[str, str]] = {"application_name": "poc-crawler", "jit": "off"}
+    SERVER_SETTINGS: ClassVar[ServerSettings] = ServerSettings(application_name="poc-crawler", jit="off")
 
     def __init__(self, settings: StorageSettings, logger: Optional[Logger] = None) -> None:
         """Initialize the database, without connecting yet.
@@ -51,7 +53,7 @@ class Database:
         """
         self.settings = settings
         self.logger = logger if logger else getLogger(__name__)
-        self.url = StorageSettingsReader(self.logger).safe_url(settings.url)
+        self.url = StorageSettingsReader().safe_url(settings.url)
         self.engine_or_none: Optional[AsyncEngine] = None
         self.logger.debug("Database %s configured.", self.url)
 
@@ -126,10 +128,9 @@ class Database:
             insertmanyvalues_page_size=self.PAGE_SIZE,
             echo=self.settings.echo,
             json_serializer=partial(json.dumps, default=str),
-            connect_args={
-                "server_settings": dict(self.SERVER_SETTINGS),
-                "command_timeout": self.settings.command_timeout_s,
-            },
+            connect_args=ConnectArguments(
+                server_settings=self.SERVER_SETTINGS.copy(), command_timeout=self.settings.command_timeout_s
+            ),
         )
         try:
             async with engine.connect() as connection:

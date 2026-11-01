@@ -6,7 +6,7 @@ from logging import Logger, getLogger
 from typing import ClassVar, Dict, List, Optional, Tuple
 
 # Third Party Imports.
-from pydantic import JsonValue, ValidationError
+from pydantic import ValidationError
 from sqlalchemy import Table, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.engine import RowMapping
@@ -20,6 +20,9 @@ from models.taxonomy.nodes.taxonomy import Taxonomy
 from models.taxonomy.nodes.taxonomy_node import TaxonomyNode
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
+from storage.internals.revisions.revision_update import RevisionUpdate
+from storage.repositories.taxonomy.internals.nodes.taxonomy_node_values import TaxonomyNodeValues
+from storage.repositories.taxonomy.internals.nodes.taxonomy_payload import TaxonomyPayload
 from storage.tables.base import Base
 from storage.tables.items.product_row import ProductRow
 from storage.tables.items.software_row import SoftwareRow
@@ -77,30 +80,30 @@ class TaxonomyRepository:
     # Internal Helpers Methods #
     ############################
 
-    def _node(self, row: RowMapping) -> Dict[str, JsonValue]:
+    def _node(self, row: RowMapping) -> TaxonomyNodeValues:
         """Convert a node row to the raw values of a `TaxonomyNode`.
 
         Args:
             row (RowMapping): The `taxonomy_nodes` row.
 
         Returns:
-            Dict[str, JsonValue]: The node values, the missing translations replaced by the English name.
+            TaxonomyNodeValues: The node values, the missing translations replaced by the English name.
         """
         name_en = str(row["name_en"])
-        return {
-            "slug": row["slug"],
-            "parent_slug": row["parent_slug"],
-            "name_en": name_en,
-            "name_ru": row["name_ru"] or name_en,
-            "name_zh": row["name_zh"] or name_en,
-            "description_en": row["description_en"],
-            "position": row["position"],
-            "audiences": list(row["audiences"]),
-            "origin": row["origin"],
-            "edited": row["edited"],
-            "hidden": row["hidden"],
-            "umbrella": row["umbrella"],
-        }
+        return TaxonomyNodeValues(
+            slug=row["slug"],
+            parent_slug=row["parent_slug"],
+            name_en=name_en,
+            name_ru=row["name_ru"] or name_en,
+            name_zh=row["name_zh"] or name_en,
+            description_en=row["description_en"],
+            position=row["position"],
+            audiences=list(row["audiences"]),
+            origin=row["origin"],
+            edited=row["edited"],
+            hidden=row["hidden"],
+            umbrella=row["umbrella"],
+        )
 
     async def _node_row(self, connection: AsyncConnection, slug: str) -> RowMapping:
         """Read a stored node.
@@ -171,7 +174,7 @@ class TaxonomyRepository:
             for node in [domain, *sorted(children.get(str(domain["slug"]), []), key=lambda row: row["position"])]
         ]
         try:
-            taxonomy = Taxonomy.model_validate({"nodes": [self._node(row) for row in ordered]})
+            taxonomy = Taxonomy.model_validate(TaxonomyPayload(nodes=[self._node(row) for row in ordered]))
         except ValidationError as e:
             self.logger.error("The stored taxonomy is invalid: %s", e.errors()[0]["msg"])
             raise StorageReadError("taxonomy", f"invalid nodes ({e.errors()[0]['msg']})") from e
@@ -251,7 +254,7 @@ class TaxonomyRepository:
         statement = upsert(self.state).values(id=1, revision=1)
         revision = await connection.scalar(
             statement.on_conflict_do_update(
-                index_elements=[self.state.c.id], set_={"revision": self.state.c.revision + 1}
+                index_elements=[self.state.c.id], set_=RevisionUpdate(revision=self.state.c.revision + 1)
             ).returning(self.state.c.revision)
         )
         self.logger.info("Taxonomy revision %d.", revision)

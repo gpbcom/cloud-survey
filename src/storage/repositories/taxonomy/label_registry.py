@@ -15,13 +15,12 @@ from sqlalchemy.types import Text
 from classifier.software_classifier import SoftwareClassifier
 from models.taxonomy.enums import LabelStatus, Language, NameSource
 from models.taxonomy.labels.resolved_label import ResolvedLabel
+from storage.repositories.taxonomy.internals.labels.source_label_values import SourceLabelValues
 from storage.repositories.taxonomy.label_repository import LabelRepository
 from storage.tables.base import Base
 from storage.tables.taxonomy.label_link_row import LabelLinkRow
 from storage.tables.taxonomy.source_label_row import SourceLabelRow
 from taxonomy.label_normalizer import LabelNormalizer
-
-type LabelValue = Optional[str]
 
 
 class LabelRegistry:
@@ -51,7 +50,7 @@ class LabelRegistry:
           with the labels other processes inserted (a larger identifier). A failed transaction invalidates it.
     """
 
-    def __init__(self, labels: LabelRepository, logger: Optional[Logger] = None) -> None:    # noqa: E501
+    def __init__(self, labels: LabelRepository, logger: Optional[Logger] = None) -> None:
         """Initialize the registry, empty.
 
         Args:
@@ -67,7 +66,7 @@ class LabelRegistry:
         self.revision: Optional[int] = None
         self.largest = 0
         self.ids: Dict[str, int] = {}
-        self.info: Dict[int, Tuple[str, Optional[str], Optional[int], bool]] = {}  # noqa: E501
+        self.info: Dict[int, Tuple[str, Optional[str], Optional[int], bool]] = {}
         self.own_links: Dict[int, Dict[str, bool]] = {}
         self.resolved: Dict[str, ResolvedLabel] = {}
         self.logger.debug("Label registry ready.")
@@ -122,7 +121,7 @@ class LabelRegistry:
         }
         self.logger.debug("%d labels resolved in %d groups.", len(self.resolved), len(set(groups.values())))
 
-    async def _load(self, connection: AsyncConnection, after: int = 0, keys: Optional[List[str]] = None) -> None:    # noqa: E501
+    async def _load(self, connection: AsyncConnection, after: int = 0, keys: Optional[List[str]] = None) -> None:
         """Load labels and their links into the cache, replacing it when every label is read.
 
         Args:
@@ -152,7 +151,7 @@ class LabelRegistry:
                     self.links.c.label_id == any_(bindparam("loaded", loaded, type_=ARRAY(self.links.c.label_id.type)))
                 )
             )
-            links = [(int(label_id), str(slug), bool(is_excluded)) for label_id, slug, is_excluded in found.all()]    # noqa: E501
+            links = [(int(label_id), str(slug), bool(is_excluded)) for label_id, slug, is_excluded in found.all()]
         replacing = after == 0 and not keys
         ids = {} if replacing else dict(self.ids)
         info = {} if replacing else dict(self.info)
@@ -160,15 +159,15 @@ class LabelRegistry:
         for label_id, key, name_key, canonical, status in rows:
             ids[str(key)] = int(label_id)
             noise = status == LabelStatus.NOISE.value
-            info[int(label_id)] = (str(key), name_key, int(canonical) if canonical else None, noise)    # noqa: E501
+            info[int(label_id)] = (str(key), name_key, int(canonical) if canonical else None, noise)
             own_links[int(label_id)] = {}
         for label_id, slug, is_excluded in links:
             own_links[label_id][slug] = is_excluded
         self.ids, self.info, self.own_links = ids, info, own_links
         self.largest = max([0 if replacing else self.largest, *loaded])
-        self.logger.debug("%d labels loaded in the cache (after %d).", len(loaded), after)    # noqa: E501
+        self.logger.debug("%d labels loaded in the cache (after %d).", len(loaded), after)
 
-    def _new_row(self, classifier: SoftwareClassifier, key: str, label_text: str) -> Dict[str, LabelValue]:    # noqa: E501
+    def _new_row(self, classifier: SoftwareClassifier, key: str, label_text: str) -> SourceLabelValues:
         """Build the row of a label seen for the first time.
 
         Args:
@@ -177,22 +176,22 @@ class LabelRegistry:
             label_text (str): Its text.
 
         Returns:
-            Dict[str, LabelValue]: The `source_labels` values: an English label is its own English name, another one
+            SourceLabelValues: The `source_labels` values: an English label is its own English name, another one
                 waits for its translation (`pending`), a noise label is `noise`.
         """
         language = self.normalizer.language(label_text)
         english = label_text if language is Language.ENGLISH else None
         self.logger.debug("New source label %r (%s), keyed %s.", label_text, language.value, key)
-        return {
-            "key": key,
-            "text": label_text,
-            "language": language.value,
-            "name_en": english,
-            "name_key": key if english else None,
-            "name_source": NameSource.IDENTITY.value if english else None,
-            "status": self.labels.rule_status(classifier, label_text, english).value,   # noqa: E501
-            "status_source": NameSource.RULE.value,
-        }
+        return SourceLabelValues(
+            key=key,
+            text=label_text,
+            language=language.value,
+            name_en=english,
+            name_key=key if english else None,
+            name_source=NameSource.IDENTITY.value if english else None,
+            status=self.labels.rule_status(classifier, label_text, english).value,
+            status_source=NameSource.RULE.value,
+        )
 
     ############################
     # Publicly Exposed Methods #
@@ -207,7 +206,7 @@ class LabelRegistry:
         self.logger.debug("Label registry invalidated.")
         self.revision = None
 
-    async def refresh(self, connection: AsyncConnection, revision: int, largest: int) -> None:    # noqa: E501
+    async def refresh(self, connection: AsyncConnection, revision: int, largest: int) -> None:
         """Reload the cache when the taxonomy changed, extend it with the labels other processes inserted.
 
         Args:
@@ -225,7 +224,7 @@ class LabelRegistry:
             self._rebuild()
 
     async def resolve(
-        self, connection: AsyncConnection, texts: Iterable[str], classifier: SoftwareClassifier   # noqa: E501
+        self, connection: AsyncConnection, texts: Iterable[str], classifier: SoftwareClassifier
     ) -> Dict[str, ResolvedLabel]:
         """Resolve label texts, inserting the labels seen for the first time with their rule links.
 
@@ -245,19 +244,19 @@ class LabelRegistry:
                 keys[key] = cleaned
         unknown = sorted(key for key in keys if key not in self.ids)
         if unknown:
-            rows = [self._new_row(classifier, key, keys[key]) for key in unknown]   # noqa: E501
+            rows = [self._new_row(classifier, key, keys[key]) for key in unknown]
             inserted = await connection.execute(
                 upsert(self.table)
                 .values(rows)
                 .on_conflict_do_nothing(index_elements=[self.table.c.key])
-                .returning(self.table.c.id, self.table.c.key, self.table.c.name_en)   # noqa: E501
+                .returning(self.table.c.id, self.table.c.key, self.table.c.name_en)
             )
             links = {
-                int(label_id): self.labels.rule_nodes(classifier, keys[str(key)], name_en)   # noqa: E501
+                int(label_id): self.labels.rule_nodes(classifier, keys[str(key)], name_en)
                 for label_id, key, name_en in inserted.all()
             }
             await self.labels.write_rule_links(connection, links)
             await self._load(connection, after=self.largest, keys=unknown)
             self._rebuild()
-            self.logger.info("%d new source labels stored, %d seen before.", len(links), len(unknown) - len(links))   # noqa: E501
-        return {key: self.resolved[key] for key in keys if key in self.resolved}   # noqa: E501
+            self.logger.info("%d new source labels stored, %d seen before.", len(links), len(unknown) - len(links))
+        return {key: self.resolved[key] for key in keys if key in self.resolved}

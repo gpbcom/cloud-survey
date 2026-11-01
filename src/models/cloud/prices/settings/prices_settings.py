@@ -26,8 +26,10 @@ class PricesSettings(BaseModel):
 
     Attributes:
         CHECK (ClassVar[PriceFieldCheck]): The checks of the raw fields (each field raises its own error).
+        CONCURRENCY_LIMIT (ClassVar[int]): The most providers read at the same time.
         max_memory_mb (int): The memory the crawl process may use, in MB: above it, its batches shrink.
-        max_concurrency (int): The providers read at the same time.
+        max_concurrency (int): The providers read at the same time (the explorer replaces it with its "Parallel
+            crawls", up to `CONCURRENCY_LIMIT`).
         max_requests_per_host (int): The requests in flight to one host.
         batch_rows (int): The prices written at once.
         max_disk_mb (int): The disk the downloaded price files may take at once, in MB.
@@ -44,6 +46,7 @@ class PricesSettings(BaseModel):
     """
 
     CHECK: ClassVar[PriceFieldCheck] = PriceFieldCheck()
+    CONCURRENCY_LIMIT: ClassVar[int] = 16
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -94,8 +97,8 @@ class PricesSettings(BaseModel):
             checked = cls.CHECK.whole(value, positive=True)
         except PriceCheckError as e:
             raise InvalidMaxConcurrencyError(e.value, e.expected) from e
-        if checked is None or checked > 16:
-            raise InvalidMaxConcurrencyError(repr(value), "a whole number from 1 to 16")
+        if checked is None or checked > cls.CONCURRENCY_LIMIT:
+            raise InvalidMaxConcurrencyError(repr(value), f"a whole number from 1 to {cls.CONCURRENCY_LIMIT}")
         return checked
 
     @field_validator("max_requests_per_host", mode="before")

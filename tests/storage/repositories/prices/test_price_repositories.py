@@ -92,6 +92,15 @@ class TestPriceSources:
         assert await storage.price_sources.delete("amazon-web-services", "AmazonEC2/us-east-1")
         assert await storage.price_sources.read("amazon-web-services", "AmazonEC2/us-east-1") is None
 
+    async def test_thousands_of_sources_are_written_by_batches(self, storage: Storage) -> None:
+        sources = [
+            PriceSource(provider=CloudProvider.AWS, source_key=f"AmazonEC2/region-{index}", version="v1", rows=index)
+            for index in range(5000)
+        ]
+
+        assert await storage.price_sources.upsert(sources) == 5000
+        assert len(await storage.price_sources.versions("amazon-web-services")) == 5000
+
 
 class TestUsageProfilesAndQuotes:
     async def test_crudl_of_a_profile_and_its_quotes(self, storage: Storage) -> None:

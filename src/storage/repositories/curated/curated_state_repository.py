@@ -16,7 +16,10 @@ from models.curated.enums import CuratedFile
 from models.curated.state.curated_state import CuratedState
 from storage.engine.database import Database
 from storage.exception import StorageWriteError
+from storage.internals.revisions.revision_update import RevisionUpdate
 from storage.mappers.row_store import RowStore
+from storage.repositories.curated.internals.states.seed_update import SeedUpdate
+from storage.repositories.internals.datasets.dataset_key import DatasetKey
 from storage.tables.base import Base
 from storage.tables.curated.records.curated_state_row import CuratedStateRow
 
@@ -79,7 +82,7 @@ class CuratedStateRepository:
         Raises:
             StorageReadError: If the state cannot be read.
         """
-        return await self.rows.read({"dataset": dataset.value})
+        return await self.rows.read(DatasetKey(dataset=dataset.value))
 
     async def update(self, state: CuratedState) -> bool:
         """Replace the state of a bundle file.
@@ -107,7 +110,7 @@ class CuratedStateRepository:
         Raises:
             StorageWriteError: If the state cannot be removed.
         """
-        return await self.rows.delete({"dataset": dataset.value})
+        return await self.rows.delete(DatasetKey(dataset=dataset.value))
 
     async def list(self) -> List[CuratedState]:
         """List the state of every bundle file stored.
@@ -132,7 +135,7 @@ class CuratedStateRepository:
         table = self.table
         statement = upsert(table).values(dataset=dataset.value, revision=1)
         statement = statement.on_conflict_do_update(
-            index_elements=[table.c.dataset], set_={"revision": table.c.revision + 1}
+            index_elements=[table.c.dataset], set_=RevisionUpdate(revision=table.c.revision + 1)
         )
         try:
             async with self.database.connect() as connection, connection.begin():
@@ -159,7 +162,7 @@ class CuratedStateRepository:
         statement = upsert(table).values(dataset=dataset.value, revision=1, seed_hash=seed_hash, seeded_at=now)
         statement = statement.on_conflict_do_update(
             index_elements=[table.c.dataset],
-            set_={"revision": table.c.revision + 1, "seed_hash": seed_hash, "seeded_at": now},
+            set_=SeedUpdate(revision=table.c.revision + 1, seed_hash=seed_hash, seeded_at=now),
         )
         try:
             if connection is not None:

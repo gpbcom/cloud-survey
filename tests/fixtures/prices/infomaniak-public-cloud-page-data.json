@@ -1,0 +1,29 @@
+{
+ "result": {
+  "pageContext": {
+   "intl": {
+    "messages": {
+     "{currencyCHF} {price} {currencyEUR} / mois": "{currencyCHF} {price} {currencyEUR} / month",
+     "Démarrez gratuitement votre projet avec 300.- de crédit offert ! Réduisez les coûts et automatisez votre infrastructure avec notre solution IaaS.": "Start your project for free with CHF 300 free credit! Reduce costs and automate your infrastructure with our IaaS solution.",
+     "{price} offerts a utiliser dans les 3 mois pour vous lancer.": "{price} free to be used within 3 months to get started.",
+     "{price}- offerts a utiliser dans les 3 mois pour vous lancer": "{price}- free to be used within 3 months to get started",
+     "De maniere generale, le paiement des instances se fait a l'heure. Plus precisement, nous calculons l'utilisation mediane des ressources chaque heure qui est multipliee par le tarif horaire de la ressource concernee. Par exemple, une instance a un tarif horaire de CHF 10 allumee pendant 15 minutes la derniere heure sera donc facturee CHF 10 * 15 / 60 = CHF 2.50": "Generally speaking, payment of the instances is implemented on the hour. More precisely, we calculate the median use of the resources every hour, which is then multiplied by the hourly rate for the resource in question. For example, an instance at an hourly rate of CHF 10 activated for 15 minutes of the last hour will be billed at CHF 10 * 15 / 60 = CHF 2.50",
+     "Demarrez gratuitement avec {price} de credits a utiliser dans les 3 mois.": "Get started free of charge with {price} credits to be used within 3 months."
+    }
+   }
+  }
+ },
+ "staticQueryHashes": [
+  "1440085323",
+  "1849064670",
+  "2114399877",
+  "3073397582",
+  "3438916758",
+  "3860995119",
+  "4167708022",
+  "4241223953",
+  "522238683",
+  "60009945",
+  "63159454"
+ ]
+}

@@ -16,6 +16,9 @@ from models.markets.values.market_share_value import MarketShareValue
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.mappers.row_store import RowStore
+from storage.repositories.markets.internals.shares.market_share_key import MarketShareKey
+from storage.repositories.markets.internals.shares.market_share_update import MarketShareUpdate
+from storage.repositories.markets.internals.shares.market_share_values import MarketShareValues
 from storage.tables.base import Base
 from storage.tables.markets.market_share_row import MarketShareRow
 
@@ -100,16 +103,16 @@ class MarketShareRepository:
             StorageReadError: If the share cannot be read.
         """
         return await self.rows.read(
-            {
-                "segment": segment,
-                "area": area,
-                "period": period,
-                "granularity": granularity.value,
-                "device": device.value,
-                "metric": metric.value,
-                "source": source.value,
-                "label": label,
-            }
+            MarketShareKey(
+                segment=segment,
+                area=area,
+                period=period,
+                granularity=granularity.value,
+                device=device.value,
+                metric=metric.value,
+                source=source.value,
+                label=label,
+            )
         )
 
     async def update(self, value: MarketShareValue) -> bool:
@@ -157,16 +160,16 @@ class MarketShareRepository:
             StorageWriteError: If the share cannot be deleted.
         """
         return await self.rows.delete(
-            {
-                "segment": segment,
-                "area": area,
-                "period": period,
-                "granularity": granularity.value,
-                "device": device.value,
-                "metric": metric.value,
-                "source": source.value,
-                "label": label,
-            }
+            MarketShareKey(
+                segment=segment,
+                area=area,
+                period=period,
+                granularity=granularity.value,
+                device=device.value,
+                metric=metric.value,
+                source=source.value,
+                label=label,
+            )
         )
 
     async def upsert(self, values: Sequence[MarketShareValue]) -> int:
@@ -195,20 +198,20 @@ class MarketShareRepository:
             for v in values
         }
         rows = [
-            {
-                "segment": value.segment,
-                "area": value.area,
-                "period": value.period,
-                "device": value.device.value,
-                "metric": value.metric.value,
-                "source": value.source.value,
-                "label": value.label,
-                "granularity": value.granularity.value,
-                "company": value.company,
-                "value": value.value,
-                "estimate": value.estimate,
-                "source_url": value.source_url,
-            }
+            MarketShareValues(
+                segment=value.segment,
+                area=value.area,
+                period=value.period,
+                device=value.device.value,
+                metric=value.metric.value,
+                source=value.source.value,
+                label=value.label,
+                granularity=value.granularity.value,
+                company=value.company,
+                value=value.value,
+                estimate=value.estimate,
+                source_url=value.source_url,
+            )
             for value in unique.values()
         ]
         if not rows:
@@ -230,13 +233,13 @@ class MarketShareRepository:
                     await connection.execute(
                         statement.on_conflict_do_update(
                             index_elements=[*keys, table.c.label],
-                            set_={
-                                "company": statement.excluded.company,
-                                "value": statement.excluded.value,
-                                "estimate": statement.excluded.estimate,
-                                "source_url": statement.excluded.source_url,
-                                "fetched_at": func.now(),
-                            },
+                            set_=MarketShareUpdate(
+                                company=statement.excluded.company,
+                                value=statement.excluded.value,
+                                estimate=statement.excluded.estimate,
+                                source_url=statement.excluded.source_url,
+                                fetched_at=func.now(),
+                            ),
                         )
                     )
         except SQLAlchemyError as e:

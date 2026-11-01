@@ -24,6 +24,8 @@ class PriceRecords:
         PRICE_COLUMNS (ClassVar[List[str]]): The columns of a price, in the order of a copied row.
         PRICE_IGNORED (ClassVar[List[str]]): The fields of a price left out of its fingerprint (where it was read, not
             what it is).
+        PRICE_VOLATILE_ATTRIBUTES (ClassVar[List[str]]): The attributes stored but left out of the fingerprint: they
+            change between crawls when the price does not (the text around a page price, Tencent's stock status).
         FREE_COLUMNS (ClassVar[List[str]]): The columns of a free offer, in the order of a copied row.
         FREE_IGNORED (ClassVar[List[str]]): The fields of a free offer left out of its fingerprint.
         logger (Logger): The writer logger.
@@ -69,6 +71,7 @@ class PriceRecords:
         "fingerprint",
     ]
     PRICE_IGNORED: ClassVar[List[str]] = ["source_url", "source_kind", "captured", "effective_from"]
+    PRICE_VOLATILE_ATTRIBUTES: ClassVar[List[str]] = ["context", "text", "Status"]
     FREE_COLUMNS: ClassVar[List[str]] = [
         "provider",
         "free_key",
@@ -151,6 +154,26 @@ class PriceRecords:
         kept = [self._canonical(value) for name, value in zip(columns, values, strict=True) if name not in ignored]
         return xxhash.xxh64(orjson.dumps(kept, default=str)).hexdigest()
 
+    def _stable(self, price: ServicePrice, columns: List[str], values: List[StagedValue]) -> List[StagedValue]:
+        """Leave the volatile attributes out of the values a price's fingerprint is computed from.
+
+        Args:
+            price (ServicePrice): The price.
+            columns (List[str]): The columns of the values.
+            values (List[StagedValue]): Its values, as copied.
+
+        Returns:
+            List[StagedValue]: The same values, its attributes without the volatile ones.
+        """
+        attributes = price.attributes
+        if not any(name in attributes for name in self.PRICE_VOLATILE_ATTRIBUTES):
+            return values
+        kept = {name: value for name, value in attributes.items() if name not in self.PRICE_VOLATILE_ATTRIBUTES}
+        position = columns.index("attributes")
+        stable = list(values)
+        stable[position] = orjson.dumps(kept, option=orjson.OPT_SORT_KEYS).decode()
+        return stable
+
     ############################
     # Publicly Exposed Methods #
     ############################
@@ -165,7 +188,8 @@ class PriceRecords:
             str: Its fingerprint.
         """
         columns = self.PRICE_COLUMNS[:-1]
-        fingerprint = self._hash(columns, self._values(price, columns), self.PRICE_IGNORED)
+        values = self._values(price, columns)
+        fingerprint = self._hash(columns, self._stable(price, columns, values), self.PRICE_IGNORED)
         self.logger.debug("Fingerprint of the price %s: %s.", price.sku_key, fingerprint)
         return fingerprint
 
@@ -196,7 +220,7 @@ class PriceRecords:
         values = self._values(price, columns)
         if price.price is None:
             self.logger.debug("The price %s has no public price (%s).", price.sku_key, price.model.value)
-        return (*values, self._hash(columns, values, self.PRICE_IGNORED))
+        return (*values, self._hash(columns, self._stable(price, columns, values), self.PRICE_IGNORED))
 
     def free_record(self, tier: FreeTier) -> Tuple[StagedValue, ...]:
         """Write a free offer as a copied row, read in one pass with its fingerprint.

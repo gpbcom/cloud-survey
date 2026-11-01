@@ -47,6 +47,9 @@ class OVHcloudCrawler(BaseCloudCrawler):
             categories.
         PRICES_URL (ClassVar[str]): A public order catalog of the French subsidiary (prices in euros).
         PRICE_CATALOGS (ClassVar[Tuple[OvhPriceCatalog, ...]]): The order catalogs read for the prices.
+        FREE_TRIAL_URL (ClassVar[str]): The Public Cloud free trial page of the Irish website (in English, in euros).
+        FREE_CREDIT_TEXTS (ClassVar[Tuple[re.Pattern[str], ...]]): The texts of the free trial page stating the
+            Public Cloud credit, the most complete first (with how long the trial lasts).
         PRICE_CATALOG (ClassVar[str]): The request meta holding the catalog.
         PRICE_SCALE (ClassVar[Decimal]): The catalog prices are in hundred millionths of the currency.
         ONE_TIME_CAPACITIES (ClassVar[FrozenSet[str]]): The charges made once (installation, upgrade, detachment).
@@ -80,6 +83,9 @@ class OVHcloudCrawler(BaseCloudCrawler):
         description (or of its product). Each catalog is a source, versioned by its `catalogId`: an unchanged one
         is not read again. The prices are the same in every region, except the zone groups with plans of their
         own, whose code suffix is their region (`3az`, `lz.eu`, `apac`, `sgp1`).
+        The free offer is the Public Cloud free trial credit (EUR 200 for one month, on the first project), read
+        from the text of the free trial page (`FREE_TRIAL_URL`, the Irish one: English and euros like the French
+        catalogs), a source of its own.
     """
 
     SITEMAP_URL: ClassVar[str] = "https://www.ovhcloud.com/en/www.ovhcloud.com_en_sitemap.xml"
@@ -112,6 +118,11 @@ class OVHcloudCrawler(BaseCloudCrawler):
     name_prefixes: ClassVar[Tuple[str, ...]] = ("OVHcloud ",)
     PRICES_URL: ClassVar[str] = "https://eu.api.ovh.com/1.0/order/catalog/public/{catalog}?ovhSubsidiary=FR"
     PRICE_CATALOGS: ClassVar[Tuple[OvhPriceCatalog, ...]] = tuple(OvhPriceCatalog)
+    FREE_TRIAL_URL: ClassVar[str] = "https://www.ovhcloud.com/en-ie/public-cloud/free-trial/"
+    FREE_CREDIT_TEXTS: ClassVar[Tuple[re.Pattern[str], ...]] = (
+        re.compile(r"offering you €\s?\d[\d,]* (?:\[\d+\] )?credits[^!.]*[!.]\s*Get the [\w-]+ free trial"),
+        re.compile(r"€\s?\d[\d,]* free credits?"),
+    )
     PRICE_CATALOG: ClassVar[str] = "price_catalog"
     PRICE_SCALE: ClassVar[Decimal] = Decimal(100_000_000)
     ONE_TIME_CAPACITIES: ClassVar[FrozenSet[str]] = frozenset(
@@ -226,6 +237,9 @@ class OVHcloudCrawler(BaseCloudCrawler):
                 labels.add(self._clean_text(self._as_text(node.get(OvhMenuKey.LABEL))).casefold())
                 if link := self._as_text(node.get(OvhMenuKey.LINK)):
                     links.add(self._url_key(link))
+        if not labels:
+            self.logger.warning("The %s menu has no top level category holding products.", self.name)
+        self.logger.debug("%d %s menu categories (%d linked).", len(labels), self.name, len(links))
         return labels, links
 
     def _leaves(
@@ -495,12 +509,17 @@ class OVHcloudCrawler(BaseCloudCrawler):
                 return unit, factor, commercial
             except ValueError:
                 self.logger.warning("Unknown OVHcloud price unit %r: the interval is used.", commercial)
-        if unit_name == OvhIntervalUnit.HOUR and interval:
-            return PriceUnit.HOUR, Decimal(interval), written
-        if unit_name == OvhIntervalUnit.MONTH and interval == self.MONTHS_PER_YEAR:
-            return PriceUnit.YEAR, Decimal(1), written
-        if unit_name == OvhIntervalUnit.MONTH and interval:
-            return PriceUnit.MONTH, Decimal(interval), written
+        match unit_name, interval:
+            case OvhIntervalUnit.HOUR, int() if interval:
+                return PriceUnit.HOUR, Decimal(interval), written
+            case OvhIntervalUnit.MONTH, self.MONTHS_PER_YEAR:
+                return PriceUnit.YEAR, Decimal(1), written
+            case OvhIntervalUnit.MONTH, int() if interval:
+                return PriceUnit.MONTH, Decimal(interval), written
+            case _:
+                self.logger.debug(
+                    "The OVHcloud interval %s %s names no unit: the description is read.", interval, unit_name
+                )
         description = str(pricing.get(OvhPricingField.DESCRIPTION) or "")
         for pattern, unit in self.DESCRIPTION_UNITS:
             if pattern.search(description):
@@ -651,16 +670,18 @@ class OVHcloudCrawler(BaseCloudCrawler):
             )
 
     async def _price_requests(self) -> AsyncGenerator[Request]:
-        """Request the public order catalogs.
+        """Request the public order catalogs, then the free trial page.
 
         Yields:
-            Request: The request of each catalog.
+            Request: The request of each catalog, then that of the free trial page.
         """
         self.logger.info("Reading the OVHcloud prices from %d order catalogs.", len(self.PRICE_CATALOGS))
         for catalog in self.PRICE_CATALOGS:
             yield self._price_request(
                 self.PRICES_URL.format(catalog=catalog.value), {self.PRICE_CATALOG: catalog.value}
             )
+        self.logger.info("Reading the OVHcloud free trial credit from %s.", self.FREE_TRIAL_URL)
+        yield self._price_request(self.FREE_TRIAL_URL, {self.FREE_META: True})
 
     async def _extract_prices(self, response: Response) -> AsyncGenerator[PriceFact]:
         """Read the prices of a public order catalog, unless its version is the one last read.
@@ -673,7 +694,20 @@ class OVHcloudCrawler(BaseCloudCrawler):
 
         Raises:
             CatalogueFormatError: If the catalog is not a JSON object with plans.
+
+        Notes:
+            The free trial page (`FREE_META`) gives the Public Cloud credit instead.
         """
+        if response.meta.get(self.FREE_META):
+            credit = self._page_credit(
+                response,
+                self.FREE_CREDIT_TEXTS,
+                {"service": "Public Cloud", "source_url": self.FREE_TRIAL_URL, "source_kind": PriceSourceKind.PAGE},
+            )
+            if credit is not None:
+                self._record_price_source(self.FREE_TRIAL_URL, 1)
+                yield credit
+            return
         catalog = str(response.meta.get(self.PRICE_CATALOG) or OvhPriceCatalog.CLOUD.value)
         url = self.PRICES_URL.format(catalog=catalog)
         data = self._json_body(response)

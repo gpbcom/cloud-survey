@@ -36,3 +36,87 @@ statements:
     model: not-public
     reason: 'The kPaste page shows no price and the service is not on the Infomaniak price pages.'
     source: 'https://kpaste.infomaniak.com/'
+  - product: 'AI Services'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/hosting/ai-services'
+  - product: 'Access Control'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/etickets/access-control'
+  - product: 'Auth'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/hosting/auth'
+  - product: 'Cloud Server'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/hosting/managed-cloud-server'
+  - product: 'Custom Brand'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/ksuite/custom-brand'
+  - product: 'Domain Name'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/domains'
+  - product: 'Guest manager'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/marketing-events/invitation-manager'
+  - product: 'NAS Synology'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/backup-and-storage/nas-synology'
+  - product: 'Newsletter'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/marketing-events/newsletter-tool'
+  - product: 'Node.js Hosting'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/hosting/nodejs-hosting'
+  - product: 'Radio Streaming'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/multimedia/streaming-radio'
+  - product: 'SSL Certificates'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/secure/ssl-certificates'
+  - product: 'Site Creator'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/create-a-website/site-creator'
+  - product: 'Swiss Backup'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/swiss-backup'
+  - product: 'Ticketing'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/etickets'
+  - product: 'VOD & AOD service'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/multimedia/vod-aod'
+  - product: 'VPS Cloud'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/hosting/vps-cloud'
+  - product: 'Video-Streaming'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/multimedia/streaming/video'
+  - product: 'Web Hosting'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/hosting/web-hosting'
+  - product: 'Wordpress Hosting'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/create-a-website/wordpress-hosting'
+  - product: 'kSuite PRO'
+    model: not-public
+    reason: 'No price in its page HTML nor its Gatsby page data, and the rendered pages checked showed none either.'
+    source: 'https://www.infomaniak.com/en/ksuite/ksuite-pro'

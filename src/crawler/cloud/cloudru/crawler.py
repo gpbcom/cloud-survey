@@ -24,7 +24,8 @@ from crawler.cloud.cloudru.enums import (
 )
 from crawler.cloud.next_flight_data import NextFlightData
 from crawler.exception import CatalogueFormatError
-from models.cloud.enums import PriceModel, PriceSourceKind, PriceTerm, PriceUnit
+from models.cloud.enums import FreeTierKind, PriceModel, PriceSourceKind, PriceTerm, PriceUnit
+from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
 from models.cloud.products.product import CloudProduct
@@ -41,6 +42,13 @@ class CloudRuCrawler(BaseCloudCrawler):
         name (str): The crawler name.
         catalogue_url (ClassVar[str]): The services catalogue page.
         TARIFFS_URL (ClassVar[str]): The tariffs home page, whose navigation lists every tariff document.
+        FREE_URL (ClassVar[str]): The rules of the Evolution free tier promotion.
+        FREE_SERVICES (ClassVar[str]): The XPath of the services of the standard package (the list following the
+            paragraph defining the quota), the partner package left out.
+        FREE_SERVICE_NAME (ClassVar[str]): The CSS selector of the name of a service of the list.
+        FREE_QUOTAS (ClassVar[str]): The XPath of the quotas of a service (the first paragraph of each item of its
+            nested list).
+        FREE_MONTHLY (ClassVar[re.Pattern[str]]): The words of a quota renewed every month.
         DOCUMENTS_URL (ClassVar[str]): The root of the tariff document paths.
         SKIPPED_PATHS (ClassVar[re.Pattern[str]]): The navigation entries which are not tariff documents (indexes,
             archive, contents).
@@ -79,12 +87,21 @@ class CloudRuCrawler(BaseCloudCrawler):
         resource priced, its unit and billing period, and its price in rubles with and without VAT. The price
         without VAT is kept (the other being an attribute), with the date the document takes effect. Each
         document is a source.
+        The free offers are read from the rules of the Evolution free tier promotion (`FREE_URL`, a source of its
+        own): one always-free row per quota of the standard package (e.g. `15 GB` of Object Storage standard
+        storage), renewed every month when its service paragraph says so, the promotion and its end date in the
+        rules (not in the rows). The 4,000 bonus rubles for an individual binding a card are another promotion.
     """
 
     SITE_URL: ClassVar[str] = "https://cloud.ru/"
     PRODUCT_PATH: ClassVar[str] = "/products/{slug}"
     MARKETING_CATEGORIES: ClassVar[FrozenSet[CloudRuCatalogueTab]] = frozenset({CloudRuCatalogueTab.POPULAR})
     TARIFFS_URL: ClassVar[str] = "https://cloud.ru/documents/tariffs/index"
+    FREE_URL: ClassVar[str] = "https://cloud.ru/documents/promotions/active/evolution-free-tier"
+    FREE_SERVICES: ClassVar[str] = '//p[contains(., "Квоты (Free Tier)")]/following-sibling::ul[1]/li'
+    FREE_SERVICE_NAME: ClassVar[str] = 'span[data-test-id="command-HtmlTransformer"]'
+    FREE_QUOTAS: ClassVar[str] = "./ul/li/p[1]"
+    FREE_MONTHLY: ClassVar[re.Pattern[str]] = re.compile(r"каждого месяца")
     DOCUMENTS_URL: ClassVar[str] = "https://cloud.ru/documents"
     SKIPPED_PATHS: ClassVar[re.Pattern[str]] = re.compile(r"/index$|/archive|/doc-contents")
     SERVICE_TITLE: ClassVar[re.Pattern[str]] = re.compile(r"«(?P<service>.+)»")
@@ -355,10 +372,12 @@ class CloudRuCrawler(BaseCloudCrawler):
         Yields:
             Dict[str, str]: Each row, by column header start (`CloudRuTariffColumn`), the other columns left out.
         """
+        tables = 0
         for table in self.flight.objects(self.flight.documents(response)):
             definitions, data = table.get(CloudRuTariffField.COLUMN_DEFINITIONS), table.get(CloudRuTariffField.DATA)
             if not isinstance(definitions, list) or not isinstance(data, list):
                 continue
+            tables += 1
             keys: Dict[str, CloudRuTariffColumn] = {}
             for definition in definitions:
                 header = definition.get(CloudRuTariffField.HEADER) if isinstance(definition, dict) else None
@@ -366,18 +385,64 @@ class CloudRuCrawler(BaseCloudCrawler):
                 column = next((column for column in CloudRuTariffColumn if str(header).startswith(column)), None)
                 if column is not None and isinstance(key, str):
                     keys[key] = column
+            if not keys:
+                self.logger.debug(
+                    "A %s table of %s has no known price column, its rows are empty.", self.name, response.url
+                )
             for row in data:
                 if isinstance(row, dict):
                     yield {column.value: self._clean_text(str(row.get(key) or "")) for key, column in keys.items()}
+        self.logger.debug("%d price tables in the %s tariff document %s.", tables, self.name, response.url)
 
-    async def _price_requests(self) -> AsyncGenerator[Request]:
-        """Request the tariffs home page, whose navigation lists the tariff documents.
+    def _free_quotas(self, response: Response) -> Iterator[FreeTier]:
+        """Read the quotas of the standard package of the free tier rules: one always-free row per quota.
+
+        Args:
+            response (Response): The free tier rules.
 
         Yields:
-            Request: Its request.
+            FreeTier: Each quota of each service.
+        """
+        count = 0
+        seen: Dict[str, int] = {}
+        for item in response.xpath(self.FREE_SERVICES):
+            name = item.css(self.FREE_SERVICE_NAME).first
+            service = self._page_text(name).rstrip(":") if name is not None else ""
+            if not service:
+                continue
+            monthly = bool(self.FREE_MONTHLY.search(self._page_text(item)))
+            for quota in item.xpath(self.FREE_QUOTAS):
+                text = self._page_text(quota).rstrip(";.")
+                offer = self._free_offer(
+                    {
+                        "free_key": self._free_key(seen, service, text),
+                        "service": service,
+                        "kind": FreeTierKind.ALWAYS_FREE,
+                        "period": "month" if monthly else None,
+                        "source_url": self.FREE_URL,
+                        "source_kind": PriceSourceKind.DOCUMENT,
+                    },
+                    text,
+                )
+                if offer is not None:
+                    count += 1
+                    yield offer
+        if not count:
+            self.logger.warning("The %s free tier rules %s state no quota: not recorded.", self.name, response.url)
+            return
+        self._record_price_source(self.FREE_URL, count)
+        self.logger.info("The %s free tier rules are read: %d quotas.", self.name, count)
+
+    async def _price_requests(self) -> AsyncGenerator[Request]:
+        """Request the tariffs home page, whose navigation lists the tariff documents, then the free tier rules.
+
+        Yields:
+            Request: Their requests.
         """
         self.logger.info("Reading the %s tariff documents from %s.", self.name, self.TARIFFS_URL)
         yield self._price_request(self.TARIFFS_URL)
+        self.logger.info("Reading the %s free tier rules from %s.", self.name, self.FREE_URL)
+        yield self._price_request(self.FREE_URL, {self.FREE_META: True})
 
     async def _extract_prices(self, response: Response) -> AsyncGenerator[PriceFact]:
         """Read the tariffs home page, or a tariff document.
@@ -390,7 +455,14 @@ class CloudRuCrawler(BaseCloudCrawler):
 
         Raises:
             CatalogueFormatError: If the page holds no flight data, or the navigation lists no document.
+
+        Notes:
+            The free tier rules (`FREE_META`) are read by `_free_quotas` instead.
         """
+        if response.meta.get(self.FREE_META):
+            for offer in self._free_quotas(response):
+                yield offer
+            return
         service = response.meta.get(self.SERVICE_META)
         if not isinstance(service, str):
             documents = self._documents(response)
@@ -427,4 +499,5 @@ class CloudRuCrawler(BaseCloudCrawler):
             Iterator[CloudProduct]: Each valid product, once, with the categories of all its entries.
         """
         products = [product for product in map(self._product, self._catalogue(response)) if product]
+        self.logger.debug("%d valid products in the %s catalogue of %s.", len(products), self.name, response.url)
         yield from self._merge_categories(products)

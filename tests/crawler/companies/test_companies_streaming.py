@@ -51,6 +51,7 @@ def facts(count: int) -> List[Dict[str, JsonValue]]:
 def bundled(runner: MagicMock) -> None:
     """Give a mocked runner the catalogues of the curated bundle."""
     catalogs = BundleCatalogs()
+    runner.concurrency = 2
     runner.storage.catalogs.companies = AsyncMock(return_value=catalogs.companies())
     runner.storage.catalogs.markets = AsyncMock(return_value=catalogs.markets())
     runner.storage.catalogs.figures = AsyncMock(return_value=catalogs.figures())
@@ -192,3 +193,77 @@ def test_a_refused_papers_search_unlinks_what_it_rejected_but_sweeps_nothing(mon
     runner.storage.papers.unlink.assert_awaited_once_with({"opera": {"W2000000001"}})
     runner.storage.papers.sweep.assert_not_awaited()
     assert run.refusals == {CompanyFeed.OPENALEX: "OpenAlex refused the search"}
+
+
+def test_the_sources_of_a_website_form_one_chain_in_the_order_asked() -> None:
+    feeds = [
+        CompanyFeed.OPENALEX,
+        CompanyFeed.EDGAR,
+        CompanyFeed.GOOGLE_PATENTS,
+        CompanyFeed.REPORTED,
+        CompanyFeed.GOOGLE_PATENT_PAGES,
+        CompanyFeed.EDGAR_SCHEDULES,
+    ]
+
+    chains = CompaniesRun(MagicMock())._chains(feeds)
+
+    assert chains == [
+        [CompanyFeed.OPENALEX],
+        [CompanyFeed.EDGAR, CompanyFeed.EDGAR_SCHEDULES],
+        [CompanyFeed.GOOGLE_PATENTS, CompanyFeed.GOOGLE_PATENT_PAGES],
+        [CompanyFeed.REPORTED],
+    ]
+
+
+class ParallelStreams:
+    """Stands for `stream_companies`, recording the sources running at once and the order they start."""
+
+    def __init__(self) -> None:
+        self.running = 0
+        self.most = 0
+        self.started: List[CompanyFeed] = []
+
+    async def __call__(self, feed: CompanyFeed, *args: JsonValue, **kwargs: JsonValue) -> int:
+        self.started.append(feed)
+        self.running += 1
+        self.most = max(self.most, self.running)
+        await asyncio.sleep(0.01)
+        self.running -= 1
+        return 1
+
+
+def test_the_chains_run_at_once_up_to_the_parallel_crawls(monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = MagicMock()
+    bundled(runner)
+    streams = ParallelStreams()
+    runner.stream_companies = streams
+    runner.storage.patents.read_windows = AsyncMock(return_value=[])
+    runner.storage.patents.queue = AsyncMock(return_value=[])
+    collector = MagicMock()
+    collector.finish = AsyncMock(return_value=0)
+    monkeypatch.setattr("analytics.companies.companies_run.CompaniesCollector", MagicMock(return_value=collector))
+    feeds = [
+        CompanyFeed.GOOGLE_PATENTS,
+        CompanyFeed.GOOGLE_PATENT_PAGES,
+        CompanyFeed.EDGAR,
+        CompanyFeed.GOOGLE_FINANCE,
+        CompanyFeed.EDGAR_SCHEDULES,
+    ]
+
+    written = asyncio.run(CompaniesRun(runner).run(feeds, CrawlScope(companies=["ibm"])))
+
+    assert written == 5
+    assert streams.most == 2
+    google = [feed for feed in streams.started if feed.value.startswith(("google", "gfinance"))]
+    assert google == [CompanyFeed.GOOGLE_PATENTS, CompanyFeed.GOOGLE_PATENT_PAGES, CompanyFeed.GOOGLE_FINANCE]
+
+
+def test_a_failed_source_raises_its_own_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = MagicMock()
+    bundled(runner)
+    runner.stream_companies = AsyncMock(side_effect=ValueError("refused"))
+    collector = MagicMock()
+    monkeypatch.setattr("analytics.companies.companies_run.CompaniesCollector", MagicMock(return_value=collector))
+
+    with pytest.raises(ValueError, match="refused"):
+        asyncio.run(CompaniesRun(runner).run([CompanyFeed.EDGAR, CompanyFeed.OPENALEX], CrawlScope()))

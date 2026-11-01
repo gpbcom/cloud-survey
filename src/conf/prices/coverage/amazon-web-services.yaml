@@ -1,0 +1,508 @@
+# Curated price coverage of AWS (read by `analytics.prices.coverage_catalog_reader.CoverageCatalogReader`).
+provider: amazon-web-services
+currency: USD
+row_links:
+  'Amazon Elastic Block Store (EBS)': ['^Amazon Elastic Compute Cloud \|.*"usageType": "[^"]*EBS']
+  'Amazon EC2 C7g Instances & Graviton3': ['^Amazon Elastic Compute Cloud \|.*"PriceDescription": "[^"]* c7g[a-z]*\.']
+  'AWS Inferentia': ['^Amazon Elastic Compute Cloud \|.*"PriceDescription": "[^"]* inf[12]\.']
+  'AWS Trainium2': ['^Amazon Elastic Compute Cloud \|.*"PriceDescription": "[^"]* trn2[a-z]*\.']
+  'Amazon Aurora': ['^Amazon Relational Database Service \|.*running Aurora']
+  'AWS Fargate': ['^Amazon Elastic Container Service \|.*Fargate']
+  'AWS PrivateLink': ['^Amazon Virtual Private Cloud \|.*VpcEndpoint']
+  'AWS Transit Gateway': ['^Amazon Virtual Private Cloud \|.*TransitGateway']
+  'AWS VPN': ['^Amazon Virtual Private Cloud \|.*"usageType": "[^"]*VPN']
+links:
+  'Amazon EC2': ['^Amazon Elastic Compute Cloud$', '^AmazonEC2$', '^Amazon EC2 Optimize CPU License Included Third Party Fees$']
+  'Amazon RDS': ['^Amazon Relational Database Service$', '^AmazonRDS$', '^Amazon RDS Optimize CPU License Included Third Party Fees$']
+  'Amazon VPC': ['^Amazon Virtual Private Cloud$']
+  'Amazon EMR': ['^Amazon Elastic MapReduce$']
+  'Amazon Elastic Kubernetes Service (EKS)': ['^Amazon Elastic Container Service for Kubernetes$', '^AmazonEKS$', '^Amazon EKS Anywhere$']
+  'Amazon Elastic Container Service (ECS)': ['^Amazon Elastic Container Service$', '^AmazonECS$']
+  'Amazon Elastic Container Registry (ECR)': ['^Amazon EC2 Container Registry \(ECR\)$', '^Amazon Elastic Container Registry Public$']
+  'Amazon DocumentDB (with MongoDB compatability)': ['^AmazonDocDB$', '^Amazon DocumentDB \(with MongoDB compatibility\)$']
+  'Amazon OpenSearch Service': ['^AmazonES$', '^Amazon OpenSearch Service$']
+  'Amazon WorkSpaces Family': ['^Amazon WorkSpaces$']
+  'Amazon WorkSpaces Core': ['^Amazon WorkSpaces Instances$']
+  'Amazon WorkSpaces Secure Browser': ['^Amazon WorkSpaces Web$']
+  'Amazon GameLift Servers': ['^Amazon GameLift$']
+  'AWS Fault Injection Service': ['^AWS Fault Injection Simulator$']
+  'AWS Snow Family': ['^AWS Import/Export Snowball$', '^AWS Snowball Extra Days$']
+  'AWS IoT Core': ['^AWS IoT$']
+  'Amazon Bedrock': ['\(Amazon Bedrock Edition\)$']
+statements:
+  - product: 'AWS Amplify Studio'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/amplify/studio/?did=ap_card&trk=ap_card'
+  - product: 'AWS App Mesh'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/app-mesh/?did=ap_card&trk=ap_card'
+  - product: 'AWS App2Container'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/app2container/?did=ap_card&trk=ap_card'
+  - product: 'AWS AppConfig'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/appconfig/?icmpid=docs_homepage_mgmtgov'
+  - product: 'AWS Application Discovery Service'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/application-discovery/?did=ap_card&trk=ap_card'
+  - product: 'AWS Artifact'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/artifact/?did=ap_card&trk=ap_card'
+  - product: 'AWS Auto Scaling'
+    model: free
+    reason: 'Available at no additional charge, the AWS resources it scales are paid.'
+    source: 'https://aws.amazon.com/autoscaling/?did=ap_card&trk=ap_card'
+  - product: 'AWS Batch'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/batch/?did=ap_card&trk=ap_card'
+  - product: 'AWS Billing and Cost Management'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/account-billing/?icmpid=docs_homepage_cloudfin'
+  - product: 'AWS Blockchain Templates'
+    model: included
+    reason: 'Templates deploying open source blockchain frameworks, the AWS resources they create are paid.'
+    source: 'https://docs.aws.amazon.com/blockchain-templates/?icmpid=docs_homepage_blockchain'
+  - product: 'AWS Cloud Control API'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/cloudcontrolapi/?icmpid=docs_homepage_devtools'
+  - product: 'AWS Cloud Development Kit (CDK)'
+    model: free
+    reason: 'An open source development framework, free to use.'
+    source: 'https://aws.amazon.com/cdk/?did=ap_card&trk=ap_card'
+  - product: 'AWS Cloud Digital Interface SDK'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/CDI-SDK/?icmpid=docs_homepage_mediasvcs'
+  - product: 'AWS Cloud9'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/cloud9/?did=ap_card&trk=ap_card'
+  - product: 'AWS CloudShell'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/cloudshell/?icmpid=docs_homepage_devtools'
+  - product: 'AWS Command Line Interface (CLI)'
+    model: free
+    reason: 'An open source tool, free to download and use.'
+    source: 'https://aws.amazon.com/cli/?did=ap_card&trk=ap_card'
+  - product: 'AWS Console Mobile Application'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/consolemobileapp/?icmpid=docs_homepage_mgmtgov'
+  - product: 'AWS Continuum'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/continuum/?icmpid=docs_homepage_security'
+  - product: 'AWS Control Tower'
+    model: free
+    reason: 'Used at no additional charge, only the AWS services it sets up are paid.'
+    source: 'https://aws.amazon.com/controltower/?did=ap_card&trk=ap_card'
+  - product: 'AWS Copilot'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/containers/copilot/?did=ap_card&trk=ap_card'
+  - product: 'AWS Cost and Usage Report'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/aws-cost-management/aws-cost-and-usage-reporting/?did=ap_card&trk=ap_card'
+  - product: 'AWS Crypto Tools'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/aws-crypto-tools/?icmpid=docs_homepage_crypto'
+  - product: 'AWS Deep Learning AMIs'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/machine-learning/amis/?did=ap_card&trk=ap_card'
+  - product: 'AWS Deep Learning Containers'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/machine-learning/containers/?did=ap_card&trk=ap_card'
+  - product: 'AWS DeepComposer'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/deepcomposer/?did=ap_card&trk=ap_card'
+  - product: 'AWS DeepLens'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/deeplens/?did=ap_card&trk=ap_card'
+  - product: 'AWS Distro for OpenTelemetry'
+    model: free
+    reason: 'An open source distribution, free to use.'
+    source: 'https://aws.amazon.com/otel/?did=ap_card&trk=ap_card'
+  - product: 'AWS Elastic Beanstalk'
+    model: free
+    reason: 'No charge for Elastic Beanstalk itself, only the AWS resources of the applications are paid.'
+    source: 'https://aws.amazon.com/elasticbeanstalk/?did=ap_card&trk=ap_card'
+  - product: 'AWS Elemental Appliances & Software'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/elemental-appliances-software/?did=ap_card&trk=ap_card'
+  - product: 'AWS Elemental On-Premises'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/elemental-on-premises/?icmpid=docs_homepage_mediasvcs'
+  - product: 'AWS End User Messaging SMS'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/sms-voice/?icmpid=docs_homepage_busapp'
+  - product: 'AWS Events API'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/events/?icmpid=docs_homepage_fewebmobile'
+  - product: 'AWS Flat-Rate Plans'
+    model: not-public
+    reason: 'Priced as one flat rate per plan per month, the amounts are not on its page nor in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/PricingPlanManager/latest/UserGuide/overview.html?icmpid=docs_homepage_cloudfin'
+  - product: 'AWS HealthScribe'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/healthscribe/?did=ap_card&trk=ap_card'
+  - product: 'AWS IAM Identity Center'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/iam/identity-center/'
+  - product: 'AWS Infrastructure Composer'
+    model: not-public
+    reason: 'No longer available to new customers since 29 October 2026, its page states an end of support.'
+    source: 'https://aws.amazon.com/infrastructure-composer/?did=ap_card&trk=ap_card'
+  - product: 'AWS IoT Button'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/iotbutton/?did=ap_card&trk=ap_card'
+  - product: 'AWS IoT ExpressLink'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/iot-expresslink/?did=ap_card&trk=ap_card'
+  - product: 'AWS IoT Wireless'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/iot-wireless/?icmpid=docs_homepage_iot'
+  - product: 'AWS Launch Wizard'
+    model: free
+    reason: 'Available at no additional charge, only the AWS resources it provisions are paid.'
+    source: 'https://aws.amazon.com/launchwizard/?did=ap_card&trk=ap_card'
+  - product: 'AWS License Manager'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/license-manager/?did=ap_card&trk=ap_card'
+  - product: 'AWS Local Zones'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/about-aws/global-infrastructure/localzones/?did=ap_card&trk=ap_card'
+  - product: 'AWS Management Console'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/console/?did=ap_card&trk=ap_card'
+  - product: 'AWS Management Console Mobile Application'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/console/mobile/?did=ap_card&trk=ap_card'
+  - product: 'AWS Microservice Extractor for .NET'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/microservice-extractor/?icmpid=docs_homepage_devtools'
+  - product: 'AWS Organizations'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/organizations/?did=ap_card&trk=ap_card'
+  - product: 'AWS Outposts'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/outposts/?did=ap_card&trk=ap_card'
+  - product: 'AWS ParallelCluster'
+    model: free
+    reason: 'An open source cluster management tool, free to use, the resources it launches are paid.'
+    source: 'https://docs.aws.amazon.com/parallelcluster/?icmpid=docs_homepage_compute'
+  - product: 'AWS Partner Central'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/partner-central/?icmpid=docs_homepage_partner-central'
+  - product: 'AWS Personal Health Dashboard'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/premiumsupport/technology/personal-health-dashboard/?did=ap_card&trk=ap_card'
+  - product: 'AWS Private Certificate Authority'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/privateca/?icmpid=docs_homepage_crypto'
+  - product: 'AWS Proton'
+    model: not-public
+    reason: 'Its page states an end of support.'
+    source: 'https://aws.amazon.com/proton/?did=ap_card&trk=ap_card'
+  - product: 'AWS Resource Access Manager'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/ram/?did=ap_card&trk=ap_card'
+  - product: 'AWS Resource Explorer'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/ARG/?icmpid=docs_homepage_mgmtgov'
+  - product: 'AWS Schema Conversion Tool'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/SchemaConversionTool/?icmpid=docs_homepage_migration'
+  - product: 'AWS Serverless Application Model'
+    model: free
+    reason: 'An open source framework, free to use, the resources deployed are paid.'
+    source: 'https://docs.aws.amazon.com/serverless-application-model/?icmpid=docs_homepage_compute'
+  - product: 'AWS Serverless Application Repository'
+    model: free
+    reason: 'No additional charge to use the repository, the resources deployed are paid.'
+    source: 'https://aws.amazon.com/serverless/serverlessrepo/?did=ap_card&trk=ap_card'
+  - product: 'AWS Service Management Connector'
+    model: not-public
+    reason: 'Its page states an end of support.'
+    source: 'https://aws.amazon.com/service-management-connector/?did=ap_card&trk=ap_card'
+  - product: 'AWS Signer'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/signer/?icmpid=docs_homepage_crypto'
+  - product: 'AWS Snowball Edge'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/snowball/?icmpid=docs_homepage_storage'
+  - product: 'AWS Supply Chain'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/aws-supply-chain/?did=ap_card&trk=ap_card'
+  - product: 'AWS Sustainability'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/sustainability/?icmpid=docs_homepage_mgmtgov'
+  - product: 'AWS Tools and SDKs'
+    model: free
+    reason: 'Open source tools and SDKs, free to download and use.'
+    source: 'https://aws.amazon.com/getting-started/tools-sdks/?did=ap_card&trk=ap_card'
+  - product: 'AWS Transform MGN'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/mgn/?icmpid=docs_homepage_migration'
+  - product: 'AWS Trusted Advisor'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/premiumsupport/technology/trusted-advisor/?did=ap_card&trk=ap_card'
+  - product: 'AWS User Notifications'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/notifications/?did=ap_card&trk=ap_card'
+  - product: 'AWS Verified Access'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/verified-access/?did=ap_card&trk=ap_card'
+  - product: 'AWS Wavelength'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/wavelength/?did=ap_card&trk=ap_card'
+  - product: 'AWS Well-Architected Agent'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/wellarchitected/?icmpid=docs_homepage_mgmtgov'
+  - product: 'AWS Well-Architected Tool'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/well-architected-tool/?did=ap_card&trk=ap_card'
+  - product: 'Amazon Application Recovery Controller (ARC)'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/amazonarc/?icmpid=docs_homepage_networking'
+  - product: 'Amazon Chime SDK'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/chime-sdk/?icmpid=docs_homepage_busapp'
+  - product: 'Amazon Connect Decisions'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/products/connect/decisions/'
+  - product: 'Amazon Connect Health'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/products/connect/health/'
+  - product: 'Amazon Corretto'
+    model: free
+    reason: 'Available for download and use at no cost, with no paid features.'
+    source: 'https://aws.amazon.com/corretto/?did=ap_card&trk=ap_card'
+  - product: 'Amazon DCV'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/dcv/?icmpid=docs_homepage_euc'
+  - product: 'Amazon Dash Cart'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/dash-cart/?did=ap_card&trk=ap_card'
+  - product: 'Amazon Data Firehose'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/firehose/?icmpid=docs_homepage_analytics'
+  - product: 'Amazon Data Lifecycle Manager'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/dlm/?icmpid=docs_homepage_mgmtgov'
+  - product: 'Amazon EC2 Auto Scaling'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/ec2/autoscaling/?did=ap_card&trk=ap_card'
+  - product: 'Amazon EC2 Spot Instances'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/ec2/spot/?did=ap_card&trk=ap_card'
+  - product: 'Amazon EventBridge'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/eventbridge/?did=ap_card&trk=ap_card'
+  - product: 'Amazon FSx Intelligent-Tiering for FSx for OpenZFS'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/fsx/openzfs/features/?hp=fa&trk=6a4ab989-6ef0-4c2f-a212-766035245347'
+  - product: 'Amazon FSx for Lustre'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/fsx/lustre/?did=ap_card&trk=ap_card'
+  - product: 'Amazon FSx for OpenZFS'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/fsx/openzfs/?did=ap_card&trk=ap_card'
+  - product: 'Amazon FSx for Windows File Server'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/fsx/windows/?did=ap_card&trk=ap_card'
+  - product: 'Amazon Linux'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/linux/?icmpid=docs_homepage_compute'
+  - product: 'Amazon Lumberyard'
+    model: free
+    reason: 'Succeeded by Open 3D Engine, open source under the Apache 2.0 licence.'
+    source: 'https://docs.aws.amazon.com/lumberyard/?icmpid=docs_homepage_gamedev'
+  - product: 'Amazon MWAA'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/mwaa/?icmpid=docs_homepage_appintegration'
+  - product: 'Amazon Managed Service for Apache Flink'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/managed-flink/?icmpid=docs_homepage_analytics'
+  - product: 'Amazon Managed Streaming for Apache Kafka (Amazon MSK) Serverless'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/msk/features/msk-serverless/?did=ap_card&trk=ap_card'
+  - product: 'Amazon Nova'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/nova/?hp=fa&trk=c6553eb9-60f2-436a-b294-162bda8a1ebb'
+  - product: 'Amazon One Enterprise'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/one-enterprise/?did=ap_card&trk=ap_card&nc2=hp'
+  - product: 'Amazon Pinpoint'
+    model: not-public
+    reason: 'Its page states the end of support of Amazon Pinpoint.'
+    source: 'https://aws.amazon.com/pinpoint/?did=ap_card&trk=ap_card'
+  - product: 'Amazon Q Business index'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/q/software-provider/?hp=fa&trk=684e6022-0177-4c78-8a9d-e7808acce247'
+  - product: 'Amazon Q Code Transformation (Preview)'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/q/aws/code-transformation/?did=ap_card&trk=ap_card&nc2=hp'
+  - product: 'Amazon Q Developer Code Comprehension'
+    model: not-public
+    reason: 'Its page states an end of support.'
+    source: 'https://aws.amazon.com/q/developer/?hp=fa&trk=1a04ac98-cfb6-4f22-a79b-ca0c1cc00a53'
+  - product: 'Amazon Q Developer in chat applications'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/chatbot/?icmpid=docs_homepage_mgmtgov'
+  - product: 'Amazon Q in AWS Supply Chain (coming soon)'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/aws-supply-chain/features/?did=ap_card&trk=ap_card&nc2=hp#Coming_soon'
+  - product: 'Amazon Q in QuickSight'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/quicksight/q/scenarios/?hp=fa&trk=a6af3123-cda5-482b-a94a-a74725dba18a'
+  - product: 'Amazon S3 Express One Zone'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/s3/storage-classes/express-one-zone/?did=ap_card&trk=ap_card&nc2=hp'
+  - product: 'Amazon S3 Tables'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/s3/features/tables/?hp=fa&trk=4dddd5ba-1471-4e31-b535-19d5a93923f8'
+  - product: 'Amazon SageMaker Canvas'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/sagemaker/canvas/?did=ap_card&trk=ap_card'
+  - product: 'Amazon SageMaker Ground Truth'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/sagemaker/groundtruth/?did=ap_card&trk=ap_card'
+  - product: 'Amazon SageMaker Studio'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/sagemaker/studio/?did=ap_card&trk=ap_card&nc2=hp'
+  - product: 'Amazon VPC Lattice'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/vpc/lattice/?did=ap_card&trk=ap_card'
+  - product: 'Apache MXNet on AWS'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/mxnet/?icmpid=docs_homepage_ml'
+  - product: 'Automated data-prep for Amazon QuickSight Q'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/blogs/aws/new-announcing-automated-data-preparation-for-amazon-quicksight-q/?did=ap_card&trk=ap_card'
+  - product: 'Buy with AWS'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/marketplace/features/buy-with-aws/?hp=fa&trk=b98300f0-aa4d-4202-b86b-f7e7602229d8'
+  - product: 'Claude Platform on AWS'
+    model: included
+    reason: 'Billed through AWS Marketplace in Claude Consumption Units of 0.01 USD, Anthropic rating the tokens at the per-model rates of its own pricing page (platform.claude.com): no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/claude-platform/latest/userguide/billing.html'
+  - product: 'EC2 Image Builder'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/imagebuilder/?icmpid=docs_homepage_compute'
+  - product: 'FreeRTOS'
+    model: free
+    reason: 'An open source real-time operating system, freely distributed under the MIT licence.'
+    source: 'https://aws.amazon.com/freertos/?did=ap_card&trk=ap_card'
+  - product: 'Migration Evaluator (formerly TSO Logic)'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/migration-evaluator/?did=ap_card&trk=ap_card'
+  - product: 'Nova Forge'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/nova/forge/'
+  - product: 'Porting Assistant for .NET'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/portingassistant/?icmpid=docs_homepage_devtools'
+  - product: 'Red Hat OpenShift Service on AWS'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://aws.amazon.com/rosa/?did=ap_card&trk=ap_card'
+  - product: 'Research and Engineering Studio on AWS'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/res/?icmpid=docs_homepage_compute-hpc'
+  - product: 'Savings Plans'
+    model: included
+    reason: 'A pricing model of EC2, Fargate, Lambda and SageMaker usage, priced in the savings plan rates of those services.'
+    source: 'https://docs.aws.amazon.com/savingsplans/?icmpid=docs_homepage_cloudfin'
+  - product: 'Service Quotas'
+    model: not-public
+    reason: 'No price on its rendered product page, and no offer of its own in the AWS Price List API.'
+    source: 'https://docs.aws.amazon.com/servicequotas/?icmpid=docs_homepage_mgmtgov'

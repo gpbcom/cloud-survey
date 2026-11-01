@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from logging import Logger, getLogger
-from typing import List, Optional, Sequence, Tuple
+from typing import ClassVar, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
 from sqlalchemy import Table
@@ -14,6 +14,8 @@ from models.curated.figures.reported_year_record import ReportedYearRecord
 from storage.engine.database import Database
 from storage.repositories.curated.curated_rows import CuratedRows
 from storage.repositories.curated.curated_state_repository import CuratedStateRepository
+from storage.repositories.curated.figures.internals.years.reported_year_key import ReportedYearKey
+from storage.repositories.curated.internals.companies.company_filter import CompanyFilter
 from storage.tables.base import Base
 from storage.tables.curated.figures.reported_year_row import ReportedYearRow
 
@@ -22,11 +24,15 @@ class ReportedYearRepository:
     """Read and write the fiscal years researched by hand.
 
     Attributes:
+        FILES (ClassVar[Tuple[Tuple[str, CuratedFile], ...]]): The bundle file of every row, under the empty
+            prefix.
         database (Database): The open database.
         table (Table): The `reported_years` table.
         rows (CuratedRows[ReportedYearRecord]): The operations on the table.
         logger (Logger): The repository logger.
     """
+
+    FILES: ClassVar[Tuple[Tuple[str, CuratedFile], ...]] = (("", CuratedFile.FIGURES),)
 
     def __init__(self, database: Database, state: CuratedStateRepository, logger: Optional[Logger] = None) -> None:
         """Initialize the repository.
@@ -44,7 +50,7 @@ class ReportedYearRepository:
             self.table,
             ReportedYearRecord,
             "researched year",
-            {"": CuratedFile.FIGURES},
+            self.FILES,
             ["company", "position"],
             state,
             file_column=None,
@@ -83,7 +89,7 @@ class ReportedYearRepository:
         Raises:
             StorageReadError: If it cannot be read.
         """
-        return await self.rows.read({"company": company, "fiscal_year": fiscal_year})
+        return await self.rows.read(ReportedYearKey(company=company, fiscal_year=fiscal_year))
 
     async def update(self, value: ReportedYearRecord) -> bool:
         """Replace one researched year (that of the same key).
@@ -112,7 +118,7 @@ class ReportedYearRepository:
         Raises:
             StorageWriteError: If it cannot be removed.
         """
-        return await self.rows.delete({"company": company, "fiscal_year": fiscal_year})
+        return await self.rows.delete(ReportedYearKey(company=company, fiscal_year=fiscal_year))
 
     async def list(self, companies: Optional[Sequence[str]] = None) -> List[ReportedYearRecord]:
         """List the researched years, in their order.
@@ -126,7 +132,7 @@ class ReportedYearRepository:
         Raises:
             StorageReadError: If they cannot be read.
         """
-        return await self.rows.list({"company": [item for item in companies or []]})
+        return await self.rows.list(CompanyFilter(company=[item for item in companies or []]))
 
     async def upsert(
         self,

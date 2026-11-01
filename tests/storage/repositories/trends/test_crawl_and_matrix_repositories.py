@@ -6,7 +6,7 @@ from typing import Callable, List
 import pytest
 
 from conftest import build_software, seed_marketplace
-from models.cloud.enums import CloudProvider, DeliveryMethod, SoftwareAudience, SoftwareCategory
+from models.cloud.enums import CloudProvider, DateSource, DeliveryMethod, SoftwareAudience, SoftwareCategory
 from models.cloud.software.marketplace_software import MarketplaceSoftware
 from models.storage.enums import CrawlStatus, DatasetKind
 from models.storage.pages.item_query import ItemQuery
@@ -159,3 +159,23 @@ async def test_the_audience_series_and_facets(storage: Storage) -> None:
         (CloudProvider.SCALEWAY.value, SoftwareAudience.DEVELOPER_TOOL.value),
     }
     assert products == [], "the products have no audience"
+
+
+async def test_the_publisher_listings_keep_only_the_website_years(storage: Storage) -> None:
+    listed = datetime(2024, 3, 1, tzinfo=UTC)
+    await seed_marketplace(
+        storage,
+        CloudProvider.CIVO,
+        [
+            item("Postgres", " ACME ").model_copy(update={"added_at": listed, "added_from": DateSource.WEBSITE}),
+            item("Redis", "Redis Ltd").model_copy(update={"added_at": listed, "added_from": DateSource.CRAWL}),
+            item("Slack", "ACME").model_copy(update={"publisher": None}),
+        ],
+    )
+
+    listings = await storage.matrices.publisher_listings()
+
+    assert sorted((row.provider, row.publisher, row.year, row.deleted) for row in listings) == [
+        (CloudProvider.CIVO, "ACME", 2024, None),
+        (CloudProvider.CIVO, "Redis Ltd", None, None),
+    ]

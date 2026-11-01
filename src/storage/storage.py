@@ -40,7 +40,9 @@ from storage.repositories.markets.stock_repository import StockPriceRepository
 from storage.repositories.metrics.manual_metric_loader import ManualMetricLoader
 from storage.repositories.metrics.metric_deriver import MetricDeriver
 from storage.repositories.metrics.provider_metric_repository import ProviderMetricRepository
+from storage.repositories.prices.analysis.price_analysis_queries import PriceAnalysisQueries
 from storage.repositories.prices.free_tier_repository import FreeTierRepository
+from storage.repositories.prices.links.price_link_repository import PriceLinkRepository
 from storage.repositories.prices.profiles.price_quote_repository import PriceQuoteRepository
 from storage.repositories.prices.profiles.usage_profile_repository import UsageProfileRepository
 from storage.repositories.prices.service_price_repository import ServicePriceRepository
@@ -97,8 +99,10 @@ class Storage:
         prices (ServicePriceRepository): The prices of the cloud services, with their history.
         free_tiers (FreeTierRepository): The free offers of the cloud providers, with their history.
         price_sources (PriceSourceRepository): The price sources as last read (the incremental price crawls).
+        price_links (PriceLinkRepository): The catalogue product of each priced service.
         usage_profiles (UsageProfileRepository): The workloads whose cost is compared across the providers.
         price_quotes (PriceQuoteRepository): The cached monthly costs of the workloads.
+        price_analysis (PriceAnalysisQueries): The aggregates the price analyses read (history, unit prices, workloads).
         logger (Logger): The storage logger.
 
     Notes:
@@ -166,8 +170,10 @@ class Storage:
         self.prices = ServicePriceRepository(self.database)
         self.free_tiers = FreeTierRepository(self.database)
         self.price_sources = PriceSourceRepository(self.database)
+        self.price_links = PriceLinkRepository(self.database)
         self.usage_profiles = UsageProfileRepository(self.database)
         self.price_quotes = PriceQuoteRepository(self.database)
+        self.price_analysis = PriceAnalysisQueries(self.database)
         self.logger.debug(
             "Storage of %s created (pool of %d, batches of %d).",
             self.database.url,

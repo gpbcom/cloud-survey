@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import UTC, datetime
 from types import TracebackType
@@ -269,6 +270,50 @@ def test_markets_crawl_streams_each_source_then_derives(qtbot: QtBot, monkeypatc
     assert streamed == [MarketFeed.WORLD_BANK, MarketFeed.STATCOUNTER, MarketFeed.IDC], "the weights join StatCounter"
     assert blocker.args == ["35 markets rows written from worldbank, statcounter, idc"]
     finish.assert_awaited_once_with(streamed)
+
+
+class OverlapCount:
+    """Stands for `stream_markets`, counting the sources streaming at the same time."""
+
+    def __init__(self) -> None:
+        self.running = 0
+        self.most = 0
+
+    async def __call__(
+        self, feed: MarketFeed, sink: FactSink, catalog: Optional[MarketsCatalog], scope: Optional[CrawlScope]
+    ) -> int:
+        self.running += 1
+        self.most = max(self.most, self.running)
+        await asyncio.sleep(0.01)
+        self.running -= 1
+        return 1
+
+
+def test_the_markets_sources_run_at_once_up_to_the_parallel_crawls(
+    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runner = FakeRunner({})
+    runner.concurrency = 2
+    overlap = OverlapCount()
+    runner.stream_markets = overlap  # type: ignore[method-assign, assignment]
+    monkeypatch.setattr(MarketsCollector, "finish", AsyncMock(return_value=0))
+    feeds = [MarketFeed.WORLD_BANK, MarketFeed.STATCOUNTER, MarketFeed.IDC, MarketFeed.FRED]
+    worker = CrawlWorker(runner, None, source=CrawlSource.MARKETS, feeds=feeds)
+
+    with qtbot.waitSignal(worker.succeeded) as blocker:
+        worker.run()
+
+    assert overlap.most == 2
+    assert blocker.args == ["4 markets rows written from fred, worldbank, statcounter, idc"]
+
+
+@pytest.mark.parametrize(("parallel", "expected"), [(1, 1), (7, 7), (30, 16)])
+def test_the_prices_are_read_as_many_providers_at_once_as_the_parallel_crawls(parallel: int, expected: int) -> None:
+    runner = FakeRunner({})
+    runner.concurrency = parallel
+    worker = CrawlWorker(runner, None, source=CrawlSource.PRICES)
+
+    assert worker._prices_settings().max_concurrency == expected
 
 
 def history_runner(

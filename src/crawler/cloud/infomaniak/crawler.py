@@ -14,9 +14,10 @@ from scrapling.spiders import Request, Response
 
 # First Party Imports.
 from crawler.cloud.base import BaseCloudCrawler, PriceFact
-from crawler.enums import HtmlAttribute
+from crawler.enums import HtmlAttribute, TextEncoding
 from crawler.exception import CatalogueFormatError
 from models.cloud.enums import PriceModel, PriceSourceKind, PriceUnit
+from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
 from models.cloud.products.product import CloudProduct
@@ -34,6 +35,9 @@ class InfomaniakCrawler(BaseCloudCrawler):
         GROUP_PANELS (ClassVar[str]): The container of the panels of the products menu groups, one child per group.
         PRICES_URL (ClassVar[str]): The page data of the Public Cloud prices page, naming its static queries.
         QUERY_URL (ClassVar[str]): A static query of the website (its hash changes at every build).
+        FREE_URL (ClassVar[str]): The page data of the Public Cloud page, stating the sign-up credit.
+        FREE_CREDIT_TEXT (ClassVar[re.Pattern[str]]): The text of the page data stating the amount of the credit.
+        FREE_DURATION_TEXT (ClassVar[re.Pattern[str]]): The text of the page data stating how long it lasts.
         PRICE_QUERY (ClassVar[str]): The request meta holding the hash of a static query.
         PRICE_CURRENCY (ClassVar[str]): The currency read (the euro rates, VAT excluded).
         STATIC_QUERY_HASHES (ClassVar[str]): The field of the page data naming its static queries.
@@ -82,6 +86,9 @@ class InfomaniakCrawler(BaseCloudCrawler):
         (their hashes change at every build) hold the prices of the instance flavors and resources, of the database
         plans and of the Kubernetes plans, all hourly, in euros VAT excluded. The page and its queries are one
         source, recorded once every query is read.
+        The free offer is the Public Cloud sign-up credit (CHF 300 within 3 months), read from the page data of the
+        Public Cloud page (`FREE_URL`, a source of its own): its amount from the page description, its duration
+        from the template of the page text (the amount being filled in by a static query).
     """
 
     PRODUCT_LINK: ClassVar[str] = '[class*="DisplayProductsLink-module--productsLink--"]'
@@ -98,6 +105,11 @@ class InfomaniakCrawler(BaseCloudCrawler):
     name_prefixes: ClassVar[Tuple[str, ...]] = ("Infomaniak ",)
     PRICES_URL: ClassVar[str] = "https://www.infomaniak.com/g/page-data/en/hosting/public-cloud/prices/page-data.json"
     QUERY_URL: ClassVar[str] = "https://www.infomaniak.com/g/page-data/sq/d/{hash}.json"
+    FREE_URL: ClassVar[str] = "https://www.infomaniak.com/g/page-data/en/hosting/public-cloud/page-data.json"
+    FREE_CREDIT_TEXT: ClassVar[re.Pattern[str]] = re.compile(
+        r"Start your project for free with CHF\s?\d[\d,']* free credit"
+    )
+    FREE_DURATION_TEXT: ClassVar[re.Pattern[str]] = re.compile(r"credits to be used within \d+ months")
     PRICE_QUERY: ClassVar[str] = "price_query"
     PRICE_CURRENCY: ClassVar[str] = "EUR"
     STATIC_QUERY_HASHES: ClassVar[str] = "staticQueryHashes"
@@ -289,6 +301,14 @@ class InfomaniakCrawler(BaseCloudCrawler):
                 or per GiB of traffic).
         """
         instances = self._field(data, self.INSTANCES)
+        if not isinstance(instances, dict):
+            self.logger.warning("The %s Public Cloud prices list no instance flavor.", self.name)
+        self.logger.debug(
+            "Reading the %s Public Cloud prices: %d instance flavors, %d entries.",
+            self.name,
+            len(instances) if isinstance(instances, dict) else 0,
+            len(data) if isinstance(data, dict) else 0,
+        )
         for flavor, instance in (instances if isinstance(instances, dict) else {}).items():
             details = self._field(instance, self.DETAILS)
             fact = self._hourly(
@@ -347,6 +367,11 @@ class InfomaniakCrawler(BaseCloudCrawler):
         Yields:
             ServicePrice: An hourly price per plan.
         """
+        if not isinstance(nodes, list):
+            self.logger.warning("The %s %s prices are not a list of nodes, none is read.", self.name, service)
+        self.logger.debug(
+            "Reading the %s %s plans of %d nodes.", self.name, service, len(nodes) if isinstance(nodes, list) else 0
+        )
         for node in nodes if isinstance(nodes, list) else []:
             plans = self._field(node, self.DATA)
             for plan in plans if isinstance(plans, list) else []:
@@ -389,17 +414,51 @@ class InfomaniakCrawler(BaseCloudCrawler):
         kubernetes = self._field(data, self.KAAS_QUERY, self.NODES)
         if kubernetes is not None:
             yield from self._node_prices(kubernetes, self.KAAS_SERVICE)
+        if cloud is None and databases is None and kubernetes is None:
+            self.logger.debug("A %s static query holds no price.", self.name)
 
     async def _price_requests(self) -> AsyncGenerator[Request]:
-        """Request the page data of the prices page, which names its static queries.
+        """Request the page data of the prices page, which names its static queries, then the Public Cloud one.
 
         Yields:
-            Request: The request of the page data.
+            Request: The request of the page data of the prices page, then of the Public Cloud page.
         """
         self.price_queries = set()
         self.price_rows = 0
         self.logger.info("Reading the Infomaniak prices from %s.", self.PRICES_URL)
         yield self._price_request(self.PRICES_URL)
+        self.logger.info("Reading the Infomaniak sign-up credit from %s.", self.FREE_URL)
+        yield self._price_request(self.FREE_URL, {self.FREE_META: True})
+
+    def _free_credit_offer(self, response: Response) -> Iterator[FreeTier]:
+        """Read the sign-up credit stated by the page data of the Public Cloud page.
+
+        Args:
+            response (Response): The page data.
+
+        Yields:
+            FreeTier: The credit, lasting the months the page states, when the page states it.
+        """
+        text = response.body.decode(TextEncoding.UTF_8, errors=TextEncoding.REPLACE)
+        amount = self.FREE_CREDIT_TEXT.search(text)
+        lasting = self.FREE_DURATION_TEXT.search(text)
+        credit = (
+            self._free_credit(
+                amount.group(0),
+                {
+                    "duration_days": self._free_duration(lasting.group(0)) if lasting is not None else None,
+                    "source_url": self.FREE_URL,
+                    "source_kind": PriceSourceKind.PAGE,
+                },
+            )
+            if amount is not None
+            else None
+        )
+        if credit is None:
+            self.logger.warning("The Infomaniak Public Cloud page data %s states no sign-up credit.", response.url)
+            return
+        self._record_price_source(self.FREE_URL, 1)
+        yield credit
 
     async def _extract_prices(self, response: Response) -> AsyncGenerator[PriceFact]:
         """Read the page data (requesting its static queries), or a static query (reading its prices).
@@ -412,7 +471,14 @@ class InfomaniakCrawler(BaseCloudCrawler):
 
         Raises:
             CatalogueFormatError: If the page data names no static query or a query is not an object.
+
+        Notes:
+            The page data of the Public Cloud page (`FREE_META`) gives the sign-up credit instead.
         """
+        if response.meta.get(self.FREE_META):
+            for credit in self._free_credit_offer(response):
+                yield credit
+            return
         data = self._json_body(response)
         query = response.meta.get(self.PRICE_QUERY)
         if not isinstance(query, str):

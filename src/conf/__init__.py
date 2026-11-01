@@ -24,7 +24,21 @@ MARKETS_DOC_PATH: Final[Path] = CONF_DIR.parents[1] / "docs" / "analysis" / "mar
 COMPANIES_DOC_PATH: Final[Path] = CONF_DIR.parents[1] / "docs" / "analysis" / "company-financials-and-rd.md"
 ANALYSIS_DIR: Final[Path] = CONF_DIR / "analysis"
 COMPOUNDING_PATH: Final[Path] = ANALYSIS_DIR / "compounding.yaml"
+NICHES_PATH: Final[Path] = ANALYSIS_DIR / "niches.yaml"
+ECOSYSTEMS_PATH: Final[Path] = ANALYSIS_DIR / "ecosystems.yaml"
+PRICING_PATH: Final[Path] = ANALYSIS_DIR / "pricing.yaml"
 PRICE_COVERAGE_DIR: Final[Path] = CONF_DIR / "prices" / "coverage"
+PRICE_PROFILES_PATH: Final[Path] = CONF_DIR / "prices" / "usage-profiles.yaml"
+PRICE_ARCHIVE_PATH: Final[Path] = CONF_DIR / "prices" / "archive.yaml"
+PRICE_ARCHIVE_SURVEY_PATH: Final[Path] = CONF_DIR / "prices" / "archive-survey.yaml"
+PRICE_HISTORY_PATH: Final[Path] = CONF_DIR / "prices" / "history.yaml"
+PRICE_COMPARISON_PATH: Final[Path] = CONF_DIR / "prices" / "comparison.yaml"
 COMPOUNDING_DOC_PATH: Final[Path] = (
     CONF_DIR.parents[1] / "docs" / "analysis" / "service-capability-compounding-results.md"
 )
+NICHES_DOC_PATH: Final[Path] = (
+    CONF_DIR.parents[1] / "docs" / "analysis" / "market-models" / "10-niche-dynamics-cooperation.md"
+)
+ECOSYSTEMS_DOC_PATH: Final[Path] = NICHES_DOC_PATH
+PRICE_HISTORY_DOC_PATH: Final[Path] = CONF_DIR.parents[1] / "docs" / "technical" / "23-price-history.md"
+PRICING_DOC_PATH: Final[Path] = CONF_DIR.parents[1] / "docs" / "analysis" / "price-history.md"

@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 # Standard Library Imports.
+from datetime import datetime
 from logging import Logger, getLogger
 from typing import ClassVar, List, Mapping, Optional, Sequence, Set, Tuple
 
 # Third Party Imports.
-from sqlalchemy import Table, func, select, text, update
+from sqlalchemy import ColumnElement, String, Table, and_, func, literal_column, or_, select, text, update
 from sqlalchemy.exc import SQLAlchemyError
 
 # First Party Imports.
@@ -15,9 +16,18 @@ from models.cloud.prices.stored.stored_price import StoredPrice
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.mappers.row_store import RowStore, RowValue
+from storage.repositories.internals.keys.id_key import IdKey
+from storage.repositories.internals.keys.provider_parameters import ProviderParameters
+from storage.repositories.prices.history.history_merge import HistoryMerge
+from storage.repositories.prices.internals.history.history_revision import HistoryRevision
+from storage.repositories.prices.internals.service_prices.churn_parameters import ChurnParameters
+from storage.repositories.prices.internals.service_prices.marker_parameters import MarkerParameters
+from storage.repositories.prices.internals.service_prices.row_link_parameters import RowLinkParameters
+from storage.repositories.prices.links.price_link_repository import PriceLinkRepository
 from storage.repositories.prices.price_records import PriceRecords
 from storage.repositories.prices.staged_merge import StagedMerge
 from storage.tables.base import Base
+from storage.tables.prices.links.price_link_row import PriceLinkRow
 from storage.tables.prices.service_price_row import ServicePriceRow
 from storage.tables.prices.staging.service_price_stage_row import ServicePriceStageRow
 
@@ -27,9 +37,23 @@ class ServicePriceRepository:
 
     Attributes:
         ORDER (ClassVar[Tuple[str, ...]]): The columns the prices are listed by.
+        PRODUCT_DETAIL (ClassVar[str]): The SQL expression of the product detail of a price (its `productName`, empty
+            without).
+        CHURN (ClassVar[str]): Counts the rows of a provider closed since a day, and those whose current row kept their
+            price.
+        COVERAGE (ClassVar[str]): Tells, per live product of a provider, whether it has a price and whether one states
+            no price.
+        CRAWLED_PRODUCTS (ClassVar[str]): The live products of a provider priced by a crawled price (not by a curated
+            statement, `:marker`).
+        UNLINKED_SERVICES (ClassVar[str]): The services, sources and product details of the current prices without row
+            link.
+        LINK_ROWS (ClassVar[str]): Links the current crawled prices of a provider to the product of the first pattern
+            they match.
+        UNLINK_ROWS (ClassVar[str]): Clears the row links of the current crawled prices of a provider (no pattern left).
         database (Database): The open database.
         table (Table): The `service_prices` table.
         stage_table (Table): Its staging table.
+        links (Table): The `price_links` table (the products of the priced services).
         rows (RowStore[StoredPrice]): The single-row operations.
         records (PriceRecords): Writes the prices as copied rows, with their fingerprint.
         merger (StagedMerge): Merges the prices of a crawl.
@@ -41,9 +65,59 @@ class ServicePriceRepository:
         - A person changes a price with `revise` (its current row closed, a new one written as changed by a person),
           and removes a crawled one with `close` (kept in the history). `update` and `delete` change or remove a
           row itself, as any repository.
+        - The product of a price is that of its row (`product_id`) when it has one, else that of its service
+          (`price_links`): a filter on `product_id` keeps both.
     """
 
     ORDER: ClassVar[Tuple[str, ...]] = ("provider", "service", "region", "sku_key", "valid_from")
+    PRODUCT_DETAIL: ClassVar[str] = "coalesce(service_prices.attributes ->> 'productName', '')"
+    CHURN: ClassVar[str] = (
+        "SELECT count(*), count(*) FILTER (WHERE EXISTS (SELECT 1 FROM service_prices AS l "
+        "WHERE l.provider = c.provider AND l.sku_key = c.sku_key AND l.valid_to IS NULL "
+        "AND l.price IS NOT DISTINCT FROM c.price AND l.unit = c.unit "
+        "AND l.currency IS NOT DISTINCT FROM c.currency)) "
+        "FROM service_prices AS c WHERE c.provider = :provider AND c.valid_to >= :since"
+    )
+    COVERAGE: ClassVar[str] = (
+        "WITH by_row AS (SELECT product_id AS product, bool_or(price IS NOT NULL) AS priced, "
+        "bool_or(price IS NULL) AS stated FROM service_prices WHERE provider = :provider AND valid_to IS NULL "
+        "AND product_id IS NOT NULL GROUP BY product_id), "
+        "by_link AS (SELECT pl.product_id AS product, "
+        f"bool_or(EXISTS (SELECT 1 FROM service_prices AS sp WHERE {PriceLinkRepository.PRICE_KEY} "
+        "AND sp.price IS NOT NULL)) AS priced, "
+        f"bool_or(EXISTS (SELECT 1 FROM service_prices AS sp WHERE {PriceLinkRepository.PRICE_KEY} "
+        "AND sp.price IS NULL)) AS stated FROM price_links AS pl WHERE pl.provider = :provider "
+        "GROUP BY pl.product_id) "
+        "SELECT p.name, coalesce(r.priced, false) OR coalesce(k.priced, false), "
+        "coalesce(r.stated, false) OR coalesce(k.stated, false) FROM products AS p "
+        "LEFT JOIN by_row AS r ON r.product = p.id LEFT JOIN by_link AS k ON k.product = p.id "
+        "WHERE p.provider = :provider AND p.deleted_at IS NULL ORDER BY p.name"
+    )
+    CRAWLED_PRODUCTS: ClassVar[str] = (
+        "SELECT p.name FROM products AS p WHERE p.provider = :provider AND p.deleted_at IS NULL AND ("
+        "EXISTS (SELECT 1 FROM service_prices AS sp WHERE sp.product_id = p.id AND sp.valid_to IS NULL "
+        "AND sp.price IS NOT NULL AND strpos(sp.source_url, :marker) = 0) "
+        "OR EXISTS (SELECT 1 FROM price_links AS pl WHERE pl.product_id = p.id "
+        "AND strpos(pl.source_url, :marker) = 0 AND EXISTS (SELECT 1 FROM service_prices AS sp "
+        f"WHERE {PriceLinkRepository.PRICE_KEY} AND sp.price IS NOT NULL)))"
+    )
+    UNLINKED_SERVICES: ClassVar[str] = (
+        "SELECT DISTINCT service, source_url, coalesce(attributes->>'productName', '') FROM service_prices "
+        "WHERE provider = :provider AND valid_to IS NULL AND product_id IS NULL"
+    )
+    LINK_ROWS: ClassVar[str] = (
+        "UPDATE service_prices AS sp SET product_id = m.product FROM (SELECT s.id, s.product_id AS current, "
+        "(SELECT l.product FROM unnest(CAST(:patterns AS text[]), CAST(:products AS bigint[])) "
+        "WITH ORDINALITY AS l(pattern, product, rank) "
+        "WHERE (s.service || ' | ' || s.sku_key || ' | ' || s.attributes::text) ~* l.pattern "
+        "ORDER BY l.rank LIMIT 1) AS product FROM service_prices AS s "
+        "WHERE s.provider = :provider AND s.valid_to IS NULL AND s.origin = :origin AND NOT s.edited) AS m "
+        "WHERE sp.id = m.id AND m.product IS DISTINCT FROM m.current"
+    )
+    UNLINK_ROWS: ClassVar[str] = (
+        "UPDATE service_prices SET product_id = NULL WHERE provider = :provider AND valid_to IS NULL "
+        "AND product_id IS NOT NULL AND origin = :origin AND NOT edited"
+    )
 
     def __init__(self, database: Database, logger: Optional[Logger] = None) -> None:
         """Initialize the repository.
@@ -56,12 +130,87 @@ class ServicePriceRepository:
         self.database = database
         self.table: Table = Base.metadata.tables[ServicePriceRow.__tablename__]
         self.stage_table: Table = Base.metadata.tables[ServicePriceStageRow.__tablename__]
+        self.links: Table = Base.metadata.tables[PriceLinkRow.__tablename__]
         self.rows = RowStore(database, self.table, StoredPrice, "service price")
         self.records = PriceRecords()
         self.merger = StagedMerge(
             database, self.table, self.stage_table, "sku_key", PriceRecords.PRICE_COLUMNS, "service price"
         )
+        self.history_merge = HistoryMerge(database, self.table, self.stage_table, PriceRecords.PRICE_COLUMNS)
         self.logger.debug("Repository of the service prices ready.")
+
+    ############################
+    # Internal Helpers Methods #
+    ############################
+
+    async def _product_clause(self, products: Sequence[RowValue]) -> ColumnElement[bool]:
+        """Build the condition keeping the current prices of products: by their row, or by the link of their service.
+
+        Args:
+            products (Sequence[RowValue]): The catalogue products.
+
+        Returns:
+            ColumnElement[bool]: The condition.
+
+        Raises:
+            StorageReadError: If the links of the products cannot be read.
+
+        Notes:
+            The links of the products are read first (a few rows), so that the prices of each are found through the
+            expression index `ix_service_prices_link` instead of a scan of every price.
+        """
+        ids = [int(str(value)) for value in products]
+        statement = select(
+            self.links.c.provider, self.links.c.service, self.links.c.source_url, self.links.c.detail
+        ).where(self.links.c.product_id.in_(ids))
+        try:
+            async with self.database.connect() as connection:
+                keys = (await connection.execute(statement)).all()
+        except SQLAlchemyError as e:
+            self.logger.error("The price links of the products %s cannot be read: %s", ids, e)
+            raise StorageReadError("price links", str(e)) from e
+        own = self.table.c.product_id.in_(ids)
+        if not keys:
+            self.logger.debug("No service is linked to the products %s: their row links only.", ids)
+            return own
+        detail: ColumnElement[str] = literal_column(self.PRODUCT_DETAIL, String)
+        by_link = [
+            and_(
+                self.table.c.provider == provider,
+                self.table.c.service == service,
+                self.table.c.source_url == source,
+                detail == product_detail,
+            )
+            for provider, service, source, product_detail in keys
+        ]
+        self.logger.debug("%d services linked to the products %s.", len(by_link), ids)
+        return or_(own, and_(self.table.c.product_id.is_(None), or_(*by_link)))
+
+    async def _clauses(self, filters: Optional[Mapping[str, Sequence[RowValue]]]) -> List[ColumnElement[bool]]:
+        """Build the conditions of filters on the prices.
+
+        Args:
+            filters (Optional[Mapping[str, Sequence[RowValue]]]): For each column, the values kept (`product_id`
+                keeping the prices of the products by their row or by their service).
+
+        Returns:
+            List[ColumnElement[bool]]: The conditions, a column given no value keeping every row.
+
+        Raises:
+            StorageReadError: If a filter names an unknown column or the links of the products cannot be read.
+        """
+        clauses: List[ColumnElement[bool]] = []
+        for name, values in (filters or {}).items():
+            if name not in self.table.columns:
+                self.logger.error("The service prices have no column %r to filter on.", name)
+                raise StorageReadError("service prices", f"no column {name!r}")
+            if not values:
+                continue
+            if name == "product_id":
+                clauses.append(await self._product_clause(values))
+            else:
+                clauses.append(self.table.c[name].in_(list(values)))
+        return clauses
 
     ############################
     # Publicly Exposed Methods #
@@ -97,7 +246,7 @@ class ServicePriceRepository:
             StorageReadError: If it cannot be read.
         """
         self.logger.debug("Reading the service price %d.", price_id)
-        found = await self.rows.read({"id": price_id})
+        found = await self.rows.read(IdKey(id=price_id))
         if found is None:
             self.logger.warning("No service price %d.", price_id)
         return found
@@ -135,7 +284,7 @@ class ServicePriceRepository:
             StorageWriteError: If it cannot be removed.
         """
         self.logger.debug("Deleting the service price %d.", price_id)
-        deleted = await self.rows.delete({"id": price_id})
+        deleted = await self.rows.delete(IdKey(id=price_id))
         if deleted:
             self.logger.info("Service price %d deleted.", price_id)
         else:
@@ -166,12 +315,7 @@ class ServicePriceRepository:
         statement = select(self.table).order_by(*(self.table.c[name] for name in self.ORDER)).offset(offset)
         if current:
             statement = statement.where(self.table.c.valid_to.is_(None))
-        for name, values in (filters or {}).items():
-            if name not in self.table.columns:
-                self.logger.error("The service prices have no column %r to filter on.", name)
-                raise StorageReadError("service prices", f"no column {name!r}")
-            if values:
-                statement = statement.where(self.table.c[name].in_(list(values)))
+        statement = statement.where(*await self._clauses(filters))
         if limit is not None:
             statement = statement.limit(limit)
         try:
@@ -200,12 +344,7 @@ class ServicePriceRepository:
         statement = select(func.count()).select_from(self.table)
         if current:
             statement = statement.where(self.table.c.valid_to.is_(None))
-        for name, values in (filters or {}).items():
-            if name not in self.table.columns:
-                self.logger.error("The service prices have no column %r to count on.", name)
-                raise StorageReadError("service prices", f"no column {name!r}")
-            if values:
-                statement = statement.where(self.table.c[name].in_(list(values)))
+        statement = statement.where(*await self._clauses(filters))
         try:
             async with self.database.connect() as connection:
                 total = (await connection.execute(statement)).scalar_one()
@@ -213,6 +352,44 @@ class ServicePriceRepository:
             self.logger.error("The service prices cannot be counted: %s", e)
             raise StorageReadError("service prices", str(e)) from e
         return int(total)
+
+    async def values(
+        self, column: str, filters: Optional[Mapping[str, Sequence[RowValue]]] = None, limit: int = 500
+    ) -> List[str]:
+        """List the distinct values of a column among the current prices matching filters (a filter's choices).
+
+        Args:
+            column (str): The column, e.g. `region`.
+            filters (Optional[Mapping[str, Sequence[RowValue]]]): For each column, the values kept (e.g. the
+                product, so that the index of the products is used).
+            limit (int): The most values returned.
+
+        Returns:
+            List[str]: The values, in their order, empty ones left out.
+
+        Raises:
+            StorageReadError: If a column is unknown or the values cannot be read.
+        """
+        if column not in self.table.columns:
+            self.logger.error("The service prices have no column %r to list the values of.", column)
+            raise StorageReadError("service prices", f"no column {column!r}")
+        target = self.table.c[column]
+        statement = (
+            select(target)
+            .distinct()
+            .where(self.table.c.valid_to.is_(None), target.is_not(None), *await self._clauses(filters))
+            .order_by(target)
+        )
+        try:
+            async with self.database.connect() as connection:
+                rows = (await connection.execute(statement.limit(limit))).scalars().all()
+        except SQLAlchemyError as e:
+            self.logger.error("The %s values of the service prices cannot be read: %s", column, e)
+            raise StorageReadError("service prices", str(e)) from e
+        if len(rows) >= limit:
+            self.logger.warning("The %s values of the service prices are cut at %d.", column, limit)
+        self.logger.debug("%d %s values of the service prices read.", len(rows), column)
+        return [str(value) for value in rows if str(value)]
 
     async def stage(self, run_id: str, prices: Sequence[ServicePrice]) -> int:
         """Copy a batch of prices of a crawl into the staging table.
@@ -254,6 +431,77 @@ class ServicePriceRepository:
         if not closed and not inserted:
             self.logger.debug("The service prices of %s are unchanged.", provider)
         return closed, inserted
+
+    async def live_start(self, provider: str, kinds: Sequence[str]) -> Optional[datetime]:
+        """Find when the live crawls of a provider started: where its backfilled history ends.
+
+        Args:
+            provider (str): The provider.
+            kinds (Sequence[str]): The source kinds of the backfilled rows, left out.
+
+        Returns:
+            Optional[datetime]: The earliest start of a crawled row, `None` when the provider was never crawled.
+
+        Raises:
+            StorageReadError: If it cannot be read.
+        """
+        start = await self.history_merge.live_start(provider, kinds)
+        self.logger.debug("Live prices of %s start on %s.", provider, start)
+        return start
+
+    async def end_backfill(self, provider: str, kind: str, service: str, day: datetime) -> int:
+        """End at a day the archived rows of a source still open then (a source read only up to that day).
+
+        Args:
+            provider (str): The provider.
+            kind (str): The source kind of the rows.
+            service (str): The service of the rows.
+            day (datetime): The day they end.
+
+        Returns:
+            int: The rows ended.
+
+        Raises:
+            StorageWriteError: If they cannot be ended.
+        """
+        ended = await self.history_merge.end(provider, kind, service, day)
+        if not ended:
+            self.logger.debug("No archived %s row of %s open on %s.", service, provider, day.date().isoformat())
+        return ended
+
+    async def backfill(
+        self,
+        run_id: str,
+        provider: str,
+        day: datetime,
+        kinds: Sequence[str],
+        live: datetime,
+        whole: bool = True,
+        until: Optional[datetime] = None,
+    ) -> Tuple[int, int]:
+        """Merge the staged snapshot of a past day (an archived price list or page) into the price history.
+
+        Args:
+            run_id (str): The snapshot, as staged (`stage`).
+            provider (str): Its provider.
+            day (datetime): When the snapshot applied.
+            kinds (Sequence[str]): The source kinds of the backfilled rows.
+            live (datetime): When the live crawls started.
+            whole (bool): Whether the snapshot lists every price of its services and regions.
+            until (Optional[datetime]): The day of the next snapshot of its services and regions already merged
+                (`None` when none is): the snapshot changes the history only up to that day.
+
+        Returns:
+            Tuple[int, int]: The archived rows ended, then the rows inserted.
+
+        Raises:
+            StorageWriteError: If the snapshot cannot be merged.
+        """
+        self.logger.info("Backfilling the %s prices of %s (snapshot %s).", provider, day.date().isoformat(), run_id)
+        ended, inserted = await self.history_merge.merge(run_id, provider, day, kinds, live, whole, until)
+        if not ended and not inserted:
+            self.logger.debug("The %s snapshot of %s changed nothing.", provider, day.date().isoformat())
+        return ended, inserted
 
     async def discard(self, run_id: str) -> int:
         """Remove the staged prices of a failed crawl.
@@ -312,14 +560,14 @@ class ServicePriceRepository:
         """
         fact = ServicePrice.model_validate(value.model_dump(include=set(ServicePrice.model_fields)))
         revised = value.model_copy(
-            update={
-                "id": None,
-                "valid_from": None,
-                "valid_to": None,
-                "origin": PriceOrigin.USER,
-                "edited": True,
-                "fingerprint": self.records.price_fingerprint(fact),
-            }
+            update=HistoryRevision(
+                id=None,
+                valid_from=None,
+                valid_to=None,
+                origin=PriceOrigin.USER,
+                edited=True,
+                fingerprint=self.records.price_fingerprint(fact),
+            )
         )
         close = (
             update(self.table)
@@ -366,6 +614,35 @@ class ServicePriceRepository:
             raise StorageReadError("service prices", str(e)) from e
         return [StoredPrice.model_validate(dict(row)) for row in rows]
 
+    async def churn(self, provider: str, since: datetime) -> Tuple[int, int]:
+        """Count the rows of a provider closed since a time, and those whose replacement kept the price.
+
+        Args:
+            provider (str): The provider.
+            since (datetime): The start of the crawl.
+
+        Returns:
+            Tuple[int, int]: The rows closed since then, and those of them whose key has a current row with the
+                same price, unit and currency (a change of something else than the price: an attribute, a text).
+
+        Raises:
+            StorageReadError: If they cannot be counted.
+
+        Notes:
+            A high second count means unstable fields or keys: the history records changes that are not price
+            changes (see `docs/technical/23-price-history.md`).
+        """
+        statement = text(self.CHURN)
+        try:
+            async with self.database.connect() as connection:
+                row = (await connection.execute(statement, ChurnParameters(provider=provider, since=since))).one()
+        except SQLAlchemyError as e:
+            self.logger.error("The price churn of %s cannot be counted: %s", provider, e)
+            raise StorageReadError("service prices", str(e)) from e
+        closed, unchanged = int(row[0]), int(row[1])
+        self.logger.debug("Price churn of %s since %s: %d closed, %d unchanged.", provider, since, closed, unchanged)
+        return closed, unchanged
+
     async def coverage(self, provider: str) -> List[Tuple[str, bool, bool]]:
         """Read how the live catalogue products of a provider are covered by its current prices.
 
@@ -378,17 +655,15 @@ class ServicePriceRepository:
 
         Raises:
             StorageReadError: If they cannot be read.
+
+        Notes:
+            A product is covered by the prices of its row links and by those of the services linked to it (whose
+            prices are probed, never all read: a service may have millions).
         """
-        statement = text(
-            "SELECT p.name, coalesce(bool_or(sp.price IS NOT NULL), false), "
-            "coalesce(bool_or(sp.id IS NOT NULL AND sp.price IS NULL), false) "
-            "FROM products AS p LEFT JOIN service_prices AS sp "
-            "ON sp.product_id = p.id AND sp.valid_to IS NULL "
-            "WHERE p.provider = :provider AND p.deleted_at IS NULL GROUP BY p.id, p.name ORDER BY p.name"
-        )
+        statement = text(self.COVERAGE)
         try:
             async with self.database.connect() as connection:
-                rows = (await connection.execute(statement, {"provider": provider})).all()
+                rows = (await connection.execute(statement, ProviderParameters(provider=provider))).all()
         except SQLAlchemyError as e:
             self.logger.error("The price coverage of %s cannot be read: %s", provider, e)
             raise StorageReadError("service prices", str(e)) from e
@@ -407,15 +682,15 @@ class ServicePriceRepository:
 
         Raises:
             StorageReadError: If they cannot be read.
+
+        Notes:
+            Each link is probed for one priced row (a nested `EXISTS`): a join of the links and the prices made
+            the planner gather every priced row of the provider's links first (6 million for AWS EC2).
         """
-        statement = text(
-            "SELECT DISTINCT p.name FROM products AS p JOIN service_prices AS sp ON sp.product_id = p.id "
-            "WHERE p.provider = :provider AND p.deleted_at IS NULL AND sp.valid_to IS NULL "
-            "AND sp.price IS NOT NULL AND strpos(sp.source_url, :marker) = 0"
-        )
+        statement = text(self.CRAWLED_PRODUCTS)
         try:
             async with self.database.connect() as connection:
-                rows = (await connection.execute(statement, {"provider": provider, "marker": marker})).all()
+                rows = (await connection.execute(statement, MarkerParameters(provider=provider, marker=marker))).all()
         except SQLAlchemyError as e:
             self.logger.error("The crawled products of %s cannot be read: %s", provider, e)
             raise StorageReadError("service prices", str(e)) from e
@@ -425,7 +700,7 @@ class ServicePriceRepository:
         return {str(name) for (name,) in rows}
 
     async def unlinked_services(self, provider: str) -> List[Tuple[str, str, str]]:
-        """List the services of the current prices of a provider not linked to a catalogue product yet.
+        """List the services of the current prices of a provider without a product of their row (to be linked).
 
         Args:
             provider (str): The provider.
@@ -437,46 +712,18 @@ class ServicePriceRepository:
         Raises:
             StorageReadError: If they cannot be read.
         """
-        statement = text(
-            "SELECT DISTINCT service, source_url, coalesce(attributes->>'productName', '') FROM service_prices "
-            "WHERE provider = :provider AND valid_to IS NULL AND product_id IS NULL"
-        )
+        statement = text(self.UNLINKED_SERVICES)
         try:
             async with self.database.connect() as connection:
-                rows = (await connection.execute(statement, {"provider": provider})).all()
+                rows = (await connection.execute(statement, ProviderParameters(provider=provider))).all()
         except SQLAlchemyError as e:
             self.logger.error("The unlinked prices of %s cannot be read: %s", provider, e)
             raise StorageReadError("service prices", str(e)) from e
         self.logger.debug("%d unlinked %s priced services.", len(rows), provider)
         return [(str(service), str(source), str(detail)) for service, source, detail in rows]
 
-    async def unlink_products(self, provider: str) -> int:
-        """Unlink the current prices of a provider from the catalogue products, before linking them all again.
-
-        Args:
-            provider (str): The provider.
-
-        Returns:
-            int: The prices unlinked.
-
-        Raises:
-            StorageWriteError: If they cannot be written.
-        """
-        statement = text(
-            "UPDATE service_prices SET product_id = NULL "
-            "WHERE provider = :provider AND valid_to IS NULL AND product_id IS NOT NULL"
-        )
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                unlinked = (await connection.execute(statement, {"provider": provider})).rowcount
-        except SQLAlchemyError as e:
-            self.logger.error("The prices of %s cannot be unlinked: %s", provider, e)
-            raise StorageWriteError("service prices", str(e)) from e
-        self.logger.info("%d %s prices unlinked from their catalogue product.", unlinked, provider)
-        return unlinked
-
     async def link_rows(self, provider: str, links: Sequence[Tuple[str, int]]) -> int:
-        """Link the current unlinked prices of a provider whose row matches a curated expression.
+        """Give the current crawled prices of a provider the product of the first curated expression their row matches.
 
         Args:
             provider (str): The provider.
@@ -485,64 +732,36 @@ class ServicePriceRepository:
                 winning.
 
         Returns:
-            int: The prices linked.
+            int: The prices whose product changed.
+
+        Notes:
+            A price matching no expression gets no product of its own (that of its service applies, `price_links`).
+            Only the prices whose product changes are written, so a linking that changes nothing writes nothing.
+            The rows are read once, each tested against the expressions in order until one matches (a provider of
+            millions of prices, AWS, is not scanned once per expression). A price a person wrote or changed keeps
+            the product given to it.
 
         Raises:
             StorageWriteError: If they cannot be written.
         """
-        statement = text(
-            "UPDATE service_prices SET product_id = :product WHERE provider = :provider AND valid_to IS NULL "
-            "AND product_id IS NULL AND (service || ' | ' || sku_key || ' | ' || attributes::text) ~* :pattern"
-        )
-        linked = 0
+        if links:
+            statement = text(self.LINK_ROWS)
+        else:
+            self.logger.debug("No row link of %s: the products of its crawled prices are cleared.", provider)
+            statement = text(self.UNLINK_ROWS)
+        parameters = RowLinkParameters(provider=provider, origin=PriceOrigin.CRAWLER.value)
+        if links:
+            parameters["patterns"] = [pattern for pattern, _ in links]
+            parameters["products"] = [product for _, product in links]
         try:
             async with self.database.connect() as connection, connection.begin():
-                for pattern, product in links:
-                    parameters = {"provider": provider, "product": product, "pattern": pattern}
-                    linked += (await connection.execute(statement, parameters)).rowcount
+                changed = (await connection.execute(statement, parameters)).rowcount
         except SQLAlchemyError as e:
             self.logger.error("The prices of %s cannot be linked by their row: %s", provider, e)
             raise StorageWriteError("service prices", str(e)) from e
-        self.logger.info("%d %s prices linked to their catalogue product by their row.", linked, provider)
-        return linked
-
-    async def link_products(self, provider: str, links: Sequence[Tuple[str, str, str, int]]) -> int:
-        """Link the current prices of a provider to the catalogue products matched to their service and source.
-
-        Args:
-            provider (str): The provider.
-            links (Sequence[Tuple[str, str, str, int]]): The service, source, product detail and product of each
-                link.
-
-        Returns:
-            int: The prices linked.
-
-        Raises:
-            StorageWriteError: If they cannot be written.
-        """
-        if not links:
-            self.logger.info("No %s price to link to a catalogue product.", provider)
-            return 0
-        statement = text(
-            "UPDATE service_prices AS sp SET product_id = l.product FROM "
-            "unnest(CAST(:services AS text[]), CAST(:sources AS text[]), CAST(:details AS text[]), "
-            "CAST(:products AS bigint[])) AS l(service, source, detail, product) "
-            "WHERE sp.provider = :provider AND sp.valid_to IS NULL AND sp.product_id IS NULL "
-            "AND sp.service = l.service AND sp.source_url = l.source "
-            "AND coalesce(sp.attributes->>'productName', '') = l.detail"
-        )
-        parameters = {
-            "provider": provider,
-            "services": [link[0] for link in links],
-            "sources": [link[1] for link in links],
-            "details": [link[2] for link in links],
-            "products": [link[3] for link in links],
-        }
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                linked = (await connection.execute(statement, parameters)).rowcount
-        except SQLAlchemyError as e:
-            self.logger.error("The prices of %s cannot be linked to their products: %s", provider, e)
-            raise StorageWriteError("service prices", str(e)) from e
-        self.logger.info("%d %s prices linked to their catalogue product.", linked, provider)
-        return linked
+        if changed and not links:
+            self.logger.warning(
+                "%d %s prices lost the product of their row: no row link names them.", changed, provider
+            )
+        self.logger.info("%d %s prices changed of product by their row.", changed, provider)
+        return changed

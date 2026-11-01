@@ -516,6 +516,13 @@ class PriceSourceKind(StrEnum):
         DOCUMENT (str): An official price list document (PDF, spreadsheet).
         ARCHIVE (str): A Wayback Machine capture of a pricing page (its live page unreachable).
         USER (str): Typed by a person.
+        LIST_VERSION (str): A past version of an official price list, read into the history (backfill).
+        WAYBACK (str): An Internet Archive capture of a past price page or file, read into the history (backfill).
+        DATASET (str): A third-party open dataset of past prices, read into the history (backfill).
+        ARCHIVED_SOURCE (str): An archived copy (Internet Archive or Common Crawl) of a live price source (an API
+            answer, a calculator's data, a price page read by its own reader) replayed through the live crawler's
+            reader, so its prices have the live keys (backfill).
+        COMMONCRAWL (str): A Common Crawl capture of a past price page, read into the history (backfill).
     """
 
     API = "api"
@@ -525,6 +532,11 @@ class PriceSourceKind(StrEnum):
     DOCUMENT = "document"
     ARCHIVE = "archive"
     USER = "user"
+    LIST_VERSION = "list-version"
+    WAYBACK = "wayback"
+    DATASET = "dataset"
+    ARCHIVED_SOURCE = "archived-src"
+    COMMONCRAWL = "commoncrawl"
 
 
 @unique
@@ -645,3 +657,39 @@ PLAYER_BLOCS: Final[Dict[MarketPlayer, GeoBloc]] = {
     MarketPlayer.HUAWEI: GeoBloc.CHINA,
     MarketPlayer.TENCENT: GeoBloc.CHINA,
 }
+
+
+@unique
+class FreeOfferOrigin(StrEnum):
+    """Enums representing where a free offer of the free-tier atlas comes from.
+
+    Attributes:
+        FREE_TIER (str): An account-level free tier of the provider (`free_tiers`).
+        ZERO_PRICE (str): A price of 0 of a price list (a free usage tier, a free plan).
+        STATEMENT (str): A curated statement that the product is free (`conf/prices/coverage`).
+    """
+
+    FREE_TIER = "free-tier"
+    ZERO_PRICE = "zero-price"
+    STATEMENT = "statement"
+
+
+@unique
+class CompanySegment(StrEnum):
+    """Enums representing the kind of organization a usage profile stands for, by size and sector.
+
+    Attributes:
+        STARTUP (str): A young company finding its market, a few people to a few dozen.
+        SCALE_UP (str): A fast-growing company past its first product, tens to a few hundred people.
+        SME (str): A small or medium-sized established business, up to about 250 people.
+        MID_MARKET (str): A mid-sized company, a few hundred to a few thousand people.
+        LARGE_ENTERPRISE (str): A large corporation, thousands of people, several regions.
+        PUBLIC_SECTOR (str): A public administration or body, under sovereignty and retention rules.
+    """
+
+    STARTUP = "startup"
+    SCALE_UP = "scale-up"
+    SME = "sme"
+    MID_MARKET = "mid-market"
+    LARGE_ENTERPRISE = "large-enterprise"
+    PUBLIC_SECTOR = "public-sector"

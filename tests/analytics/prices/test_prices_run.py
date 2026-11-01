@@ -140,9 +140,11 @@ async def test_the_prices_are_linked_to_the_catalogue_product_of_their_service(s
         [CloudProvider.SCALEWAY]
     )
 
-    rows = await storage.prices.list({"provider": ["scaleway"]})
-    assert len(rows) == 2
-    assert all(row.product_id is not None for row in rows)
+    [product] = (await storage.catalogues.live_pages(CloudProvider.SCALEWAY)).keys()
+    [link] = await storage.price_links.list(["scaleway"])
+    assert (link.service, link.product_id) == ("Instances", product)
+    assert len(await storage.prices.list({"product_id": [product]})) == 2
+    assert all(row.product_id is None for row in await storage.prices.list({"provider": ["scaleway"]}))
 
 
 async def test_the_curated_coverage_states_and_links_without_crawling(storage: Storage, tmp_path: Path) -> None:
@@ -166,8 +168,8 @@ async def test_the_curated_coverage_states_and_links_without_crawling(storage: S
     first = await collector.curate(CloudProvider.SCALEWAY, ["Scaleway "])
     second = await collector.curate(CloudProvider.SCALEWAY, ["Scaleway "])
 
-    assert first == (0, 1, 3)
-    assert second == (0, 0, 3)
+    assert first == (0, 1, 2), "the statement and the Instances service linked"
+    assert second == (0, 0, 2)
     assert await storage.prices.coverage("scaleway") == [
         ("Compute", True, False),
         ("Medium", True, False),

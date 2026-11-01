@@ -3,7 +3,7 @@ from __future__ import annotations
 # Standard Library Imports.
 from datetime import UTC, datetime
 from logging import Logger, getLogger
-from typing import List, Optional
+from typing import ClassVar, List, Optional
 
 # Third Party Imports.
 from sqlalchemy import Boolean, Table, delete, literal_column, select
@@ -28,6 +28,7 @@ class StatisticsRepository:
     """Create, read, update, delete and list the cloud market statistics of the sources (e.g. Synergy Research Group).
 
     Attributes:
+        INSERTED (ClassVar[str]): The SQL telling whether an upserted row was inserted (rather than updated).
         database (Database): The open database.
         table (Table): The market reports table.
         mapper (ReportMapper): The converter of the reports to rows.
@@ -43,6 +44,8 @@ class StatisticsRepository:
         The statistics of a source are one aggregate: their reports and the state of their dataset are created,
         replaced and deleted together.
     """
+
+    INSERTED: ClassVar[str] = "xmax = 0"
 
     def __init__(self, database: Database, logger: Optional[Logger] = None) -> None:
         """Initialize the repository.
@@ -112,7 +115,7 @@ class StatisticsRepository:
                         statement.on_conflict_do_update(
                             index_elements=keys,
                             set_={column: statement.excluded[column] for column in columns},
-                        ).returning(literal_column("xmax = 0", Boolean)),
+                        ).returning(literal_column(self.INSERTED, Boolean)),
                         rows,
                     )
                     added = sum(1 for inserted in result.scalars().all() if inserted)

@@ -10,6 +10,7 @@ from pydantic import Field, ValidationInfo, field_validator
 # First Party Imports.
 from models.cloud.enums import PriceOrigin
 from models.cloud.prices.exception import (
+    InvalidCompareKeyError,
     InvalidEditedError,
     InvalidFingerprintError,
     InvalidIdError,
@@ -35,6 +36,8 @@ class StoredPrice(ServicePrice):
         edited (bool): Whether a person changed it (a crawl never replaces it).
         valid_from (Optional[datetime]): Since when it applies, set when it is written.
         valid_to (Optional[datetime]): Until when it applied, `None` while it is current.
+        compare_key (Optional[str]): The priced item of a page price, that follows its history across sources
+            (`PriceComparator`), `None` for the API prices.
 
     Notes:
         A change of a price closes its current row (`valid_to`) and opens a new one: the rows of a `sku_key` are its
@@ -50,6 +53,7 @@ class StoredPrice(ServicePrice):
     edited: bool = Field(default=False, description="Whether a person changed it.")
     valid_from: Optional[datetime] = Field(default=None, description="Since when it applies.")
     valid_to: Optional[datetime] = Field(default=None, description="Until when it applied.")
+    compare_key: Optional[str] = Field(default=None, description="The priced item of a page price.")
 
     @field_validator("id", mode="before")
     def validate_id(cls, value: RawValue) -> RawValue:
@@ -181,3 +185,21 @@ class StoredPrice(ServicePrice):
         if end is not None and isinstance(start, datetime) and end < start:
             raise InvalidValidToError(repr(value), f"a time from the validity start {start.isoformat()}")
         return end
+
+    @field_validator("compare_key", mode="before")
+    def validate_compare_key(cls, value: RawValue) -> RawValue:
+        """Validate the raw comparison key: a text of at most 300 characters (empty when no item is named), or nothing.
+
+        Args:
+            value (RawValue): The raw comparison key.
+
+        Returns:
+            RawValue: The checked comparison key.
+
+        Raises:
+            InvalidCompareKeyError: If it is not a text of at most 300 characters.
+        """
+        try:
+            return cls.CHECK.text(value, 300, minimum=0, optional=True, collapse=False)
+        except PriceCheckError as e:
+            raise InvalidCompareKeyError(e.value, e.expected) from e

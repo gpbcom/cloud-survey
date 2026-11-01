@@ -4,7 +4,7 @@ from __future__ import annotations
 import zlib
 from datetime import datetime
 from logging import Logger, getLogger
-from typing import ClassVar, Dict, List, Optional, Sequence, Set, Tuple, Union
+from typing import ClassVar, Dict, List, Optional, Sequence, Set, Tuple
 
 # Third Party Imports.
 from sqlalchemy import (
@@ -51,7 +51,18 @@ from models.correspondence.rows.correspondence_stats import CorrespondenceStats
 from models.correspondence.rows.coverage_cell import CoverageCell
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
+from storage.internals.locks.lock_pair_parameters import LockPairParameters
 from storage.mappers.item_query_builder import ItemQueryBuilder
+from storage.repositories.correspondence.internals.checks.check_update import CheckUpdate
+from storage.repositories.correspondence.internals.checks.check_values import CheckValues
+from storage.repositories.correspondence.internals.concepts.concept_query_reset import ConceptQueryReset
+from storage.repositories.correspondence.internals.concepts.concept_rename import ConceptRename
+from storage.repositories.correspondence.internals.concepts.concept_row_payload import ConceptRowPayload
+from storage.repositories.correspondence.internals.members.concept_member_payload import ConceptMemberPayload
+from storage.repositories.correspondence.internals.members.member_link_update import MemberLinkUpdate
+from storage.repositories.correspondence.internals.members.member_values import MemberValues
+from storage.repositories.correspondence.internals.members.ranked_member_values import RankedMemberValues
+from storage.repositories.internals.links.exclusion_update import ExclusionUpdate
 from storage.tables.base import Base
 from storage.tables.correspondence.concept_member_row import ConceptMemberRow
 from storage.tables.correspondence.correspondence_check_row import CorrespondenceCheckRow
@@ -67,6 +78,8 @@ class CorrespondenceRepository:
         LOCK_SPACE (ClassVar[int]): The first key of the advisory locks of the categories being matched.
         DESCRIPTION_LIMIT (ClassVar[int]): The largest number of description characters read per service.
         OTHER (ClassVar[str]): The slug of the last-resort category, never matched.
+        TRY_LOCK (ClassVar[str]): The statement taking the advisory lock of a category being matched, if free.
+        UNLOCK (ClassVar[str]): The statement releasing it.
         database (Database): The open database.
         concepts (Table): The `service_concepts` table.
         members (Table): The `concept_members` table.
@@ -88,6 +101,8 @@ class CorrespondenceRepository:
     LOCK_SPACE: ClassVar[int] = 6
     DESCRIPTION_LIMIT: ClassVar[int] = 300
     OTHER: ClassVar[str] = "other"
+    TRY_LOCK: ClassVar[str] = "SELECT pg_try_advisory_lock(:first, :second)"
+    UNLOCK: ClassVar[str] = "SELECT pg_advisory_unlock(:first, :second)"
 
     def __init__(self, database: Database, logger: Optional[Logger] = None) -> None:
         """Initialize the repository.
@@ -103,7 +118,7 @@ class CorrespondenceRepository:
         self.checks: Table = Base.metadata.tables[CorrespondenceCheckRow.__tablename__]
         self.products: Table = Base.metadata.tables[ProductRow.__tablename__]
         self.nodes: Table = Base.metadata.tables[TaxonomyNodeRow.__tablename__]
-        self.builder = ItemQueryBuilder(self.products, self.logger)
+        self.builder = ItemQueryBuilder(self.products)
         self.logger.debug("Repository of the service correspondences ready.")
 
     ############################
@@ -183,17 +198,17 @@ class CorrespondenceRepository:
         """
         description = str(row["description"] or "")
         return ConceptMember.model_validate(
-            {
-                "product_id": row["product_id"],
-                "provider": row["provider"],
-                "name": row["product_name"],
-                "description": description[: self.DESCRIPTION_LIMIT],
-                "url": row["url"],
-                "role": row["role"],
-                "confidence": row["confidence"],
-                "source": row["member_source"],
-                "deleted": row["deleted_at"] is not None,
-            }
+            ConceptMemberPayload(
+                product_id=row["product_id"],
+                provider=row["provider"],
+                name=row["product_name"],
+                description=description[: self.DESCRIPTION_LIMIT],
+                url=row["url"],
+                role=row["role"],
+                confidence=row["confidence"],
+                source=row["member_source"],
+                deleted=row["deleted_at"] is not None,
+            )
         )
 
     def _concept_rows(self, rows: Sequence[RowMapping]) -> List[ConceptRow]:
@@ -214,15 +229,15 @@ class CorrespondenceRepository:
         self.logger.debug("%d member rows grouped into %d concepts.", len(rows), len(heads))
         return [
             ConceptRow.model_validate(
-                {
-                    "id": concept_id,
-                    "name": head["concept_name"],
-                    "description": head["concept_description"],
-                    "node_slug": head["node_slug"],
-                    "source": head["concept_source"],
-                    "edited": head["edited"],
-                    "members": members[concept_id],
-                }
+                ConceptRowPayload(
+                    id=concept_id,
+                    name=head["concept_name"],
+                    description=head["concept_description"],
+                    node_slug=head["node_slug"],
+                    source=head["concept_source"],
+                    edited=head["edited"],
+                    members=members[concept_id],
+                )
             )
             for concept_id, head in heads.items()
         ]
@@ -469,17 +484,33 @@ class CorrespondenceRepository:
 
         Returns:
             int: The concept identifier.
+
+        Notes:
+            A concept of the same name is reused whatever its category: the categories are matched one by one, and a
+            service listed in a parent and in a child category (or misfiled) must not split one concept in several.
+            Among concepts of the same name, that of the category comes first, then the one with the most members.
         """
         if answer.concept_id is not None and answer.concept_id in known:
             return answer.concept_id
-        concepts = self.concepts
-        found = await connection.scalar(
-            select(concepts.c.id).where(
-                func.coalesce(concepts.c.node_slug, "") == slug, func.lower(concepts.c.name) == answer.name.lower()
-            )
+        concepts, members = self.concepts, self.members
+        size = (
+            select(func.count())
+            .select_from(members)
+            .where(members.c.concept_id == concepts.c.id, members.c.excluded.is_(False))
+            .scalar_subquery()
         )
+        found = (
+            await connection.execute(
+                select(concepts.c.id, concepts.c.node_slug)
+                .where(func.lower(concepts.c.name) == answer.name.lower())
+                .order_by(func.coalesce(concepts.c.node_slug, "") != slug, size.desc(), concepts.c.id)
+                .limit(1)
+            )
+        ).first()
         if found is not None:
-            return int(found)
+            if (found[1] or "") != slug:
+                self.logger.info("Concept %r of %s reused in %s.", answer.name, found[1], slug)
+            return int(found[0])
         created = await connection.scalar(
             upsert(concepts)
             .values(name=answer.name, description=answer.description, node_slug=slug, source=ConceptSource.LLM.value)
@@ -505,13 +536,13 @@ class CorrespondenceRepository:
         """
         fingerprints = await self._fingerprints(connection, product_ids) if error is None else {}
         rows = [
-            {
-                "product_id": product_id,
-                "node_slug": slug,
-                "fingerprint": fingerprints.get(product_id),
-                "llm_attempts": 0 if error is None else 1,
-                "llm_error": None if error is None else error[:2000],
-            }
+            CheckValues(
+                product_id=product_id,
+                node_slug=slug,
+                fingerprint=fingerprints.get(product_id),
+                llm_attempts=0 if error is None else 1,
+                llm_error=None if error is None else error[:2000],
+            )
             for product_id in sorted(set(product_ids))
         ]
         if not rows:
@@ -523,12 +554,12 @@ class CorrespondenceRepository:
         await connection.execute(
             statement.on_conflict_do_update(
                 index_elements=[checks.c.product_id, checks.c.node_slug],
-                set_={
-                    "fingerprint": excluded.fingerprint,
-                    "checked_at": func.now(),
-                    "llm_error": excluded.llm_error,
-                    "llm_attempts": excluded.llm_attempts if error is None else checks.c.llm_attempts + 1,
-                },
+                set_=CheckUpdate(
+                    fingerprint=excluded.fingerprint,
+                    checked_at=func.now(),
+                    llm_error=excluded.llm_error,
+                    llm_attempts=excluded.llm_attempts if error is None else checks.c.llm_attempts + 1,
+                ),
             )
         )
         self.logger.debug(
@@ -568,11 +599,7 @@ class CorrespondenceRepository:
             bool: Whether the lock was taken, `False` while another run matches the category.
         """
         first, second = self._lock_keys(slug)
-        taken = bool(
-            await connection.scalar(
-                text("SELECT pg_try_advisory_lock(:first, :second)"), {"first": first, "second": second}
-            )
-        )
+        taken = bool(await connection.scalar(text(self.TRY_LOCK), LockPairParameters(first=first, second=second)))
         self.logger.debug("Lock of the category %s %s.", slug, "taken" if taken else "held by another run")
         return taken
 
@@ -584,7 +611,7 @@ class CorrespondenceRepository:
             slug (str): The taxonomy category.
         """
         first, second = self._lock_keys(slug)
-        await connection.execute(text("SELECT pg_advisory_unlock(:first, :second)"), {"first": first, "second": second})
+        await connection.execute(text(self.UNLOCK), LockPairParameters(first=first, second=second))
         self.logger.debug("Lock of the category %s released.", slug)
 
     async def pending_buckets(self, provider: Optional[CloudProvider] = None, attempts: int = 3) -> List[str]:
@@ -701,13 +728,13 @@ class CorrespondenceRepository:
                     concept_id = await self._concept_id(connection, slug, answer, known)
                     known.add(concept_id)
                     rows = [
-                        {
-                            "concept_id": concept_id,
-                            "product_id": member.id,
-                            "role": member.role.value,
-                            "confidence": member.confidence,
-                            "source": ConceptSource.LLM.value,
-                        }
+                        RankedMemberValues(
+                            concept_id=concept_id,
+                            product_id=member.id,
+                            role=member.role.value,
+                            confidence=member.confidence,
+                            source=ConceptSource.LLM.value,
+                        )
                         for member in {member.id: member for member in kept}.values()
                     ]
                     result = await connection.execute(
@@ -955,11 +982,7 @@ class CorrespondenceRepository:
             StorageWriteError: If the concept cannot be renamed (e.g. another concept of its category has the name).
         """
         self.logger.debug("Renaming the concept %d to %r.", concept_id, name)
-        values: Dict[str, Union[str, bool, ColumnElement[datetime]]] = {
-            "name": " ".join(name.split()),
-            "edited": True,
-            "updated_at": func.now(),
-        }
+        values = ConceptRename(name=" ".join(name.split()), edited=True, updated_at=func.now())
         if description is not None:
             values["description"] = " ".join(description.split())
         await self._edit(
@@ -989,7 +1012,7 @@ class CorrespondenceRepository:
         )
         statement = statement.on_conflict_do_update(
             index_elements=[members.c.concept_id, members.c.product_id],
-            set_={"role": role.value, "confidence": 100, "source": ConceptSource.USER.value, "excluded": False},
+            set_=MemberLinkUpdate(role=role.value, confidence=100, source=ConceptSource.USER.value, excluded=False),
         )
         await self._edit(f"service {product_id} of concept {concept_id}", statement)
 
@@ -1010,7 +1033,7 @@ class CorrespondenceRepository:
         )
         statement = statement.on_conflict_do_update(
             index_elements=[members.c.concept_id, members.c.product_id],
-            set_={"source": ConceptSource.USER.value, "excluded": True},
+            set_=ExclusionUpdate(source=ConceptSource.USER.value, excluded=True),
         )
         await self._edit(f"removal of service {product_id} from concept {concept_id}", statement)
 
@@ -1083,12 +1106,9 @@ class CorrespondenceRepository:
                     )
                 )
                 rows = [
-                    {
-                        "concept_id": concept_id,
-                        "product_id": product_id,
-                        "confidence": 100,
-                        "source": ConceptSource.USER.value,
-                    }
+                    MemberValues(
+                        concept_id=concept_id, product_id=product_id, confidence=100, source=ConceptSource.USER.value
+                    )
                     for product_id in sorted(set(product_ids))
                 ]
                 if rows:
@@ -1135,7 +1155,7 @@ class CorrespondenceRepository:
         Returns:
             Dict[CardinalityClass, int]: The number of concepts of each class.
         """
-        concepts = await self.list(query.model_copy(update={"cardinalities": [], "limit": 5000}))
+        concepts = await self.list(query.model_copy(update=ConceptQueryReset(cardinalities=[], limit=5000)))
         counts: Dict[CardinalityClass, int] = {}
         for concept in concepts:
             kind = concept.row_class(query.columns, query.strength)

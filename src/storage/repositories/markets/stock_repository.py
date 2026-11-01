@@ -15,7 +15,11 @@ from models.markets.enums import MarketFeed
 from models.markets.facts.price_point import PricePoint
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
+from storage.internals.sources.source_values import SourceValues
 from storage.mappers.row_store import RowStore
+from storage.repositories.markets.internals.stocks.stock_price_key import StockPriceKey
+from storage.repositories.markets.internals.stocks.stock_price_update import StockPriceUpdate
+from storage.repositories.markets.internals.stocks.stock_price_values import StockPriceValues
 from storage.tables.base import Base
 from storage.tables.markets.stock_price_row import StockPriceRow
 
@@ -90,7 +94,7 @@ class StockPriceRepository:
             StorageWriteError: If a price has the same listing, day and source.
         """
         self.logger.debug("Creating the %s %s price of %s.", source.value, point.day, point.listing)
-        return await self.rows.create(point, {"source": source.value})
+        return await self.rows.create(point, SourceValues(source=source.value))
 
     async def read(self, listing: str, day: date, source: MarketFeed) -> Optional[PricePoint]:
         """Read one price.
@@ -133,7 +137,7 @@ class StockPriceRepository:
             StorageWriteError: If the price cannot be written.
         """
         self.logger.debug("Updating the %s %s price of %s.", source.value, point.day, point.listing)
-        return await self.rows.update(point, {"source": source.value})
+        return await self.rows.update(point, SourceValues(source=source.value))
 
     async def delete(self, listing: str, day: date, source: MarketFeed) -> bool:
         """Delete one price.
@@ -149,7 +153,7 @@ class StockPriceRepository:
         Raises:
             StorageWriteError: If the price cannot be deleted.
         """
-        return await self.rows.delete({"listing": listing, "day": day, "source": source.value})
+        return await self.rows.delete(StockPriceKey(listing=listing, day=day, source=source.value))
 
     async def upsert(self, points: Sequence[PricePoint], source: MarketFeed = MarketFeed.GOOGLE_FINANCE) -> int:
         """Write prices, replacing those of the same listing, day and source.
@@ -166,15 +170,15 @@ class StockPriceRepository:
         """
         unique: Dict[Tuple[str, date], PricePoint] = {(point.listing, point.day): point for point in points}
         rows = [
-            {
-                "listing": point.listing,
-                "day": point.day,
-                "source": source.value,
-                "close": point.close,
-                "volume": point.volume,
-                "currency": point.currency,
-                "source_url": point.source_url,
-            }
+            StockPriceValues(
+                listing=point.listing,
+                day=point.day,
+                source=source.value,
+                close=point.close,
+                volume=point.volume,
+                currency=point.currency,
+                source_url=point.source_url,
+            )
             for point in unique.values()
         ]
         if not rows:
@@ -187,13 +191,13 @@ class StockPriceRepository:
                     await connection.execute(
                         statement.on_conflict_do_update(
                             index_elements=[table.c.listing, table.c.day, table.c.source],
-                            set_={
-                                "close": statement.excluded.close,
-                                "volume": statement.excluded.volume,
-                                "currency": statement.excluded.currency,
-                                "source_url": statement.excluded.source_url,
-                                "fetched_at": func.now(),
-                            },
+                            set_=StockPriceUpdate(
+                                close=statement.excluded.close,
+                                volume=statement.excluded.volume,
+                                currency=statement.excluded.currency,
+                                source_url=statement.excluded.source_url,
+                                fetched_at=func.now(),
+                            ),
                         )
                     )
         except SQLAlchemyError as e:

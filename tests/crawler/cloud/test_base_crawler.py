@@ -14,7 +14,7 @@ from scrapling.spiders.session import SessionManager
 
 from crawler.cloud.base import BaseCloudCrawler
 from crawler.exception import CatalogueFormatError, EmptyCatalogueError, ParseNotImplementedError
-from models.cloud.enums import CloudProvider, PriceUnit
+from models.cloud.enums import CloudProvider, PriceModel, PriceUnit
 from models.cloud.products.product import CloudProduct
 
 CrawlPage = Callable[[BaseCloudCrawler, Response], Awaitable[List[Union[Dict[str, JsonValue], Request]]]]
@@ -1024,6 +1024,38 @@ def test_the_unit_of_a_page_price_comes_from_the_closest_text() -> None:
     assert crawler._page_unit("€ 5", "Setup", "")[0] == PriceUnit.OTHER
     assert crawler._page_unit("$2", "Input price (per 1M tokens)")[:2] == (PriceUnit.TOKEN, Decimal(1_000_000))
     assert crawler._page_unit("1.3 元/百万次")[:2] == (PriceUnit.REQUEST, Decimal(1_000_000))
+    assert crawler._page_unit("¥ 183.2 月起 立即购买")[0] == PriceUnit.MONTH
+    assert crawler._page_unit("0.5 元/时")[0] == PriceUnit.HOUR
+
+
+def test_a_zero_amount_is_a_price_only_when_the_page_says_it_is_free() -> None:
+    page = (
+        "<html><body><table><tr><th>Plan</th><th>Monthly price</th></tr>"
+        "<tr><td>Small</td><td>0.00 €</td></tr><tr><td>Medium</td><td>9.00 €</td></tr>"
+        "<tr><td>Free tier</td><td>0.00 €</td></tr></table>"
+        "<p>Monthly Cost</p><p>0.00 € / month</p></body></html>"
+    )
+    crawler = DummyCrawler()
+    crawler.use_prices(CloudProvider.SCALEWAY, {}, 2.0)
+    response = Response(
+        url="https://x.example/cloud-server",
+        content=page.encode(),
+        status=200,
+        reason="OK",
+        cookies={},
+        headers={},
+        request_headers={},
+        meta={crawler.PRODUCT_PAGE_META: "Cloud Server"},
+    )
+
+    tables = list(crawler._product_page_prices(response))
+    texts = list(crawler._page_text_prices(response))
+
+    assert [(price.attributes["row"], price.price, price.model) for price in tables] == [
+        ("Medium", Decimal(9), PriceModel.ON_DEMAND),
+        ("Free tier", Decimal(0), PriceModel.FREE),
+    ]
+    assert [(price.attributes["label"], price.price) for price in texts] == [("Free tier", Decimal(0))]
 
 
 def test_spanned_table_cells_are_repeated_and_placeholders_skipped() -> None:
@@ -1110,3 +1142,97 @@ async def test_the_curated_price_pages_are_requested_and_read_for_their_text() -
     assert [request.url for request in requests[-1:]] == ["https://x.example/vps/pricing"]
     assert page.meta[crawler.CURATED_PAGE_META] is True
     assert [(item["model"].service, item["model"].price) for item in found] == [("VPS", Decimal(4))]
+
+
+def test_a_bandwidth_is_not_an_amount_of_pounds() -> None:
+    crawler = DummyCrawler()
+
+    assert crawler._money("0-5 Gbps") is None
+    assert crawler._money("100 Gbps - 150 Gbps") is None
+    assert crawler._money("12 GBP") == (Decimal(12), "GBP")
+    assert crawler._money("1 297,50 \u0420\u0443\u0431.") == (Decimal("1297.50"), "RUB")
+
+
+def page_keys(crawler: BaseCloudCrawler, body: str) -> Dict[str, str]:
+    response = Response(
+        url="https://x.example/pricing",
+        content=f"<html><body>{body}</body></html>".encode(),
+        status=200,
+        reason="OK",
+        cookies={},
+        headers={},
+        request_headers={},
+        meta={crawler.PRODUCT_PAGE_META: "Compute"},
+    )
+    return {str(price.attributes["row"]): price.sku_key for price in crawler._product_page_prices(response)}
+
+
+def test_a_table_added_above_leaves_the_keys_of_the_others_unchanged() -> None:
+    table = (
+        "<h3>Instances</h3><table><tr><th>Type</th><th>Price</th></tr><tr><td>small</td><td>$1 / hour</td></tr></table>"
+    )
+    added = (
+        "<h3>Storage</h3><table><tr><th>Disk</th><th>Price</th></tr><tr><td>ssd</td><td>$2 / month</td></tr></table>"
+    )
+    crawler = DummyCrawler()
+    crawler.use_prices(CloudProvider.SCALEWAY, {}, 2.0)
+
+    before, after = page_keys(crawler, table), page_keys(crawler, added + table)
+
+    assert before["small"] == after["small"]
+    assert before["small"].startswith("page/pricing/")
+    assert after["ssd"] != after["small"]
+
+
+@pytest.mark.parametrize(("status", "level"), [(404, logging.WARNING), (410, logging.WARNING), (503, logging.ERROR)])
+async def test_a_removed_price_source_is_a_warning_and_keeps_its_prices(
+    status: int, level: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    crawler = DummyCrawler()
+    crawler.use_prices(CloudProvider.SCALEWAY, {}, 2.0)
+    response = Response(
+        url="https://x.example/product-price/gone.html",
+        content=b"",
+        status=status,
+        reason="",
+        cookies={},
+        headers={},
+        request_headers={},
+        meta={},
+    )
+
+    with caplog.at_level(logging.DEBUG):
+        found = [item async for item in crawler._parse_prices(response)]
+
+    assert found == []
+    assert response.url in crawler.price_failures
+    assert (response.url in crawler.price_gone) is (level == logging.WARNING)
+    assert [record.levelno for record in caplog.records if "price source" in record.getMessage()] == [level]
+
+
+def test_a_page_price_with_a_long_header_gets_a_short_stable_key() -> None:
+    header = " ".join(["OCPU per hour Gigabyte per hour"] * 30)
+    page = (
+        f"<html><body><table><tr><th>Item</th><th>{header}</th></tr>"
+        "<tr><td>Block Volume Performance Units</td><td>$0.0017</td></tr></table></body></html>"
+    )
+    crawler = DummyCrawler()
+    crawler.use_prices(CloudProvider.ORACLE, {}, 2.0)
+    response = Response(
+        url="https://x.example/cloud/price-list/",
+        content=page.encode(),
+        status=200,
+        reason="OK",
+        cookies={},
+        headers={},
+        request_headers={},
+        meta={crawler.PRODUCT_PAGE_META: "Block Volume"},
+    )
+
+    first = list(crawler._product_page_prices(response))
+    again = list(crawler._product_page_prices(response))
+
+    assert [price.price for price in first] == [Decimal("0.0017")]
+    assert len(first[0].sku_key) <= crawler.KEY_LIMIT
+    assert len(first[0].unit_raw) <= crawler.UNIT_RAW_LIMIT
+    assert first[0].sku_key == again[0].sku_key

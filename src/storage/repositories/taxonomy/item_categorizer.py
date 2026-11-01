@@ -21,10 +21,12 @@ from models.taxonomy.enums import CategorySource
 from models.taxonomy.labels.resolved_label import ResolvedLabel
 from storage.engine.database import Database
 from storage.exception import StorageWriteError
+from storage.internals.items.categorization_columns import CategorizationColumns
 from storage.mappers.item_mapper import ItemMapper, RowValue
+from storage.repositories.taxonomy.internals.items.categorization_update import CategorizationUpdate
 from storage.repositories.taxonomy.label_registry import LabelRegistry
 from storage.repositories.taxonomy.label_repository import LabelRepository
-from storage.repositories.taxonomy.taxonomy_repository import TaxonomyRepository  # noqa: E501
+from storage.repositories.taxonomy.taxonomy_repository import TaxonomyRepository
 from storage.repositories.taxonomy.taxonomy_seeder import TaxonomySeeder
 from storage.tables.base import ITEM_REVISION
 from taxonomy.exception import TaxonomyError
@@ -82,7 +84,7 @@ class ItemCategorizer:
     # Internal Helpers Methods #
     ############################
 
-    def _resolved(self, item: CategorizedItem, labels: Dict[str, ResolvedLabel]) -> List[ResolvedLabel]:    # noqa: E501
+    def _resolved(self, item: CategorizedItem, labels: Dict[str, ResolvedLabel]) -> List[ResolvedLabel]:
         """Get the resolved source labels of an item.
 
         Args:
@@ -92,7 +94,7 @@ class ItemCategorizer:
         Returns:
             List[ResolvedLabel]: Its labels, in its order, each once.
         """
-        keys = dict.fromkeys(self.normalizer.key(text) for text in item.raw_labels())    # noqa: E501
+        keys = dict.fromkeys(self.normalizer.key(text) for text in item.raw_labels())
         return [labels[key] for key in keys if key in labels]
 
     def _values(
@@ -102,7 +104,7 @@ class ItemCategorizer:
         domains: List[str],
         source: CategorySource,
         fingerprint: Optional[bytes] = None,
-    ) -> Dict[str, RowValue]:
+    ) -> CategorizationColumns:
         """Build the categorization columns of an item.
 
         Args:
@@ -113,38 +115,42 @@ class ItemCategorizer:
             fingerprint (Optional[bytes]): The content fingerprint the language model categorized, if it did.
 
         Returns:
-            Dict[str, RowValue]: The `source_label_ids`, `service_categories`, `service_domains`, `categories_source`
-                and `categories_fingerprint` columns.
+            CategorizationColumns: The `source_label_ids`, `service_categories`, `service_domains`,
+                `categories_source` and `categories_fingerprint` columns.
         """
-        ids: List[JsonValue] = [*label_ids]
-        slugs: List[JsonValue] = [*categories]
-        parents: List[JsonValue] = [*domains]
-        return {
-            "source_label_ids": ids,
-            "service_categories": slugs,
-            "service_domains": parents,
-            "categories_source": source.value,
-            "categories_fingerprint": fingerprint,
-        }
+        return CategorizationColumns(
+            source_label_ids=label_ids,
+            service_categories=categories,
+            service_domains=domains,
+            categories_source=source.value,
+            categories_fingerprint=fingerprint,
+        )
 
     async def _update[T: CategorizedItem](
-        self, connection: AsyncConnection, mapper: ItemMapper[T], rows: List[Dict[str, RowValue]]    # noqa: E501
+        self, connection: AsyncConnection, mapper: ItemMapper[T], rows: List[CategorizationUpdate]
     ) -> None:
         """Write the new categorization of stored items.
 
         Args:
             connection (AsyncConnection): The connection, in a transaction.
             mapper (ItemMapper[T]): The converter of the items to rows.
-            rows (List[Dict[str, RowValue]]): The new values (`new_<column>`) of each item (`row_id`).
+            rows (List[CategorizationUpdate]): The new values (`new_<column>`) of each item (`row_id`).
         """
         self.logger.debug("Writing the categorization of %d %s items.", len(rows), mapper.table.name)
         if not rows:
             return
-        names = [name.removeprefix("new_") for name in rows[0] if name != "row_id"]    # noqa: E501
         await connection.execute(
             update(mapper.table)
-            .where(mapper.table.c.id == bindparam("row_id")) 
-            .values({**{name: bindparam(f"new_{name}") for name in names}, "revision": ITEM_REVISION.next_value()}),    # noqa: E501
+            .where(mapper.table.c.id == bindparam("row_id"))
+            .values(
+                source_label_ids=bindparam("new_source_label_ids"),
+                service_categories=bindparam("new_service_categories"),
+                service_domains=bindparam("new_service_domains"),
+                categories_source=bindparam("new_categories_source"),
+                categories_fingerprint=bindparam("new_categories_fingerprint"),
+                categories=bindparam("new_categories"),
+                revision=ITEM_REVISION.next_value(),
+            ),
             rows,
         )
 
@@ -200,7 +206,7 @@ class ItemCategorizer:
             classifier = self.classifier
             if classifier is None or revision != self.revision:
                 classifier = SoftwareClassifier(rules=self.rules, taxonomy=await self.taxonomy.load(connection))
-                self.classifier, self.rules, self.revision = classifier, classifier.rules, revision     # noqa: E501
+                self.classifier, self.rules, self.revision = classifier, classifier.rules, revision
         except TaxonomyError as e:
             self.logger.error("The taxonomy cannot be prepared: %s", e)
             raise StorageWriteError("taxonomy", str(e)) from e
@@ -216,7 +222,7 @@ class ItemCategorizer:
             await self.labels.sight(connection, fresh, kind, provider)
             if seen is not None:
                 seen.update(fresh)
-        self.logger.debug("%d %s items prepared (%d labels).", len(items), kind.value, len(labels))    # noqa: E501
+        self.logger.debug("%d %s items prepared (%d labels).", len(items), kind.value, len(labels))
         return labels
 
     def invalidate(self) -> None:
@@ -230,7 +236,7 @@ class ItemCategorizer:
         self.revision = None
         self.seeded = False
 
-    def classify(self, item: CategorizedItem, labels: Dict[str, ResolvedLabel]) -> Classification:    # noqa: E501
+    def classify(self, item: CategorizedItem, labels: Dict[str, ResolvedLabel]) -> Classification:
         """Classify an item with the stored links of its source labels.
 
         Args:
@@ -246,7 +252,7 @@ class ItemCategorizer:
             description,
             item.raw_labels(),
             item.delivery_method(),
-            label_nodes=[label.nodes for label in self._resolved(item, labels)],    # noqa: E501
+            label_nodes=[label.nodes for label in self._resolved(item, labels)],
         )
 
     def categorize(
@@ -255,7 +261,7 @@ class ItemCategorizer:
         labels: Dict[str, ResolvedLabel],
         stored: Optional[RowMapping],
         fingerprint: bytes,
-    ) -> Tuple[Dict[str, RowValue], Optional[Classification]]:
+    ) -> Tuple[CategorizationColumns, Optional[Classification]]:
         """Categorize an item about to be written.
 
         Args:
@@ -265,13 +271,13 @@ class ItemCategorizer:
             fingerprint (bytes): The hash of its content fields.
 
         Returns:
-            Tuple[Dict[str, RowValue], Optional[Classification]]: The categorization columns (see `_values`), then
+            Tuple[CategorizationColumns, Optional[Classification]]: The categorization columns (see `_values`), then
                 the classification computed for them, `None` when a person set its categories.
         """
         classifier = self.current()
         label_ids = [label.id for label in self._resolved(item, labels)]
         if item.categories_source is CategorySource.USER:
-            domains = [domain for slug in item.service_categories if (domain := classifier.taxonomy.domain_of(slug))]    # noqa: E501
+            domains = [domain for slug in item.service_categories if (domain := classifier.taxonomy.domain_of(slug))]
             values = self._values(
                 label_ids,
                 classifier.taxonomy.ordered(item.service_categories),
@@ -279,9 +285,9 @@ class ItemCategorizer:
                 CategorySource.USER,
             )
             return values, None
-        if stored is not None and stored["categories_source"] == CategorySource.USER.value:    # noqa: E501
-            values = self._values( 
-                label_ids, list(stored["service_categories"]), list(stored["service_domains"]), CategorySource.USER    # noqa: E501
+        if stored is not None and stored["categories_source"] == CategorySource.USER.value:
+            values = self._values(
+                label_ids, list(stored["service_categories"]), list(stored["service_domains"]), CategorySource.USER
             )
             return values, None
         classification = self.classify(item, labels)
@@ -299,7 +305,7 @@ class ItemCategorizer:
                 fingerprint,
             )
             return values, classification
-        values = self._values(label_ids, classification.categories, classification.domains, CategorySource.RULES)    # noqa: E501
+        values = self._values(label_ids, classification.categories, classification.domains, CategorySource.RULES)
         return values, classification
 
     def columns(
@@ -308,7 +314,7 @@ class ItemCategorizer:
         labels: Dict[str, ResolvedLabel],
         stored: Optional[RowMapping],
         fingerprint: bytes,
-    ) -> Dict[str, RowValue]:
+    ) -> CategorizationColumns:
         """Get the categorization columns of an item about to be written.
 
         Args:
@@ -318,9 +324,32 @@ class ItemCategorizer:
             fingerprint (bytes): The hash of its content fields.
 
         Returns:
-            Dict[str, RowValue]: The categorization columns (see `categorize`).
+            CategorizationColumns: The categorization columns (see `categorize`).
         """
         return self.categorize(item, labels, stored, fingerprint)[0]
+
+    def row_values(self, columns: CategorizationColumns) -> Dict[str, RowValue]:
+        """Convert the categorization columns of an item to values of its row, as the item mapper gives them.
+
+        Args:
+            columns (CategorizationColumns): The categorization columns (see `columns`).
+
+        Returns:
+            Dict[str, RowValue]: The same columns, by name, to merge into the values of the row (see `ItemMapper`).
+        """
+        self.logger.debug(
+            "Categorization columns of %d labels converted to row values.", len(columns["source_label_ids"])
+        )
+        ids: List[JsonValue] = [*columns["source_label_ids"]]
+        slugs: List[JsonValue] = [*columns["service_categories"]]
+        parents: List[JsonValue] = [*columns["service_domains"]]
+        values: Dict[str, RowValue] = {}
+        values["source_label_ids"] = ids
+        values["service_categories"] = slugs
+        values["service_domains"] = parents
+        values["categories_source"] = columns["categories_source"]
+        values["categories_fingerprint"] = columns["categories_fingerprint"]
+        return values
 
     async def recompute[T: CategorizedItem](
         self,
@@ -353,11 +382,11 @@ class ItemCategorizer:
         table = mapper.table
         conditions = [table.c.provider == provider]
         if label_ids is not None:
-            labelled = bindparam("label_ids", list(label_ids), type_=ARRAY(BigInteger))    # noqa: E501
+            labelled = bindparam("label_ids", list(label_ids), type_=ARRAY(BigInteger))
             conditions.append(table.c.source_label_ids.overlap(labelled))
         if node_slugs is not None:
-            slugs = bindparam("node_slugs", list(node_slugs), type_=ARRAY(String))     # noqa: E501
-            conditions.append(or_(table.c.service_categories.overlap(slugs), table.c.service_domains.overlap(slugs)))    # noqa: E501
+            slugs = bindparam("node_slugs", list(node_slugs), type_=ARRAY(String))
+            conditions.append(or_(table.c.service_categories.overlap(slugs), table.c.service_domains.overlap(slugs)))
         changed = 0
         last = 0
         while True:
@@ -367,17 +396,26 @@ class ItemCategorizer:
                 break
             items = [mapper.to_model(row) for row in rows]
             labels = await self.prepare(connection, items, kind, provider)
-            updates: List[Dict[str, RowValue]] = []
+            updates: List[CategorizationUpdate] = []
             for row, item in zip(rows, items, strict=True):
-                values, classification = self.categorize(item, labels, row, bytes(row["fingerprint"]))    # noqa: E501
-                audiences: List[JsonValue] = [*row["categories"]]
+                values, classification = self.categorize(item, labels, row, bytes(row["fingerprint"]))
+                audiences: List[str] = list(row["categories"])
                 if classification is not None:
-                    audiences = [audience.value for audience in classification.audiences]    # noqa: E501
-                values["categories"] = audiences
-                if mapper.differs(values, row):
-                    updates.append({**{f"new_{name}": value for name, value in values.items()}, "row_id": row["id"]})
+                    audiences = [audience.value for audience in classification.audiences]
+                if mapper.differs(self.row_values(values), row) or row["categories"] != audiences:
+                    updates.append(
+                        CategorizationUpdate(
+                            row_id=row["id"],
+                            new_source_label_ids=values["source_label_ids"],
+                            new_service_categories=values["service_categories"],
+                            new_service_domains=values["service_domains"],
+                            new_categories_source=values["categories_source"],
+                            new_categories_fingerprint=values["categories_fingerprint"],
+                            new_categories=audiences,
+                        )
+                    )
             await self._update(connection, mapper, updates)
             changed += len(updates)
             last = int(rows[-1]["id"])
-        self.logger.info("%s %s categorized again: %d items changed.", provider, kind.value, changed)    # noqa: E501
+        self.logger.info("%s %s categorized again: %d items changed.", provider, kind.value, changed)
         return changed

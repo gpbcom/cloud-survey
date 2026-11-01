@@ -63,3 +63,14 @@ class GcoreMachineKind(StrEnum):
 
     VIRTUAL = "vm"
     BARE_METAL = "bm"
+
+
+@unique
+class GcoreTrialAvailability(StrEnum):
+    """Enums representing the trial column of the Gcore trial conditions table.
+
+    Attributes:
+        AVAILABLE (str): The service has a trial, its conditions in the details column.
+    """
+
+    AVAILABLE = "Available"

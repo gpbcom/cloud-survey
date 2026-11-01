@@ -30,6 +30,7 @@ from models.companies.enums import CompanyFeed
 from models.configuration.storage.storage_settings import StorageSettings
 from models.markets.enums import MarketFeed
 from models.stats.market_statistics import MarketStatistics
+from models.storage.enums import DatasetKind
 from models.storage.pages.item_query import ItemQuery
 from storage.storage import Storage
 
@@ -176,6 +177,17 @@ class TestLoading:
         window.reload_action.trigger()
         assert shown(window, qtbot, 2) == ["Kubernetes", "Object Storage"]
 
+    def test_an_unchanged_poll_does_not_refresh_the_analysis(
+        self, make_window: Callable[[Optional[MagicMock]], MainWindow]
+    ) -> None:
+        window = make_window(None)
+
+        with patch.object(window.analysis_view, "refresh") as refresh:
+            window._on_stamps([])
+
+        assert DatasetKind.PRICES in window.revisions, "the price revisions are remembered"
+        refresh.assert_not_called()
+
     def test_logs_are_shown_in_the_log_panel(self, make_window: Callable[[Optional[MagicMock]], MainWindow]) -> None:
         window = make_window(None)
 
@@ -268,7 +280,7 @@ class TestBrowsing:
         window.concurrency_box.setValue(7)
 
         assert window.runner.concurrency == 7
-        assert "The next crawls run 7 providers at the same time." in caplog.messages
+        assert "The next crawls run 7 crawls at the same time." in caplog.messages
 
 
 class TestEditing:
@@ -575,6 +587,7 @@ def test_the_taxonomy_menu_opens_the_categories_manager(
         "Unclassified items…",
         "Recompute the categories",
         "Curated catalogues…",
+        "Prices manager\u2026",
         "Service correspondences",
         "Match services with AI",
     ]
@@ -787,3 +800,49 @@ class TestCuratedCatalogues:
         assert window.tabs.indexOf(window.research_view) >= 0
         assert window.research_view.names["ibm"] == "Big Blue"
         assert window.curated == edited
+
+
+def test_the_prices_menu_crawls_a_provider_every_one_and_the_coverage(
+    make_window: Callable[[Optional[MagicMock]], MainWindow], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    factory = fake_factory()
+    factory.CRAWLER_MAP = {CloudProvider.AWS: MagicMock(), CloudProvider.AZURE: MagicMock()}
+    window = make_window(factory)
+    started: List[Tuple[CrawlSource, Optional[List[CloudProvider]]]] = []
+    monkeypatch.setattr(
+        window,
+        "_start_crawl",
+        lambda provider, country=None, source=CrawlSource.CATALOGUE, providers=None: started.append(
+            (source, providers)
+        ),
+    )
+    titles = [action.text() for action in window.prices_menu.actions() if action.text()]
+    providers = {str(action.data()): action for action in window.price_actions if action.data()}
+
+    providers[CloudProvider.AZURE.value].trigger()
+    window.prices_menu.actions()[0].trigger()
+    window.report_price_coverage()
+    window._set_crawling(True, "Crawling")
+
+    assert titles[0] == "Crawl every provider's prices"
+    assert set(providers) == {CloudProvider.AWS.value, CloudProvider.AZURE.value}
+    assert started == [
+        (CrawlSource.PRICES, [CloudProvider.AZURE]),
+        (CrawlSource.PRICES, None),
+        (CrawlSource.PRICE_COVERAGE, None),
+    ]
+    assert not any(action.isEnabled() for action in window.price_actions)
+    window._set_crawling(False, "Idle")
+
+
+def test_the_prices_manager_opens_once(make_window: Callable[[Optional[MagicMock]], MainWindow]) -> None:
+    window = make_window(None)
+
+    window.open_prices_manager()
+    manager = window.prices_manager
+    window.open_prices_manager()
+
+    assert manager is not None
+    assert manager.isVisible()
+    assert window.prices_manager is manager
+    manager.close()

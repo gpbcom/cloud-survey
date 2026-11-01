@@ -54,6 +54,9 @@ from gui.layout.panes.side_pane import SidePane
 from gui.log_bridge.qt_log_handler import QtLogHandler
 from gui.marketplace.widgets.advanced_filters import AdvancedSoftwareFilters
 from gui.marketplace.widgets.marketplace_view import MarketplaceView
+from gui.prices.manager.prices_manager import PricesManager
+from gui.prices.profiles.profile_catalog import ProfileCatalog
+from gui.prices.profiles.usage_profile_menu import UsageProfileMenu
 from gui.product_model.product_row import ProductRow
 from gui.product_model.product_table_model import ProductTableModel
 from gui.research.research_view import ResearchView
@@ -144,6 +147,14 @@ class MainWindow(QMainWindow):
         compounding_action (QAction): Crawls the catalogues of the compounding providers, then the Synergy history
             and its derivations.
         companies_menu (QMenu): Crawls the companies' statements, patents and papers, a source or every one.
+        prices_menu (QMenu): Crawls the prices of the cloud services, a provider or every one, reports their
+            coverage, and opens the Prices manager.
+        price_actions (List[QAction]): The price crawls of the Prices menu, disabled while a crawl runs.
+        profile_catalog (ProfileCatalog): The stored usage profiles, shared by the widgets which offer them (connect
+            `profile_catalog.changed` to follow them).
+        profiles_menu (UsageProfileMenu): The Usage profiles submenu of the Prices menu: create, view, change, copy
+            or delete a profile, restore the shipped ones.
+        prices_manager (Optional[PricesManager]): The Prices manager, built when first opened.
         categories_manager (Optional[CategoriesManager]): The Categories manager, built when first opened.
         catalogues_manager (Optional[CataloguesManager]): The Catalogues manager, built when first opened.
         curated (Optional[CatalogueSet]): The curated catalogues the Analysis and Patents & Papers tabs were built
@@ -151,8 +162,10 @@ class MainWindow(QMainWindow):
         logs_button (QToolButton): Shows the logs again from the status bar, while they are folded or hidden.
 
     Notes:
-        The window holds no dataset: every few seconds it reads the state of the stored datasets (`DatasetStamp`),
-        and reads again the figures and the visible rows of those which changed (a running crawl writes its items
+        The window holds no dataset: every few seconds it
+        reads the state of the stored datasets (`DatasetStamp`),
+        and reads again the figures and the visible rows of
+        those which changed (a running crawl writes its items
         every few seconds, they appear progressively).
     """
 
@@ -297,10 +310,17 @@ class MainWindow(QMainWindow):
         self._build_view_menu()
         self.categories_manager: Optional[CategoriesManager] = None
         self.catalogues_manager: Optional[CataloguesManager] = None
+        self.prices_manager: Optional[PricesManager] = None
+        self.price_actions: List[QAction] = []
         self.curated: Optional[CatalogueSet] = None
+        self.profile_catalog = ProfileCatalog(loop, logger=self.logger)
+        self.profile_catalog.written.connect(lambda message: self.status_bar.showMessage(message, 10000))
+        self.correspondence_view.price_panel.workload.follow(self.profile_catalog)
+        self.analysis_view.follow(self.profile_catalog)
         self._build_taxonomy_menu()
         self._build_markets_menu()
         self._build_companies_menu()
+        self._build_prices_menu()
         self.search_timer = QTimer(self)
         self.search_timer.setSingleShot(True)
         self.search_timer.setInterval(self.SEARCH_DELAY_MS)
@@ -315,6 +335,7 @@ class MainWindow(QMainWindow):
         self.poll_timer.start()
         self._poll()
         self.loop.submit(self._curated_job, self._on_curated, self._on_curated_error)
+        self.profile_catalog.seed()
 
     ############################
     # Internal Helpers Methods #
@@ -347,7 +368,9 @@ class MainWindow(QMainWindow):
         self.concurrency_box.setValue(self.runner.concurrency)
         self.concurrency_box.setPrefix("Parallel crawls: ")
         self.concurrency_box.setToolTip(
-            "How many providers are crawled at the same time (each one opens its own browser when it needs one)"
+            "How many crawls run at the same time: the providers of a catalogue, marketplace or price crawl (prices "
+            "16 at most), the markets sources, and the companies sources (one website at a time each). Each crawl "
+            "opens its own browser when it needs one."
         )
         self.concurrency_box.valueChanged.connect(self._on_concurrency_changed)
         toolbar.addWidget(self.concurrency_box)
@@ -409,6 +432,7 @@ class MainWindow(QMainWindow):
         Returns:
             AnalysisView: The tab, connected to the window.
         """
+        self.logger.debug("Building the Analysis tab (%s curated catalogues).", "own" if curated else "bundle")
         view = AnalysisView(self.theme, self.loop, self.store, self.STATISTICS_SOURCE, self.logger, curated)
         view.compounding.crawl_requested.connect(self.crawl_compounding)
         return view
@@ -423,6 +447,7 @@ class MainWindow(QMainWindow):
         Returns:
             ResearchView: The tab, connected to the window.
         """
+        self.logger.debug("Building the Patents & Papers tab (%s curated catalogues).", "own" if curated else "bundle")
         view = ResearchView(self.theme, self.loop, self.logger, curated)
         view.search_requested.connect(self.search_companies)
         view.stop_requested.connect(self.stop_crawl)
@@ -661,6 +686,7 @@ class MainWindow(QMainWindow):
             CategoriesManager: The manager window.
         """
         if self.categories_manager is None:
+            self.logger.debug("Building the Categories manager the first time.")
             self.categories_manager = CategoriesManager(self.theme, self.loop, self.taxonomy, self.logger)
             self.categories_manager.edited.connect(self.reload)
         return self.categories_manager
@@ -691,6 +717,11 @@ class MainWindow(QMainWindow):
                 "Edit the chronology, the markets, the companies, the researched figures and the launch dates"
             )
             catalogues.triggered.connect(self.open_catalogues_manager)
+        prices = self.taxonomy_menu.addAction("Prices manager\u2026")
+        if prices is not None:
+            prices.setShortcut(QKeySequence("Ctrl+Shift+P"))
+            prices.setToolTip("Browse and edit the prices, free tiers, usage profiles, price sources and quotes")
+            prices.triggered.connect(self.open_prices_manager)
         self.taxonomy_menu.addSeparator()
         correspondences = self.taxonomy_menu.addAction("Service correspondences")
         if correspondences is not None:
@@ -930,6 +961,8 @@ class MainWindow(QMainWindow):
             self.revisions.get(kind) != {name: stamp.revision for name, stamp in by_kind[kind].items()}
             for kind in DatasetKind
         )
+        if self._changed(DatasetKind.PRICES, by_kind[DatasetKind.PRICES]):
+            self.logger.debug("The stored prices were written since they were last shown.")
         if written or first:
             self.analysis_view.refresh()
         if self._changed(DatasetKind.CATALOGUE, by_kind[DatasetKind.CATALOGUE]) or first:
@@ -1058,13 +1091,13 @@ class MainWindow(QMainWindow):
         self._apply_filters()
 
     def _on_concurrency_changed(self, value: int) -> None:
-        """Set how many providers the next crawls crawl at the same time.
+        """Set how many crawls the next crawl runs at the same time (providers, markets or companies sources).
 
         Args:
-            value (int): The number of providers crawled at the same time.
+            value (int): The number of crawls run at the same time.
         """
         self.runner.concurrency = value
-        self.logger.info("The next crawls run %d providers at the same time.", value)
+        self.logger.info("The next crawls run %d crawls at the same time.", value)
 
     def _on_search_changed(self, text: str) -> None:
         """Search the products once the text stops changing.
@@ -1096,7 +1129,7 @@ class MainWindow(QMainWindow):
         for action in (self.crawl_selected_action, self.crawl_all_action):
             action.setEnabled(not running)
         self.markets_button.setEnabled(not running)
-        for action in (self.history_action, self.compounding_action):
+        for action in (self.history_action, self.compounding_action, *self.price_actions):
             action.setEnabled(not running)
         self.progress.setVisible(running)
         self.research_view.set_crawling(running)
@@ -1209,6 +1242,46 @@ class MainWindow(QMainWindow):
             menu_bar.addMenu(self.companies_menu)
         self.logger.debug("Companies menu built with %d sources.", len(self.COMPANY_FEEDS))
 
+    def _build_prices_menu(self) -> None:
+        """Build the Prices menu: crawl the prices of a provider or every one, report their coverage, edit profiles."""
+        self.prices_menu = QMenu("&Prices", self)
+        every = self.prices_menu.addAction("Crawl every provider's prices")
+        if every is not None:
+            every.setToolTip(
+                "The prices and free tiers of every provider, a few at a time within the resource caps of "
+                "conf/settings.yaml (hours: the AWS price lists alone are gigabytes)"
+            )
+            every.triggered.connect(partial(self.crawl_prices, None))
+            self.price_actions.append(every)
+        providers = self.prices_menu.addMenu("Crawl the prices of")
+        if providers is not None:
+            for provider in self.runner.factory.CRAWLER_MAP:
+                action = providers.addAction(self.theme.provider_label(provider))
+                if action is not None:
+                    action.setData(provider.value)
+                    action.triggered.connect(partial(self.crawl_prices, [provider]))
+                    self.price_actions.append(action)
+        self.prices_menu.addSeparator()
+        coverage = self.prices_menu.addAction("Report the price coverage")
+        if coverage is not None:
+            coverage.setToolTip(
+                "Apply the curated price coverage, link the prices again, then count the catalogue products priced, "
+                "stated unpriced and missing (the logs list the missing ones)"
+            )
+            coverage.triggered.connect(self.report_price_coverage)
+            self.price_actions.append(coverage)
+        self.prices_menu.addSeparator()
+        manager = self.prices_menu.addAction("Prices manager\u2026")
+        if manager is not None:
+            manager.triggered.connect(self.open_prices_manager)
+        self.profiles_menu = UsageProfileMenu(self.profile_catalog, self.logger, self)
+        self.prices_menu.addMenu(self.profiles_menu)
+        self.prices_menu.setToolTipsVisible(True)
+        menu_bar = self.menuBar()
+        if menu_bar is not None:
+            menu_bar.addMenu(self.prices_menu)
+        self.logger.debug("Prices menu built with %d crawl entries.", len(self.price_actions))
+
     def _on_crawl_succeeded(self, summary: str) -> None:
         """Show the written datasets after a successful crawl.
 
@@ -1217,6 +1290,8 @@ class MainWindow(QMainWindow):
         """
         self.logger.info("Crawl over: %s.", summary)
         self._poll()
+        if self.crawl_source in (CrawlSource.PRICES, CrawlSource.PRICE_COVERAGE):
+            self.correspondence_view.refresh_prices()
         if self.crawl_source is CrawlSource.MARKETS or self.crawl_with_history:
             self.analysis_view.markets.refresh()
             self.analysis_view.compounding.refresh()
@@ -1236,27 +1311,6 @@ class MainWindow(QMainWindow):
         if self.tabs.widget(index) is self.research_view:
             self.logger.debug("Patents & Papers tab opened: reading what is stored.")
             self.research_view.refresh()
-
-    async def _curated_job(self, storage: Storage) -> Optional[CatalogueSet]:
-        """Read the curated catalogues of the views from the database (storage thread).
-
-        Args:
-            storage (Storage): The open storage.
-
-        Returns:
-            Optional[CatalogueSet]: The catalogues, `None` when they cannot be assembled (the bundle's are kept).
-        """
-        try:
-            return CatalogueSet(
-                chronology=await storage.catalogs.chronology(),
-                markets=await storage.catalogs.markets(),
-                companies=await storage.catalogs.companies(),
-            )
-        except CuratedError as e:
-            self.logger.warning(
-                "The curated catalogues cannot be read from the database: the bundle's are shown: %s", e
-            )
-            return None
 
     def _bundled(self) -> Optional[CatalogueSet]:
         """Read the curated catalogues of the bundle, those the views are built from by default.
@@ -1329,6 +1383,7 @@ class MainWindow(QMainWindow):
         Args:
             message (str): Why the crawl failed.
         """
+        self.logger.debug("Reporting a failed crawl to the user: %s", message)
         if self.crawl_source is CrawlSource.COMPANIES:
             self.research_view.finish(f"The search failed: {message}", "failed")
         self.status_bar.showMessage(f"Crawl failed: {message}", 10000)
@@ -1386,18 +1441,25 @@ class MainWindow(QMainWindow):
                 label = f"the {self.theme.country_label(country)} providers"
             case _:
                 label = "every provider"
-        if source is CrawlSource.MARKETPLACE:
-            label = f"{label} (marketplaces)"
-        elif source is CrawlSource.STATISTICS:
-            label = "the market statistics (Synergy Research Group)"
-        elif source is CrawlSource.MARKETS:
-            label = "the markets sources (" + ", ".join(feed.value for feed in feeds or list(MarketFeed)) + ")"
-        elif source is CrawlSource.COMPANIES:
-            chosen = company_feeds or list(CompanyFeed)
-            label = "the companies sources (" + ", ".join(feed.value for feed in chosen) + ")"
-            if companies:
-                others = f" and {len(companies) - 4} others" if len(companies) > 4 else ""
-                label += " of " + ", ".join(companies[:4]) + others
+        match source:
+            case CrawlSource.MARKETPLACE:
+                label = f"{label} (marketplaces)"
+            case CrawlSource.STATISTICS:
+                label = "the market statistics (Synergy Research Group)"
+            case CrawlSource.MARKETS:
+                label = "the markets sources (" + ", ".join(feed.value for feed in feeds or list(MarketFeed)) + ")"
+            case CrawlSource.COMPANIES:
+                chosen = company_feeds or list(CompanyFeed)
+                label = "the companies sources (" + ", ".join(feed.value for feed in chosen) + ")"
+                if companies:
+                    others = f" and {len(companies) - 4} others" if len(companies) > 4 else ""
+                    label += " of " + ", ".join(companies[:4]) + others
+            case CrawlSource.PRICES:
+                label = f"the prices of {label}"
+            case CrawlSource.PRICE_COVERAGE:
+                label = f"the price coverage of {label}"
+            case _:
+                self.logger.debug("The crawl of %s keeps its provider label.", source.value)
         if market_history and source is CrawlSource.STATISTICS:
             label = "the cloud market history (Synergy Research Group)"
         elif market_history:
@@ -1440,6 +1502,27 @@ class MainWindow(QMainWindow):
         self.logger.info("Marketplaces requested from the menu: %s.", ", ".join(values))
         self.tabs.setCurrentWidget(self.marketplace_view)
         self._start_crawl(None, None, CrawlSource.MARKETPLACE, [CloudProvider(value) for value in values])
+
+    async def _curated_job(self, storage: Storage) -> Optional[CatalogueSet]:
+        """Read the curated catalogues of the views from the database (storage thread).
+
+        Args:
+            storage (Storage): The open storage.
+
+        Returns:
+            Optional[CatalogueSet]: The catalogues, `None` when they cannot be assembled (the bundle's are kept).
+        """
+        try:
+            return CatalogueSet(
+                chronology=await storage.catalogs.chronology(),
+                markets=await storage.catalogs.markets(),
+                companies=await storage.catalogs.companies(),
+            )
+        except CuratedError as e:
+            self.logger.warning(
+                "The curated catalogues cannot be read from the database: the bundle's are shown: %s", e
+            )
+            return None
 
     ############################
     # Publicly Exposed Methods #
@@ -1495,6 +1578,15 @@ class MainWindow(QMainWindow):
             self.catalogues_manager = CataloguesManager(self.theme, self.loop, self.logger)
             self.catalogues_manager.edited.connect(self._on_curated_edited)
         self.catalogues_manager.open_on()
+
+    def open_prices_manager(self) -> None:
+        """Open the Prices manager (prices, free tiers, usage profiles, price sources, quotes)."""
+        self.logger.debug("Prices manager requested.")
+        if self.prices_manager is None:
+            self.prices_manager = PricesManager(self.theme, self.loop, self.logger)
+            self.prices_manager.edited.connect(lambda message: self.correspondence_view.refresh_prices())
+            self.prices_manager.edited.connect(lambda message: self.profile_catalog.reload())
+        self.prices_manager.open_on()
 
     def recompute_categories(self) -> None:
         """Categorize every stored item again with the current taxonomy and labels."""
@@ -1580,6 +1672,21 @@ class MainWindow(QMainWindow):
         """
         self.logger.info("Crawl of the markets sources %s requested.", ", ".join(feed.value for feed in feeds))
         self._start_crawl(None, None, CrawlSource.MARKETS, feeds=feeds)
+
+    def crawl_prices(self, providers: Optional[List[CloudProvider]] = None) -> None:
+        """Crawl the prices and free tiers of providers, then merge them (`CRAWLER_SOURCE=prices`).
+
+        Args:
+            providers (Optional[List[CloudProvider]]): The providers, every one with a crawler when `None`.
+        """
+        chosen = ", ".join(provider.value for provider in providers) if providers else "every provider"
+        self.logger.info("Price crawl of %s requested.", chosen)
+        self._start_crawl(None, None, CrawlSource.PRICES, providers=providers)
+
+    def report_price_coverage(self) -> None:
+        """Apply the curated price coverage and report how every provider's products are priced."""
+        self.logger.info("Price coverage report requested.")
+        self._start_crawl(None, None, CrawlSource.PRICE_COVERAGE)
 
     def crawl_companies(self, feeds: List[CompanyFeed]) -> None:
         """Crawl companies sources (statements, patents, papers), then derive the indicator series.

@@ -13,6 +13,8 @@ from models.cloud.prices.profiles.price_quote import PriceQuote
 from storage.engine.database import Database
 from storage.exception import StorageWriteError
 from storage.mappers.row_store import RowStore
+from storage.repositories.prices.profiles.internals.quotes.price_quote_key import PriceQuoteKey
+from storage.repositories.prices.profiles.internals.quotes.profile_filter import ProfileFilter
 from storage.tables.base import Base
 from storage.tables.prices.price_quote_row import PriceQuoteRow
 
@@ -41,7 +43,7 @@ class PriceQuoteRepository:
         self.logger = logger if logger else getLogger(__name__)
         self.database = database
         self.table: Table = Base.metadata.tables[PriceQuoteRow.__tablename__]
-        self.rows = RowStore(database, self.table, PriceQuote, "price quote", self.logger)
+        self.rows = RowStore(database, self.table, PriceQuote, "price quote")
         self.logger.debug("Repository of the price quotes ready.")
 
     ############################
@@ -81,7 +83,7 @@ class PriceQuoteRepository:
             StorageReadError: If it cannot be read.
         """
         self.logger.debug("Reading the price quote %s %s %s %s.", profile, provider, region, options)
-        found = await self.rows.read({"profile": profile, "provider": provider, "region": region, "options": options})
+        found = await self.rows.read(PriceQuoteKey(profile=profile, provider=provider, region=region, options=options))
         if found is None:
             self.logger.warning("No price quote %s %s %s %s.", profile, provider, region, options)
         return found
@@ -133,7 +135,7 @@ class PriceQuoteRepository:
         """
         self.logger.debug("Deleting the price quote %s %s %s %s.", profile, provider, region, options)
         deleted = await self.rows.delete(
-            {"profile": profile, "provider": provider, "region": region, "options": options}
+            PriceQuoteKey(profile=profile, provider=provider, region=region, options=options)
         )
         if deleted:
             self.logger.info("Price quote %s %s %s %s deleted.", profile, provider, region, options)
@@ -158,7 +160,7 @@ class PriceQuoteRepository:
             StorageReadError: If they cannot be read.
         """
         self.logger.debug("Listing the price quotes from %d.", offset)
-        listed = await self.rows.list({"profile": list(profiles or [])}, offset=offset, limit=limit)
+        listed = await self.rows.list(ProfileFilter(profile=list(profiles or [])), offset=offset, limit=limit)
         self.logger.debug("%d price quotes listed.", len(listed))
         return listed
 

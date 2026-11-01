@@ -16,6 +16,7 @@ from models.storage.enums import DatasetKind
 from storage.engine.database import Database
 from storage.engine.dataset_lock import DatasetLock
 from storage.exception import StorageReadError, StorageWriteError
+from storage.repositories.internals.datasets.dataset_values import DatasetValues
 from storage.tables.base import ITEM_REVISION, Base
 from storage.tables.datasets.dataset_row import DatasetRow
 
@@ -194,13 +195,13 @@ class DatasetRepository:
         Raises:
             StorageWriteError: If the dataset is already stored, or cannot be written.
         """
-        row = {
-            "kind": stamp.kind.value,
-            "dataset": stamp.dataset,
-            "label": stamp.label,
-            "crawled_at": stamp.crawled_at,
-            "size": stamp.size,
-        }
+        row = DatasetValues(
+            kind=stamp.kind.value,
+            dataset=stamp.dataset,
+            label=stamp.label,
+            crawled_at=stamp.crawled_at,
+            size=stamp.size,
+        )
         try:
             async with self.database.connect() as connection, connection.begin():
                 await connection.execute(insert(self.table).values(row))

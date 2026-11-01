@@ -5,7 +5,6 @@ from logging import Logger
 from typing import ClassVar, Dict, List, Optional
 
 # Third Party Imports.
-from pydantic import JsonValue
 from sqlalchemy import ColumnElement, String, column, func, select, true
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -21,6 +20,7 @@ from storage.engine.database import Database
 from storage.engine.dataset_lock import DatasetLock
 from storage.exception import StorageReadError
 from storage.mappers.item_mapper import ItemMapper
+from storage.repositories.internals.software.software_facet_counts import SoftwareFacetCounts
 from storage.repositories.item_repository import ItemRepository
 from storage.repositories.taxonomy.item_categorizer import ItemCategorizer
 from storage.tables.base import Base
@@ -64,9 +64,7 @@ class MarketplaceRepository(ItemRepository[MarketplaceSoftware]):
     # Internal Helpers Methods #
     ############################
 
-    async def _pickers(
-        self, connection: AsyncConnection, conditions: List[ColumnElement[bool]]
-    ) -> Dict[str, JsonValue]:
+    async def _pickers(self, connection: AsyncConnection, conditions: List[ColumnElement[bool]]) -> Dict[str, int]:
         """Count the matching software of the most frequent publishers.
 
         Args:
@@ -74,7 +72,7 @@ class MarketplaceRepository(ItemRepository[MarketplaceSoftware]):
             conditions (List[ColumnElement[bool]]): The filters of the query.
 
         Returns:
-            Dict[str, JsonValue]: The `by_publisher` facet.
+            Dict[str, int]: The `by_publisher` facet: the matching software, by publisher.
         """
         table = self.mapper.table
         count = func.count().label("count")
@@ -85,9 +83,9 @@ class MarketplaceRepository(ItemRepository[MarketplaceSoftware]):
             .order_by(count.desc())
             .limit(self.PICKER_LIMIT)
         )
-        counted: Dict[str, JsonValue] = {value: total for value, total in publishers.all()}
+        counted: Dict[str, int] = {value: total for value, total in publishers.all()}
         self.logger.debug("%d publishers counted for the picker.", len(counted))
-        return {"by_publisher": counted}
+        return counted
 
     ############################
     # Publicly Exposed Methods #
@@ -165,18 +163,17 @@ class MarketplaceRepository(ItemRepository[MarketplaceSoftware]):
                 by_domain_and_category: Dict[str, Dict[str, int]] = {}
                 for domain_value, category_value, count in pairs.all():
                     by_domain_and_category.setdefault(domain_value, {})[category_value] = count
-                picked = await self._pickers(connection, conditions) if pickers else {}
-                facets = SoftwareFacets.model_validate(
-                    {
-                        **picked,
-                        "total": int(total or 0),
-                        "by_provider": {value: count for value, count in providers.all()},
-                        "by_delivery": {value: count for value, count in deliveries.all()},
-                        "by_category": {value: count for value, count in categories.all()},
-                        "by_domain": {value: count for value, count in domains.all()},
-                        "by_domain_and_category": by_domain_and_category,
-                    }
+                counts = SoftwareFacetCounts(
+                    total=int(total or 0),
+                    by_provider={value: count for value, count in providers.all()},
+                    by_delivery={value: count for value, count in deliveries.all()},
+                    by_category={value: count for value, count in categories.all()},
+                    by_domain={value: count for value, count in domains.all()},
+                    by_domain_and_category=by_domain_and_category,
                 )
+                if pickers:
+                    counts["by_publisher"] = await self._pickers(connection, conditions)
+                facets = SoftwareFacets.model_validate(counts)
         except SQLAlchemyError as e:
             self.logger.error("The marketplace software cannot be counted: %s", e)
             raise StorageReadError("marketplace software", str(e)) from e

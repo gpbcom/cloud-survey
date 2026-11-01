@@ -3,7 +3,7 @@ from __future__ import annotations
 # Standard Library Imports.
 from datetime import date
 from logging import Logger, getLogger
-from typing import Dict, List, Optional, Sequence, Tuple, Union
+from typing import ClassVar, Dict, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
 from sqlalchemy import Table, delete, func, select
@@ -16,30 +16,32 @@ from models.companies.values.indicator_value import IndicatorValue
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.mappers.row_store import RowStore
+from storage.repositories.companies.internals.indicators.indicator_point_key import IndicatorPointKey
+from storage.repositories.companies.internals.indicators.indicator_point_update import IndicatorPointUpdate
+from storage.repositories.companies.internals.indicators.indicator_point_values import IndicatorPointValues
 from storage.tables.base import Base
 from storage.tables.companies.financials.company_indicator_row import CompanyIndicatorRow
 
 type IndicatorKey = Tuple[str, str, date, str]
 type CoverageKey = Tuple[str, str, str]
-type IndicatorRow = Dict[str, Optional[Union[str, float, date]]]
 
 
 class CompanyIndicatorRepository:
     """Read and write the time series of the companies' indicators.
 
     Attributes:
-        CHUNK (int): The rows written per statement.
+        CHUNK (ClassVar[int]): The rows written per statement.
         database (Database): The open database.
         table (Table): The `company_indicators` table.
         rows (RowStore[IndicatorValue]): The single-point operations on the table.
-        logger (Logger): The repository logger.
+        logger (Optional[Logger]): The repository logger.
 
     Notes:
         The indicators are derived from the stored statements, prices, patents and papers: a run replaces the
         indicators it derived for the companies it read, each point keyed by its period end and granularity.
     """
 
-    CHUNK = 2000
+    CHUNK: ClassVar[int] = 2000
 
     def __init__(self, database: Database, logger: Optional[Logger] = None) -> None:
         """Initialize the repository.
@@ -58,30 +60,30 @@ class CompanyIndicatorRepository:
     # Internal Helpers Methods #
     ############################
 
-    def _rows(self, values: Sequence[IndicatorValue]) -> List[IndicatorRow]:
+    def _rows(self, values: Sequence[IndicatorValue]) -> List[IndicatorPointValues]:
         """Write the points as rows, each key once (the last point wins).
 
         Args:
             values (Sequence[IndicatorValue]): The points.
 
         Returns:
-            List[IndicatorRow]: The rows.
+            List[IndicatorPointValues]: The rows.
         """
         unique: Dict[IndicatorKey, IndicatorValue] = {
             (value.company, value.indicator.value, value.period_end, value.granularity.value): value for value in values
         }
         return [
-            {
-                "company": value.company,
-                "indicator": value.indicator.value,
-                "period_end": value.period_end,
-                "granularity": value.granularity.value,
-                "value": value.value,
-                "unit": value.unit.value,
-                "currency": value.currency,
-                "value_usd": value.value_usd,
-                "inputs": value.inputs,
-            }
+            IndicatorPointValues(
+                company=value.company,
+                indicator=value.indicator.value,
+                period_end=value.period_end,
+                granularity=value.granularity.value,
+                value=value.value,
+                unit=value.unit.value,
+                currency=value.currency,
+                value_usd=value.value_usd,
+                inputs=value.inputs,
+            )
             for value in unique.values()
         ]
 
@@ -122,12 +124,9 @@ class CompanyIndicatorRepository:
             StorageReadError: If the point cannot be read.
         """
         return await self.rows.read(
-            {
-                "company": company,
-                "indicator": indicator.value,
-                "period_end": period_end,
-                "granularity": granularity.value,
-            }
+            IndicatorPointKey(
+                company=company, indicator=indicator.value, period_end=period_end, granularity=granularity.value
+            )
         )
 
     async def update(self, value: IndicatorValue) -> bool:
@@ -163,12 +162,9 @@ class CompanyIndicatorRepository:
             StorageWriteError: If the point cannot be deleted.
         """
         return await self.rows.delete(
-            {
-                "company": company,
-                "indicator": indicator.value,
-                "period_end": period_end,
-                "granularity": granularity.value,
-            }
+            IndicatorPointKey(
+                company=company, indicator=indicator.value, period_end=period_end, granularity=granularity.value
+            )
         )
 
     async def replace(
@@ -209,14 +205,14 @@ class CompanyIndicatorRepository:
                                 table.c.period_end,
                                 table.c.granularity,
                             ],
-                            set_={
-                                "value": excluded.value,
-                                "unit": excluded.unit,
-                                "currency": excluded.currency,
-                                "value_usd": excluded.value_usd,
-                                "inputs": excluded.inputs,
-                                "computed_at": func.now(),
-                            },
+                            set_=IndicatorPointUpdate(
+                                value=excluded.value,
+                                unit=excluded.unit,
+                                currency=excluded.currency,
+                                value_usd=excluded.value_usd,
+                                inputs=excluded.inputs,
+                                computed_at=func.now(),
+                            ),
                         )
                     )
         except SQLAlchemyError as e:

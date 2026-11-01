@@ -3,7 +3,7 @@ from __future__ import annotations
 # Standard Library Imports.
 from datetime import timedelta
 from logging import Logger, getLogger
-from typing import ClassVar, Dict, List, Optional, Sequence, Set, Tuple, Union
+from typing import ClassVar, Dict, List, Optional, Sequence, Set, Tuple
 
 # Third Party Imports.
 from sqlalchemy import (
@@ -37,6 +37,12 @@ from models.taxonomy.labels.source_label import SourceLabel
 from models.taxonomy.llm.label_translation import LabelTranslation
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
+from storage.repositories.internals.links.exclusion_update import ExclusionUpdate
+from storage.repositories.taxonomy.internals.labels.label_status_change import LabelStatusChange
+from storage.repositories.taxonomy.internals.labels.source_label_values import SourceLabelValues
+from storage.repositories.taxonomy.internals.links.label_link_values import LabelLinkValues
+from storage.repositories.taxonomy.internals.links.label_sighting_update import LabelSightingUpdate
+from storage.repositories.taxonomy.internals.links.label_sighting_values import LabelSightingValues
 from storage.repositories.taxonomy.taxonomy_repository import TaxonomyRepository
 from storage.tables.base import Base
 from storage.tables.items.product_row import ProductRow
@@ -211,7 +217,9 @@ class LabelRepository:
         if wanted:
             await connection.execute(
                 upsert(self.links)
-                .values([{"label_id": i, "node_slug": slug, "source": LinkSource.RULE.value} for i, slug in wanted])
+                .values(
+                    [LabelLinkValues(label_id=i, node_slug=slug, source=LinkSource.RULE.value) for i, slug in wanted]
+                )
                 .on_conflict_do_nothing(index_elements=[self.links.c.label_id, self.links.c.node_slug])
             )
 
@@ -231,12 +239,12 @@ class LabelRepository:
             return
         ordered = sorted(set(label_ids))
         statement = upsert(self.sightings).values(
-            [{"label_id": label_id, "kind": kind.value, "provider": provider} for label_id in ordered]
+            [LabelSightingValues(label_id=label_id, kind=kind.value, provider=provider) for label_id in ordered]
         )
         await connection.execute(
             statement.on_conflict_do_update(
                 index_elements=[self.sightings.c.label_id, self.sightings.c.kind, self.sightings.c.provider],
-                set_={"last_seen_at": func.now()},
+                set_=LabelSightingUpdate(last_seen_at=func.now()),
             )
         )
         await connection.execute(
@@ -279,7 +287,7 @@ class LabelRepository:
             target = current if source == LinkSource.RULE.value else owned
             target.setdefault(int(label_id), set()).add(str(slug))
         links: Dict[int, List[str]] = {}
-        statuses: List[Dict[str, Union[int, str]]] = []
+        statuses: List[LabelStatusChange] = []
         for row in rows:
             label_id = int(row["id"])
             nodes = self.rule_nodes(classifier, row["text"], row["name_en"])
@@ -288,7 +296,7 @@ class LabelRepository:
             rule_source = row["status_source"] is None or row["status_source"] in self.RULE_STATUS_SOURCES
             status = self.rule_status(classifier, row["text"], row["name_en"])
             if rule_source and status.value != row["status"]:
-                statuses.append({"row_id": label_id, "new_status": status.value})
+                statuses.append(LabelStatusChange(row_id=label_id, new_status=status.value))
         await self.write_rule_links(connection, links)
         if statuses:
             await connection.execute(
@@ -297,7 +305,7 @@ class LabelRepository:
                 .values(status=bindparam("new_status"), status_source=NameSource.RULE.value),
                 statuses,
             )
-        changed = len(set(links) | {int(status["row_id"]) for status in statuses})
+        changed = len(set(links) | {status["row_id"] for status in statuses})
         if changed:
             await self.taxonomy.bump(connection)
         self.logger.info("Rule links recomputed: %d of %d labels changed.", changed, len(rows))
@@ -501,16 +509,16 @@ class LabelRepository:
         rules = self._rules()
         language = self.normalizer.language(cleaned)
         english = cleaned if language is Language.ENGLISH else None
-        row = {
-            "key": key,
-            "text": cleaned,
-            "language": language.value,
-            "name_en": english,
-            "name_key": key if english else None,
-            "name_source": NameSource.IDENTITY.value if english else None,
-            "status": self.rule_status(rules, cleaned, english).value,
-            "status_source": NameSource.RULE.value,
-        }
+        row = SourceLabelValues(
+            key=key,
+            text=cleaned,
+            language=language.value,
+            name_en=english,
+            name_key=key if english else None,
+            name_source=NameSource.IDENTITY.value if english else None,
+            status=self.rule_status(rules, cleaned, english).value,
+            status_source=NameSource.RULE.value,
+        )
         try:
             async with self.database.connect() as connection, connection.begin():
                 label_id = int(
@@ -624,7 +632,7 @@ class LabelRepository:
                 await connection.execute(
                     statement.on_conflict_do_update(
                         index_elements=[self.links.c.label_id, self.links.c.node_slug],
-                        set_={"source": LinkSource.USER.value, "excluded": not linked},
+                        set_=ExclusionUpdate(source=LinkSource.USER.value, excluded=not linked),
                     )
                 )
                 affected = await self._edit(connection, [label_id], before)
@@ -818,7 +826,9 @@ class LabelRepository:
                             upsert(links)
                             .values(
                                 [
-                                    {"label_id": translation.id, "node_slug": slug, "source": LinkSource.LLM.value}
+                                    LabelLinkValues(
+                                        label_id=translation.id, node_slug=slug, source=LinkSource.LLM.value
+                                    )
                                     for slug in wanted
                                 ]
                             )

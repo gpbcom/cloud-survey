@@ -29,6 +29,9 @@ class TrendStatements:
     """Build the SQL statements of the chart trends of an items table: counts per series key and calendar bucket.
 
     Attributes:
+        GRAIN (ClassVar[str]): The SQL literal of a `date_trunc` unit (`{unit}`).
+        UTC (ClassVar[str]): The SQL literal of the UTC time zone.
+        NO_FACET (ClassVar[str]): The facet key of the items without facets (a constant, never a bound parameter).
         GRAINS (ClassVar[Dict[ChartMetric, str]]): The `date_trunc` unit of each calendar bucket.
         table (Table): The items table (products or software).
         crawls (Table): The crawls table, dating the items without a published added date.
@@ -42,6 +45,9 @@ class TrendStatements:
           bound parameters (the bloc of each provider) would not match them.
     """
 
+    GRAIN: ClassVar[str] = "'{unit}'"
+    UTC: ClassVar[str] = "'UTC'"
+    NO_FACET: ClassVar[str] = "''"
     GRAINS: ClassVar[Dict[ChartMetric, str]] = {
         ChartMetric.YEAR: "year",
         ChartMetric.QUARTER: "quarter",
@@ -82,8 +88,8 @@ class TrendStatements:
         Returns:
             ColumnElement[datetime]: The first moment of the bucket.
         """
-        unit: ColumnElement[str] = literal_column(f"'{self.GRAINS[grain]}'")
-        return func.date_trunc(unit, func.timezone(literal_column("'UTC'"), moment))
+        unit: ColumnElement[str] = literal_column(self.GRAIN.format(unit=self.GRAINS[grain]))
+        return func.date_trunc(unit, func.timezone(literal_column(self.UTC), moment))
 
     def _grouping_key(self, grouping: SeriesGrouping, source: FromClause) -> Tuple[FromClause, ColumnElement[str]]:
         """Get the series key of each item for a grouping.
@@ -132,7 +138,7 @@ class TrendStatements:
         Returns:
             ColumnElement[str]: The facet key expression (a constant without facets, never a bound parameter).
         """
-        return facet_key if facet_key is not None else literal_column("''")
+        return facet_key if facet_key is not None else literal_column(self.NO_FACET)
 
     ############################
     # Publicly Exposed Methods #

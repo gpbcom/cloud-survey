@@ -4,10 +4,10 @@ from __future__ import annotations
 from hashlib import sha256
 from logging import Logger, getLogger
 from pathlib import Path
-from typing import ClassVar, Dict, List, Optional, Tuple, Union
+from typing import ClassVar, Dict, List, Optional, Tuple
 
 # Third Party Imports.
-from sqlalchemy import BigInteger, Table, and_, any_, bindparam, case, delete, func, select, text, tuple_, update  # noqa: E501
+from sqlalchemy import BigInteger, Table, and_, any_, bindparam, case, delete, func, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.exc import SQLAlchemyError
@@ -17,13 +17,22 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from classifier.software_classifier import SoftwareClassifier
 from conf import CLASSIFICATION_RULES_PATH, LABEL_SEED_PATH, TAXONOMY_SEED_PATH
 from models.classification.classification_rules import ClassificationRules
-from models.taxonomy.enums import LabelStatus, Language, LinkSource, NameSource, NodeOrigin    # noqa: E501
+from models.taxonomy.enums import LabelStatus, Language, LinkSource, NameSource, NodeOrigin
 from models.taxonomy.nodes.taxonomy import Taxonomy
 from models.taxonomy.seed.label_seed import LabelSeed
 from storage.engine.database import Database
 from storage.exception import StorageWriteError
+from storage.internals.locks.advisory_lock_parameters import AdvisoryLockParameters
+from storage.repositories.internals.links.exclusion_update import ExclusionUpdate
+from storage.repositories.taxonomy.internals.labels.merge_binding import MergeBinding
+from storage.repositories.taxonomy.internals.labels.seed_label_update import SeedLabelUpdate
+from storage.repositories.taxonomy.internals.labels.source_label_values import SourceLabelValues
+from storage.repositories.taxonomy.internals.links.label_link_values import LabelLinkValues
+from storage.repositories.taxonomy.internals.nodes.node_seed_update import NodeSeedUpdate
+from storage.repositories.taxonomy.internals.nodes.taxonomy_node_seed import TaxonomyNodeSeed
+from storage.repositories.taxonomy.internals.nodes.taxonomy_state_update import TaxonomyStateUpdate
 from storage.repositories.taxonomy.label_repository import LabelRepository
-from storage.repositories.taxonomy.taxonomy_repository import TaxonomyRepository    # noqa: E501
+from storage.repositories.taxonomy.taxonomy_repository import TaxonomyRepository
 from storage.tables.base import Base
 from storage.tables.taxonomy.label_link_row import LabelLinkRow
 from storage.tables.taxonomy.source_label_row import SourceLabelRow
@@ -32,14 +41,13 @@ from storage.tables.taxonomy.taxonomy_state_row import TaxonomyStateRow
 from taxonomy.label_normalizer import LabelNormalizer
 from taxonomy.seed_loader import TaxonomySeedLoader
 
-type SeedValue = Optional[Union[str, int, bool, List[str]]]
-
 
 class TaxonomySeeder:
     """Apply the seed files of the project (taxonomy, label seed, classification rules) to the SQL taxonomy.
 
     Attributes:
         LOCK_KEYS (ClassVar[Tuple[int, int]]): The keys of the advisory lock of the seed (after the dataset locks).
+        LOCK (ClassVar[str]): The statement taking the advisory lock of the seed until the end of its transaction.
         database (Database): The open database.
         taxonomy (TaxonomyRepository): The stored taxonomy.
         labels (LabelRepository): The stored source labels.
@@ -60,13 +68,14 @@ class TaxonomySeeder:
     """
 
     LOCK_KEYS: ClassVar[Tuple[int, int]] = (4, 0)
+    LOCK: ClassVar[str] = "SELECT pg_advisory_xact_lock(:kind, :key)"
 
     def __init__(
         self,
         database: Database,
         taxonomy: TaxonomyRepository,
         labels: LabelRepository,
-        paths: Tuple[Path, ...] = (TAXONOMY_SEED_PATH, LABEL_SEED_PATH, CLASSIFICATION_RULES_PATH),    # noqa: E501
+        paths: Tuple[Path, ...] = (TAXONOMY_SEED_PATH, LABEL_SEED_PATH, CLASSIFICATION_RULES_PATH),
         logger: Optional[Logger] = None,
     ) -> None:
         """Initialize the seeder.
@@ -85,7 +94,7 @@ class TaxonomySeeder:
         self.logger = logger if logger else getLogger(__name__)
         self.loader = TaxonomySeedLoader(self.logger)
         self.normalizer = LabelNormalizer()
-        self.logger.debug("Taxonomy seeder ready (%s).", ", ".join(path.name for path in paths))    # noqa: E501
+        self.logger.debug("Taxonomy seeder ready (%s).", ", ".join(path.name for path in paths))
 
     ############################
     # Internal Helpers Methods #
@@ -102,7 +111,7 @@ class TaxonomySeeder:
         """
         return Base.metadata.tables[name]
 
-    def _label_row(self, label_text: str, name_en: Optional[str], noise: bool) -> Dict[str, SeedValue]:    # noqa: E501
+    def _label_row(self, label_text: str, name_en: Optional[str], noise: bool) -> SourceLabelValues:
         """Build the row of a seed label.
 
         Args:
@@ -111,27 +120,27 @@ class TaxonomySeeder:
             noise (bool): Whether the label is not a category.
 
         Returns:
-            Dict[str, SeedValue]: The `source_labels` values.
+            SourceLabelValues: The `source_labels` values.
         """
         language = self.normalizer.language(label_text)
-        english = name_en or (label_text if language is Language.ENGLISH else None)    # noqa: E501
-        status = LabelStatus.NOISE if noise else LabelStatus.TRANSLATED if english else LabelStatus.PENDING    # noqa: E501
+        english = name_en or (label_text if language is Language.ENGLISH else None)
+        status = LabelStatus.NOISE if noise else LabelStatus.TRANSLATED if english else LabelStatus.PENDING
         if name_en:
             source: Optional[str] = NameSource.SEED.value
         else:
             source = NameSource.IDENTITY.value if english else None
-        return {
-            "key": self.normalizer.key(label_text),
-            "text": label_text,
-            "language": language.value,
-            "name_en": english,
-            "name_key": self.normalizer.key(english) if english else None,
-            "name_source": source,
-            "status": status.value,
-            "status_source": NameSource.SEED.value,
-        }
+        return SourceLabelValues(
+            key=self.normalizer.key(label_text),
+            text=label_text,
+            language=language.value,
+            name_en=english,
+            name_key=self.normalizer.key(english) if english else None,
+            name_source=source,
+            status=status.value,
+            status_source=NameSource.SEED.value,
+        )
 
-    async def _seed_nodes(self, connection: AsyncConnection, seed: Taxonomy) -> None:    # noqa: E501
+    async def _seed_nodes(self, connection: AsyncConnection, seed: Taxonomy) -> None:
         """Insert or update the seed nodes, domains first, and hide the seed nodes the file no longer holds.
 
         Args:
@@ -141,22 +150,22 @@ class TaxonomySeeder:
         nodes = self._table(TaxonomyNodeRow.__tablename__)
         self.logger.debug("Seeding %d taxonomy nodes.", len(seed.nodes))
         rows = [
-            {
-                "slug": node.slug,
-                "parent_slug": node.parent_slug,
-                "name_en": node.name_en,
-                "name_ru": node.name_ru,
-                "name_zh": node.name_zh,
-                "description_en": node.description_en,
-                "position": node.position,
-                "audiences": [audience.value for audience in node.audiences],
-                "umbrella": node.umbrella,
-                "origin": NodeOrigin.SEED.value,
-                "hidden": node.hidden,
-            }
+            TaxonomyNodeSeed(
+                slug=node.slug,
+                parent_slug=node.parent_slug,
+                name_en=node.name_en,
+                name_ru=node.name_ru,
+                name_zh=node.name_zh,
+                description_en=node.description_en,
+                position=node.position,
+                audiences=[audience.value for audience in node.audiences],
+                umbrella=node.umbrella,
+                origin=NodeOrigin.SEED.value,
+                hidden=node.hidden,
+            )
             for node in seed.nodes
         ]
-        for level in ([row for row in rows if row["parent_slug"] is None], [row for row in rows if row["parent_slug"]]):    # noqa: E501
+        for level in ([row for row in rows if row["parent_slug"] is None], [row for row in rows if row["parent_slug"]]):
             if not level:
                 continue
             statement = upsert(nodes).values(level)
@@ -164,18 +173,18 @@ class TaxonomySeeder:
             await connection.execute(
                 statement.on_conflict_do_update(
                     index_elements=[nodes.c.slug],
-                    set_={
-                        "parent_slug": excluded.parent_slug,
-                        "name_en": excluded.name_en,
-                        "name_ru": excluded.name_ru,
-                        "name_zh": excluded.name_zh,
-                        "description_en": excluded.description_en,
-                        "position": excluded.position,
-                        "audiences": excluded.audiences,
-                        "umbrella": excluded.umbrella,
-                        "hidden": excluded.hidden,
-                        "updated_at": func.now(),
-                    },
+                    set_=NodeSeedUpdate(
+                        parent_slug=excluded.parent_slug,
+                        name_en=excluded.name_en,
+                        name_ru=excluded.name_ru,
+                        name_zh=excluded.name_zh,
+                        description_en=excluded.description_en,
+                        position=excluded.position,
+                        audiences=excluded.audiences,
+                        umbrella=excluded.umbrella,
+                        hidden=excluded.hidden,
+                        updated_at=func.now(),
+                    ),
                     where=nodes.c.edited.is_(False),
                 )
             )
@@ -193,12 +202,12 @@ class TaxonomySeeder:
         if hidden.rowcount:
             self.logger.warning("%d seed nodes missing from the seed file are hidden.", hidden.rowcount)
 
-    async def _upsert_labels(self, connection: AsyncConnection, rows: List[Dict[str, SeedValue]]) -> Dict[str, int]:    # noqa: E501
+    async def _upsert_labels(self, connection: AsyncConnection, rows: List[SourceLabelValues]) -> Dict[str, int]:
         """Insert or update seed labels, keeping the values a person set.
 
         Args:
             connection (AsyncConnection): The connection, in a transaction.
-            rows (List[Dict[str, SeedValue]]): The label rows, one per key.
+            rows (List[SourceLabelValues]): The label rows, one per key.
 
         Returns:
             Dict[str, int]: The identifier of each label, by key.
@@ -207,28 +216,28 @@ class TaxonomySeeder:
             self.logger.debug("No seed label to write.")
             return {}
         labels = self._table(SourceLabelRow.__tablename__)
-        statement = upsert(labels).values(sorted(rows, key=lambda row: str(row["key"])))
+        statement = upsert(labels).values(sorted(rows, key=lambda row: row["key"]))
         excluded = statement.excluded
         named_by_user = labels.c.name_source == NameSource.USER.value
         status_by_user = labels.c.status_source == NameSource.USER.value
         result = await connection.execute(
             statement.on_conflict_do_update(
                 index_elements=[labels.c.key],
-                set_={
-                    "name_en": case((named_by_user, labels.c.name_en), else_=excluded.name_en),
-                    "name_key": case((named_by_user, labels.c.name_key), else_=excluded.name_key),
-                    "name_source": case((named_by_user, labels.c.name_source), else_=excluded.name_source),
-                    "status": case((status_by_user, labels.c.status), else_=excluded.status),
-                    "status_source": case((status_by_user, labels.c.status_source), else_=excluded.status_source),
-                    "translated_at": func.now(),
-                },
+                set_=SeedLabelUpdate(
+                    name_en=case((named_by_user, labels.c.name_en), else_=excluded.name_en),
+                    name_key=case((named_by_user, labels.c.name_key), else_=excluded.name_key),
+                    name_source=case((named_by_user, labels.c.name_source), else_=excluded.name_source),
+                    status=case((status_by_user, labels.c.status), else_=excluded.status),
+                    status_source=case((status_by_user, labels.c.status_source), else_=excluded.status_source),
+                    translated_at=func.now(),
+                ),
             ).returning(labels.c.id, labels.c.key)
         )
         written = {str(row[1]): int(row[0]) for row in result.all()}
         self.logger.debug("%d seed labels written.", len(written))
         return written
 
-    async def _seed_merges(self, connection: AsyncConnection, seed: LabelSeed, ids: Dict[str, int]) -> None:    # noqa: E501
+    async def _seed_merges(self, connection: AsyncConnection, seed: LabelSeed, ids: Dict[str, int]) -> None:
         """Merge the seed labels into the labels they are the same as, and undo the merges the seed no longer makes.
 
         Args:
@@ -249,12 +258,12 @@ class TaxonomySeeder:
         )
         self.logger.debug("Applying %d seed merges.", len(merges))
         merged = [source for source, _ in merges]
-        not_by_user = labels.c.canonical_source.is_distinct_from(NameSource.USER.value)   # noqa: E501
+        not_by_user = labels.c.canonical_source.is_distinct_from(NameSource.USER.value)
         await connection.execute(
             update(labels)
             .where(
                 labels.c.canonical_source == NameSource.SEED.value,
-                ~(labels.c.id == any_(bindparam("merged", merged, type_=ARRAY(BigInteger)))),    # noqa: E501
+                ~(labels.c.id == any_(bindparam("merged", merged, type_=ARRAY(BigInteger)))),
             )
             .values(canonical_id=None, canonical_source=None)
         )
@@ -262,11 +271,11 @@ class TaxonomySeeder:
             await connection.execute(
                 update(labels)
                 .where(labels.c.id == bindparam("source_id"), not_by_user)
-                .values(canonical_id=bindparam("target_id"), canonical_source=NameSource.SEED.value),    # noqa: E501
-                [{"source_id": source, "target_id": target} for source, target in merges],    # noqa: E501
+                .values(canonical_id=bindparam("target_id"), canonical_source=NameSource.SEED.value),
+                [MergeBinding(source_id=source, target_id=target) for source, target in merges],
             )
 
-    async def _seed_labels(self, connection: AsyncConnection, seed: LabelSeed, taxonomy: Taxonomy) -> None:    # noqa: E501
+    async def _seed_labels(self, connection: AsyncConnection, seed: LabelSeed, taxonomy: Taxonomy) -> None:
         """Apply the label seed: English names, statuses, links and merges.
 
         Args:
@@ -275,7 +284,7 @@ class TaxonomySeeder:
             taxonomy (Taxonomy): The taxonomy of the seed, which the links must name.
         """
         self.logger.debug("Seeding %d labels.", len(seed.labels))
-        rows: Dict[str, Dict[str, SeedValue]] = {}
+        rows: Dict[str, SourceLabelValues] = {}
         for label in seed.labels:
             row = self._label_row(label.text, label.en, label.noise)
             if not row["key"]:
@@ -283,12 +292,12 @@ class TaxonomySeeder:
                 continue
             if row["key"] in rows:
                 self.logger.warning("The seed label %r repeats another one: the last one is kept.", label.text)
-            rows[str(row["key"])] = row
+            rows[row["key"]] = row
         for label in seed.labels:
-            if label.same_as and self.normalizer.key(label.same_as) not in rows:    # noqa: E501
+            if label.same_as and self.normalizer.key(label.same_as) not in rows:
                 target = self._label_row(label.same_as, None, False)
                 if target["key"]:
-                    rows[str(target["key"])] = target
+                    rows[target["key"]] = target
         ids = await self._upsert_labels(connection, list(rows.values()))
         links = self._table(LabelLinkRow.__tablename__)
         wanted = sorted(
@@ -302,23 +311,23 @@ class TaxonomySeeder:
         )
         stale = links.c.source == LinkSource.SEED.value
         if wanted:
-            stale = and_(stale, tuple_(links.c.label_id, links.c.node_slug).not_in(wanted))    # noqa: E501
+            stale = and_(stale, tuple_(links.c.label_id, links.c.node_slug).not_in(wanted))
         await connection.execute(delete(links).where(stale))
         if wanted:
             statement = upsert(links).values(
-                [{"label_id": i, "node_slug": slug, "source": LinkSource.SEED.value} for i, slug in wanted]    # noqa: E501
+                [LabelLinkValues(label_id=i, node_slug=slug, source=LinkSource.SEED.value) for i, slug in wanted]
             )
             await connection.execute(
                 statement.on_conflict_do_update(
                     index_elements=[links.c.label_id, links.c.node_slug],
-                    set_={"source": LinkSource.SEED.value, "excluded": False},
+                    set_=ExclusionUpdate(source=LinkSource.SEED.value, excluded=False),
                     where=links.c.source != LinkSource.USER.value,
                 )
             )
         await self._seed_merges(connection, seed, ids)
         self.logger.info("%d seed labels applied (%d links).", len(rows), len(wanted))
 
-    async def _write_state(self, connection: AsyncConnection, seed_hash: str) -> int:    # noqa: E501
+    async def _write_state(self, connection: AsyncConnection, seed_hash: str) -> int:
         """Record the seed, incrementing the revision.
 
         Args:
@@ -333,7 +342,7 @@ class TaxonomySeeder:
         revision = await connection.scalar(
             statement.on_conflict_do_update(
                 index_elements=[state.c.id],
-                set_={"revision": state.c.revision + 1, "seed_hash": seed_hash, "seeded_at": func.now()},
+                set_=TaxonomyStateUpdate(revision=state.c.revision + 1, seed_hash=seed_hash, seeded_at=func.now()),
             ).returning(state.c.revision)
         )
         self.logger.debug("Taxonomy state written: revision %s, seed %s.", revision, seed_hash[:12])
@@ -368,7 +377,7 @@ class TaxonomySeeder:
             Optional[str]: The hash, `None` before the first seed.
         """
         state = self._table(TaxonomyStateRow.__tablename__)
-        stored = await connection.scalar(select(state.c.seed_hash).where(state.c.id == 1))    # noqa: E501
+        stored = await connection.scalar(select(state.c.seed_hash).where(state.c.id == 1))
         if stored is None:
             self.logger.debug("The taxonomy was never seeded.")
             return None
@@ -396,7 +405,7 @@ class TaxonomySeeder:
             self.logger.debug("The taxonomy seed is up to date.")
             return False
         kind, key = self.LOCK_KEYS
-        await connection.execute(text("SELECT pg_advisory_xact_lock(:kind, :key)"), {"kind": kind, "key": key})
+        await connection.execute(text(self.LOCK), AdvisoryLockParameters(kind=kind, key=key))
         if not force and await self.stored_hash(connection) == seed_hash:
             self.logger.debug("The taxonomy seed was applied by another process meanwhile.")
             return False
@@ -409,7 +418,7 @@ class TaxonomySeeder:
         await self.labels.relink(connection, classifier)
         revision = await self._write_state(connection, seed_hash)
         self.logger.info(
-            "Taxonomy seeded: %d nodes, %d seed labels (revision %d).", len(seed.nodes), len(labels.labels), revision    # noqa: E501
+            "Taxonomy seeded: %d nodes, %d seed labels (revision %d).", len(seed.nodes), len(labels.labels), revision
         )
         return True
 

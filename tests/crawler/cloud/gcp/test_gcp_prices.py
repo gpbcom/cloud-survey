@@ -64,7 +64,7 @@ async def test_the_search_is_recorded_after_its_last_page(
 async def test_a_tiered_sku_has_one_price_per_tier(pages: List[Union[PriceItem, Request]]) -> None:
     found = prices(pages)
 
-    first, second = found["1017-1BAF-7159/0"], found["1017-1BAF-7159/1"]
+    first, second = found["1017-1BAF-7159/0/month"], found["1017-1BAF-7159/2000/month"]
     assert (first.price, first.tier_start, first.tier_end, first.unit) == (
         Decimal("2.50"),
         Decimal(0),
