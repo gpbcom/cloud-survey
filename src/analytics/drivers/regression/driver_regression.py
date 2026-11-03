@@ -69,22 +69,22 @@ class DriverRegression:
     # Internal Helpers Methods #
     ############################
 
-    def _strongest(self, y: NDArray[numpy.float64], x: NDArray[numpy.float64]) -> List[int]:
-        """Keep the criteria most correlated with the target, at most what the decomposition handles.
+    def _strongest(self, y: NDArray[numpy.float64], x: NDArray[numpy.float64], limit: int) -> List[int]:
+        """Keep the criteria most correlated with the target, at most a number of them.
 
         Args:
             y (NDArray[numpy.float64]): The target.
             x (NDArray[numpy.float64]): The criteria, one column each.
+            limit (int): The most criteria kept (what the decomposition handles, or what the observations fit).
 
         Returns:
             List[int]: The columns kept, in their order.
         """
-        limit = self.shapley.MAX_CRITERIA
         if x.shape[1] <= limit:
-            self.logger.debug("%d criteria within the limit of %d: all kept for the importances.", x.shape[1], limit)
+            self.logger.debug("%d criteria within the limit of %d: all kept.", x.shape[1], limit)
             return list(range(x.shape[1]))
         self.logger.warning(
-            "%d criteria exceed the limit of %d: only the most correlated ones get an importance.", x.shape[1], limit
+            "%d criteria exceed the limit of %d: only the most correlated ones are kept.", x.shape[1], limit
         )
         with numpy.errstate(divide="ignore", invalid="ignore"):
             correlations = numpy.atleast_2d(numpy.corrcoef(numpy.column_stack([y, x]), rowvar=False))
@@ -176,35 +176,53 @@ class DriverRegression:
             )
             criteria, x = [criteria[column] for column in varying], x[:, varying]
         if not criteria:
+            self.logger.warning("No criterion varies over the observations: no regression.")
             return None, [], warnings
-        columns = self._strongest(y, x)
-        if len(columns) < len(criteria):
-            left_out = [criteria[column] for column in range(len(criteria)) if column not in columns]
-            self.logger.warning("Only the %d strongest criteria are regressed.", len(columns))
-            warnings.append(
-                DriverWarning(
-                    kind=DriverWarningKind.TOO_MANY_CRITERIA,
-                    message=f"Only the {len(columns)} criteria most correlated with the target are regressed, not: "
-                    + ", ".join(criterion.value for criterion in left_out)
-                    + ".",
-                    subjects=left_out,
-                )
-            )
-        kept = [criteria[column] for column in columns]
-        x = x[:, columns]
-        if observations < len(kept) + 3 + absorbed:
+        room = observations - 3 - absorbed
+        if room < 1:
             self.logger.warning(
-                "%d observations cannot fit %d criteria: the regression is skipped.", observations, len(kept)
+                "%d observations cannot fit a single criterion: the regression is skipped.", observations
             )
             warnings.append(
                 DriverWarning(
                     kind=DriverWarningKind.REGRESSION_SKIPPED,
-                    message=f"{observations} observations cannot fit {len(kept)} criteria: the regression is "
-                    "skipped, only the correlations answer.",
-                    subjects=kept,
+                    message=f"{observations} observations cannot fit even one criterion (at least {4 + absorbed} "
+                    "are needed): the regression is skipped, only the correlations answer.",
+                    subjects=criteria,
                 )
             )
             return None, [], warnings
+        columns = self._strongest(y, x, min(self.shapley.MAX_CRITERIA, room))
+        if len(columns) < len(criteria):
+            left_out = [criteria[column] for column in range(len(criteria)) if column not in columns]
+            names = ", ".join(criterion.value for criterion in left_out)
+            if room < min(self.shapley.MAX_CRITERIA, len(criteria)):
+                self.logger.warning(
+                    "%d observations fit %d of the %d criteria: the strongest are regressed.",
+                    observations,
+                    len(columns),
+                    len(criteria),
+                )
+                warnings.append(
+                    DriverWarning(
+                        kind=DriverWarningKind.REDUCED_REGRESSION,
+                        message=f"{observations} observations fit only {len(columns)} criteria: the "
+                        f"{len(columns)} most correlated with the target are regressed, not: {names}.",
+                        subjects=left_out,
+                    )
+                )
+            else:
+                self.logger.warning("Only the %d strongest criteria are regressed.", len(columns))
+                warnings.append(
+                    DriverWarning(
+                        kind=DriverWarningKind.TOO_MANY_CRITERIA,
+                        message=f"Only the {len(columns)} criteria most correlated with the target are regressed, "
+                        f"not: {names}.",
+                        subjects=left_out,
+                    )
+                )
+        kept = [criteria[column] for column in columns]
+        x = x[:, columns]
         if observations < self.CRITERIA_PER_OBSERVATIONS * len(kept):
             warnings.append(
                 DriverWarning(

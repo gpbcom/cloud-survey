@@ -103,6 +103,7 @@ class GrowthIndicators:
             List[IndicatorValue]: The points of the growth series.
         """
         found: List[IndicatorValue] = []
+        skipped = 0
         for granularity in self.PERIODS:
             base = (
                 FinancialGranularity.YEAR if granularity is FinancialGranularity.YEAR else FinancialGranularity.QUARTER
@@ -112,5 +113,11 @@ class GrowthIndicators:
                     point = self._growth(company, book, indicator, granularity, end)
                     if point is not None:
                         found.append(point)
+                    else:
+                        skipped += 1
+        if skipped:
+            self.logger.debug("%s: %d periods without a comparable period a year before.", company, skipped)
+        if not found:
+            self.logger.warning("%s: no growth computed, no period is stated twice a year apart.", company)
         self.logger.debug("%s: %d growth points.", company, len(found))
         return found

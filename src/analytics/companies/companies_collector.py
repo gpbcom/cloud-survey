@@ -299,9 +299,11 @@ class CompaniesCollector:
         proxies = PrivateProxies(builder, logger=self.logger)
         values = await self.storage.financials.list(companies)
         points: List[IndicatorValue] = []
+        self.logger.debug("Deriving the financial indicators of %d companies.", len(companies))
         for company in companies:
             entry = self.companies.entry(company)
             if entry is None:
+                self.logger.warning("Company %s is not in the companies catalogue: no indicator derived.", company)
                 continue
             book = FinancialBook(
                 [value for value in values if value.company == company], self.concepts, logger=self.logger
@@ -317,12 +319,16 @@ class CompaniesCollector:
             if listing is not None:
                 prices = await self.storage.stocks.list([listing.symbol])
                 valued = market.compute(entry, listing, prices, book)
+            else:
+                self.logger.debug("Company %s has no listing: no market value derived.", company)
             points += valued
             points += growth.compute(company, book)
             points += altman.compute(company, book, valued, entry.statements)
             points += piotroski.compute(company, book, entry.statements)
             points += proxies.compute(company, book, self.markets.valuations)
-        return await self.storage.indicators.replace(companies, self.FINANCIAL_INDICATORS, points)
+        written = await self.storage.indicators.replace(companies, self.FINANCIAL_INDICATORS, points)
+        self.logger.info("%d financial indicator points written for %d companies.", written, len(companies))
+        return written
 
     async def _patent_indicators(self) -> int:
         """Derive the patents series and the inventor and assignee profiles.
@@ -334,11 +340,16 @@ class CompaniesCollector:
             StorageReadError: If the patents cannot be read.
             StorageWriteError: If the profiles or the points cannot be written.
         """
+        self.logger.debug("Rebuilding the patent profiles and the patents series.")
         await self.storage.patent_profiles.rebuild()
         figures = await self.storage.patents.yearly(self.scope)
+        if not figures:
+            self.logger.warning("No stored patent counted: the patents series is emptied for the scope.")
         points = self.research.from_years(figures)
         companies = self.scope or sorted({key[0] for key in figures})
-        return await self.storage.indicators.replace(companies, ResearchIndicators.PATENTS, points)
+        written = await self.storage.indicators.replace(companies, ResearchIndicators.PATENTS, points)
+        self.logger.info("%d patent points written for %d companies.", written, len(companies))
+        return written
 
     async def _paper_indicators(self) -> int:
         """Derive the papers series from the stored papers (the yearly counts are written as they come).
@@ -350,10 +361,15 @@ class CompaniesCollector:
             StorageReadError: If the papers cannot be read.
             StorageWriteError: If the points cannot be written.
         """
+        self.logger.debug("Deriving the papers series.")
         figures = await self.storage.papers.yearly(self.scope)
+        if not figures:
+            self.logger.warning("No stored paper counted: the papers series is emptied for the scope.")
         points = self.research.from_years(figures)
         companies = self.scope or sorted({key[0] for key in figures})
-        return await self.storage.indicators.replace(companies, ResearchIndicators.PAPERS, points)
+        written = await self.storage.indicators.replace(companies, ResearchIndicators.PAPERS, points)
+        self.logger.info("%d paper points written for %d companies.", written, len(companies))
+        return written
 
     ############################
     # Publicly Exposed Methods #

@@ -55,10 +55,10 @@ class FreeTierRepository:
         self.database = database
         self.table: Table = Base.metadata.tables[FreeTierRow.__tablename__]
         self.stage_table: Table = Base.metadata.tables[FreeTierStageRow.__tablename__]
-        self.rows = RowStore(database, self.table, StoredFreeTier, "free tier", self.logger)
-        self.records = PriceRecords(self.logger)
+        self.rows = RowStore(database, self.table, StoredFreeTier, "free tier")
+        self.records = PriceRecords()
         self.merger = StagedMerge(
-            database, self.table, self.stage_table, "free_key", PriceRecords.FREE_COLUMNS, "free tier", self.logger
+            database, self.table, self.stage_table, "free_key", PriceRecords.FREE_COLUMNS, "free tier"
         )
         self.logger.debug("Repository of the free tiers ready.")
 

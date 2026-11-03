@@ -70,7 +70,7 @@ class StorageSchema:
         metadata (MetaData): The metadata of every table, index and sequence.
     """
 
-    REVISION: ClassVar[str] = "0025"
+    REVISION: ClassVar[str] = "0026"
     TABLES: ClassVar[Tuple[Type[Base], ...]] = (
         CrawlRow,
         DatasetRow,

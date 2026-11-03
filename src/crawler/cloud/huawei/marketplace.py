@@ -119,6 +119,7 @@ class HuaweiMarketplaceCrawler(BaseMarketplaceCrawler):
         Returns:
             Request: The `POST` request, whose page may be empty after the first one.
         """
+        self.logger.debug("Building the search request of page %d.", page)
         body: Dict[str, JsonValue] = {
             HuaweiSearchParameter.AGGREGATIONS: {},
             HuaweiSearchParameter.FILTER: {},
@@ -279,5 +280,6 @@ class HuaweiMarketplaceCrawler(BaseMarketplaceCrawler):
         """
         async for item in super().parse(response):
             yield item
+        self.logger.debug("Parsed the search page %s, looking for the next one.", response.url)
         if (request := self._next_request(response)) is not None:
             yield request

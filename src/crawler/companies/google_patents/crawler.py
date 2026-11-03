@@ -8,6 +8,7 @@ import os
 import re
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
+from operator import attrgetter
 from pathlib import Path
 from typing import AsyncGenerator, ClassVar, Dict, Iterator, List, Optional, Pattern, Sequence, Tuple, Union
 from urllib.parse import quote, quote_plus
@@ -60,6 +61,14 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
         GRANTED_KINDS (ClassVar[Pattern[str]]): The kind codes of a granted patent (the US `B1`, `B2`, the EP `B1`).
         CITATION_KINDS (ClassVar[Dict[CitationRow, PatentCitationKind]]): The citation kind of each table of a page.
         SOURCES (ClassVar[Tuple[CompanyFeed, ...]]): The sources the crawler reads: the search, the pages.
+        EXPORT_PRIORITY (ClassVar[int]): The priority of an export, above every count (an export is what reads
+            publications).
+        REFRESH_PRIORITY (ClassVar[int]): The priority of the count of a recent settled window searched again,
+            below every other count (the windows never read come first).
+        SPAN_BITS (ClassVar[int]): The bit length of the longest span ranked by its count priority (about 2,800
+            years), a shorter window being counted first.
+        SETTLED (ClassVar[Tuple[PatentWindowStatus, ...]]): The states of a window searched for good (read whole,
+            or read in part and not splittable any more).
         name (str): The crawler name.
         feed (ClassVar[CompanyFeed]): Google Patents search, the default source.
         catalogue_url (ClassVar[str]): The Google Patents root.
@@ -74,7 +83,10 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
         window_cap (int): The most publications a window may count to be read in one export.
         split_countries (List[str]): The patent offices a single day is split by.
         refresh_after (date): The windows ending after this day are searched again, even when stored complete.
-        known (Dict[WindowKey, PatentWindow]): The stored windows, by company, search, dates and office.
+        known (Dict[WindowKey, PatentWindow]): The stored windows, by company, search, dates and office, with those
+            this run settled.
+        deferred (Dict[WindowKey, PatentWindow]): The windows whose second half waits for the count of the first,
+            by the first half (with the count of the window).
         refusals (int): The refusals met in this run.
         assignees (Counter[Tuple[str, str]]): The publications of each assignee name the exports returned, by company.
 
@@ -100,6 +112,17 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
           are always the same and a stored split window gives its halves without being counted again. A single day
           counting too many publications is split by patent office (the configured ones): what the other offices
           publish that day is then left out, and such a window is recorded incomplete.
+        - The search of an assignee is a chain of root windows: the stored ones from its first day, then one up to
+          the next first of January. The roots stay the same from one day to the next, so a run resumes the tree
+          the former runs stored (a root ending tomorrow moved every day and lost it).
+        - A window counting too many publications is halved, and only its first half is counted at once: once the
+          window ends before the refresh day (its counts no longer move), the second half counts the difference,
+          and is exported without a count when it fits in the cap (`_halves`, `_sibling`).
+        - Every count is stored, a window small enough as pending (`PatentWindowStatus.PENDING`), so a run stopped
+          before its export exports it without counting it again.
+        - The crawl is depth first: the exports come first, then the counts, the shortest windows first, then the
+          recent settled windows searched again. Google refuses a client after a few searches, so the first
+          searches of a run are the ones that read publications.
         - The pages (`google-patents-pages`, robots-allowed) are read one per publication, in the order of the
           queue (one per family first, granted patents before applications, the most recent first), up to the page
           budget of the run (`CRAWLER_PATENT_PAGES`, else the catalogue's). A publication read is never read again.
@@ -126,6 +149,10 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
         CitationRow.FAMILY_CITED_BY: PatentCitationKind.FAMILY_CITED_BY,
     }
     SOURCES: ClassVar[Tuple[CompanyFeed, ...]] = (CompanyFeed.GOOGLE_PATENTS, CompanyFeed.GOOGLE_PATENT_PAGES)
+    EXPORT_PRIORITY: ClassVar[int] = 100
+    REFRESH_PRIORITY: ClassVar[int] = 1
+    SPAN_BITS: ClassVar[int] = 20
+    SETTLED: ClassVar[Tuple[PatentWindowStatus, ...]] = (PatentWindowStatus.COMPLETE, PatentWindowStatus.INCOMPLETE)
     name = "google-patents"
     feed: ClassVar[CompanyFeed] = CompanyFeed.GOOGLE_PATENTS
     catalogue_url: ClassVar[str] = "https://patents.google.com/"
@@ -181,6 +208,7 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
         self.split_countries = list(settings.split_countries)
         self.refresh_after = self._today() - timedelta(days=365 * settings.refresh_years)
         self.known: Dict[WindowKey, PatentWindow] = {self._key(window): window for window in known or ()}
+        self.deferred: Dict[WindowKey, PatentWindow] = {}
         self.refusals = 0
         self.assignees: Counter[Tuple[str, str]] = Counter()
         self.browser = settings.browser
@@ -226,16 +254,25 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
         """
         base = {"company": window.company, "query": window.query, "expected": 0}
         if window.days() > 1:
+            self.logger.debug(
+                "Splitting the window %s to %s of %s in two halves.", window.after, window.before, window.query
+            )
             middle = window.after + timedelta(days=window.days() // 2)
             return [
                 PatentWindow(**base, after=window.after, before=middle, country=window.country),
                 PatentWindow(**base, after=middle, before=window.before, country=window.country),
             ]
         if window.country is None:
+            self.logger.debug(
+                "Splitting the one-day window of %s by %d countries.", window.query, len(self.split_countries)
+            )
             return [
                 PatentWindow(**base, after=window.after, before=window.before, country=country)
                 for country in self.split_countries
             ]
+        self.logger.warning(
+            "The window %s of %s in %s cannot be split any further.", window.after, window.query, window.country
+        )
         return []
 
     def _can_split(self, window: PatentWindow) -> bool:
@@ -249,38 +286,117 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
         """
         return window.days() > 1 or (window.country is None and bool(self.split_countries))
 
-    def _plan(self, windows: Sequence[PatentWindow]) -> List[PatentWindow]:
-        """Get the windows to count: a stored split one replaced by its halves, a stored complete one left out.
+    def _priority(self, window: PatentWindow) -> int:
+        """Get the priority of the count of a window: the shorter the window, the sooner it is counted.
 
         Args:
-            windows (Sequence[PatentWindow]): The windows to search.
+            window (PatentWindow): The window.
 
         Returns:
-            List[PatentWindow]: The windows to count, in date order.
+            int: The priority, between the refresh and the export priorities (one office of a day is the highest).
 
         Notes:
-            A stored complete window ending after the refresh day
-            is counted again (new publications appear for
-            about 18 months after their priority date).
+            Scrapling serves the highest priority first, the equal ones in their order. Ranking the counts by span
+            makes the search depth first: the halves of a window just split are counted before its siblings.
         """
-        planned: List[PatentWindow] = []
-        stack = list(reversed(windows))
-        skipped = 0
-        while stack:
-            window = stack.pop()
-            stored = self.known.get(self._key(window))
-            if stored is not None and stored.status is PatentWindowStatus.SPLIT:
-                stack.extend(reversed(self._children(window)))
-            elif (
-                stored is not None
-                and stored.status is PatentWindowStatus.COMPLETE
-                and window.before <= self.refresh_after
-            ):
-                skipped += 1
-            else:
-                planned.append(window)
-        self.logger.debug("%d windows to count, %d stored complete windows skipped.", len(planned), skipped)
-        return planned
+        rank = self.SPAN_BITS - min(window.days().bit_length(), self.SPAN_BITS)
+        return self.PRIMARY_PRIORITY + rank + (1 if window.country else 0)
+
+    def _differs(self, window: PatentWindow) -> bool:
+        """Tell whether the count of a half of a window may be taken as the difference with the other half.
+
+        Args:
+            window (PatentWindow): The window halved.
+
+        Returns:
+            bool: Whether it spans several days and ends before the refresh day.
+
+        Notes:
+            The counts of a window ending before the refresh day no longer move (new publications appear for about
+            18 months after their priority date), so its count and the count of a half, read on different days, still
+            give the count of the other half. The offices of a single day do not add up to the day.
+        """
+        return window.days() > 1 and window.before <= self.refresh_after
+
+    def _halves(self, window: PatentWindow, expected: int) -> List[Tuple[PatentWindow, Optional[int]]]:
+        """Get the windows to search in place of a window counting too many publications.
+
+        Args:
+            window (PatentWindow): The window.
+            expected (int): Its publications, as counted.
+
+        Returns:
+            List[Tuple[PatentWindow, Optional[int]]]: The halves (or the offices of a single day), each with its count
+                by difference when it is small enough to be exported without a count, else `None`. When neither half
+                is stored, the first half only: the second follows its count (`_sibling`).
+
+        Notes:
+            - The difference is taken only when the counts no longer move (`_differs`), never from a difference, so
+              its error stays within the edge days of the halves.
+            - The edge days of the halves overlap (each search is one day wider on each side), so the difference may
+              fall short of the half by two days of publications: it is exported without a count only when two days
+              more (at the window's mean rate) still fit in the cap, and its export then reads at least as many.
+        """
+        children = self._children(window)
+        if not self._differs(window):
+            self.logger.debug(
+                "The %d windows replacing %s %s..%s are all counted.",
+                len(children),
+                window.query,
+                window.after,
+                window.before,
+            )
+            return [(child, None) for child in children]
+        left, right = children
+        stored_left, stored_right = self.known.get(self._key(left)), self.known.get(self._key(right))
+        if stored_left is None and stored_right is None:
+            self.logger.debug(
+                "Counting the first half of %s %s..%s, its second half follows by difference.",
+                window.query,
+                window.after,
+                window.before,
+            )
+            self.deferred[self._key(left)] = window.model_copy(update={"expected": expected})
+            return [(left, None)]
+        allowance = -(-2 * expected // window.days())
+        halves: List[Tuple[PatentWindow, Optional[int]]] = []
+        for child, other in ((left, stored_right), (right, stored_left)):
+            exact = max(expected - other.expected, 0) if other is not None else None
+            halves.append((child, exact if exact is not None and exact + allowance <= self.window_cap else None))
+        self.logger.debug(
+            "Halves of %s %s..%s (%d publications): %s and %s known by difference.",
+            window.query,
+            window.after,
+            window.before,
+            expected,
+            halves[0][1],
+            halves[1][1],
+        )
+        return halves
+
+    def _sibling(self, window: PatentWindow) -> List[Tuple[PatentWindow, Optional[int]]]:
+        """Get the second half waiting for the count of a first half just counted.
+
+        Args:
+            window (PatentWindow): The window counted (stored in `known`).
+
+        Returns:
+            List[Tuple[PatentWindow, Optional[int]]]: The second half of its parent with its count by difference (when
+                small enough), none when the window was not counted first in place of its parent.
+        """
+        parent = self.deferred.pop(self._key(window), None)
+        if parent is None:
+            return []
+        _, right = self._children(parent)
+        second = [item for item in self._halves(parent, parent.expected) if self._key(item[0]) == self._key(right)]
+        self.logger.debug(
+            "The second half %s..%s of %s follows, %s by difference.",
+            right.after,
+            right.before,
+            right.query,
+            second[0][1] if second else None,
+        )
+        return second
 
     def _browser_id(self) -> str:
         """Get the identifier of the visible browser session.
@@ -302,6 +418,9 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
         after = (window.after - timedelta(days=1)).strftime("%Y%m%d")
         before = window.before.strftime("%Y%m%d")
         terms = f"assignee={quote_plus(window.query)}&after=priority:{after}&before=priority:{before}&dups=language"
+        self.logger.debug(
+            "Built the search terms of %s from %s to %s (country %s).", window.query, after, before, window.country
+        )
         return f"{terms}&country={window.country}" if window.country else terms
 
     async def _only_exports(self, route: Route) -> None:
@@ -311,8 +430,10 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
             route (Route): The request of the page.
         """
         if self.DOWNLOAD_MARK in route.request.url:
+            self.logger.debug("Letting the export request %s through.", route.request.url)
             await route.continue_()
         else:
+            self.logger.debug("Blocked the search page request %s.", route.request.url)
             await route.abort()
 
     async def _block_search(self, page: Page) -> None:
@@ -342,18 +463,23 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
         Returns:
             str: The URL.
         """
+        self.logger.debug("Building the %s search URL of %s.", step.value, window.query)
         terms = self._terms(window)
         if step is PatentsStep.COUNT:
             return f"{self.SEARCH_URL}?url={quote(terms + f'&num={self.COUNT_SIZE}', safe='')}&exp="
         return f"{self.SEARCH_URL}?url={quote(terms, safe='')}&exp=&download=true"
 
-    def _window_request(self, window: PatentWindow, step: PatentsStep, expected: int = 0) -> Request:
+    def _window_request(
+        self, window: PatentWindow, step: PatentsStep, expected: int = 0, priority: Optional[int] = None
+    ) -> Request:
         """Build the request counting or exporting a window.
 
         Args:
             window (PatentWindow): The window.
             step (PatentsStep): A count or an export.
             expected (int): The publications the count found (an export only).
+            priority (Optional[int]): The priority of a count, by its span when `None` (an export always has the
+                export priority).
 
         Returns:
             Request: The request, the window in its meta: an HTTP request, or the search page in the visible browser
@@ -367,25 +493,112 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
             CompanyMeta.STEP.value: step.value,
             CompanyMeta.EXPECTED.value: expected,
         }
+        if step is PatentsStep.EXPORT:
+            rank = self.EXPORT_PRIORITY
+        else:
+            rank = priority if priority is not None else self._priority(window)
+        self.logger.debug(
+            "Requesting the %s of the window %s to %s of %s (expected %d, priority %d).",
+            step.value,
+            window.after,
+            window.before,
+            window.query,
+            expected,
+            rank,
+        )
         if not self.browser:
             accept = "application/json" if step is PatentsStep.COUNT else "text/csv"
-            return self._company_request(self._search_url(window, step), self._headers(accept), window.company, meta)
+            request = self._company_request(self._search_url(window, step), self._headers(accept), window.company, meta)
+            request.priority = rank
+            return request
         page = f"{self.PAGE_URL}?{self._terms(window)}&num={self.COUNT_SIZE}"
         browser_meta: Dict[str, JsonValue] = {CompanyMeta.COMPANY.value: window.company, **meta}
         if step is PatentsStep.COUNT:
-            return Request(
-                page, sid=self._browser_id(), priority=self.PRIMARY_PRIORITY, meta=browser_meta, dont_filter=True
-            )
+            return Request(page, sid=self._browser_id(), priority=rank, meta=browser_meta, dont_filter=True)
         export = self._search_url(window, step)
         return Request(
             page,
             sid=self._browser_id(),
-            priority=self.PRIMARY_PRIORITY,
+            priority=rank,
             meta=browser_meta,
             dont_filter=True,
             page_setup=self._block_search,
             page_action=lambda opened: self._export(export, opened),
         )
+
+    def _roots(self) -> List[PatentWindow]:
+        """Get the root windows of every assignee search of the companies read: the stored ones, then the rest.
+
+        Returns:
+            List[PatentWindow]: For each search, from its first day, the longest stored window (every office) starting
+                where the former one ends, then a window up to the next first of January.
+
+        Notes:
+            The roots of the former runs ended the day after their run (e.g. `2026-10-27`). They are kept, so their
+            stored halves are found again, and the days after them are a root of their own.
+        """
+        end = date(self._today().year + 1, 1, 1)
+        spans: Dict[Tuple[str, str, date], date] = {}
+        for company, query, after, before, country in self.known:
+            if country is None:
+                spans[(company, query, after)] = max(before, spans.get((company, query, after), before))
+        roots: List[PatentWindow] = []
+        for entry in self.companies.entries(self.scope.companies):
+            if entry.patents is None:
+                continue
+            for query in entry.patents.assignees:
+                cursor = entry.patents.since
+                while cursor < end:
+                    before = spans.get((entry.key, query, cursor), end)
+                    roots.append(PatentWindow(company=entry.key, query=query, after=cursor, before=before, expected=0))
+                    cursor = before
+        self.logger.debug("%d root windows up to %s from %d stored starts.", len(roots), end, len(spans))
+        return roots
+
+    def _plan(self, items: Sequence[Tuple[PatentWindow, Optional[int]]]) -> List[Request]:
+        """Get the requests searching windows: their exports when their count is known, else their counts.
+
+        Args:
+            items (Sequence[Tuple[PatentWindow, Optional[int]]]): The windows to search, each with its count by
+                difference when it is small enough to be exported without a count, else `None`.
+
+        Returns:
+            List[Request]: The exports and the counts, the highest priority first.
+
+        Notes:
+            - A stored split window is replaced by its halves (`_halves`), without a count. A stored pending window
+              counting at most the cap, or a window whose count is known by difference, is exported without a count.
+              The other windows are counted.
+            - A stored settled window ending before the refresh day is skipped, a later one is counted again at the
+              refresh priority (new publications appear for about 18 months after their priority date).
+        """
+        requests: List[Request] = []
+        stack = list(reversed(items))
+        skipped = 0
+        while stack:
+            window, exact = stack.pop()
+            stored = self.known.get(self._key(window))
+            if stored is None:
+                step = PatentsStep.COUNT if exact is None else PatentsStep.EXPORT
+                requests.append(self._window_request(window, step, expected=exact or 0))
+                continue
+            match stored.status:
+                case PatentWindowStatus.SPLIT:
+                    stack.extend(reversed(self._halves(window, stored.expected)))
+                case PatentWindowStatus.PENDING if stored.expected <= self.window_cap:
+                    requests.append(self._window_request(window, PatentsStep.EXPORT, expected=stored.expected))
+                case status if status in self.SETTLED and window.before <= self.refresh_after:
+                    skipped += 1
+                case status if status in self.SETTLED:
+                    requests.append(self._window_request(window, PatentsStep.COUNT, priority=self.REFRESH_PRIORITY))
+                case _:
+                    requests.append(self._window_request(window, PatentsStep.COUNT))
+        requests.sort(key=attrgetter("priority"), reverse=True)
+        exports = sum(1 for request in requests if request.meta.get(CompanyMeta.STEP) == PatentsStep.EXPORT)
+        self.logger.debug(
+            "Planned %d exports and %d counts, %d settled windows skipped.", exports, len(requests) - exports, skipped
+        )
+        return requests
 
     def _payload(self, response: Response, step: PatentsStep) -> str:
         """Read the answer of a count or an export: the body of an HTTP request, or the search the page ran.
@@ -400,7 +613,11 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
         export = step is PatentsStep.EXPORT
         for captured in response.captured_xhr:
             if (self.DOWNLOAD_MARK in captured.url) == export:
+                self.logger.debug(
+                    "Read the %s payload of %s from the captured request %s.", step.value, response.url, captured.url
+                )
                 return self._body_text(captured)
+        self.logger.debug("No captured %s request on %s, reading the page body.", step.value, response.url)
         return self._body_text(response)
 
     def _window(self, response: Response) -> Optional[PatentWindow]:
@@ -494,7 +711,7 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
             return None
 
     def _settled(self, window: PatentWindow, status: PatentWindowStatus, expected: int, fetched: int) -> PatentWindow:
-        """Get a window with what its search found.
+        """Get a window with what its search found, and remember it for the rest of the run.
 
         Args:
             window (PatentWindow): The window.
@@ -504,18 +721,35 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
 
         Returns:
             PatentWindow: The window, settled.
+
+        Notes:
+            The window replaces the stored one in `known`, so a half counted in this run gives its sibling's count by
+            difference, as it will in the next run.
         """
-        return window.model_copy(update={"status": status, "expected": expected, "fetched": fetched})
+        settled = window.model_copy(update={"status": status, "expected": expected, "fetched": fetched})
+        self.known[self._key(settled)] = settled
+        self.logger.debug(
+            "Window %s %s..%s %s settled %s: %d of %d.",
+            window.query,
+            window.after,
+            window.before,
+            window.country or "",
+            status.value,
+            fetched,
+            expected,
+        )
+        return settled
 
     def _counted(self, response: Response, window: PatentWindow) -> Iterator[CompanyFact]:
-        """Handle a count: settle an empty window, or a window too large to be exported (its halves follow).
+        """Handle a count: settle an empty window, a window too large to be exported, or a pending one.
 
         Args:
             response (Response): The count.
             window (PatentWindow): The window counted.
 
         Returns:
-            Iterator[CompanyFact]: The settled window when it is empty or split, nothing when it is exported next.
+            Iterator[CompanyFact]: The window settled complete when it is empty, split when it is too large, else
+                pending (its export follows, and the next run exports it without a count when this one stops first).
         """
         total = self._total(response)
         if total is None:
@@ -533,6 +767,8 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
             yield self._settled(window, PatentWindowStatus.COMPLETE, 0, 0)
         elif total > self.window_cap and self._can_split(window):
             yield self._settled(window, PatentWindowStatus.SPLIT, total, 0)
+        else:
+            yield self._settled(window, PatentWindowStatus.PENDING, total, 0)
 
     def _exported(self, response: Response, window: PatentWindow) -> Iterator[CompanyFact]:
         """Handle an export: stream its publications, then the window settled.
@@ -604,6 +840,7 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
         """
         element = scope.css(selector).first
         if element is None:
+            self.logger.debug("No element matches %r.", selector)
             return None
         value = element.attrib.get(HtmlAttribute.DATETIME) or element.attrib.get(HtmlAttribute.CONTENT)
         text = self._clean_text(str(value) if value else str(element.get_all_text(separator=" ", strip=True)))
@@ -628,6 +865,7 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
             text = self._clean_text(str(code.get_all_text(strip=True))).replace(" ", "")
             if text and text not in codes:
                 codes.append(text)
+        self.logger.debug("Read %d CPC codes from %s.", len(codes), response.url)
         return codes
 
     def _citations(self, response: Response) -> List[Dict[str, JsonValue]]:
@@ -658,6 +896,7 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
                         "title": self._first(row, f'[itemprop="{PatentPageProperty.TITLE}"]'),
                     },
                 )
+        self.logger.debug("Read %d citations from %s.", len(citations), response.url)
         return list(citations.values())
 
     def _grant_date(self, response: Response, number: str, published: Optional[str]) -> Optional[str]:
@@ -674,7 +913,9 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
         for event in response.css(f'[itemprop="{PatentPageProperty.EVENTS}"]'):
             kind = self._first(event, f'[itemprop="{PatentPageProperty.TYPE}"]') or ""
             if "grant" in kind.casefold():
+                self.logger.debug("Found the grant event of %s.", number)
                 return self._first(event, f'[itemprop="{PatentPageProperty.DATE}"]')
+        self.logger.debug("No grant event for %s, falling back on its kind code.", number)
         return published if self.GRANTED_KINDS.search(number) else None
 
     def _claims(self, response: Response) -> Optional[int]:
@@ -702,6 +943,7 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
         """
         url = self.PUBLICATION_URL.format(number=number)
         meta: Dict[str, JsonValue] = {CompanyMeta.PUBLICATION.value: number}
+        self.logger.debug("Requesting the publication page of %s.", number)
         if not self.browser:
             return self._company_request(url, self._headers("text/html"), "", meta)
         return Request(
@@ -802,26 +1044,18 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
         """Count the windows of every assignee search of the companies read, or request the pages of the queue.
 
         Yields:
-            Request: A count per window to search (the stored complete ones skipped), or a request per publication
-                page (the pages source).
+            Request: An export or a count per window to search (the stored settled ones skipped), the exports first,
+                or a request per publication page (the pages source).
         """
         if self.source is CompanyFeed.GOOGLE_PATENT_PAGES:
             for request in self._page_requests():
                 yield request
             return
-        tomorrow = self._today() + timedelta(days=1)
-        roots = [
-            PatentWindow(company=entry.key, query=query, after=entry.patents.since, before=tomorrow, expected=0)
-            for entry in self.companies.entries(self.scope.companies)
-            if entry.patents is not None
-            for query in entry.patents.assignees
-        ]
-        windows = self._plan(roots)
-        self.logger.info(
-            "Searching Google Patents: %d assignee searches, %d windows to count.", len(roots), len(windows)
-        )
-        for window in windows:
-            yield self._window_request(window, PatentsStep.COUNT)
+        roots = self._roots()
+        requests = self._plan([(root, None) for root in roots])
+        self.logger.info("Searching Google Patents: %d root windows, %d requests planned.", len(roots), len(requests))
+        for request in requests:
+            yield request
 
     async def is_blocked(self, response: Response) -> bool:
         """Tell whether Google refused the request, and stop the crawl at the refusal limit.
@@ -883,42 +1117,77 @@ class GooglePatentsCrawler(BaseCompanyCrawler):
             Iterator[CompanyFact]: The publications and the settled windows, or the detail of a publication.
         """
         if response.meta.get(CompanyMeta.PUBLICATION):
+            self.logger.debug("Reading the publication page %s.", response.url)
             yield from self._detail(response)
             return
         window = self._window(response)
         if window is None:
+            self.logger.warning("The patents response %s carries no window, no fact extracted.", response.url)
             return
+        self.logger.debug(
+            "Extracting the facts of the window %s to %s of %s.", window.after, window.before, window.query
+        )
         if response.meta.get(CompanyMeta.STEP) == PatentsStep.EXPORT:
             yield from self._exported(response, window)
         else:
             yield from self._counted(response, window)
 
     def follow_ups(self, response: Response, found: int) -> Iterator[Request]:
-        """Export a window counted small enough, or count the halves of a window too large.
+        """Export a window counted small enough, or search the windows replacing a window too large.
 
         Args:
             response (Response): The count, the export or the publication page.
             found (int): The facts it gave.
 
         Returns:
-            Iterator[Request]: The export of the window, or the counts of its halves, or nothing (a page has no
-                follow-up).
+            Iterator[Request]: The export of the window or the searches of its halves, then the search of the second
+                half waiting for its count (`_sibling`), or nothing (a page has no follow-up).
         """
         if response.meta.get(CompanyMeta.PUBLICATION):
+            self.logger.debug("A publication page has no follow-up.")
             return iter(())
         window = self._window(response)
         if window is None:
+            self.logger.warning("The patents response %s carries no window, no follow-up.", response.url)
             return iter(())
         step = response.meta.get(CompanyMeta.STEP)
         if step == PatentsStep.EXPORT:
             fetched = found - 1
             if fetched >= window.expected or not self._can_split(window):
+                self.logger.debug(
+                    "The export of %s from %s holds %d of %d patents, no split needed or possible.",
+                    window.query,
+                    window.after,
+                    fetched,
+                    window.expected,
+                )
                 return iter(())
-            return iter(self._window_request(child, PatentsStep.COUNT) for child in self._plan(self._children(window)))
+            self.logger.info(
+                "The export of %s from %s missed patents (%d of %d), splitting the window.",
+                window.query,
+                window.after,
+                fetched,
+                window.expected,
+            )
+            return iter(self._plan(self._halves(window, window.expected)))
         total = self._total(response)
-        if total is None or total == 0:
+        if total is None:
+            self.logger.warning(
+                "The count of %s from %s to %s gave no total, no follow-up.", window.query, window.after, window.before
+            )
             return iter(())
+        if total == 0:
+            self.logger.info("No patent of %s from %s to %s.", window.query, window.after, window.before)
+            return iter(self._plan(self._sibling(window)))
         if total > self.window_cap and self._can_split(window):
-            children = self._plan(self._children(window))
-            return iter(self._window_request(child, PatentsStep.COUNT) for child in children)
-        return iter((self._window_request(window, PatentsStep.EXPORT, expected=total),))
+            self.logger.info(
+                "%d patents of %s from %s exceed the cap of %d, splitting the window.",
+                total,
+                window.query,
+                window.after,
+                self.window_cap,
+            )
+            return iter(self._plan([*self._halves(window, total), *self._sibling(window)]))
+        self.logger.debug("Exporting the %d patents of %s from %s.", total, window.query, window.after)
+        export = self._window_request(window, PatentsStep.EXPORT, expected=total)
+        return iter((export, *self._plan(self._sibling(window))))

@@ -574,10 +574,13 @@ class PriceFactKind(StrEnum):
     Attributes:
         PRICE (str): A price of a service (`ServicePrice`).
         FREE_TIER (str): A free offer (`FreeTier`).
+        SETTLED (str): The end of an archived snapshot (its service and day): every price of it was streamed before,
+            so the backfill merges it at once.
     """
 
     PRICE = "price"
     FREE_TIER = "free-tier"
+    SETTLED = "settled"
 
 
 PROVIDER_COUNTRIES: Final[Dict[CloudProvider, Country]] = {

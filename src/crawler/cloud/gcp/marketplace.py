@@ -153,6 +153,7 @@ class GoogleCloudMarketplaceCrawler(BaseMarketplaceCrawler):
             Request: The `POST` request. Every product is read first (primary priority), the first page of a category
                 query may list nothing.
         """
+        self.logger.debug("Building the browse request of page %d (facet %s, label %s, paths only %s).", page, facet, label, paths_only)
         selected: List[JsonValue] = (
             [{GcpBrowseRequestField.FACET_ID: self.CATEGORY_FACET, GcpBrowseRequestField.FACET_VALUE_ID: facet}]
             if facet

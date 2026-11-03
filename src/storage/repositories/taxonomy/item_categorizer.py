@@ -69,10 +69,10 @@ class ItemCategorizer:
             logger (Optional[Logger]): The categorizer logger.
         """
         self.logger = logger if logger else getLogger(__name__)
-        self.taxonomy = TaxonomyRepository(database, self.logger)
-        self.labels = LabelRepository(database, self.taxonomy, self.logger)
+        self.taxonomy = TaxonomyRepository(database)
+        self.labels = LabelRepository(database, self.taxonomy)
         self.seeder = TaxonomySeeder(database, self.taxonomy, self.labels)
-        self.registry = LabelRegistry(self.labels, self.logger)
+        self.registry = LabelRegistry(self.labels)
         self.normalizer = LabelNormalizer()
         self.rules: Optional[ClassificationRules] = None
         self.classifier: Optional[SoftwareClassifier] = None
@@ -273,6 +273,10 @@ class ItemCategorizer:
         Returns:
             Tuple[CategorizationColumns, Optional[Classification]]: The categorization columns (see `_values`), then
                 the classification computed for them, `None` when a person set its categories.
+
+        Notes:
+            The categories the language model gave are kept while the rules still find no category (`other`, or
+            domains only) and the content of the item is unchanged.
         """
         classifier = self.current()
         label_ids = [label.id for label in self._resolved(item, labels)]
@@ -292,7 +296,7 @@ class ItemCategorizer:
             return values, None
         classification = self.classify(item, labels)
         if (
-            classification.categories == [SoftwareClassifier.OTHER]
+            classification.categories in ([SoftwareClassifier.OTHER], [])
             and stored is not None
             and stored["categories_source"] == CategorySource.LLM.value
             and stored["categories_fingerprint"] == fingerprint

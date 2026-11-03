@@ -6,6 +6,7 @@ from typing import ClassVar, List, Optional, Sequence
 
 # Third Party Imports.
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QAbstractItemView, QHeaderView, QTableWidget, QTableWidgetItem
 
 
@@ -14,22 +15,30 @@ class ReportTable(QTableWidget):
 
     Attributes:
         MAX_ROWS (ClassVar[int]): The most rows shown before the table scrolls.
+        MIN_FLEXIBLE (ClassVar[int]): The smallest height of a table under a chart, in pixels.
+        fitted (bool): Whether the table is as tall as its rows (up to `MAX_ROWS`), rather than as tall as its place
+            (under a chart, in a splitter).
         logger (Logger): The table logger.
 
     Notes:
-        Every column but the first is aligned right. The header tooltips explain the columns.
+        - Every column but the first is aligned right. The header tooltips explain the columns.
+        - A cell may be coloured (e.g. a significant estimate), its text unchanged.
     """
 
-    MAX_ROWS: ClassVar[int] = 14
+    MAX_ROWS: ClassVar[int] = 12
+    MIN_FLEXIBLE: ClassVar[int] = 96
 
-    def __init__(self, logger: Optional[Logger] = None) -> None:
+    def __init__(self, logger: Optional[Logger] = None, fitted: bool = True) -> None:
         """Build an empty table.
 
         Args:
             logger (Optional[Logger]): The table logger.
+            fitted (bool): Whether the table is as tall as its rows, else as tall as its place (at least
+                `MIN_FLEXIBLE`).
         """
         super().__init__()
         self.logger = logger if logger else getLogger(__name__)
+        self.fitted = fitted
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.setAlternatingRowColors(True)
@@ -39,19 +48,30 @@ class ReportTable(QTableWidget):
         horizontal = self.horizontalHeader()
         if horizontal is not None:
             horizontal.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        self.setFixedHeight(60)
+        if fitted:
+            self.setFixedHeight(60)
+        else:
+            self.setMinimumHeight(self.MIN_FLEXIBLE)
 
     ############################
     # Publicly Exposed Methods #
     ############################
 
-    def fill(self, headers: Sequence[str], tooltips: Sequence[str], rows: List[List[str]]) -> None:
+    def fill(
+        self,
+        headers: Sequence[str],
+        tooltips: Sequence[str],
+        rows: List[List[str]],
+        colors: Optional[List[List[Optional[str]]]] = None,
+    ) -> None:
         """Write the rows.
 
         Args:
             headers (Sequence[str]): The column titles.
             tooltips (Sequence[str]): The explanation of each column.
             rows (List[List[str]]): The cells, one list per row.
+            colors (Optional[List[List[Optional[str]]]]): The text colour of each cell (`#rrggbb`), `None` for the
+                default, one list per row.
         """
         self.setSortingEnabled(False)
         self.clear()
@@ -66,7 +86,13 @@ class ReportTable(QTableWidget):
                 cell = QTableWidgetItem(text)
                 if column:
                     cell.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                color = colors[row][column] if colors and row < len(colors) and column < len(colors[row]) else None
+                if color:
+                    cell.setForeground(QColor(color))
                 self.setItem(row, column, cell)
+        if not self.fitted:
+            self.logger.debug("Compounding table filled under a chart: %d rows, %d columns.", len(rows), len(headers))
+            return
         horizontal = self.horizontalHeader()
         shown = min(len(rows), self.MAX_ROWS)
         height = (horizontal.height() if horizontal else 24) + sum(self.rowHeight(row) for row in range(shown))

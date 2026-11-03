@@ -6,12 +6,12 @@ import csv
 from functools import partial
 from logging import Logger, getLogger
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import ClassVar, Dict, List, Optional
 
 # Third Party Imports.
 from PyQt6 import sip
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QFileDialog, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QFileDialog, QFrame, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from analytics.compounding.compounding_analysis import CompoundingAnalysis
 from analytics.compounding.config_loader import CompoundingConfigLoader
@@ -22,11 +22,18 @@ from analytics.compounding.help_loader import CompoundingHelpLoader
 # First Party Imports.
 from curated.bundle.bundle_catalogs import BundleCatalogs
 from curated.exception import CuratedError
+from gui.analysis.cards.chart_table_view import ChartTableView
+from gui.analysis.cards.matrix_chart import MatrixChart
+from gui.analysis.cards.overview_board import OverviewBoard
+from gui.analysis.cards.results_card import ResultsView
 from gui.analysis.compounding.cards.card_format import CardFormat
 from gui.analysis.compounding.cards.input_cards import InputCards
 from gui.analysis.compounding.cards.report_table import ReportTable
 from gui.analysis.compounding.cards.result_cards import ResultCards
 from gui.analysis.compounding.controls.compounding_controls import CompoundingControls
+from gui.analysis.compounding.overview.compounding_charts import CompoundingCharts
+from gui.analysis.compounding.overview.compounding_overview import CompoundingOverview
+from gui.analysis.drivers.charts.driver_bar_chart import DriverBarChart
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
 from models.compounding.compounding_query import CompoundingQuery
@@ -38,13 +45,14 @@ from models.history.chronology import Chronology
 from storage.exception import StorageError
 from storage.storage import Storage
 
-type CompoundingCardBody = Tuple[CompoundingCard, QWidget, bool]
-
 
 class CompoundingPanel(QWidget):
     """The "Service compounding" analysis: does mastering some cloud services help a provider build the next ones.
 
     Attributes:
+        OVERVIEW (ClassVar[str]): The key of the overview view.
+        CAVEATS_HEIGHT (ClassVar[int]): The tallest box of caveats, in pixels (about three lines): beyond, it scrolls,
+            so that the views stay on the screen.
         crawl_requested (pyqtSignal): Emitted with `history` (the Synergy market history) or `all` (every source).
         theme (Theme): The application theme.
         loop (StorageLoop): Runs the database reads off the GUI thread.
@@ -55,9 +63,17 @@ class CompoundingPanel(QWidget):
         controls (CompoundingControls): The pickers and buttons.
         summary (QLabel): What the last run did.
         caveats (QLabel): The caveats of the last run.
+        caveats_area (QScrollArea): Scrolls the caveats beyond `CAVEATS_HEIGHT`.
         coverage_table (ReportTable): What the database holds for each provider.
         inputs (InputCards): The cards of the inputs.
         results (ResultCards): The cards of the results.
+        charts (CompoundingCharts): The builder of the coverage bars and the summary matrix.
+        overview_writer (CompoundingOverview): The writer of the overview.
+        overview (OverviewBoard): The headline figures and the finding of each provider of the latest run.
+        coverage_chart (DriverBarChart): The dated products of each provider.
+        summary_chart (MatrixChart): The significant effects of each provider, over the summary table.
+        coverage_view (ChartTableView): The coverage chart over its table.
+        summary_view (ChartTableView): The summary matrix over its table.
         generation (int): The number of the latest run (a late answer of an earlier run is dropped).
         report (Optional[CompoundingReport]): The latest analysis shown.
         stale (bool): Whether a dataset was written since the latest run.
@@ -68,7 +84,12 @@ class CompoundingPanel(QWidget):
           `docs/analysis/service-capability-compounding-results.md`, which `render-compounding-doc` writes from the
           same report as this section.
         - The database is read on the storage thread, the models fitted in a worker thread: the GUI stays responsive.
+        - The panel is the controls of the "Service compounding" card (pickers, buttons, what the last run did and its
+          caveats), its results are views of the card (`result_views`): the overview, then a view per card.
     """
+
+    OVERVIEW: ClassVar[str] = "overview"
+    CAVEATS_HEIGHT: ClassVar[int] = 42
 
     crawl_requested = pyqtSignal(str)
 
@@ -116,9 +137,18 @@ class CompoundingPanel(QWidget):
         self.caveats = QLabel(" ".join(problems))
         self.caveats.setObjectName("muted")
         self.caveats.setWordWrap(True)
-        self.coverage_table = ReportTable(self.logger)
+        self.coverage_table = ReportTable(self.logger, fitted=False)
         self.inputs = InputCards(theme, self.help, self.config, self.logger)
         self.results = ResultCards(theme, self.help, self.logger)
+        self.charts = CompoundingCharts(self.help, self.format, self.logger)
+        self.overview_writer = CompoundingOverview(self.help, self.format, self.logger)
+        self.overview = OverviewBoard(theme, self.logger)
+        self.coverage_chart = DriverBarChart(theme, False, self.logger)
+        self.coverage_chart.set_bars([], message="Run the analysis to see the coverage.")
+        self.summary_chart = MatrixChart(theme, self.logger)
+        self.summary_chart.set_message("Run the analysis to see what every model says.")
+        self.coverage_view = ChartTableView(self.coverage_chart, self.coverage_table, self.logger)
+        self.summary_view = ChartTableView(self.summary_chart, self.results.summary_table, self.logger)
         self.generation = 0
         self.report: Optional[CompoundingReport] = None
         self.stale = True
@@ -129,8 +159,12 @@ class CompoundingPanel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.controls)
         layout.addWidget(self.summary)
-        layout.addWidget(self.coverage_table)
-        layout.addWidget(self.caveats)
+        self.caveats_area = QScrollArea()
+        self.caveats_area.setWidget(self.caveats)
+        self.caveats_area.setWidgetResizable(True)
+        self.caveats_area.setFrameShape(QFrame.Shape.NoFrame)
+        self.caveats_area.setMaximumHeight(self.CAVEATS_HEIGHT)
+        layout.addWidget(self.caveats_area)
         self.logger.debug("Compounding panel built.")
 
     ############################
@@ -198,6 +232,27 @@ class CompoundingPanel(QWidget):
         self.caveats.setText("<br>".join(lines))
         self.caveats.setToolTip("<br>".join(f"<b>{entry.title}</b>: {entry.text}" for entry in self.help.warnings))
 
+    def _draw(self, report: CompoundingReport) -> None:
+        """Draw the coverage, the summary matrix and the overview of a run.
+
+        Args:
+            report (CompoundingReport): The analysis.
+        """
+        self.coverage_chart.set_bars(self.charts.coverage_bars(report), message="No provider covered.")
+        rows, columns, values, texts, tooltips = self.charts.summary_matrix(report)
+        self.summary_chart.set_matrix(
+            rows,
+            columns,
+            values,
+            texts,
+            tooltips,
+            diverging=True,
+            scale_title="green: interval above zero, red: below zero, grey: includes zero (* significant)",
+            message="No summary row.",
+        )
+        self.overview.set_content(self.overview_writer.content(report))
+        self.logger.debug("Compounding coverage, summary matrix and overview drawn.")
+
     def _on_outcome(self, generation: int, report: CompoundingReport) -> None:
         """Show an analysis, unless a later run was started.
 
@@ -215,6 +270,7 @@ class CompoundingPanel(QWidget):
         self._show_caveats(report)
         self.inputs.show(report)
         self.results.show(report)
+        self._draw(report)
         fitted = sum(1 for fit in report.hazard if fit.converged)
         self.summary.setText(
             f"{len(report.coverage)} providers, {fitted} foundation hazards fitted, "
@@ -235,6 +291,7 @@ class CompoundingPanel(QWidget):
         self.controls.set_busy(False)
         self.summary.setText("The analysis failed.")
         self.caveats.setText(str(error))
+        self.overview.set_message(f"The analysis failed: {error}")
 
     def _write_csv(self, path: Path, report: CompoundingReport) -> None:
         """Write the summary table as CSV.
@@ -254,28 +311,50 @@ class CompoundingPanel(QWidget):
     # Publicly Exposed Methods #
     ############################
 
-    def cards(self) -> List[CompoundingCardBody]:
-        """Get the body of every card, in display order.
+    def result_views(self) -> List[ResultsView]:
+        """Get the views of the results, in display order: the overview, then a view per card.
 
         Returns:
-            List[CompoundingCardBody]: The card, its body and whether it can be widened in its own window.
+            List[ResultsView]: The key, tab title, body, header tools and subtitle of each view.
         """
         inputs, results = self.inputs, self.results
-        return [
-            (CompoundingCard.CONTROLS, self, False),
-            (CompoundingCard.LAUNCHES, inputs.launches_body, True),
-            (CompoundingCard.MARKET, inputs.market_body, True),
-            (CompoundingCard.SHARES, inputs.shares_body, True),
-            (CompoundingCard.HEAPS, results.heaps_body, True),
-            (CompoundingCard.GROWTH, results.growth_body, True),
-            (CompoundingCard.ENTRY, results.entry_body, True),
-            (CompoundingCard.HAZARD, results.hazard_body, True),
-            (CompoundingCard.PLACEBO, results.placebo_body, True),
-            (CompoundingCard.LAGS, results.lags_chart, True),
-            (CompoundingCard.TRANSFER, results.transfer_body, True),
-            (CompoundingCard.SUMMARY, results.summary_table, True),
-            (CompoundingCard.FOUNDATIONS, inputs.foundations_body, True),
+        bodies: Dict[CompoundingCard, QWidget] = {
+            CompoundingCard.CONTROLS: self.coverage_view,
+            CompoundingCard.LAUNCHES: inputs.launches_body,
+            CompoundingCard.MARKET: inputs.market_body,
+            CompoundingCard.SHARES: inputs.shares_body,
+            CompoundingCard.HEAPS: results.heaps_body,
+            CompoundingCard.GROWTH: results.growth_body,
+            CompoundingCard.ENTRY: results.entry_body,
+            CompoundingCard.HAZARD: results.hazard_body,
+            CompoundingCard.PLACEBO: results.placebo_body,
+            CompoundingCard.LAGS: results.lags_chart,
+            CompoundingCard.TRANSFER: results.transfer_body,
+            CompoundingCard.SUMMARY: self.summary_view,
+            CompoundingCard.FOUNDATIONS: inputs.foundations_body,
+        }
+        overview: ResultsView = (
+            self.OVERVIEW,
+            self.help.title("cards", self.OVERVIEW),
+            self.overview,
+            None,
+            self.help.text("cards", self.OVERVIEW),
+        )
+        tools: Dict[CompoundingCard, QWidget] = {
+            CompoundingCard.GROWTH: results.growth_tools,
+            CompoundingCard.PLACEBO: results.placebo_tools,
+        }
+        cards: List[ResultsView] = [
+            (
+                card.value,
+                self.help.title("cards", card.value),
+                bodies[card],
+                tools.get(card),
+                self.help.text("cards", card.value),
+            )
+            for card in CompoundingCard
         ]
+        return [overview, *cards]
 
     def run(self) -> None:
         """Run the analysis picked."""

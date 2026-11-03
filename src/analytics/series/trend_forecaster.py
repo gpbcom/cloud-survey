@@ -88,7 +88,12 @@ class TrendForecaster:
             observed = self._observed(one)
             gaps += [second.x - first.x for first, second in itertools.pairwise(observed)]
         positive = [gap for gap in gaps if gap > 0]
-        return statistics.median(positive) if positive else self.DEFAULT_STEP
+        if not positive:
+            self.logger.warning("No gap between the observations: the default step %.1f is used.", self.DEFAULT_STEP)
+            return self.DEFAULT_STEP
+        step = statistics.median(positive)
+        self.logger.debug("Projection step %.1f, the median of %d gaps.", step, len(positive))
+        return step
 
     def _clamp(self, value: float, metric: ChartMetric) -> float:
         """Keep a projected value within the bounds of its metric (e.g. a share between 0% and 100%).
@@ -121,9 +126,17 @@ class TrendForecaster:
         """
         observed = self._observed(series)
         if len(observed) < self.MINIMUM:
+            self.logger.warning(
+                "Series %r has %d observations, fewer than %d: it is not projected.",
+                series.key,
+                len(observed),
+                self.MINIMUM,
+            )
             return series
         xs, ys = [point.x for point in observed], [point.y for point in observed]
         compounding = metric.forecast_method is ForecastMethod.LOG_LINEAR and all(y > 0 for y in ys)
+        if metric.forecast_method is ForecastMethod.LOG_LINEAR and not compounding:
+            self.logger.warning("Series %r has a value not positive: a straight line is fitted instead.", series.key)
         if compounding:
             slope, intercept = self._fit(xs, [math.log(y) for y in ys])
             values = [math.exp(min(intercept + slope * x, 700.0)) for x in grid]
@@ -139,6 +152,7 @@ class TrendForecaster:
             if x > last
         ]
         kept = [point for point in series.points if not point.projected]
+        self.logger.debug("Series %r projected on %d future points (trend %s %%).", series.key, len(projected), trend)
         return series.model_copy(update={"points": kept + projected, "trend_pct": trend})
 
     ############################
@@ -157,6 +171,7 @@ class TrendForecaster:
         """
         observed = [points[-1].x for one in series if (points := self._observed(one))]
         if not observed:
+            self.logger.warning("None of the %d series has an observation: nothing is projected.", len(series))
             return series
         step = self._step(series)
         start = max(observed)

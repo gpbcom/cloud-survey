@@ -23,7 +23,7 @@ from models.archive.config.archive_config import ArchiveConfig
 from models.archive.config.archive_target import ArchiveTarget
 from models.archive.enums import ArchiveKind, ArchiveMatch, ArchiveName, ArchiveParser
 from models.archive.survey.offer_version import OfferVersion
-from models.cloud.enums import CloudProvider, PriceSourceKind
+from models.cloud.enums import CloudProvider, PriceFactKind, PriceSourceKind
 from models.cloud.prices.facts.service_price import ServicePrice
 from storage.storage import Storage
 
@@ -34,6 +34,8 @@ class ArchiveBackfillRun:
     Attributes:
         BACKFILL_KINDS (ClassVar[List[str]]): The source kinds of the backfilled rows.
         BATCH (ClassVar[int]): The prices staged at once.
+        PENDING_LIMIT (ClassVar[int]): The most prices held in memory before every pending batch is staged (a target of
+            many small snapshots, e.g. the pages of the Azure price API, would otherwise hold them all).
         GIGABYTE (ClassVar[int]): The bytes of a gigabyte, for the free disk space.
         URL_TEMPLATE (ClassVar[str]): The CSV file of an offer, version and region (its source key).
         FILE_KEY (ClassVar[re.Pattern[str]]): The offer, version and region of an AWS price file, read from its URL.
@@ -62,6 +64,10 @@ class ArchiveBackfillRun:
           `whole`. AWS has its own archive and is never replayed (its crawler streams its price files itself).
         - Common Crawl (`common_crawl`): the `page` and `source` targets of the Common Crawl providers the survey
           found captured there, read as above (`CommonCrawlPriceCrawler`).
+        - A snapshot is merged, and its captures recorded as read, as soon as the crawler settles it (a `settled`
+          item after its last price), so an interrupted run loses only the snapshots still being read. A snapshot
+          settled before an older one of its service bounds it (`until`), as one merged by an earlier run does. The
+          snapshots never settled (a failed capture, Common Crawl) are merged when the target ends, oldest first.
         - The run stops before the next version or target when the disk of the database has less than
           `min_free_disk_gb` free (`disk_path`): run it again once space is freed, it resumes.
     """
@@ -74,6 +80,7 @@ class ArchiveBackfillRun:
         PriceSourceKind.COMMONCRAWL.value,
     ]
     BATCH: ClassVar[int] = 5000
+    PENDING_LIMIT: ClassVar[int] = 20000
     GIGABYTE: ClassVar[int] = 1024**3
     URL_TEMPLATE: ClassVar[str] = (
         "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/{offer}/{version}/{region}/index.csv"
@@ -108,8 +115,7 @@ class ArchiveBackfillRun:
         free = shutil.disk_usage(config.disk_path).free / self.GIGABYTE
         if free < config.min_free_disk_gb:
             self.logger.warning(
-                "Only %.1f GB free on %s (the backfill keeps %d GB): "
-                "stopped, run it again once space is freed.",
+                "Only %.1f GB free on %s (the backfill keeps %d GB): stopped, run it again once space is freed.",
                 free,
                 config.disk_path,
                 config.min_free_disk_gb,
@@ -235,10 +241,165 @@ class ArchiveBackfillRun:
             or (target.kind is ArchiveKind.PAGE and (target.url, target.match, target.contains) in captured)
         ]
 
+    async def _stage_pending(
+        self, runs: Dict[Tuple[str, str], str], batches: Dict[Tuple[str, str], List[ServicePrice]]
+    ) -> None:
+        """Stage every pending batch, so that the prices of many small snapshots are not held in memory.
+
+        Args:
+            runs (Dict[Tuple[str, str], str]): The run of each snapshot.
+            batches (Dict[Tuple[str, str], List[ServicePrice]]): The prices of each snapshot not staged yet, emptied.
+
+        Raises:
+            StorageError: If the prices cannot be staged.
+
+        Notes:
+            Staging only writes the prices under their snapshot's run: the snapshots are merged into the history after
+            the whole target, as before.
+        """
+        pending = sum(len(batch) for batch in batches.values())
+        for snapshot, batch in batches.items():
+            await self.storage.prices.stage(runs[snapshot], batch)
+        batches.clear()
+        self.logger.info("%d pending prices of %d snapshots staged.", pending, len(runs))
+
+    def _until(
+        self, snapshot: Tuple[str, str], bound: Optional[date], merged: Dict[str, List[str]]
+    ) -> Optional[datetime]:
+        """Find where a snapshot stops changing the history.
+
+        Args:
+            snapshot (Tuple[str, str]): Its service and day (ISO).
+            bound (Optional[date]): The day of the next capture of its page merged by an earlier run.
+            merged (Dict[str, List[str]]): The days (ISO) of each service merged by this run.
+
+        Returns:
+            Optional[datetime]: The first of its bound and the next day of its service merged by this run, `None`
+                when there is neither.
+        """
+        later = [day for day in merged.get(snapshot[0], []) if day > snapshot[1]]
+        if bound is not None:
+            later.append(bound.isoformat())
+        if not later:
+            return None
+        self.logger.debug("The snapshot of %s on %s is bounded by %s.", snapshot[0], snapshot[1], min(later))
+        return datetime.combine(date.fromisoformat(min(later)), time.min, tzinfo=UTC)
+
+    async def _merge(
+        self,
+        provider: CloudProvider,
+        crawler: WaybackPriceCrawler,
+        snapshot: Tuple[str, str],
+        run: str,
+        live: datetime,
+        merged: Dict[str, List[str]],
+        whole: bool,
+    ) -> Tuple[int, int]:
+        """Merge a staged snapshot into the history.
+
+        Args:
+            provider (CloudProvider): The provider.
+            crawler (WaybackPriceCrawler): The crawler that read it (its bounds).
+            snapshot (Tuple[str, str]): Its service and day (ISO).
+            run (str): The run its prices are staged under.
+            live (datetime): Where the live crawls start.
+            merged (Dict[str, List[str]]): The days (ISO) of each service merged by this run (completed with its own).
+            whole (bool): Whether it lists every price of its services and regions.
+
+        Returns:
+            Tuple[int, int]: The archived rows ended, then the rows inserted.
+
+        Raises:
+            StorageError: If the history cannot be written.
+        """
+        service, day = snapshot
+        if day in merged.get(service, []):
+            self.logger.warning(
+                "Prices of %s on %s came after its snapshot was merged: merged without ending the others.", service, day
+            )
+            whole = False
+        moment = datetime.combine(date.fromisoformat(day), time.min, tzinfo=UTC)
+        until = self._until(snapshot, crawler.bounds.get(snapshot), merged)
+        self.logger.debug(
+            "Merging the %s snapshot of %s on %s (run %s, %s, until %s).",
+            provider.value,
+            service,
+            day,
+            run,
+            "whole" if whole else "partial",
+            until.date() if until else "the live crawls",
+        )
+        result = await self.storage.prices.backfill(
+            run, provider.value, moment, self.BACKFILL_KINDS, live, whole=whole, until=until
+        )
+        merged.setdefault(service, []).append(day)
+        self.logger.debug(
+            "Snapshot of %s on %s merged: %d rows ended, %d inserted.", service, day, result[0], result[1]
+        )
+        return result
+
+    async def _checkpoint(
+        self,
+        provider: CloudProvider,
+        crawler: WaybackPriceCrawler,
+        snapshot: Tuple[str, str],
+        runs: Dict[Tuple[str, str], str],
+        batches: Dict[Tuple[str, str], List[ServicePrice]],
+        live: datetime,
+        merged: Dict[str, List[str]],
+        whole: bool,
+        done: Dict[str, int],
+    ) -> Tuple[int, int]:
+        """Merge a settled snapshot at once, and record its captures as read, so that a later run skips them.
+
+        Args:
+            provider (CloudProvider): The provider.
+            crawler (WaybackPriceCrawler): The crawler that settled it (its captures read).
+            snapshot (Tuple[str, str]): Its service and day (ISO).
+            runs (Dict[Tuple[str, str], str]): The run of each snapshot not merged yet (its own removed).
+            batches (Dict[Tuple[str, str], List[ServicePrice]]): The prices of each snapshot not staged yet (its own
+                removed).
+            live (datetime): Where the live crawls start.
+            merged (Dict[str, List[str]]): The days (ISO) of each service merged by this run (completed with its own).
+            whole (bool): Whether it lists every price of its services and regions.
+            done (Dict[str, int]): The captures already read, with the prices each gave (completed with its own).
+
+        Returns:
+            Tuple[int, int]: The archived rows ended, then the rows inserted (none for a snapshot without prices).
+
+        Raises:
+            StorageError: If the prices cannot be staged or merged, or the captures recorded.
+        """
+        result = (0, 0)
+        self.logger.debug("The %s snapshot of %s on %s settled.", provider.value, snapshot[0], snapshot[1])
+        if snapshot in runs:
+            batch = batches.pop(snapshot, [])
+            if batch:
+                self.logger.debug("Staging the %d last prices of %s on %s.", len(batch), snapshot[0], snapshot[1])
+                await self.storage.prices.stage(runs[snapshot], batch)
+            result = await self._merge(provider, crawler, snapshot, runs.pop(snapshot), live, merged, whole)
+        else:
+            self.logger.debug("The snapshot of %s on %s gave no price: only its captures are recorded.", *snapshot)
+        keys = [key for key in crawler.snapshot_sources.pop(snapshot, []) if key in crawler.price_reads]
+        if not keys:
+            self.logger.warning("No capture of %s on %s is recorded: a later run reads it again.", *snapshot)
+        if keys:
+            await self.storage.price_sources.upsert([crawler.price_reads[key] for key in keys])
+            done.update({key: crawler.price_reads[key].rows for key in keys})
+        self.logger.debug(
+            "Snapshot of %s on %s merged as it settled: %d rows ended, %d inserted, %d captures recorded.",
+            snapshot[0],
+            snapshot[1],
+            result[0],
+            result[1],
+            len(keys),
+        )
+        return result
+
     async def _wayback_target(
         self, provider: CloudProvider, target: ArchiveTarget, config: ArchiveConfig, done: Dict[str, int]
     ) -> Tuple[int, int]:
-        """Read the captures of one target, then merge each page and capture day into the history.
+        """Read the captures of one target, merging each page and capture day into the history as it settles.
 
         Args:
             provider (CloudProvider): The provider.
@@ -255,7 +416,15 @@ class ArchiveBackfillRun:
         crawler = WaybackPriceCrawler(provider, [target], config, done)
         runs: Dict[Tuple[str, str], str] = {}
         batches: Dict[Tuple[str, str], List[ServicePrice]] = {}
+        merged: Dict[str, List[str]] = {}
+        live = await self.storage.prices.live_start(provider.value, self.BACKFILL_KINDS) or datetime.now(UTC)
+        ended = inserted = 0
         async for item in crawler.stream():
+            if item.get(crawler.PRICE_KIND_KEY) == PriceFactKind.SETTLED.value:
+                snapshot = (str(item.get(crawler.SETTLED_SERVICE_KEY)), str(item.get(crawler.SETTLED_DAY_KEY)))
+                done_now = await self._checkpoint(provider, crawler, snapshot, runs, batches, live, merged, True, done)
+                ended, inserted = ended + done_now[0], inserted + done_now[1]
+                continue
             fact = item.get(crawler.PRICE_MODEL_KEY)
             if not isinstance(fact, ServicePrice) or fact.captured is None:
                 continue
@@ -264,17 +433,14 @@ class ArchiveBackfillRun:
             batches.setdefault(snapshot, []).append(fact)
             if len(batches[snapshot]) >= self.BATCH:
                 await self.storage.prices.stage(runs[snapshot], batches.pop(snapshot))
+            if sum(len(batch) for batch in batches.values()) >= self.PENDING_LIMIT:
+                await self._stage_pending(runs, batches)
         for snapshot, batch in batches.items():
             await self.storage.prices.stage(runs[snapshot], batch)
-        live = await self.storage.prices.live_start(provider.value, self.BACKFILL_KINDS) or datetime.now(UTC)
-        ended = inserted = 0
+        if runs:
+            self.logger.info("%d %s snapshots never settled are merged as the target ends.", len(runs), provider.value)
         for snapshot in sorted(runs, key=itemgetter(1, 0)):
-            moment = datetime.combine(date.fromisoformat(snapshot[1]), time.min, tzinfo=UTC)
-            bound = crawler.bounds.get(snapshot)
-            until = datetime.combine(bound, time.min, tzinfo=UTC) if bound else None
-            done_now = await self.storage.prices.backfill(
-                runs[snapshot], provider.value, moment, self.BACKFILL_KINDS, live, until=until
-            )
+            done_now = await self._merge(provider, crawler, snapshot, runs[snapshot], live, merged, True)
             ended, inserted = ended + done_now[0], inserted + done_now[1]
         if target.until is not None:
             last = datetime.combine(target.until, time.min, tzinfo=UTC)
@@ -346,7 +512,7 @@ class ArchiveBackfillRun:
     async def _replay_target(
         self, provider: CloudProvider, target: ArchiveTarget, crawler: ArchivedSourceCrawler, done: Dict[str, int]
     ) -> Tuple[int, int]:
-        """Read the captures of one target, then merge each capture (target and day) into the history.
+        """Read the captures of one target, merging each capture (target and day) into the history as it settles.
 
         Args:
             provider (CloudProvider): The provider.
@@ -363,7 +529,16 @@ class ArchiveBackfillRun:
         runs: Dict[Tuple[str, str], str] = {}
         batches: Dict[Tuple[str, str], List[ServicePrice]] = {}
         replayed: Set[Tuple[str, str]] = set()
+        merged: Dict[str, List[str]] = {}
+        live = await self.storage.prices.live_start(provider.value, self.BACKFILL_KINDS) or datetime.now(UTC)
+        ended = inserted = 0
         async for item in crawler.stream():
+            if item.get(crawler.PRICE_KIND_KEY) == PriceFactKind.SETTLED.value:
+                snapshot = (str(item.get(crawler.SETTLED_SERVICE_KEY)), str(item.get(crawler.SETTLED_DAY_KEY)))
+                whole = snapshot in crawler.whole if snapshot in replayed else True
+                done_now = await self._checkpoint(provider, crawler, snapshot, runs, batches, live, merged, whole, done)
+                ended, inserted = ended + done_now[0], inserted + done_now[1]
+                continue
             fact = item.get(crawler.PRICE_MODEL_KEY)
             if not isinstance(fact, ServicePrice) or fact.captured is None:
                 continue
@@ -374,22 +549,15 @@ class ArchiveBackfillRun:
             batches.setdefault(snapshot, []).append(fact)
             if len(batches[snapshot]) >= self.BATCH:
                 await self.storage.prices.stage(runs[snapshot], batches.pop(snapshot))
+            if sum(len(batch) for batch in batches.values()) >= self.PENDING_LIMIT:
+                await self._stage_pending(runs, batches)
         for snapshot, batch in batches.items():
             await self.storage.prices.stage(runs[snapshot], batch)
-        live = await self.storage.prices.live_start(provider.value, self.BACKFILL_KINDS) or datetime.now(UTC)
-        ended = inserted = 0
+        if runs:
+            self.logger.info("%d %s snapshots never settled are merged as the target ends.", len(runs), provider.value)
         for snapshot in sorted(runs, key=itemgetter(1, 0)):
-            moment = datetime.combine(date.fromisoformat(snapshot[1]), time.min, tzinfo=UTC)
-            bound = crawler.bounds.get(snapshot)
-            done_now = await self.storage.prices.backfill(
-                runs[snapshot],
-                provider.value,
-                moment,
-                self.BACKFILL_KINDS,
-                live,
-                whole=snapshot in crawler.whole if snapshot in replayed else True,
-                until=datetime.combine(bound, time.min, tzinfo=UTC) if bound else None,
-            )
+            whole = snapshot in crawler.whole if snapshot in replayed else True
+            done_now = await self._merge(provider, crawler, snapshot, runs[snapshot], live, merged, whole)
             ended, inserted = ended + done_now[0], inserted + done_now[1]
         if target.until is not None and target.kind is ArchiveKind.PAGE:
             last = datetime.combine(target.until, time.min, tzinfo=UTC)

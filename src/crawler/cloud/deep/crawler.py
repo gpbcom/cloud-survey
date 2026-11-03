@@ -93,7 +93,9 @@ class DEEPCrawler(BaseCloudCrawler):
         """
         for paragraph in response.css(self.HERO_TEXT):
             if text := self._clean_text(paragraph.get_all_text(separator=" ", strip=True)):
+                self.logger.debug("Read the hero description of %s.", response.url)
                 return text
+        self.logger.debug("No hero text on %s, falling back on the page description.", response.url)
         return super()._page_description(response)
 
     def _title(self, element: Selector, selector: str) -> str:
@@ -228,5 +230,6 @@ class DEEPCrawler(BaseCloudCrawler):
         async for item in super().parse(response):
             yield item
         if self.PRODUCT_PAGE not in response.meta:
+            self.logger.debug("Following the menu of %s.", response.url)
             for request in self._menu_requests(response):
                 yield request

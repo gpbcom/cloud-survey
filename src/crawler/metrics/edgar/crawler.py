@@ -77,6 +77,7 @@ class EdgarCrawler(BaseMetricsCrawler):
             self._as_object(self._as_object(facts.get(EdgarField.US_GAAP)).get(concept)).get(EdgarField.UNITS)
         )
         found = units.get(EdgarField.USD)
+        self.logger.debug("Read the %s facts of the concept %s.", "dollar" if isinstance(found, list) else "missing", concept)
         return [self._as_object(fact) for fact in found] if isinstance(found, list) else []
 
     ############################

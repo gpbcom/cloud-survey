@@ -327,6 +327,7 @@ class ScalewayCrawler(BaseCloudCrawler):
             words = self._label_words(label)
             if any(self._names_label(name, words) for name in names):
                 matches.append((len(words), len("".join(words)), label))
+        self.logger.debug("%d changelog labels match the product names.", len(matches))
         return max(matches)[2] if matches else None
 
     async def _launch_source(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
@@ -581,6 +582,7 @@ class ScalewayCrawler(BaseCloudCrawler):
         hardware = properties.get(ScalewayHardwareField.HARDWARE) if isinstance(properties, dict) else None
         found: Dict[str, Optional[Decimal]] = {"vcpu": None, "memory_gib": None, "storage_gib": None}
         if not isinstance(hardware, dict):
+            self.logger.debug("The catalogue item has no hardware properties, no specs read.")
             return found
         cpu = hardware.get(ScalewayHardwareField.CPU)
         if isinstance(cpu, dict):

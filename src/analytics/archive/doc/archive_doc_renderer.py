@@ -13,7 +13,7 @@ from models.archive.survey.archive_survey_row import ArchiveSurveyRow
 
 
 class ArchiveDocRenderer:
-    """Print the generated blocks of the archive survey in `docs/technical/23-price-history.md`.
+    """Print the generated blocks of the archive survey in `docs/technical/22-price-sources.md`.
 
     Attributes:
         START (ClassVar[str]): The opening marker of a block.
@@ -46,6 +46,7 @@ class ArchiveDocRenderer:
         """
         self.config = config
         self.logger = logger if logger else getLogger(__name__)
+        self.logger.debug("Archive survey renderer ready.")
 
     ############################
     # Internal Helpers Methods #
@@ -61,6 +62,7 @@ class ArchiveDocRenderer:
         Returns:
             str: The table.
         """
+        self.logger.debug("Markdown table of %d columns and %d rows.", len(headers), len(rows))
         lines = [f"| {' | '.join(headers)} |", f"|{'---|' * len(headers)}"]
         lines.extend(f"| {' | '.join(row)} |" for row in rows)
         return "\n".join(lines)
@@ -100,8 +102,10 @@ class ArchiveDocRenderer:
                 without target.
         """
         if not rows:
+            self.logger.warning("A provider has no archive target: its cell shows the missing mark.")
             return self.MISSING
         years = sorted({year for row in rows for year in row.years})
+        self.logger.debug("%d targets captured over %d years.", sum(1 for row in rows if row.captures), len(years))
         span = f", {years[0]} to {years[-1]} ({len(years)} years)" if years else ""
         return f"{sum(1 for row in rows if row.captures)} of {len(rows)} captured{span}"
 

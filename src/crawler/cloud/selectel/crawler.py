@@ -274,6 +274,9 @@ class SelectelCrawler(BaseCloudCrawler):
         Yields:
             ServicePrice: One price per resource and region, in rubles (from kopecks).
         """
+        if not isinstance(items, list):
+            self.logger.warning("The %s price answer of %s is not a list, no price read.", family, source)
+        self.logger.debug("Reading the %s prices of %s.", family, source)
         for item in items if isinstance(items, list) else []:
             resource = self._field(item, SelectelPriceField.RESOURCE)
             value = self._field(item, SelectelPriceField.VALUE)
@@ -328,6 +331,9 @@ class SelectelCrawler(BaseCloudCrawler):
         Yields:
             ServicePrice: A monthly and a daily price per server and location.
         """
+        if not isinstance(servers, list):
+            self.logger.warning("The dedicated server answer is not a list, no price read.")
+        self.logger.debug("Reading the prices of %d dedicated servers.", len(servers) if isinstance(servers, list) else 0)
         for server in servers if isinstance(servers, list) else []:
             cpu = self._field(server, SelectelPriceField.CPU)
             count, cores = (
@@ -384,6 +390,9 @@ class SelectelCrawler(BaseCloudCrawler):
         Yields:
             ServicePrice: A monthly price per recurring item, a one-time price per other item.
         """
+        if not isinstance(items, list):
+            self.logger.warning("The billing answer is not a list, no price read.")
+        self.logger.debug("Reading the prices of %d billing items.", len(items) if isinstance(items, list) else 0)
         for item in items if isinstance(items, list) else []:
             value = self._field(item, SelectelPriceField.PRICES, SelectelPriceField.RUB_PRICE)
             if not isinstance(value, (int, float)):

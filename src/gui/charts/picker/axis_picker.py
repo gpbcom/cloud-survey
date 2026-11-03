@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from logging import Logger, getLogger
-from typing import ClassVar, Dict, FrozenSet, List, Optional, Tuple
+from typing import ClassVar, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
 from PyQt6.QtCore import pyqtSignal
@@ -10,10 +10,13 @@ from PyQt6.QtGui import QResizeEvent
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 
 # First Party Imports.
+from analytics.pipeline.companies.company_links import CompanyLinks
 from analytics.series.axis_rules import AxisRules, GroupingOption, MetricOption
 from analytics.series.chart_presets import ChartPresets
 from gui.charts.common.chart_labels import ChartLabels
 from gui.charts.picker.chart_kind_bar import ChartKindBar
+from gui.charts.picker.options.company_options import CompanyChoice, CompanyOptions
+from gui.charts.picker.options.option_checklist import OptionChecklist
 from gui.charts.picker.options.option_combo import ComboOption, OptionCombo
 from gui.charts.picker.options.options_menu import OptionsMenu
 from models.storage.enums import DatasetKind
@@ -42,11 +45,13 @@ class AxisPicker(QWidget):
         current (ChartAxes): The chosen axes.
         available (Optional[FrozenSet[DatasetKind]]): The stored datasets, `None` when unknown.
         kind_bar (ChartKindBar): The chart kind buttons.
-        y_box (OptionCombo): The y axis metric (the matrix cell metric for a heatmap).
+        y_box (OptionChecklist): The y axis metrics, several for a line chart (the matrix rows for a matrix chart).
         x_box (OptionCombo): The x axis metric (the matrix columns for a matrix chart).
         size_box (OptionCombo): The bubble size metric.
         by_box (OptionCombo): The series grouping (the matrix rows).
         facet_box (OptionCombo): The facet grouping: one chart, or one small chart per value (e.g. per provider).
+        company_box (Optional[CompanyOptions]): The companies, period and currency of the company metrics, `None`
+            for a chart without company metric (outside the analysis scope).
         menu (OptionsMenu): The secondary options.
         options_button (QToolButton): Opens the secondary options, marked when one is not the default.
         captions (Dict[str, QLabel]): The caption of each combo box, by combo box name.
@@ -64,20 +69,32 @@ class AxisPicker(QWidget):
         - A missing dataset only disables the options needing it: the chosen chart is kept (and shows what to crawl
           first), so that it comes back as soon as the data is stored.
         - The matrix charts reuse the boxes: the rows in `y_box`, the columns in `x_box`, the cells in `by_box`.
+        - A line chart draws every y metric ticked (`ChartAxes.extra_y` after the first one): the metrics which
+          cannot be added to them (e.g. a fifth unit) replace them instead. The other charts tick one metric only.
         - On a narrow picker, the combo boxes move to a second row rather than squeezing each other.
+        - The company metrics (the company financials) are listed after the chart metrics, by family, each with its
+          explanation as tooltip. Their options (companies, period, currency) show while one of them is drawn.
     """
 
     WRAP_WIDTH: ClassVar[int] = 960
 
     axes_changed = pyqtSignal(object)
 
-    def __init__(self, labels: ChartLabels, scope: ChartScope, logger: Optional[Logger] = None) -> None:
+    def __init__(
+        self,
+        labels: ChartLabels,
+        scope: ChartScope,
+        logger: Optional[Logger] = None,
+        companies: Optional[Sequence[CompanyChoice]] = None,
+    ) -> None:
         """Build the picker, showing the default ready-made chart of the scope.
 
         Args:
             labels (ChartLabels): The names of the options.
             scope (ChartScope): Where the chart is shown.
             logger (Optional[Logger]): The picker logger.
+            companies (Optional[Sequence[CompanyChoice]]): The key, name and region of every company offered to the
+                company metrics, `None` for a chart without company metric.
         """
         super().__init__()
         self.logger = logger if logger else getLogger(__name__)
@@ -88,9 +105,12 @@ class AxisPicker(QWidget):
         self.current = self.presets.default(scope)
         self.available: Optional[FrozenSet[DatasetKind]] = None
         self.kind_bar = ChartKindBar(self.logger)
-        self.y_box, self.x_box = OptionCombo("Y axis", self.logger), OptionCombo("X axis", self.logger)
+        self.y_box, self.x_box = OptionChecklist("Y axis", self.logger), OptionCombo("X axis", self.logger)
         self.size_box, self.by_box = OptionCombo("Bubble size", self.logger), OptionCombo("Series", self.logger)
         self.facet_box = OptionCombo("Per", self.logger)
+        self.company_box: Optional[CompanyOptions] = (
+            CompanyOptions(labels.company_help(), companies, self.logger) if companies is not None else None
+        )
         self.menu = OptionsMenu(self.logger)
         self.options_button = QToolButton()
         self.options_button.setObjectName("chartTool")
@@ -109,7 +129,11 @@ class AxisPicker(QWidget):
             self.captions[name] = caption
             fields.addWidget(caption)
             fields.addWidget(box)
-            box.currentIndexChanged.connect(lambda index: self._on_changed())
+        for combo in (self.x_box, self.size_box, self.by_box, self.facet_box):
+            combo.currentIndexChanged.connect(lambda index: self._on_changed())
+        self.y_box.changed.connect(self._on_changed)
+        if self.company_box is not None:
+            self.company_box.changed.connect(self._on_changed)
         self.top_row, self.bottom_row = QHBoxLayout(), QHBoxLayout()
         self.top_row.setSpacing(16)
         self.top_row.addWidget(self.kind_bar)
@@ -131,19 +155,22 @@ class AxisPicker(QWidget):
     # Internal Helpers Methods #
     ############################
 
-    def _boxes(self) -> List[Tuple[str, OptionCombo]]:
+    def _boxes(self) -> List[Tuple[str, QWidget]]:
         """Get the combo boxes, by name.
 
         Returns:
-            List[Tuple[str, OptionCombo]]: The y, x, size, grouping and facet boxes.
+            List[Tuple[str, QWidget]]: The y, x, size, grouping and facet boxes, and the company options when offered.
         """
-        return [
+        boxes: List[Tuple[str, QWidget]] = [
             ("y", self.y_box),
             ("x", self.x_box),
             ("size", self.size_box),
             ("by", self.by_box),
             ("per", self.facet_box),
         ]
+        if self.company_box is not None:
+            boxes.append(("co", self.company_box))
+        return boxes
 
     def _reason(self, block: Optional[OptionBlock]) -> Optional[str]:
         """Explain why an option is blocked.
@@ -201,6 +228,45 @@ class AxisPicker(QWidget):
             for grouping, block in self.rules.facet_options(axes)
         ]
 
+    def _fill_y(self, axes: ChartAxes, available: Optional[FrozenSet[DatasetKind]]) -> None:
+        """Show the y axis metrics: several ticked at a time for a line chart, one otherwise.
+
+        Args:
+            axes (ChartAxes): The chart axes (not a matrix chart).
+            available (Optional[FrozenSet[DatasetKind]]): The stored datasets, `None` when unknown.
+        """
+        sections = {metric: self.labels.metric_section(metric) for metric, _ in self.rules.y_options(axes, available)}
+        ordered = sorted(self.rules.y_options(axes, available), key=lambda option: sections[option[0]][0])
+        alone = dict(ordered)
+        headers: Dict[str, str] = {}
+        for metric, _ in ordered:
+            title = sections[metric][1]
+            if title and title not in headers.values():
+                headers[metric.value] = title
+        tips = {metric.value: tip for metric in alone if (tip := self.labels.metric_tip(metric))}
+        if axes.chart is not ChartKind.LINE:
+            self.y_box.set_options(
+                self._metric_options(list(alone.items())), [axes.y.value], headers=headers, tips=tips
+            )
+            return
+        added = dict(self.rules.extra_options(axes, available))
+        options: List[ComboOption] = []
+        replacing: List[str] = []
+        for metric, block in alone.items():
+            label = self.labels.metric_label(metric, self.scope)
+            extra = added.get(metric)
+            if metric is axes.y or metric in axes.extra_y or extra is None:
+                options.append((metric.value, label, self._reason(block if metric is axes.y else extra)))
+            elif block is None:
+                replacing.append(metric.value)
+                options.append((metric.value, label, f"Replaces the other metrics: {self._reason(extra)}"))
+            else:
+                options.append((metric.value, label, self._reason(block)))
+        ticked = [metric.value for metric in self.rules.drawn(axes)]
+        self.y_box.set_options(
+            options, ticked, exclusive=False, replacing=frozenset(replacing), headers=headers, tips=tips
+        )
+
     def _captions(self, axes: ChartAxes) -> Dict[str, str]:
         """Name the combo boxes for the chart kind.
 
@@ -218,7 +284,10 @@ class AxisPicker(QWidget):
             case ChartKind.BUBBLE:
                 return {"y": "Y", "x": "X", "size": "Size", "by": "By"}
             case _:
-                return {"y": "Y", "x": "X", "by": "By", "per": "Charts"}
+                captions = {"y": "Y", "x": "X", "by": "By", "per": "Charts"}
+                if self.company_box is not None and any(metric.indicator for metric in self.rules.drawn(axes)):
+                    captions["co"] = "Financials"
+                return captions
 
     def _is_default(self, axes: ChartAxes) -> bool:
         """Tell whether the secondary options change what the values mean.
@@ -267,16 +336,23 @@ class AxisPicker(QWidget):
             cells: List[ComboOption] = [
                 (cell.value, self.labels.CELL_LABELS[cell], None) for cell in self.rules.cell_options(axes)
             ]
-            self.y_box.set_options(self._grouping_options(self.rules.groupings(axes)), axes.series_by.value)
+            self.y_box.set_options(self._grouping_options(self.rules.groupings(axes)), [axes.series_by.value])
             self.x_box.set_options(self._grouping_options(self.rules.column_options(axes)), axes.columns.value)
             self.by_box.set_options(cells, axes.cell.value)
         else:
-            self.y_box.set_options(self._metric_options(self.rules.y_options(axes, available)), axes.y.value)
+            self._fill_y(axes, available)
             self.x_box.set_options(self._metric_options(self.rules.x_options(axes, available)), axes.x.value)
             sizes = self.rules.size_options(axes, available) if axes.chart is ChartKind.BUBBLE else []
             self.size_box.set_options(self._metric_options(sizes), axes.size.value if axes.size else "")
             self.by_box.set_options(self._grouping_options(self.rules.groupings(axes)), axes.series_by.value)
             self.facet_box.set_options(self._facet_options(axes), axes.facet_by.value if axes.facet_by else "")
+            if self.company_box is not None:
+                self.company_box.set_state(
+                    axes.companies or CompanyLinks.DEFAULT_COMPANIES,
+                    axes.granularity,
+                    axes.in_usd,
+                    axes.series_by is SeriesGrouping.COMPANY,
+                )
         for name, box in self._boxes():
             shown = name in captions
             self.captions[name].setText(captions.get(name, ""))
@@ -316,11 +392,19 @@ class AxisPicker(QWidget):
             return axes.model_copy(update={"chart": kind, "preset": None})
         size, facet = self.size_box.value(), self.facet_box.value()
         matrix = kind.is_matrix
+        ticked = [ChartMetric(value) for value in self.y_box.values()] if not matrix else []
+        companies, granularity, in_usd = axes.companies, axes.granularity, axes.in_usd
+        if self.company_box is not None and not matrix:
+            picked = tuple(self.company_box.companies())
+            defaults = tuple(sorted(CompanyLinks.DEFAULT_COMPANIES))
+            companies = () if not axes.companies and picked == defaults else picked
+            granularity, in_usd = self.company_box.period(), self.company_box.in_usd()
         return ChartAxes(
             scope=axes.scope,
             chart=kind,
             x=axes.x if matrix else ChartMetric(self.x_box.value() or axes.x.value),
-            y=axes.y if matrix else ChartMetric(self.y_box.value() or axes.y.value),
+            y=ticked[0] if ticked else axes.y,
+            extra_y=tuple(ticked[1:]),
             size=ChartMetric(size) if size and not matrix else axes.size,
             series_by=SeriesGrouping((self.y_box if matrix else self.by_box).value() or axes.series_by.value),
             facet_by=SeriesGrouping(facet) if facet and not matrix else None,
@@ -331,6 +415,9 @@ class AxisPicker(QWidget):
             log_scale=self.menu.log_scale(),
             derivative=self.menu.derivative(),
             top=self.menu.top(),
+            companies=companies,
+            granularity=granularity,
+            in_usd=in_usd,
         )
 
     def _on_changed(self) -> None:

@@ -1,4 +1,4 @@
-# What the price history analyses must know about the stored history (docs/technical/23-price-history.md).
+# What the price history analyses must know about the stored history (docs/technical/22-price-sources.md).
 #
 # key_resets: the spans when the price keys or fingerprints of a provider changed for a code reason (a parser
 # change), not a price reason. The rows closed in a span are left out of the price changes. `provider` absent means

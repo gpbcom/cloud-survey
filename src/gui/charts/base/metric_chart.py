@@ -32,11 +32,14 @@ class MetricChart(QWidget):
         LEFT (ClassVar[int]): The width left of the plot, for the y values and title, in pixels.
         TOP (ClassVar[int]): The margin above the plot, in pixels.
         BOTTOM (ClassVar[int]): The height below the plot, for the x values and title, in pixels.
-        RIGHT (ClassVar[int]): The margin right of the plot, in pixels.
+        RIGHT (ClassVar[int]): The margin right of the plot, in pixels (`LEFT` with a right value axis).
         LEGEND_WIDTH (ClassVar[int]): The width of the legend right of the plot, in pixels.
         NARROW (ClassVar[int]): The chart width below which the legend moves below the plot, in pixels.
         LABEL_SPACING (ClassVar[int]): The smallest distance between two x labels, in pixels.
         MIN_HEIGHT (ClassVar[int]): The smallest chart height: below it, the view scrolls, in pixels.
+        FIT_HEIGHT (ClassVar[int]): The tallest height the content of a chart (its legend, its rows) may ask for, so
+            that the chart is seen whole without scrolling, in pixels.
+        LEGEND_COLUMNS (ClassVar[int]): The largest number of columns of the legend right of the plot.
         COMPACT_HEIGHT (ClassVar[int]): The height of a compact chart (a small chart of a facet grid), in pixels.
         WIDE_PLOT_WIDTH (ClassVar[int]): The smallest width of the plot of a widened chart, in pixels.
         WIDE_POINT_SPACING (ClassVar[int]): The width given to each x value of a widened chart, in pixels.
@@ -70,10 +73,15 @@ class MetricChart(QWidget):
         - The subclasses paint their plot (`_paint_plot`) and tell what is under the mouse (`_tooltip`).
         - A click on a legend entry hides or shows its series, hovering it highlights the series.
         - While loading, the previous chart stays visible, dimmed, under a spinner.
-        - The chart is never shorter than its legend (or its rows): with many series the view scrolls rather than
-          cutting them. Widened, it is also as wide as its labels need (`natural_width`).
+        - The chart is seen whole without scrolling: its legend (or its rows) asks for `FIT_HEIGHT` at most, and
+          the legend fills more columns rather than making the chart taller. Widened, it is also as wide as its
+          labels need (`natural_width`).
+        - A line chart drawing several y metrics lists each series once (its colour) and each metric once (its line
+          style): hiding or highlighting an entry hides or highlights every line of it.
         - Every chart zooms: the subclasses read their ranges through `zoom` and give it their frame back. The zoom
           is kept while new data arrives for the same axes, and reset for other axes.
+        - A chart drawing y metrics of several units has a value axis per unit (up to four): the first left of the
+          plot (with the grid), the second right of it, the third and fourth outside them.
     """
 
     LEFT: ClassVar[int] = 72
@@ -84,6 +92,8 @@ class MetricChart(QWidget):
     NARROW: ClassVar[int] = 640
     LABEL_SPACING: ClassVar[int] = 64
     MIN_HEIGHT: ClassVar[int] = 300
+    FIT_HEIGHT: ClassVar[int] = 560
+    LEGEND_COLUMNS: ClassVar[int] = 6
     COMPACT_HEIGHT: ClassVar[int] = 220
     WIDE_PLOT_WIDTH: ClassVar[int] = 960
     WIDE_POINT_SPACING: ClassVar[int] = 48
@@ -148,24 +158,68 @@ class MetricChart(QWidget):
         """
         return line[1]
 
+    def _factored(self) -> bool:
+        """Tell whether the legend lists the series and the metrics apart (a line chart drawing several metrics).
+
+        Returns:
+            bool: Whether the lines are tagged with several y metrics.
+        """
+        return self.axes is not None and bool(self.axes.extra_y) and any(line[0].metric for line in self.lines)
+
+    def _legend_keys(self, line: ChartLine) -> List[str]:
+        """Get the legend entries a series belongs to.
+
+        Args:
+            line (ChartLine): The series.
+
+        Returns:
+            List[str]: Its own entry, or the entries of its series (by name, whatever its currency, region or estimate
+                tags) and of its metric when the legend lists them apart.
+        """
+        if self.axes is None or not self._factored():
+            return [self._legend_key(line)]
+        series = line[0]
+        metric = self.labels.metric_label(series.metric or self.axes.y, self.axes.scope)
+        return [self.labels.series_label(self.axes.series_by, series.key), metric] if series.key else [metric]
+
+    def _lit(self, line: ChartLine) -> bool:
+        """Tell whether a series stands out: nothing is highlighted, or one of its legend entries is.
+
+        Args:
+            line (ChartLine): The series.
+
+        Returns:
+            bool: Whether the series is drawn in full (not faded).
+        """
+        return self.highlighted is None or self.highlighted in self._legend_keys(line)
+
     def _visible(self) -> List[ChartLine]:
         """Get the series not hidden from the legend.
 
         Returns:
-            List[ChartLine]: The visible series.
+            List[ChartLine]: The visible series (none of their legend entries hidden).
         """
-        return [line for line in self.lines if self._legend_key(line) not in self.hidden]
+        return [line for line in self.lines if not any(key in self.hidden for key in self._legend_keys(line))]
 
     def _legend_entries(self) -> List[LegendEntry]:
-        """Get the legend entries: one per series.
+        """Get the legend entries: one per series, or one per series and one per metric.
 
         Returns:
-            List[LegendEntry]: The label, colour and line style of each entry.
+            List[LegendEntry]: The label, colour and line style of each entry (the series of several metrics in their
+                colour, solid, then each metric in its line style, muted).
         """
         entries: Dict[str, LegendEntry] = {}
+        if not self._factored():
+            for line in self.lines:
+                entries.setdefault(self._legend_key(line), (self._legend_key(line), line[2], line[3]))
+            return list(entries.values())
+        metrics: Dict[str, LegendEntry] = {}
         for line in self.lines:
-            entries.setdefault(self._legend_key(line), (self._legend_key(line), line[2], line[3]))
-        return list(entries.values())
+            keys = self._legend_keys(line)
+            if len(keys) > 1:
+                entries.setdefault(keys[0], (keys[0], line[2], Qt.PenStyle.SolidLine))
+            metrics.setdefault(keys[-1], (keys[-1], QColor(self.theme.TEXT_MUTED), line[3]))
+        return [*entries.values(), *metrics.values()]
 
     def _legend_suffixes(self) -> Dict[str, str]:
         """Get the forecast trend shown after the legend labels.
@@ -185,21 +239,89 @@ class MetricChart(QWidget):
         """
         return any(series.points for series, _, _, _ in self.lines)
 
+    def _legend_columns(self) -> int:
+        """Get the number of columns of the legend right of the plot, to show every entry at the chart height.
+
+        Returns:
+            int: 1 for a legend fitting one column (or a compact chart), up to `LEGEND_COLUMNS`.
+        """
+        if self.compact:
+            return 1
+        count = len(self._legend_entries())
+        per_column = max(int((self.height() - self.TOP - 8) // ChartLegend.ROW_HEIGHT), 1)
+        return max(1, min(-(-count // per_column), self.LEGEND_COLUMNS))
+
     def _legend_width(self) -> int:
         """Get the width of the legend laid out right of the plot.
 
         Returns:
-            int: `LEGEND_WIDTH`, or the width of the longest entry when the chart is widened, in pixels.
+            int: `LEGEND_WIDTH`, or the width of the longest entry when the chart is widened, in pixels, per column.
         """
         if not self.wide:
-            return self.LEGEND_WIDTH
+            return self.LEGEND_WIDTH * self._legend_columns()
         metrics = self.fontMetrics()
         suffixes = self._legend_suffixes()
         widths = [
             metrics.horizontalAdvance(f"{label}  {suffixes[label]}" if label in suffixes else label)
             for label, _, _ in self._legend_entries()
         ]
-        return max(self.LEGEND_WIDTH, max(widths, default=0) + ChartLegend.SAMPLE_WIDTH + 6 + 24)
+        column = max(self.LEGEND_WIDTH, max(widths, default=0) + ChartLegend.SAMPLE_WIDTH + 6 + 24)
+        return column * self._legend_columns()
+
+    def _y_unit(self) -> MetricUnit:
+        """Get the unit of the y values.
+
+        Returns:
+            MetricUnit: The unit of the transform, or of the y metric.
+        """
+        if self.axes is None:
+            return MetricUnit.COUNT
+        return self.axes.transform.unit or self.axes.y.unit
+
+    def _line_unit(self, line: ChartLine) -> MetricUnit:
+        """Get the unit of the values of a series.
+
+        Args:
+            line (ChartLine): The series.
+
+        Returns:
+            MetricUnit: The unit of the transform, or of the y metric of the series (that of the chart by default).
+        """
+        if self.axes is None:
+            return MetricUnit.COUNT
+        metric = line[0].metric or self.axes.y
+        return self.axes.transform.unit or metric.unit
+
+    def _units(self) -> List[MetricUnit]:
+        """Get the units of the value axes, in the order of the y metrics.
+
+        Returns:
+            List[MetricUnit]: The unit of the y metric (the left axis), then up to three more (right, outer left,
+                outer right), one unit for a matrix chart.
+        """
+        if self.axes is None or self.matrix is not None:
+            return [self._y_unit()]
+        axes = self.axes
+        drawn = [axes.y, *axes.extra_y]
+        return list(dict.fromkeys(axes.transform.unit or metric.unit for metric in drawn))
+
+    def _left_margin(self) -> int:
+        """Get the width left of the plot.
+
+        Returns:
+            int: `LEFT`, twice with a third value axis (outer left), in pixels.
+        """
+        return self.LEFT * (2 if len(self._units()) >= 3 else 1)
+
+    def _right_margin(self) -> int:
+        """Get the width right of the plot.
+
+        Returns:
+            int: `LEFT` per value axis right of the plot (the second and fourth units), `RIGHT` without one, in pixels.
+        """
+        count = len(self._units())
+        right = (1 if count >= 2 else 0) + (1 if count >= 4 else 0)
+        return self.LEFT * right if right else self.RIGHT
 
     def _layout(self, painter: QPainter) -> Tuple[QRectF, QRectF, bool]:
         """Split the chart between the plot and the legend.
@@ -214,23 +336,22 @@ class MetricChart(QWidget):
         width, height = float(self.width()), float(self.height())
         below = width < self.NARROW
         legend_width = self._legend_width()
+        left, right = self._left_margin(), self._right_margin()
         if not entries or self.compact:
             return (
-                QRectF(self.LEFT, self.TOP, width - self.LEFT - self.RIGHT, height - self.TOP - self.BOTTOM),
+                QRectF(left, self.TOP, width - left - right, height - self.TOP - self.BOTTOM),
                 QRectF(),
                 below,
             )
         if below:
-            legend_height = self.legend.height_below(painter.fontMetrics(), entries, width - self.LEFT - self.RIGHT)
-            plot = QRectF(
-                self.LEFT, self.TOP, width - self.LEFT - self.RIGHT, height - self.TOP - self.BOTTOM - legend_height - 8
-            )
-            legend = QRectF(self.LEFT, height - legend_height - 4, width - self.LEFT - self.RIGHT, legend_height)
+            legend_height = self.legend.height_below(painter.fontMetrics(), entries, width - left - right)
+            plot = QRectF(left, self.TOP, width - left - right, height - self.TOP - self.BOTTOM - legend_height - 8)
+            legend = QRectF(left, height - legend_height - 4, width - left - right, legend_height)
             return plot, legend, True
         plot = QRectF(
-            self.LEFT,
+            left,
             self.TOP,
-            width - self.LEFT - self.RIGHT - legend_width,
+            width - left - right - legend_width,
             height - self.TOP - self.BOTTOM,
         )
         legend = QRectF(width - legend_width, self.TOP, legend_width - 8, height - self.TOP)
@@ -251,23 +372,21 @@ class MetricChart(QWidget):
         faded.setAlpha(min(alpha, 55) if self.highlighted and self.highlighted != label else alpha)
         return faded
 
-    def _y_unit(self) -> MetricUnit:
-        """Get the unit of the y values.
-
-        Returns:
-            MetricUnit: The unit of the transform, or of the y metric.
-        """
-        if self.axes is None:
-            return MetricUnit.COUNT
-        return self.axes.transform.unit or self.axes.y.unit
-
-    def _currency(self) -> Optional[str]:
+    def _currency(self, unit: Optional[MetricUnit] = None) -> Optional[str]:
         """Get the currency of the shown amounts.
+
+        Args:
+            unit (Optional[MetricUnit]): The unit of the axis whose amounts are named, every series when `None`.
 
         Returns:
             Optional[str]: The currency, `None` without amounts or when they are in several currencies.
         """
-        currencies = {series.currency for series, _, _, _ in self._visible() if series.currency}
+        currencies = {
+            series.currency
+            for line in self._visible()
+            for series in (line[0],)
+            if series.currency and (unit is None or self._line_unit(line) is unit)
+        }
         return currencies.pop() if len(currencies) == 1 else None
 
     def _zoomed_y(
@@ -324,6 +443,47 @@ class MetricChart(QWidget):
             box = QRectF(frame.area.left() - self.LEFT + 18, y - 8, self.LEFT - 24, 16)
             painter.drawText(box, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, text)
 
+    def _paint_side_values(
+        self,
+        painter: QPainter,
+        frame: PlotFrame,
+        ticks: List[float],
+        unit: MetricUnit,
+        step: Optional[float],
+        slot: int,
+    ) -> None:
+        """Paint the values of another value axis than the left one, along its axis line.
+
+        Args:
+            painter (QPainter): The painter.
+            frame (PlotFrame): The frame of the axis.
+            ticks (List[float]): Its values.
+            unit (MetricUnit): The unit of its values.
+            step (Optional[float]): The step between two values, to choose the decimals.
+            slot (int): Its place: 1 right of the plot, 2 outer left, 3 outer right.
+
+        Notes:
+            The grid follows the left axis only.
+        """
+        currency = self._currency(unit)
+        right = slot % 2 == 1
+        edge = frame.area.right() + (self.LEFT if slot == 3 else 0) if right else frame.area.left() - self.LEFT
+        painter.setPen(QPen(QColor(self.theme.BORDER), 1))
+        if slot != 1:
+            painter.drawLine(QPointF(edge, frame.area.top()), QPointF(edge, frame.area.bottom()))
+        for value in ticks:
+            y = frame.map_y(value)
+            painter.setPen(QPen(QColor(self.theme.BORDER), 1))
+            painter.drawLine(QPointF(edge, y), QPointF(edge + (4 if right else -4), y))
+            painter.setPen(QColor(self.theme.TEXT_MUTED))
+            text = self.formatter.value(unit, value, currency, step)
+            if right:
+                box = QRectF(edge + 6, y - 8, self.LEFT - 24, 16)
+                painter.drawText(box, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
+            else:
+                box = QRectF(edge - self.LEFT + 18, y - 8, self.LEFT - 24, 16)
+                painter.drawText(box, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, text)
+
     def _paint_x_values(
         self, painter: QPainter, frame: PlotFrame, values: List[Tuple[float, str]], grid: bool = False
     ) -> None:
@@ -350,14 +510,23 @@ class MetricChart(QWidget):
             painter.drawText(box, Qt.AlignmentFlag.AlignHCenter, text)
             last_x = x
 
-    def _paint_titles(self, painter: QPainter, plot: QRectF, x_title: str, y_title: str) -> None:
-        """Paint the axis titles: below the x values and vertically left of the y values.
+    def _paint_titles(
+        self,
+        painter: QPainter,
+        plot: QRectF,
+        x_title: str,
+        y_title: str,
+        side_titles: Optional[Dict[int, str]] = None,
+    ) -> None:
+        """Paint the axis titles: below the x values, vertically left of the y values and beside the other values.
 
         Args:
             painter (QPainter): The painter.
             plot (QRectF): The plot area.
             x_title (str): The title of the x axis, empty for none.
             y_title (str): The title of the y axis, empty for none.
+            side_titles (Optional[Dict[int, str]]): The title of each other value axis, by place (1 right of the plot,
+                2 outer left, 3 outer right).
         """
         painter.setPen(QColor(self.theme.TEXT_MUTED))
         font = painter.font()
@@ -372,6 +541,20 @@ class MetricChart(QWidget):
             painter.translate(plot.left() - self.LEFT + 4, plot.center().y())
             painter.rotate(-90)
             elided = painter.fontMetrics().elidedText(y_title, Qt.TextElideMode.ElideRight, int(plot.height()))
+            painter.drawText(QRectF(-plot.height() / 2, 0, plot.height(), 14), Qt.AlignmentFlag.AlignHCenter, elided)
+            painter.restore()
+        for slot, title in (side_titles or {}).items():
+            if not title:
+                continue
+            right = slot % 2 == 1
+            painter.save()
+            if right:
+                painter.translate(plot.right() + self.LEFT * (2 if slot == 3 else 1) - 4, plot.center().y())
+                painter.rotate(90)
+            else:
+                painter.translate(plot.left() - 2 * self.LEFT + 4, plot.center().y())
+                painter.rotate(-90)
+            elided = painter.fontMetrics().elidedText(title, Qt.TextElideMode.ElideRight, int(plot.height()))
             painter.drawText(QRectF(-plot.height() / 2, 0, plot.height(), 14), Qt.AlignmentFlag.AlignHCenter, elided)
             painter.restore()
         font.setPixelSize(13)
@@ -433,15 +616,15 @@ class MetricChart(QWidget):
     ############################
 
     def needed_height(self) -> int:
-        """Get the height fitting the legend right of the plot.
+        """Get the height fitting the legend right of the plot, in one column while it fits `FIT_HEIGHT`.
 
         Returns:
-            int: The height, in pixels, at least `MIN_HEIGHT`.
+            int: The height, in pixels, from `MIN_HEIGHT` to `FIT_HEIGHT` (a longer legend fills more columns).
         """
         if self.compact:
             return self.COMPACT_HEIGHT
         entries = len(self._legend_entries()) if self._has_data() else 0
-        return max(self.MIN_HEIGHT, self.TOP + entries * ChartLegend.ROW_HEIGHT + 12)
+        return min(max(self.MIN_HEIGHT, self.TOP + entries * ChartLegend.ROW_HEIGHT + 12), self.FIT_HEIGHT)
 
     def natural_width(self) -> int:
         """Get the width of the widened chart: every x value spaced out and the legend in full.
@@ -451,7 +634,7 @@ class MetricChart(QWidget):
         """
         points = max((len(series.points) for series, _, _, _ in self.lines), default=0)
         plot = max(self.WIDE_PLOT_WIDTH, points * self.WIDE_POINT_SPACING)
-        return self.LEFT + plot + self.RIGHT + self._legend_width()
+        return self._left_margin() + plot + self._right_margin() + self._legend_width()
 
     def fit(self) -> None:
         """Set the smallest size of the chart: the height of its legend (or rows), its natural width once widened."""
@@ -522,7 +705,7 @@ class MetricChart(QWidget):
         self.zoom.follow(axes.model_dump_json())
         self.axes, self.lines, self.matrix = axes, lines, None
         self.breaks, self.last_actual, self.as_of = breaks or [], last_actual, as_of
-        self.hidden &= {self._legend_key(line) for line in lines}
+        self.hidden &= {key for line in lines for key in self._legend_keys(line)}
         self.message = ""
         self.set_loading(False)
         self.fit()
@@ -612,8 +795,9 @@ class MetricChart(QWidget):
                 self.zoom.paint(painter)
             entries = self._legend_entries()
             if entries and not legend.isEmpty():
+                columns = 1 if below else self._legend_columns()
                 self.legend.paint(
-                    painter, legend, entries, self.hidden, self.highlighted, below, self._legend_suffixes()
+                    painter, legend, entries, self.hidden, self.highlighted, below, self._legend_suffixes(), columns
                 )
         elif not self.loading:
             self._paint_message(painter)

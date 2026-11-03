@@ -252,7 +252,9 @@ class ExoscaleCrawler(BaseCloudCrawler):
         description = super()._page_description(response)
         title = self._meta_content(response, PageMetaName.OG_TITLE) or ""
         if description and description.casefold() != title.casefold():
+            self.logger.debug("Kept the meta description of %s.", response.url)
             return description
+        self.logger.debug("The meta description of %s repeats its title, reading the page header.", response.url)
         header = [
             element.get_all_text(separator="") for element in response.css(".page-header__subtitle, .page-header__text")
         ]
@@ -373,6 +375,7 @@ class ExoscaleCrawler(BaseCloudCrawler):
         Yields:
             Iterator[CloudProduct]: Each valid product of the menu, once.
         """
+        self.logger.debug("Reading the menu products of %s.", response.url)
         for entry, categories in self._menu_entries(response):
             if product := self._menu_product(entry, response.url, categories):
                 yield product
@@ -479,6 +482,7 @@ class ExoscaleCrawler(BaseCloudCrawler):
             links = [link.attrib.get(HtmlAttribute.HREF, "") for link in card.css(ExoscaleChangelogMarkup.TAG)]
             tags = tuple(self._name_key(match.group(1)) for link in links if (match := self.CHANGELOG_TAG.search(link)))
             entries.append((date, self._clean_text(title.get_all_text(separator=" ", strip=True)), tags))
+        self.logger.info("Read %d dated changelog entries from %s.", len(entries), response.url)
         return entries
 
     async def _changelog(self) -> List[Tuple[datetime, str, Tuple[str, ...]]]:
@@ -893,8 +897,10 @@ class ExoscaleCrawler(BaseCloudCrawler):
             CatalogueFormatError: If the sitemap lists no page.
         """
         if response.url == self.SITEMAP_URL:
+            self.logger.debug("Reading the sitemap %s.", response.url)
             for request in self._sitemap_requests(response):
                 yield request
             return
+        self.logger.debug("Parsing the page %s.", response.url)
         async for item in super().parse(response):
             yield item

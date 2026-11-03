@@ -299,6 +299,7 @@ class ArubaCloudCrawler(BaseCloudCrawler):
             Dict[str, str]: The service of each pricing page (its card name, renamed after the menu product when
                 aliased), by URL.
         """
+        self.logger.debug("Gathering the price pages linked from %s.", response.url)
         pages: Dict[str, str] = {}
         for card in response.css("div.card-body"):
             heading = card.css(":scope > h3").first
@@ -311,6 +312,7 @@ class ArubaCloudCrawler(BaseCloudCrawler):
             url = urljoin(response.url, link.attrib.get(HtmlAttribute.HREF, ""))
             if self.PRICE_PAGE.match(urlparse(url).path) and url not in pages:
                 pages[url] = ""
+        self.logger.info("Found %d price pages linked from %s.", len(pages), response.url)
         return pages
 
     def _size_gib(self, text: str) -> Optional[Decimal]:
@@ -351,6 +353,7 @@ class ArubaCloudCrawler(BaseCloudCrawler):
         else:
             match = self.PRICE_CELL.search(text)
             if match is None:
+                self.logger.debug("The cell %r is not a price, skipping it.", text)
                 return None
             price = Decimal(match.group("amount").replace(",", ""))
             period = match.group("period")
@@ -391,7 +394,9 @@ class ArubaCloudCrawler(BaseCloudCrawler):
             ServicePrice: One price per price cell of each row.
         """
         if len(rows) < 2:
+            self.logger.warning("The price table of %s (%s) has no data row, skipping it.", url, group)
             return
+        self.logger.debug("Reading %d price rows of %s (%s).", len(rows) - 1, url, group)
         header = rows[0]
         path = urlparse(url).path.removeprefix("/pricing/")
         for row in rows[1:]:

@@ -86,6 +86,7 @@ class CompoundingAnalysis:
         Returns:
             FoundationSets: The foundation columns of each dependent category, for each provider.
         """
+        self.logger.debug("Foundation columns of %d providers read from the %s source.", len(providers), source.value)
         if source is FoundationSource.CURATED:
             curated = foundation.curated(self.config.foundation_sets())
             return {provider: curated for provider in providers}
@@ -128,8 +129,26 @@ class CompoundingAnalysis:
             "events": risk_set.events(),
         }
         if risk_set.events() < settings.min_events:
+            self.logger.warning(
+                "%s fit of %s: %d entries, fewer than the %d needed, not fitted.",
+                kind.value,
+                label.value if label else "every provider",
+                risk_set.events(),
+                settings.min_events,
+            )
             return RegressionFit(converged=False, **common), risk_set, None
+        self.logger.debug(
+            "Fitting the %s logit of %s on %d rows and %d entries.",
+            kind.value,
+            label.value if label else "every provider",
+            risk_set.rows(),
+            risk_set.events(),
+        )
         fit = self.estimator.fit(risk_set.x, risk_set.y)
+        if not fit.converged:
+            self.logger.warning(
+                "%s logit of %s did not converge: no bootstrap.", kind.value, label.value if label else "every provider"
+            )
         bounds = self.estimator.bootstrap(
             risk_set.x, risk_set.y, risk_set.columns, settings.bootstrap if fit.converged else 0, settings.seed
         )
@@ -172,6 +191,7 @@ class CompoundingAnalysis:
         for provider in others:
             target = builder.build(FitKind.HAZARD, [provider], query.specification, query.lag, sets)
             if target.rows() == 0:
+                self.logger.warning("%s has no risk set row: its entries are not predicted.", provider.value)
                 continue
             predicted = self.estimator.predict(full, target.x)
             reference = self.estimator.predict(baseline, target.x[:, 2:])
@@ -186,6 +206,7 @@ class CompoundingAnalysis:
                     baseline_log_score=self.scorer.log_score(target.y, reference),
                 )
             )
+        self.logger.info("AWS hazard transferred to %d of %d providers.", len(scores), len(others))
         return scores
 
     def _warnings(
@@ -255,6 +276,9 @@ class CompoundingAnalysis:
                     detail="Curated market sizes: " + ", ".join(str(year) for year in sorted(manual)) + ".",
                 )
             )
+        if warnings:
+            self.logger.warning("%d caveats of the compounding analysis.", len(warnings))
+        self.logger.debug("Caveats listed over %d providers and %d fits.", len(providers), len(fits))
         return warnings
 
     def _foundations(
@@ -277,6 +301,7 @@ class CompoundingAnalysis:
             else foundation.data_driven(None)
         )
         names = panel.categories
+        self.logger.debug("Foundation sets of %d dependent categories used (%s).", len(columns), query.source.value)
         return {names[column]: [names[int(other)] for other in others] for column, others in sorted(columns.items())}
 
     ############################

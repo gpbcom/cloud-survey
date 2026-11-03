@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 # Standard Library Imports.
+import time
 from logging import Logger, getLogger
 from typing import ClassVar, Dict, List, Optional, Sequence, Tuple
 
@@ -35,6 +36,7 @@ class PriceComparisonQueries:
             `:after` (in the order of `ux_service_prices_current`).
         RESET (ClassVar[str]): The statement erasing the keys of the page prices of `:provider`, to read them again.
         RESET_LIVE (ClassVar[str]): The statement erasing the keys of the current API prices of `:provider`.
+        ANALYZE (ClassVar[str]): The statement refreshing the planner statistics of the prices.
         database (Database): The open database.
         logger (Logger): The queries logger.
 
@@ -43,6 +45,9 @@ class PriceComparisonQueries:
           index of the prices to read.
         - The current API prices get a stored key only at the providers with archived page prices (`ARCHIVED`), to
           find the items with an archived history: elsewhere theirs is read from the sampled prices when drawn.
+        - After many keys or rows written, the planner statistics are stale until autovacuum reads the table again:
+          the partial indexes on `compare_key` look empty and the Prices view queries take the wrong plan for
+          minutes (`analyze`).
         - Every statement is a class attribute: the methods only bind their parameters.
     """
 
@@ -78,6 +83,7 @@ class PriceComparisonQueries:
         "UPDATE service_prices SET compare_key = NULL WHERE provider = :provider AND compare_key IS NOT NULL "
         "AND source_kind IN " + PAGE_KINDS
     )
+    ANALYZE: ClassVar[str] = "ANALYZE service_prices"
 
     def __init__(self, database: Database, logger: Optional[Logger] = None) -> None:
         """Initialize the queries.
@@ -256,3 +262,19 @@ class PriceComparisonQueries:
             self.logger.warning("%d comparison keys of %s erased, to be read again.", erased, provider)
         self.logger.info("Comparison keys of %s reset.", provider)
         return erased
+
+    async def analyze(self) -> None:
+        """Refresh the planner statistics of the prices, once many were written.
+
+        Raises:
+            StorageWriteError: If they cannot be refreshed.
+        """
+        self.logger.info("Refreshing the planner statistics of the prices.")
+        started = time.monotonic()
+        try:
+            async with self.database.connect() as connection, connection.begin():
+                await connection.execute(text(self.ANALYZE))
+        except SQLAlchemyError as e:
+            self.logger.error("The statistics of the prices cannot be refreshed: %s", e)
+            raise StorageWriteError("service prices", str(e)) from e
+        self.logger.info("Statistics of the prices refreshed in %.1f s.", time.monotonic() - started)

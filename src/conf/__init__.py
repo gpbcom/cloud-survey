@@ -33,6 +33,7 @@ PRICE_ARCHIVE_PATH: Final[Path] = CONF_DIR / "prices" / "archive.yaml"
 PRICE_ARCHIVE_SURVEY_PATH: Final[Path] = CONF_DIR / "prices" / "archive-survey.yaml"
 PRICE_HISTORY_PATH: Final[Path] = CONF_DIR / "prices" / "history.yaml"
 PRICE_COMPARISON_PATH: Final[Path] = CONF_DIR / "prices" / "comparison.yaml"
+PRICE_BENCHMARK_PATH: Final[Path] = CONF_DIR / "prices" / "benchmark.yaml"
 COMPOUNDING_DOC_PATH: Final[Path] = (
     CONF_DIR.parents[1] / "docs" / "analysis" / "service-capability-compounding-results.md"
 )
@@ -40,5 +41,7 @@ NICHES_DOC_PATH: Final[Path] = (
     CONF_DIR.parents[1] / "docs" / "analysis" / "market-models" / "10-niche-dynamics-cooperation.md"
 )
 ECOSYSTEMS_DOC_PATH: Final[Path] = NICHES_DOC_PATH
-PRICE_HISTORY_DOC_PATH: Final[Path] = CONF_DIR.parents[1] / "docs" / "technical" / "23-price-history.md"
+PRICE_HISTORY_DOC_PATH: Final[Path] = CONF_DIR.parents[1] / "docs" / "technical" / "22-price-sources.md"
 PRICING_DOC_PATH: Final[Path] = CONF_DIR.parents[1] / "docs" / "analysis" / "price-history.md"
+PRICE_BENCHMARK_DOC_PATH: Final[Path] = CONF_DIR.parents[1] / "docs" / "analysis" / "price-benchmark.md"
+CONTRIBUTION_DOC_PATH: Final[Path] = CONF_DIR.parents[1] / "docs" / "analysis" / "project-contribution.md"

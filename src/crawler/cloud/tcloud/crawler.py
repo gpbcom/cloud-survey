@@ -160,7 +160,9 @@ class TCloudPublicCrawler(BaseCloudCrawler):
         heading = response.css("h1").first
         title = heading.get_all_text(separator=" ", strip=True) if heading is not None else None
         if title:
+            self.logger.debug("Named the page %s by its heading.", response.url)
             return self._page_title(title)
+        self.logger.debug("No heading on %s, falling back on the base page name.", response.url)
         return super()._page_name(response)
 
     def _table_category(self, table: Selector) -> str:

@@ -221,5 +221,7 @@ class GigasCrawler(BaseCloudCrawler):
             CatalogueFormatError: If the home page has no main menu.
         """
         if self._url_key(response.url) == self._url_key(self.ADDONS_URL):
+            self.logger.debug("Reading the add-on products of %s.", response.url)
             return self._addons_products(response)
+        self.logger.debug("Reading the menu products of %s.", response.url)
         return self._menu_products(response)

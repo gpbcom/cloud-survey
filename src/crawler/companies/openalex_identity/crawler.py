@@ -108,6 +108,7 @@ class OpenAlexIdentityCrawler(BaseCompanyCrawler):
             str: The URL.
         """
         query = {"search": label, "filter": "type:company", "per-page": str(self.PER_PAGE)}
+        self.logger.debug("Building the OpenAlex institution search URL of %r.", label)
         if self.key:
             query["api_key"] = self.key
         elif self.mailto:

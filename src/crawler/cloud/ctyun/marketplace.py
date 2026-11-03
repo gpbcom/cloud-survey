@@ -127,6 +127,7 @@ class ChinaTelecomMarketplaceCrawler(BaseMarketplaceCrawler):
         Returns:
             Request: The request, whose page may be empty after the first one.
         """
+        self.logger.debug("Building the request of the listing page %d.", page)
         meta: Dict[str, JsonValue] = {self.PAGE: page}
         if page > 1:
             meta[self.MAY_BE_EMPTY] = True
@@ -272,8 +273,10 @@ class ChinaTelecomMarketplaceCrawler(BaseMarketplaceCrawler):
         Args:
             resuming (bool): Whether the crawl is resumed from a checkpoint.
         """
+        self.logger.debug("Starting the China Telecom marketplace crawl (resuming=%s).", resuming)
         await super().on_start(resuming=resuming)
         if not resuming:
+            self.logger.debug("Reset the class names to the %d built-in ones.", len(self.CLASS_NAMES))
             self.class_names = dict(self.CLASS_NAMES)
 
     async def start_requests(self) -> AsyncGenerator[Request]:
@@ -327,9 +330,11 @@ class ChinaTelecomMarketplaceCrawler(BaseMarketplaceCrawler):
             EmptyCatalogueError: If the first page holds no software.
         """
         if response.meta.get(self.CLASSES):
+            self.logger.debug("Reading the product classes of %s.", response.url)
             self._read_classes(response)
             return
         async for item in super().parse(response):
             yield item
+        self.logger.debug("Parsed the listing page %s, looking for the next one.", response.url)
         if (request := self._next_request(response)) is not None:
             yield request

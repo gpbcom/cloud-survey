@@ -212,6 +212,7 @@ class ArsysCrawler(BaseCloudCrawler):
         """
         match = self.PRICE_CELL.search(cell)
         if match is None and not self.FREE_CELL.match(cell):
+            self.logger.debug("The cell %r of %s is not a price, skipping it.", cell, name)
             return None
         price = Decimal(match.group("amount").replace(",", ".")) if match else Decimal(0)
         written = match.group("unit").strip() if match else ""
@@ -256,6 +257,7 @@ class ArsysCrawler(BaseCloudCrawler):
         Yields:
             ServicePrice: The price of each resource of each table.
         """
+        self.logger.debug("Reading the price list tables of %s.", response.url)
         url = str(response.url)
         for group, rows in self._price_tables(response):
             section = rows[0][0] if rows and len(set(rows[0])) == 1 else ""
@@ -339,6 +341,7 @@ class ArsysCrawler(BaseCloudCrawler):
         Yields:
             ServicePrice: The price of each offer of each product, once.
         """
+        self.logger.debug("Reading the offer prices of %s.", response.url)
         url = str(response.url)
         base: Dict[str, RawValue] = {
             "sku_key": urlparse(url).path.strip("/"),
@@ -363,6 +366,7 @@ class ArsysCrawler(BaseCloudCrawler):
                 fact = self._offer_price(offer, name, specs, base) if name else None
                 if fact is not None and fact.sku_key not in seen:
                     seen.add(fact.sku_key)
+                    self.logger.debug("Kept the offer price %s.", fact.sku_key)
                     yield fact
 
     async def _price_requests(self) -> AsyncGenerator[Request]:

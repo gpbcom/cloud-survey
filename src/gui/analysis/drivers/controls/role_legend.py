@@ -113,6 +113,9 @@ class RoleLegend(QWidget):
             str: The rich text explanation.
         """
         explained = self.help.role(role)
+        if explained is None:
+            self.logger.warning("The %s role is not explained: its chip tooltip shows its key.", role.value)
+        self.logger.debug("Tooltip of the %s chip: %d names, used %s.", role.value, len(names), not unused)
         color = self.theme.DRIVER_ROLE_COLORS[role]
         title = html.escape(explained.title if explained else role.value)
         symbol = html.escape(explained.symbol if explained else "")
@@ -142,7 +145,7 @@ class RoleLegend(QWidget):
     def show_selection(
         self,
         catalog: MetricCatalog,
-        target: Optional[ProviderMetric],
+        targets: List[ProviderMetric],
         criteria: List[ProviderMetric],
         controls: List[ProviderMetric],
         scope: DriverScope,
@@ -152,31 +155,33 @@ class RoleLegend(QWidget):
 
         Args:
             catalog (MetricCatalog): The names of the metrics.
-            target (Optional[ProviderMetric]): The target picked, if any.
+            targets (List[ProviderMetric]): The targets picked, each analysed by a run of its own.
             criteria (List[ProviderMetric]): The criteria picked.
             controls (List[ProviderMetric]): The controls picked.
             scope (DriverScope): The scope picked.
             lag (int): The lag picked.
         """
         self.logger.debug(
-            "Role legend shows target %s, %d criteria, %d controls, %s scope, lag %d.",
-            target.value if target else None,
+            "Role legend shows %d targets, %d criteria, %d controls, %s scope, lag %d.",
+            len(targets),
             len(criteria),
             len(controls),
             scope.value,
             lag,
         )
-        if target is None:
+        if not targets:
             self.logger.warning("Role legend without a target: its chip shows none.")
         panel = scope is DriverScope.PANEL
         values: RoleValues = {
-            DriverRole.TARGET: [catalog.label(target)] if target else [],
+            DriverRole.TARGET: [catalog.label(metric) for metric in targets],
             DriverRole.CRITERION: [catalog.label(metric) for metric in criteria],
             DriverRole.CONTROL: [catalog.label(metric) for metric in controls],
             DriverRole.SCOPE: [self.SCOPE_NAMES[scope]],
             DriverRole.LAG: [f"{lag} quarter{'s' if lag != 1 else ''}"] if panel else [],
         }
         counts = {DriverRole.CRITERION: len(criteria), DriverRole.CONTROL: len(controls)}
+        if len(targets) > 1:
+            counts[DriverRole.TARGET] = len(targets)
         for role, chip in self.chips.items():
             names = values[role]
             unused = role is DriverRole.LAG and not panel

@@ -5,7 +5,7 @@ import asyncio
 import threading
 from datetime import UTC, datetime
 from logging import Logger, getLogger
-from typing import ClassVar, Dict, List, Optional, Sequence, Union
+from typing import ClassVar, Dict, FrozenSet, List, Optional, Sequence, Union
 
 from pydantic import JsonValue, ValidationError
 
@@ -16,6 +16,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 from analytics.companies.companies_run import CompaniesRun
 from analytics.companies.exception import CompaniesAnalyticsError
 from analytics.markets.markets_collector import MarketsCollector
+from analytics.metrics.trends.trend_metric_bridge import TrendMetricBridge
 from analytics.prices.price_collector import PriceCollector
 from analytics.prices.prices_run import PricesRun
 from crawler.enums import CrawlSource
@@ -39,6 +40,8 @@ class CrawlWorker(QObject):
 
     Attributes:
         STREAM_BATCH (ClassVar[int]): The facts of a companies crawl written, then shown, at once.
+        METRIC_SOURCES (ClassVar[FrozenSet[CrawlSource]]): The crawls whose data feed the provider metrics: the
+            metrics are computed again once they are over.
         product_crawled (pyqtSignal): Emitted for each crawled product, with the provider and its product count.
         company_batch (pyqtSignal): Emitted for each batch of companies facts written, with the source, the facts
             (each naming its kind) and the rows written.
@@ -66,7 +69,8 @@ class CrawlWorker(QObject):
 
     Notes:
         With `market_history`, the statistics crawl is followed by the shares of the stored reports
-        (`MarketsCollector.write_stored_shares`, no markets crawl needed) and `Storage.refresh_metrics`, so that
+        (`MarketsCollector.write_stored_shares`, no markets crawl needed), `Storage.refresh_metrics` and the trend chart
+        measures (`TrendMetricBridge.refresh`), so that
         `market_shares` and `provider_metrics` are filled at once. A statistics crawl bringing no report keeps the
         stored statistics, and the derivations still run on them.
         The "Parallel crawls" of the explorer (the runner's `concurrency`) sets every crawl: the providers crawled
@@ -75,6 +79,16 @@ class CrawlWorker(QObject):
     """
 
     STREAM_BATCH: ClassVar[int] = 25
+    METRIC_SOURCES: ClassVar[FrozenSet[CrawlSource]] = frozenset(
+        {
+            CrawlSource.CATALOGUE,
+            CrawlSource.MARKETPLACE,
+            CrawlSource.BOTH,
+            CrawlSource.STATISTICS,
+            CrawlSource.MARKETS,
+            CrawlSource.COMPANIES,
+        }
+    )
 
     product_crawled = pyqtSignal(str, int)
     company_batch = pyqtSignal(str, list, int)
@@ -194,6 +208,22 @@ class CrawlWorker(QObject):
             f"({summary.added} added, {summary.updated} updated, {summary.deleted} deleted)"
         )
 
+    async def _refresh_metrics(self) -> int:
+        """Compute the provider metrics again: the derived and Synergy measures, then the trend chart measures.
+
+        Returns:
+            int: The measures written.
+
+        Raises:
+            StorageError: If the storage cannot be read or written.
+        """
+        now = datetime.now(UTC)
+        self.logger.debug("Computing the provider metrics again after the crawl.")
+        metrics = await self.runner.storage.refresh_metrics(now)
+        metrics += await TrendMetricBridge(logger=self.logger).refresh(self.runner.storage, now)
+        self.logger.info("%d provider metrics computed again.", metrics)
+        return metrics
+
     async def _derive_market_history(self) -> str:
         """Write the cloud market shares of the stored Synergy reports, then compute the provider metrics again.
 
@@ -209,7 +239,7 @@ class CrawlWorker(QObject):
             await catalogs.markets(), await catalogs.chronology(), self.runner.storage, self.logger
         )
         shares = await collector.write_stored_shares()
-        metrics = await self.runner.storage.refresh_metrics(datetime.now(UTC))
+        metrics = await self._refresh_metrics()
         self.logger.info("%d market shares and %d provider metrics derived.", shares, metrics)
         return f"{shares} market shares and {metrics} provider metrics derived"
 
@@ -448,6 +478,40 @@ class CrawlWorker(QObject):
             return f"{summary}. {'. '.join(run.refusals.values())} (refused)"
         return summary
 
+    async def _run_source(self) -> str:
+        """Run the crawl of the source picked, on the opened storage.
+
+        Returns:
+            str: The crawl summary.
+        """
+        self.logger.debug("Running the %s crawl.", self.source.value)
+        match self.source:
+            case CrawlSource.MARKETPLACE:
+                self.logger.info("Background crawl of the marketplaces.")
+                return await self._crawl_marketplaces()
+            case CrawlSource.STATISTICS:
+                self.logger.info("Background crawl of the market statistics.")
+                return await self._crawl_statistics()
+            case CrawlSource.MARKETS:
+                self.logger.info("Background crawl of %d markets sources.", len(self.feeds))
+                return await self._crawl_markets()
+            case CrawlSource.COMPANIES:
+                self.logger.info("Background crawl of %d companies sources.", len(self.company_feeds))
+                return await self._crawl_companies()
+            case CrawlSource.PRICES:
+                self.logger.info("Background crawl of the prices.")
+                return await self._crawl_prices()
+            case CrawlSource.PRICE_COVERAGE:
+                self.logger.info("Background report of the price coverage.")
+                return await self._report_price_coverage()
+            case _ if self.market_history:
+                self.logger.info("Background crawl of the catalogues, then of the Synergy market history.")
+                catalogues = await self._crawl_catalogues()
+                return f"{catalogues}, {await self._crawl_statistics()}"
+            case _:
+                self.logger.info("Background crawl of the catalogues.")
+                return await self._crawl_catalogues()
+
     async def _crawl(self) -> str:
         """Run the crawl, with the storage of the runner opened in the event loop of the crawl.
 
@@ -455,28 +519,22 @@ class CrawlWorker(QObject):
             str: The crawl summary.
 
         Notes:
-            With `market_history`, a catalogue crawl is followed by the Synergy history and its derivations.
+            - With `market_history`, a catalogue crawl is followed by the Synergy history and its derivations.
+            - Once a crawl feeding the provider metrics is over (`METRIC_SOURCES`), the metrics are computed again,
+              with their history, so that the Rise drivers never read stale measures. A failure there is logged and
+              does not fail the crawl.
         """
         self.logger.debug("Opening the storage of the crawl %s.", self.runner.storage.url)
         async with self.runner.storage:
-            match self.source:
-                case CrawlSource.MARKETPLACE:
-                    return await self._crawl_marketplaces()
-                case CrawlSource.STATISTICS:
-                    return await self._crawl_statistics()
-                case CrawlSource.MARKETS:
-                    return await self._crawl_markets()
-                case CrawlSource.COMPANIES:
-                    return await self._crawl_companies()
-                case CrawlSource.PRICES:
-                    return await self._crawl_prices()
-                case CrawlSource.PRICE_COVERAGE:
-                    return await self._report_price_coverage()
-                case _ if self.market_history:
-                    catalogues = await self._crawl_catalogues()
-                    return f"{catalogues}, {await self._crawl_statistics()}"
-                case _:
-                    return await self._crawl_catalogues()
+            summary = await self._run_source()
+            if self.source in self.METRIC_SOURCES and not self.market_history:
+                try:
+                    await self._refresh_metrics()
+                except StorageError as e:
+                    self.logger.error("The provider metrics cannot be computed again after the crawl: %s", e)
+            else:
+                self.logger.debug("No provider metric to compute again after the %s crawl.", self.source.value)
+            return summary
 
     ############################
     # Publicly Exposed Methods #
@@ -491,14 +549,19 @@ class CrawlWorker(QObject):
         """Run the crawl in its own event loop, then emit its outcome."""
         match self.source:
             case CrawlSource.MARKETS:
+                self.logger.info("Crawl scope: %d markets sources picked.", len(self.feeds))
                 scope = ", ".join(feed.value for feed in self.feeds) or "every markets source"
             case CrawlSource.COMPANIES:
+                self.logger.info("Crawl scope: %d companies sources picked.", len(self.company_feeds))
                 scope = ", ".join(feed.value for feed in self.company_feeds) or "every companies source"
             case _ if self.provider:
+                self.logger.info("Crawl scope: the provider %s.", self.provider.value)
                 scope = self.provider.value
             case _ if self.providers is not None:
+                self.logger.info("Crawl scope: %d providers picked.", len(self.providers))
                 scope = ", ".join(provider.value for provider in self.providers)
             case _:
+                self.logger.info("Crawl scope: %s.", self.country.value if self.country else "every provider")
                 scope = self.country.value if self.country else "all"
         target = f"{scope} ({self.source.value}{', market history' if self.market_history else ''})"
         self.logger.info("Background crawl of %s started.", target)

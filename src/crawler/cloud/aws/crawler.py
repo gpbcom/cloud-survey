@@ -411,6 +411,7 @@ class AWSCrawler(BaseCloudCrawler):
         slug = urlparse(product.url).path.strip("/").split("/")[0] if product.url else ""
         if slug:
             tags |= {slug, f"aws-{slug}", f"amazon-{slug}"}
+        self.logger.debug("Built %d tag candidates for %s.", len(tags), product.name)
         return {tag for tag in tags if tag}
 
     async def _launch_source(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
@@ -938,8 +939,10 @@ class AWSCrawler(BaseCloudCrawler):
             List[str]: Its non-empty lines, entities decoded and whitespaces collapsed.
         """
         if not isinstance(fragment, str):
+            self.logger.debug("The free tier fragment is not text, no free line read.")
             return []
         lines = (self.FREE_TAG.sub(" ", part) for part in self.FREE_LINE_BREAK.split(fragment))
+        self.logger.debug("Splitting the free tier fragment into lines.")
         return [text for text in (self._clean_text(html.unescape(line)) for line in lines) if text]
 
     def _free_directory_offers(self, entry: Dict[str, JsonValue]) -> List[FreeTier]:

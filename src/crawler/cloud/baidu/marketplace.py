@@ -355,6 +355,7 @@ class BaiduMarketplaceCrawler(BaseMarketplaceCrawler):
         Raises:
             CatalogueFormatError: If the response is not JSON.
         """
+        self.logger.debug("Requesting the details of the products related in %s.", response.url)
         for related in self._json_result(response).values():
             for product in map(self._as_object, related if isinstance(related, list) else []):
                 pid = self._as_text(product.get(BaiduMarketplaceRelatedField.PRODUCT_ID))

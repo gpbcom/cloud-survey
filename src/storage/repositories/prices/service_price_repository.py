@@ -630,7 +630,7 @@ class ServicePriceRepository:
 
         Notes:
             A high second count means unstable fields or keys: the history records changes that are not price
-            changes (see `docs/technical/23-price-history.md`).
+            changes (see `docs/technical/22-price-sources.md`).
         """
         statement = text(self.CHURN)
         try:

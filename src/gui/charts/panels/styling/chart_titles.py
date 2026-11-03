@@ -70,13 +70,16 @@ class ChartTitles:
             axes (ChartAxes): The chart axes.
 
         Returns:
-            str: e.g. `Listed products by provider`, `Market share vs marketplace size` or `Delivery mix by bloc`.
+            str: e.g. `Listed products by provider`, `Catalogue size, marketplace size and publishers by provider`,
+                `Market share vs marketplace size` or `Delivery mix by bloc`.
         """
         if axes.preset is not None:
             self.logger.debug("Chart titled after the ready-made chart %s.", axes.preset.value)
             return self.labels.PRESET_LABELS[axes.preset]
         self.logger.debug("Titling a %s chart of %s.", axes.chart.value, axes.y.value)
-        y = self.labels.metric_label(axes.y, axes.scope)
+        names = [self.labels.metric_label(metric, axes.scope) for metric in (axes.y, *axes.extra_y)]
+        names = names[:1] + [name.lower() for name in names[1:]]
+        y = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
         x = self.labels.metric_label(axes.x, axes.scope).lower()
         match axes.chart:
             case ChartKind.HEATMAP:

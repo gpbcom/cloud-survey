@@ -21,7 +21,10 @@ class DriverScatterGrid(QWidget):
 
     Attributes:
         CHART_WIDTH (ClassVar[int]): The narrowest a chart gets: the grid puts as many per row as fit.
-        CHART_HEIGHT (ClassVar[int]): The height of a chart.
+        CHART_HEIGHT (ClassVar[int]): The height of a chart while every row fits `FIT_HEIGHT`.
+        MIN_CHART_HEIGHT (ClassVar[int]): The smallest height of a chart, the charts shrinking to fit the screen.
+        FIT_HEIGHT (ClassVar[int]): The tallest grid, in pixels: the charts shrink beyond it (down to
+            `MIN_CHART_HEIGHT`), so that the grid is seen whole without scrolling.
         MAX_COLUMNS (ClassVar[int]): The most charts per row.
         theme (Theme): The application theme.
         charts (List[DriverScatterChart]): The charts, the most predominant criterion first.
@@ -35,9 +38,11 @@ class DriverScatterGrid(QWidget):
         when its width changes (more charts per row in a widened window).
     """
 
-    CHART_WIDTH: ClassVar[int] = 360
+    CHART_WIDTH: ClassVar[int] = 280
     CHART_HEIGHT: ClassVar[int] = 260
-    MAX_COLUMNS: ClassVar[int] = 4
+    MIN_CHART_HEIGHT: ClassVar[int] = 150
+    FIT_HEIGHT: ClassVar[int] = 560
+    MAX_COLUMNS: ClassVar[int] = 6
 
     def __init__(self, theme: Theme, logger: Optional[Logger] = None) -> None:
         """Build an empty grid.
@@ -77,6 +82,17 @@ class DriverScatterGrid(QWidget):
         fitting = max(1, (width + self.grid.spacing()) // (self.CHART_WIDTH + self.grid.spacing()))
         return max(1, min(fitting, self.MAX_COLUMNS, len(self.charts) or 1))
 
+    def _chart_height(self) -> int:
+        """Get the height of a chart: the full height while every row fits `FIT_HEIGHT`, less beyond.
+
+        Returns:
+            int: The height of a chart, from `MIN_CHART_HEIGHT` to `CHART_HEIGHT`, in pixels.
+        """
+        columns = max(self.columns, 1)
+        rows = -(-len(self.charts) // columns) if self.charts else 1
+        free = (self.FIT_HEIGHT - self.grid.spacing() * (rows - 1)) // rows
+        return max(self.MIN_CHART_HEIGHT, min(self.CHART_HEIGHT, free))
+
     def _shared_range(self, panels: List[ScatterPanel]) -> Optional[Tuple[float, float]]:
         """Get the target axis of every chart: the range of the target over all of them, padded.
 
@@ -109,7 +125,9 @@ class DriverScatterGrid(QWidget):
             self.logger.debug("Scatter grid laid out without charts: it shows its message.")
             return
         self.columns = self._columns_for(self.width())
+        height = self._chart_height()
         for index, chart in enumerate(self.charts):
+            chart.setMinimumSize(self.CHART_WIDTH - 60, height)
             self.grid.addWidget(chart, index // self.columns, index % self.columns)
         for position in range(self.columns):
             self.grid.setColumnStretch(position, 1)
@@ -142,7 +160,6 @@ class DriverScatterGrid(QWidget):
         self.charts = []
         for title, x_label, points in panels:
             chart = DriverScatterChart(self.theme, self.logger)
-            chart.setMinimumSize(self.CHART_WIDTH - 60, self.CHART_HEIGHT)
             chart.set_points(points, x_label, y_label, f"No observation of {x_label}.", x_color, y_color, title, shared)
             self.charts.append(chart)
         self._relayout()
@@ -158,7 +175,7 @@ class DriverScatterGrid(QWidget):
         """
         columns = max(self.columns, 1)
         rows = -(-len(self.charts) // columns) if self.charts else 1
-        return QSize(columns * self.CHART_WIDTH, rows * (self.CHART_HEIGHT + self.grid.spacing()))
+        return QSize(columns * self.CHART_WIDTH, rows * (self._chart_height() + self.grid.spacing()))
 
     def resizeEvent(self, event: Optional[QResizeEvent]) -> None:
         """Flow the charts again when the width changes the charts per row (Qt override).

@@ -79,6 +79,9 @@ class AssigneeRefiner:
             named: Set[str] = set(self.names.key(profile.name).split())
             if not any(search and search <= named for search in words):
                 homonyms.append(profile)
+        self.logger.debug(
+            "%d assignees checked against %d searches: %d named by none.", len(profiles), len(searches), len(homonyms)
+        )
         return homonyms
 
     ############################
@@ -104,6 +107,7 @@ class AssigneeRefiner:
         candidates: List[IdentityCandidate] = []
         for entry in companies.entries(scope):
             if entry.patents is None:
+                self.logger.debug("%s searches no patent: no assignee refined.", entry.key)
                 continue
             page = await storage.patent_profiles.assignee_page(RecordQuery(companies=[entry.key], limit=self.LIMIT))
             for profile in self._homonyms(entry.patents.assignees, entry.patents.exclude, page.items):

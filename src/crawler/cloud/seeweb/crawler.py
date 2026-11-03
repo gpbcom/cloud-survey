@@ -141,7 +141,9 @@ class SeewebCrawler(BaseCloudCrawler):
         for paragraph in response.css(self.INTRO_TEXT):
             text = self.SPACE_BEFORE_PUNCTUATION.sub("", self._clean_text(paragraph.get_all_text(separator=" ")))
             if text:
+                self.logger.debug("Read the introduction of %s.", response.url)
                 return self._shorten(text)
+        self.logger.debug("No introduction paragraph on %s.", response.url)
         return None
 
     def _page_description(self, response: Response) -> Optional[str]:
@@ -289,6 +291,7 @@ class SeewebCrawler(BaseCloudCrawler):
         Yields:
             ServicePrice: The prices of each plan card.
         """
+        self.logger.debug("Reading the price cards of %s.", response.url)
         url = str(response.url)
         for card in response.css(self.CARDS):
             title_node = card.css(self.CARD_TITLE).first

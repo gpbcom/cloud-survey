@@ -12,7 +12,7 @@ from pydantic import ValidationError
 # First Party Imports.
 from analytics.drivers.exception import DriverHelpFileError
 from conf import HELP_PATH
-from models.drivers.enums import DriverColumn, DriverRole, DriverWarningKind, MetricValueColumn
+from models.drivers.enums import DriverColumn, DriverRole, DriverWarningKind, MetricFamily, MetricValueColumn
 from models.drivers.help.driver_help import DriverHelp
 
 
@@ -73,6 +73,7 @@ class DriverHelpLoader:
         missing += [
             f"value column {column.value}" for column in MetricValueColumn if help_.value_column(column) is None
         ]
+        missing += [f"family {family.value}" for family in MetricFamily if help_.family(family) is None]
         if missing:
             self.logger.warning("The driver explanations %s miss: %s.", path, ", ".join(missing))
         self.logger.debug("Driver explanations loaded: %d roles, %d warnings.", len(help_.roles), len(help_.warnings))

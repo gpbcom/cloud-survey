@@ -284,6 +284,7 @@ class EdgarSchedulesCrawler(BaseCompanyCrawler):
         Returns:
             Dict[str, str]: The headers.
         """
+        self.logger.debug("Building the SEC headers (accept %s).", accept)
         headers = self._headers(accept)
         headers["User-Agent"] = self._secret(self.companies.sec_user_agent_env) or self.USER_AGENT
         return headers
@@ -300,6 +301,7 @@ class EdgarSchedulesCrawler(BaseCompanyCrawler):
         Returns:
             Request: The request.
         """
+        self.logger.debug("Requesting the %s of the filer %s for %s.", step.value, filer, company)
         accept = "text/plain" if step is ScheduleStep.FILING else "application/json"
         meta: Dict[str, JsonValue] = {CompanyMeta.FILER.value: filer, CompanyMeta.STEP.value: step.value}
         return self._company_request(url, self._sec_headers(accept), company, meta)
@@ -373,6 +375,7 @@ class EdgarSchedulesCrawler(BaseCompanyCrawler):
         Returns:
             Iterator[str]: The document name of each page.
         """
+        self.logger.debug("Listing the older submission pages of the filer.")
         pages = filings.get(SubmissionsField.FILES.value)
         for page in pages if isinstance(pages, list) else []:
             entry = self._as_object(page)
@@ -394,6 +397,7 @@ class EdgarSchedulesCrawler(BaseCompanyCrawler):
         """
         number = self._amount(raw)
         if number is None:
+            self.logger.debug("The %s amount %r is not a number, dropping it.", tag, raw)
             return None
         return number if tag.per_share else number * multiplier
 

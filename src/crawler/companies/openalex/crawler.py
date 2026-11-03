@@ -131,6 +131,7 @@ class OpenAlexCrawler(BaseCompanyCrawler):
             str: The URL.
         """
         query = dict(parameters)
+        self.logger.debug("Building the OpenAlex URL of %s (%d keys, mailto %s).", path, len(self.keys), bool(self.mailto))
         if self.keys:
             query[self.KEY_PARAMETER] = self.keys[self.key_index]
         elif self.mailto:
@@ -190,6 +191,7 @@ class OpenAlexCrawler(BaseCompanyCrawler):
             "per-page": str(self.companies.openalex.per_page),
             "select": self.WORK_FIELDS,
         }
+        self.logger.debug("Requesting the %d works of %s for %d, page %d.", expected, entry.key, year, page)
         if cursor is None:
             parameters["page"] = str(page)
         else:
@@ -640,9 +642,11 @@ class OpenAlexCrawler(BaseCompanyCrawler):
         entry = self.companies.entry(self._company(response))
         step = response.meta.get(CompanyMeta.STEP)
         if entry is None or response.status != 200 or step == OpenAlexStep.AUTHORS:
+            self.logger.debug("No follow-up for %s (status %s, step %s).", response.url, response.status, step)
             return iter(())
         document = self._document(response)
         if step == OpenAlexStep.COUNT:
+            self.logger.debug("Planning the first work pages of %s.", entry.key)
             return iter(self._first_pages(entry, document))
         requests: List[Request] = []
         following = self._next_page(entry, response, document, found)
@@ -659,9 +663,11 @@ class OpenAlexCrawler(BaseCompanyCrawler):
                     if identifier not in asked:
                         asked.add(identifier)
                         new.append(identifier)
+        self.logger.debug("Found %d new company authors of %s.", len(new), entry.key)
         batch = self.companies.openalex.author_batch
         for start in range(0, len(new), batch):
             ids = "|".join(new[start : start + batch])
             parameters = {"filter": f"id:{ids}", "per-page": str(batch), "select": self.AUTHOR_FIELDS}
             requests.append(self._request(entry, "/authors", parameters, OpenAlexStep.AUTHORS))
+        self.logger.info("Planned %d follow-up requests for %s.", len(requests), entry.key)
         return iter(requests)

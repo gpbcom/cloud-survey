@@ -132,6 +132,7 @@ class GoogleFinanceCrawler(BaseMarketsCrawler):
         Returns:
             str: The URL-encoded `f.req` field: the request envelope, with the RPC arguments encoded inside it.
         """
+        self.logger.debug("Building the batchexecute body of %s:%s.", ticker, exchange)
         settings = self.catalog.google_finance
         arguments = json.dumps([[[None, [ticker, exchange]]], settings.period, None, None, None, None, None, 0])
         envelope = [[[settings.rpc_id, arguments, None, BatchExecuteField.GENERIC.value]]]
@@ -149,7 +150,9 @@ class GoogleFinanceCrawler(BaseMarketsCrawler):
         """
         candidates = listing.google_candidates()
         if candidate >= len(candidates):
+            self.logger.warning("No Google Finance candidate left for %s after %d tries.", listing.symbol, candidate)
             return None
+        self.logger.debug("Requesting %s with the candidate %d of %d.", listing.symbol, candidate, len(candidates))
         ticker, exchange = candidates[candidate]
         cookies = "; ".join(f"{name}={value}" for name, value in self.catalog.google_finance.consent_cookies.items())
         headers = self._headers("*/*")
@@ -220,6 +223,7 @@ class GoogleFinanceCrawler(BaseMarketsCrawler):
             if isinstance(node, list):
                 found.append(node)
                 stack.extend(reversed(node))
+        self.logger.debug("Found %d nested lists in the payload.", len(found))
         return found
 
     def _is_number(self, value: JsonValue) -> bool:
@@ -250,6 +254,7 @@ class GoogleFinanceCrawler(BaseMarketsCrawler):
         try:
             return date(year, month, day) if 1900 < year < 2100 else None
         except ValueError:
+            self.logger.warning("Dropped the impossible Google Finance date %s-%s-%s.", year, month, day)
             return None
 
     def _is_point(self, value: JsonValue) -> bool:
@@ -281,6 +286,7 @@ class GoogleFinanceCrawler(BaseMarketsCrawler):
         """
         first = self._day(series[0][0]) if isinstance(series[0], list) else None
         last = self._day(series[-1][0]) if isinstance(series[-1], list) else None
+        self.logger.debug("The series runs from %s to %s.", first, last)
         return (last - first).days if first and last else 0
 
     def _widest_series(self, payloads: List[JsonValue]) -> Optional[List[JsonValue]]:
@@ -316,7 +322,9 @@ class GoogleFinanceCrawler(BaseMarketsCrawler):
                 if isinstance(head, list) and head and head[0] == ticker and len(node) >= 3:
                     currency = node[2]
                     if isinstance(currency, str) and len(currency) == 3 and currency.isupper():
+                        self.logger.debug("Read the currency %s of %s.", currency, ticker)
                         return currency
+        self.logger.warning("No currency found for %s in %d payloads.", ticker, len(payloads))
         return None
 
     ############################

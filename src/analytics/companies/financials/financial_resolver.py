@@ -85,6 +85,7 @@ class FinancialResolver:
             kept = latest.get(key)
             if kept is None or (fact.filed or date.min) >= (kept.filed or date.min):
                 latest[key] = fact
+        self.logger.debug("%d facts reduced to the latest filing of %d periods.", len(facts), len(latest))
         return latest
 
     def _xbrl_ranks(self) -> Dict[str, ConceptRank]:
@@ -153,6 +154,9 @@ class FinancialResolver:
             concept = f"{self.SCHEDULE}{fact.metric.value}"
             value = fact.value + (total.value if total else 0.0)
             sums[key] = fact.model_copy(update={"concept": concept, "value": value})
+        self.logger.debug(
+            "%d schedule facts kept as they are, %d summed lines built from the summed tags.", len(kept), len(sums)
+        )
         return kept + list(sums.values())
 
     def _value(
@@ -201,9 +205,11 @@ class FinancialResolver:
         latest = self._latest(facts)
         groups: Dict[Tuple[str, Optional[str]], Dict[Duration, FinancialFact]] = {}
         candidates: List[Tuple[PeriodKey, Rank, FinancialValue]] = []
+        unmapped = 0
         for (concept, filer, start, end), fact in latest.items():
             definition = ranks.get(concept)
             if definition is None:
+                unmapped += 1
                 continue
             rank = (filers.get(filer or "", len(filers)), definition[2], 0)
             if start is None or definition[1] is FinancialNature.BALANCE:
@@ -233,6 +239,11 @@ class FinancialResolver:
                 key = (definition[0], FinancialGranularity.QUARTER, end)
                 line = self._value(by_end[end], FinancialGranularity.QUARTER, amount, f"{self.DERIVED}{concept}")
                 candidates.append((key, (*base, 1), line))
+        if unmapped:
+            self.logger.debug("%d periods of concepts no statement line maps left out.", unmapped)
+        self.logger.debug(
+            "%d candidate lines from %d flow series and %d periods.", len(candidates), len(groups), len(latest)
+        )
         return candidates
 
     def _best(self, candidates: List[Tuple[PeriodKey, Rank, FinancialValue]]) -> List[FinancialValue]:
@@ -249,13 +260,20 @@ class FinancialResolver:
         for key, rank, _ in candidates:
             first_ends[rank[0]] = min(first_ends.get(rank[0], key[2]), key[2])
         best: Dict[PeriodKey, Tuple[Rank, FinancialValue]] = {}
+        superseded = 0
         for key, rank, value in candidates:
             earlier = [end for filer, end in first_ends.items() if filer < rank[0]]
             if earlier and key[2] >= min(earlier):
+                superseded += 1
                 continue
             kept = best.get(key)
             if kept is None or rank < kept[0]:
                 best[key] = (rank, value)
+        if superseded:
+            self.logger.debug(
+                "%d candidate lines of former filers left out: a later filer states the periods.", superseded
+            )
+        self.logger.debug("%d candidate lines reduced to %d periods.", len(candidates), len(best))
         return [value for _, value in best.values()]
 
     ############################

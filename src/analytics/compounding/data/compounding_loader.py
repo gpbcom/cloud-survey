@@ -137,10 +137,12 @@ class CompoundingLoader:
         """
         providers = {company.key: company.provider for company in self.chronology.companies if company.provider}
         points: Dict[Tuple[CloudProvider, int, ValueOrigin], List[float]] = defaultdict(list)
+        skipped = 0
         for value in values:
             origin = self.SOURCES.get(value.source)
             provider = providers.get(value.company or "")
             if origin is None or provider is None:
+                skipped += 1
                 continue
             points[(provider, value.period.year, origin)].append(value.value)
         shares: Dict[Tuple[CloudProvider, int], YearValue] = {}
@@ -150,6 +152,11 @@ class CompoundingLoader:
                     shares[(provider, year)] = YearValue(
                         provider=provider, year=year, value=sum(found) / len(found), origin=origin
                     )
+        if skipped:
+            self.logger.debug("%d shares of an unknown source or of no cloud provider left out.", skipped)
+        if not shares:
+            self.logger.warning("No cloud market share of a provider stored: the share specification has no data.")
+        self.logger.debug("%d yearly shares read from %d stored shares.", len(shares), len(values))
         return sorted(shares.values(), key=lambda share: (str(share.provider), share.year))
 
     def _quarters(self, reports: List[MarketReport]) -> Tuple[Dict[int, float], Set[int]]:
@@ -173,6 +180,9 @@ class CompoundingLoader:
                 breaks.add(year)
             if report.market_size_bn is not None and report.currency == "USD":
                 sizes[4 * year + int(report.period[5]) - 1] = report.market_size_bn
+        if not sizes:
+            self.logger.warning("No quarterly worldwide size of the cloud infrastructure market stored.")
+        self.logger.debug("%d quarterly market sizes read, %d perimeter breaks.", len(sizes), len(breaks))
         return sizes, breaks
 
     def _interpolated(self, sizes: Dict[int, float], quarter: int) -> Optional[float]:
@@ -188,6 +198,7 @@ class CompoundingLoader:
         before = max((known for known in sizes if known < quarter), default=None)
         after = min((known for known in sizes if known > quarter), default=None)
         if before is None or after is None:
+            self.logger.debug("Quarter %d is outside the known quarters: not interpolated.", quarter)
             return None
         weight = (quarter - before) / (after - before)
         return float(sizes[before] * (sizes[after] / sizes[before]) ** weight)

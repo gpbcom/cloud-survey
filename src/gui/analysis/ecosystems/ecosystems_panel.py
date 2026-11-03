@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 from functools import partial
 from logging import Logger, getLogger
-from typing import ClassVar, List, Optional, Tuple
+from typing import ClassVar, Dict, List, Optional, Tuple
 
 # Third Party Imports.
 from PyQt6 import sip
@@ -16,8 +16,16 @@ from analytics.ecosystems.data.ecosystem_loader import EcosystemLoader
 from analytics.ecosystems.ecosystem_analysis import EcosystemAnalysis
 from analytics.ecosystems.exception import EcosystemError
 from analytics.ecosystems.help_loader import EcosystemHelpLoader
+from gui.analysis.cards.chart_table_view import ChartTableView
+from gui.analysis.cards.matrix_chart import MatrixChart
+from gui.analysis.cards.overview_board import OverviewBoard
+from gui.analysis.cards.results_card import ResultsView
 from gui.analysis.compounding.cards.card_format import CardFormat
 from gui.analysis.compounding.cards.report_table import ReportTable
+from gui.analysis.drivers.charts.driver_bar_chart import DriverBarChart
+from gui.analysis.ecosystems.ecosystems_charts import EcosystemsCharts
+from gui.analysis.ecosystems.ecosystems_overview import EcosystemsOverview
+from gui.analysis.markets.charts.time_series_chart import TimeSeriesChart
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
 from models.ecosystems.config.ecosystem_config import EcosystemConfig
@@ -28,8 +36,6 @@ from models.ecosystems.help.ecosystem_help import EcosystemHelp
 from storage.exception import StorageError
 from storage.storage import Storage
 
-type EcosystemCardBody = Tuple[EcosystemCard, QWidget, bool]
-
 
 class EcosystemsPanel(QWidget):
     """The "Ecosystem cooperation" analysis: the partners rival marketplaces share, and the platforms' encroachment.
@@ -37,6 +43,8 @@ class EcosystemsPanel(QWidget):
     Attributes:
         MISSING (ClassVar[str]): The cell of a value not computed.
         COMPARED (ClassVar[List[Precedence]]): The precedences where both entries are dated and comparable.
+        OVERVIEW (ClassVar[str]): The key of the overview view.
+        EMPTY (ClassVar[str]): What the charts say before a run.
         theme (Theme): The application theme.
         loop (StorageLoop): Runs the database reads off the GUI thread.
         help (EcosystemHelp): The explanations shown in the tooltips.
@@ -50,16 +58,30 @@ class EcosystemsPanel(QWidget):
         series_table (ReportTable): The configured pairs, by year of dated listing.
         precedence_table (ReportTable): Per platform, who entered its categories first.
         encroachment_table (ReportTable): Per platform and year, its launches into its partners' categories.
+        charts (EcosystemsCharts): The builder of the data of the charts.
+        overview_writer (EcosystemsOverview): The writer of the overview.
+        overview (OverviewBoard): The headline figures and the findings of the latest run.
+        reach_chart (DriverBarChart): The multihomed share of each marketplace.
+        shared_chart (MatrixChart): The shared-publisher matrix of the focus marketplaces.
+        degree_chart (DriverBarChart): The publishers by number of marketplaces.
+        series_chart (TimeSeriesChart): The shared share of the configured pairs over the years.
+        precedence_chart (MatrixChart): Who entered each platform's categories first.
+        encroachment_chart (TimeSeriesChart): Each platform's launches into its partners' categories over the years.
+        views (Dict[EcosystemCard, ChartTableView]): The chart over the table of each card.
         generation (int): The number of the latest run (a late answer of an earlier run is dropped).
         report (Optional[EcosystemReport]): The latest analysis shown.
         logger (Logger): The panel logger.
 
     Notes:
-        The measures are described in `docs/analysis/market-models/10-niche-dynamics-cooperation.md` (§10.7), whose
-        tables `render-ecosystems-doc` writes from the same analysis.
+        - The measures are described in `docs/analysis/market-models/10-niche-dynamics-cooperation.md` (§10.7), whose
+          tables `render-ecosystems-doc` writes from the same analysis.
+        - The panel is the controls of the "Ecosystem cooperation" card (run, what the last run did), its results are
+          views of the card (`result_views`): the overview, then a chart over its full table per card.
     """
 
     MISSING: ClassVar[str] = "-"
+    OVERVIEW: ClassVar[str] = "overview"
+    EMPTY: ClassVar[str] = "Run the analysis to see the results."
     COMPARED: ClassVar[List[Precedence]] = [Precedence.PARTNERS_FIRST, Precedence.SAME_YEAR, Precedence.PLATFORM_FIRST]
 
     def __init__(self, theme: Theme, loop: StorageLoop, logger: Optional[Logger] = None) -> None:
@@ -91,12 +113,30 @@ class EcosystemsPanel(QWidget):
         self.summary = QLabel(" ".join(problems) or "Run the analysis to measure the shared partners.")
         self.summary.setObjectName("muted")
         self.summary.setWordWrap(True)
-        self.marketplaces_table = ReportTable()
-        self.shared_table = ReportTable()
-        self.degree_table = ReportTable()
-        self.series_table = ReportTable()
-        self.precedence_table = ReportTable()
-        self.encroachment_table = ReportTable()
+        self.marketplaces_table = ReportTable(fitted=False)
+        self.shared_table = ReportTable(fitted=False)
+        self.degree_table = ReportTable(fitted=False)
+        self.series_table = ReportTable(fitted=False)
+        self.precedence_table = ReportTable(fitted=False)
+        self.encroachment_table = ReportTable(fitted=False)
+        self.charts = EcosystemsCharts(theme, self.format, self.help)
+        self.overview_writer = EcosystemsOverview(self.help, self.format, self.COMPARED)
+        self.overview = OverviewBoard(theme)
+        self.reach_chart = DriverBarChart(theme, False)
+        self.shared_chart = MatrixChart(theme)
+        self.degree_chart = DriverBarChart(theme, False)
+        self.series_chart = TimeSeriesChart(theme)
+        self.precedence_chart = MatrixChart(theme)
+        self.encroachment_chart = TimeSeriesChart(theme)
+        self.views: Dict[EcosystemCard, ChartTableView] = {
+            EcosystemCard.CONTROLS: ChartTableView(self.reach_chart, self.marketplaces_table),
+            EcosystemCard.SHARED: ChartTableView(self.shared_chart, self.shared_table),
+            EcosystemCard.DEGREE: ChartTableView(self.degree_chart, self.degree_table),
+            EcosystemCard.SERIES: ChartTableView(self.series_chart, self.series_table),
+            EcosystemCard.PRECEDENCE: ChartTableView(self.precedence_chart, self.precedence_table),
+            EcosystemCard.ENCROACHMENT: ChartTableView(self.encroachment_chart, self.encroachment_table),
+        }
+        self._clear_charts()
         self.generation = 0
         self.report: Optional[EcosystemReport] = None
         self.run_button.clicked.connect(self.run)
@@ -107,12 +147,51 @@ class EcosystemsPanel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(controls)
         layout.addWidget(self.summary)
-        layout.addWidget(self.marketplaces_table)
         self.logger.debug("Ecosystems panel built.")
 
     ############################
     # Internal Helpers Methods #
     ############################
+
+    def _clear_charts(self) -> None:
+        """Say in every chart that the analysis has not run yet."""
+        for bars in (self.reach_chart, self.degree_chart):
+            bars.set_bars([], message=self.EMPTY)
+        for matrix in (self.shared_chart, self.precedence_chart):
+            matrix.set_message(self.EMPTY)
+        for lines in (self.series_chart, self.encroachment_chart):
+            lines.set_message(self.EMPTY)
+
+    def _draw(self, report: EcosystemReport, config: EcosystemConfig) -> None:
+        """Draw the charts and the overview of a run.
+
+        Args:
+            report (EcosystemReport): The analysis.
+            config (EcosystemConfig): The scope of the analysis.
+        """
+        none = "Nothing measured for this view."
+        self.reach_chart.set_bars(self.charts.reach_bars(report), message=none)
+        self.degree_chart.set_bars(self.charts.degree_bars(report), message=none)
+        rows, columns, values, texts = self.charts.shared_matrix(report, config)
+        share = self.help.title("columns", EcosystemColumn.SHARE.value)
+        self.shared_chart.set_matrix(
+            rows, columns, values, texts, scale_title=f"{share}: the row's publishers on the column", message=none
+        )
+        rows, columns, values, texts = self.charts.precedence_matrix(report, config, self.COMPARED)
+        compared = self.help.title("columns", EcosystemColumn.COMPARED.value)
+        self.precedence_chart.set_matrix(
+            rows, columns, values, texts, scale_title=f"share of the compared categories ({compared})", message=none
+        )
+        for chart, lines, key in (
+            (self.series_chart, self.charts.series_lines(report, config), "ecosystems-series"),
+            (self.encroachment_chart, self.charts.encroachment_lines(report, config), "ecosystems-encroachment"),
+        ):
+            if lines:
+                chart.set_data(lines, [], "%", False, True, key)
+            else:
+                chart.set_message(none)
+        self.overview.set_content(self.overview_writer.content(report, config))
+        self.logger.debug("Ecosystem charts and overview drawn.")
 
     async def _compute(self, config: EcosystemConfig, storage: Storage) -> EcosystemReport:
         """Read the marketplaces and catalogues, then measure (on the storage thread, the measures in a worker thread).
@@ -337,6 +416,7 @@ class EcosystemsPanel(QWidget):
         self._show_series(report, self.config)
         self._show_precedence(report, self.config)
         self._show_encroachment(report, self.config)
+        self._draw(report, self.config)
         multihomed = sum(row.publishers for row in report.degrees if row.marketplaces > 1)
         self.summary.setText(
             f"{len(report.reach)} marketplaces, {report.publishers} publishers ({multihomed} on two or more), "
@@ -356,25 +436,36 @@ class EcosystemsPanel(QWidget):
         self.logger.error("The ecosystem analysis failed: %s", error)
         self.run_button.setEnabled(True)
         self.summary.setText(f"The analysis failed: {error}")
+        self.overview.set_message(f"The analysis failed: {error}")
 
     ############################
     # Publicly Exposed Methods #
     ############################
 
-    def cards(self) -> List[EcosystemCardBody]:
-        """Get the body of every card, in display order.
+    def result_views(self) -> List[ResultsView]:
+        """Get the views of the results, in display order: the overview, then a chart over its table per card.
 
         Returns:
-            List[EcosystemCardBody]: The card, its body and whether it can be widened in its own window.
+            List[ResultsView]: The key, tab title, body, header tools and subtitle of each view.
         """
-        return [
-            (EcosystemCard.CONTROLS, self, False),
-            (EcosystemCard.SHARED, self.shared_table, True),
-            (EcosystemCard.DEGREE, self.degree_table, True),
-            (EcosystemCard.SERIES, self.series_table, True),
-            (EcosystemCard.PRECEDENCE, self.precedence_table, True),
-            (EcosystemCard.ENCROACHMENT, self.encroachment_table, True),
+        overview: ResultsView = (
+            self.OVERVIEW,
+            self.help.title("cards", self.OVERVIEW),
+            self.overview,
+            None,
+            self.help.text("cards", self.OVERVIEW),
+        )
+        cards: List[ResultsView] = [
+            (
+                card.value,
+                self.help.title("cards", card.value),
+                self.views[card],
+                None,
+                self.help.text("cards", card.value),
+            )
+            for card in EcosystemCard
         ]
+        return [overview, *cards]
 
     def run(self) -> None:
         """Run the analysis."""

@@ -217,13 +217,17 @@ class PiotroskiScore:
             self.logger.info("%s is a bank: no Piotroski score.", company)
             return []
         found: List[IndicatorValue] = []
+        short = 0
+        incomplete = 0
         for end in book.ends(self.YEAR, [FinancialMetric.REVENUE, FinancialMetric.NET_INCOME]):
             before = book.year_before(end, self.YEAR)
             earlier = book.year_before(before, self.YEAR) if before else None
             if before is None or earlier is None:
+                short += 1
                 continue
             tests = self._tests(book, end, before, earlier)
             if any(outcome is None for _, outcome in tests):
+                incomplete += 1
                 continue
             score = float(sum(1 for _, outcome in tests if outcome))
             inputs = " ".join(f"{'+' if outcome else '-'}{name}" for name, outcome in tests)
@@ -232,5 +236,14 @@ class PiotroskiScore:
                     company, CompanyIndicator.PIOTROSKI_F, self.YEAR, end, score, IndicatorUnit.SCORE, inputs
                 )
             )
+        if short or incomplete:
+            self.logger.debug(
+                "%s: %d fiscal years without the two years before, %d with a test not computable.",
+                company,
+                short,
+                incomplete,
+            )
+        if not found:
+            self.logger.warning("%s: no fiscal year can run the nine Piotroski tests.", company)
         self.logger.debug("%s: %d Piotroski score points.", company, len(found))
         return found

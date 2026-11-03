@@ -210,9 +210,12 @@ class MarketValue:
         ratio = entry.market_cap.shares_per_unit if entry.market_cap else 1.0
         caps: List[IndicatorValue] = []
         values: List[IndicatorValue] = []
+        unvalued = 0
+        self.logger.debug("%s: valuing %d weekly closes of %s.", entry.key, len(prices), listing.symbol)
         for price in sorted(prices, key=lambda point: point.day):
             units = self._units(entry, book, price.day)
             if units is None:
+                unvalued += 1
                 continue
             cap = price.close * units
             caps.append(
@@ -245,6 +248,10 @@ class MarketValue:
         for series in (caps, values):
             points += self._at_periods(series, quarters, FinancialGranularity.QUARTER)
             points += self._at_periods(series, years, FinancialGranularity.YEAR)
+        if unvalued:
+            self.logger.warning(
+                "%s: %d weekly closes left unvalued, no recent share count is stated.", entry.key, unvalued
+            )
         quote = book.balances.get(FinancialMetric.MARKET_CAP, [])
         if caps and quote and quote[-1][1][1] == caps[-1].currency and quote[-1][1][0] > 0:
             gap = abs(caps[-1].value - quote[-1][1][0]) / quote[-1][1][0]

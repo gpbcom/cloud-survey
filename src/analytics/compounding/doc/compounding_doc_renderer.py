@@ -65,6 +65,7 @@ class CompoundingDocRenderer:
             str: The table, or a line saying it is empty.
         """
         if not rows:
+            self.logger.warning("A table of %d columns has no row: an empty line is printed.", len(headers))
             return "_Nothing to show: too few entries or no data._"
         lines = ["| " + " | ".join(headers) + " |", "|" + "---|" * len(headers)]
         lines.extend("| " + " | ".join(cells) + " |" for cells in rows)
@@ -130,6 +131,7 @@ class CompoundingDocRenderer:
             ]
             for fit in fits
         ]
+        self.logger.debug("%d logit fits printed with %d coefficients.", len(fits), len(names))
         return self._table(headers, rows)
 
     def _yearly(self, report: CompoundingReport, shares: bool) -> str:
@@ -154,6 +156,9 @@ class CompoundingDocRenderer:
         rows = [[str(year), *(values[year].get(provider, "") for provider in providers)] for year in sorted(values)]
         if shares:
             rows = [row for row in rows if any(cell not in ("", "-") for cell in row[1:])]
+        self.logger.debug(
+            "Yearly %s table of %d providers and %d years printed.", "shares" if shares else "sizes", len(providers), len(rows)
+        )
         return self._table(["Year", *(self._provider(provider) for provider in providers)], rows)
 
     ############################
@@ -186,6 +191,12 @@ class CompoundingDocRenderer:
             ],
         )
         domains = ", ".join(f"`{domain}`" for domain in config.domains)
+        self.logger.debug(
+            "Curated scope printed: %d providers, %d excluded, %d domains.",
+            len(config.providers),
+            len(config.excluded),
+            len(config.domains),
+        )
         return f"{providers}\n\nDomains kept: {domains}.\n\n{links}"
 
     def run_stamp(self, report: CompoundingReport, day: date) -> str:
@@ -262,6 +273,7 @@ class CompoundingDocRenderer:
         Returns:
             str: The block.
         """
+        self.logger.debug("Printing the table of the %s card.", card.value)
         match card:
             case CompoundingCard.CONTROLS:
                 coverage = self._table(

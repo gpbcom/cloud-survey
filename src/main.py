@@ -18,6 +18,7 @@ from analytics.companies.companies_run import CompaniesRun
 from analytics.companies.exception import CompaniesAnalyticsError
 from analytics.markets.markets_collector import MarketsCollector
 from analytics.metrics.metric_measurer import MetricMeasurer
+from analytics.metrics.trends.trend_metric_bridge import TrendMetricBridge
 from analytics.prices.price_collector import PriceCollector
 from analytics.prices.prices_run import PricesRun
 
@@ -146,6 +147,29 @@ async def crawl_statistics(runner: CatalogueRunner, logger: Logger) -> None:
         logger.exception("The market statistics crawl failed unexpectedly.")
 
 
+async def refresh_provider_metrics(storage: Storage, logger: Logger) -> None:
+    """Compute the provider metrics again after a crawl feeding them, with their history.
+
+    Args:
+        storage (Storage): The open storage.
+        logger (Logger): The program logger.
+
+    Notes:
+        The derived and Synergy measures (`Storage.refresh_metrics`) and the trend chart measures
+        (`TrendMetricBridge.refresh`) are rebuilt from the stored data, so the Rise drivers never read stale measures.
+        A failure is logged and does not fail the crawl.
+    """
+    now = datetime.now(UTC)
+    logger.debug("Computing the provider metrics again after the crawl.")
+    try:
+        written = await storage.refresh_metrics(now)
+        written += await TrendMetricBridge().refresh(storage, now)
+    except StorageError as e:
+        logger.error("The provider metrics cannot be computed again after the crawl: %s", e)
+        return
+    logger.info("%d provider metrics computed again after the crawl.", written)
+
+
 async def collect_metrics(runner: CatalogueRunner, storage: Storage, logger: Logger) -> None:
     """Compute the provider metrics from the stored datasets, then crawl and measure the metric sources.
 
@@ -157,6 +181,7 @@ async def collect_metrics(runner: CatalogueRunner, storage: Storage, logger: Log
     now = datetime.now(UTC)
     try:
         written = await storage.refresh_metrics(now)
+        written += await TrendMetricBridge(logger=logger).refresh(storage, now)
         measurer = MetricMeasurer(logger)
         for source, facts in (await runner.crawl_metrics()).items():
             written += await storage.metrics.replace_source(source, measurer.measure(source, facts, now))
@@ -407,7 +432,7 @@ async def survey_price_archive(target: str, logger: Logger) -> None:
 
     Notes:
         It reads the capture index only and writes `conf/prices/archive-survey.yaml`: run
-        `uv run render-price-history-doc` afterwards to update `docs/technical/23-price-history.md`.
+        `uv run render-price-history-doc` afterwards to update `docs/technical/22-price-sources.md`.
     """
     names = {name.strip().casefold() for name in target.split(",") if name.strip()}
     providers = [provider for provider in CloudProvider if provider.value in names]
@@ -457,20 +482,26 @@ async def backfill_price_history(storage: Storage, target: str, logger: Logger) 
     archives = names & {AWS_ARCHIVE_TARGET, WAYBACK_TARGET, SOURCES_TARGET, COMMON_CRAWL_TARGET}
     every = not names or ALL_TARGETS in names or not archives
     run = ArchiveBackfillRun(storage, logger=logger)
+    changed = 0
     try:
         if AWS_ARCHIVE_TARGET in names or (every and (not providers or CloudProvider.AWS in providers)):
             ended, inserted = await run.aws()
             logger.info("AWS price history: %d rows ended, %d inserted.", ended, inserted)
+            changed += ended + inserted
         if every or WAYBACK_TARGET in names:
             ended, inserted = await run.wayback(providers or None)
             logger.info("Internet Archive price history: %d rows ended, %d inserted.", ended, inserted)
+            changed += ended + inserted
         if every or SOURCES_TARGET in names:
             ended, inserted = await run.sources(providers or None)
             logger.info("Archived price sources history: %d rows ended, %d inserted.", ended, inserted)
+            changed += ended + inserted
         if every or COMMON_CRAWL_TARGET in names:
             ended, inserted = await run.common_crawl(providers or None)
             logger.info("Common Crawl price history: %d rows ended, %d inserted.", ended, inserted)
-        compared = await ComparisonFill(storage, logger=logger).fill()
+            changed += ended + inserted
+        logger.debug("%d price rows ended or inserted by the backfill.", changed)
+        compared = await ComparisonFill(storage, logger=logger).fill(changed=changed)
         logger.info("%d prices compared after the backfill.", compared)
     except (ArchiveError, CrawlerError, StorageError, PricingError) as e:
         logger.error("The price history backfill failed: %s", e)
@@ -513,6 +544,7 @@ async def run_source(source: CrawlSource, target: str, storage: Storage, logger:
     runner = CatalogueRunner(storage=storage, factory=CrawlerFactory())
     match source:
         case CrawlSource.IMPORT_JSON:
+            logger.info("Source %s: importing the JSON exports.", source.value)
             await import_json(storage, logger)
         case CrawlSource.RECLASSIFY:
             await runner.refresh_taxonomy()
@@ -527,20 +559,28 @@ async def run_source(source: CrawlSource, target: str, storage: Storage, logger:
             matched = await runner.correspond()
             logger.info("%d services matched with their equivalents by the language model.", matched)
         case CrawlSource.METRICS:
+            logger.info("Source %s: computing and crawling the provider metrics.", source.value)
             await collect_metrics(runner, storage, logger)
         case CrawlSource.MARKETS:
+            logger.info("Source %s: crawling the markets sources of %r.", source.value, target)
             await collect_markets(runner, storage, target, logger)
         case CrawlSource.COMPANIES:
+            logger.info("Source %s: crawling the companies sources of %r.", source.value, target)
             await collect_companies(runner, target, logger)
         case CrawlSource.PRICES:
+            logger.info("Source %s: crawling the prices of %r.", source.value, target)
             await collect_prices(runner, target, logger)
         case CrawlSource.PRICE_COVERAGE:
+            logger.info("Source %s: reporting the price coverage of %r.", source.value, target)
             await report_price_coverage(runner, target, logger)
         case CrawlSource.PRICE_HISTORY_SURVEY:
+            logger.info("Source %s: surveying the archived price pages of %r.", source.value, target)
             await survey_price_archive(target, logger)
         case CrawlSource.PRICE_HISTORY:
+            logger.info("Source %s: backfilling the price history of %r.", source.value, target)
             await backfill_price_history(storage, target, logger)
         case CrawlSource.PRICE_COMPARE_KEYS:
+            logger.info("Source %s: computing the price compare keys of %r.", source.value, target)
             await compare_price_keys(storage, target, logger)
         case CrawlSource.LAUNCH_DATES:
             dated = await runner.date_launches()
@@ -549,13 +589,32 @@ async def run_source(source: CrawlSource, target: str, storage: Storage, logger:
             matched = await runner.correspond()
             logger.info("%d services matched with their equivalents by the language model.", matched)
         case CrawlSource.STATISTICS:
+            logger.info("Source %s: crawling the market statistics.", source.value)
             await crawl_statistics(runner, logger)
         case CrawlSource.CATALOGUE | CrawlSource.MARKETPLACE | CrawlSource.BOTH:
+            logger.info("Source %s: crawling %r.", source.value, target)
             logger.debug("Target read from CRAWLER_TARGET: %s (source %s)", target, source.value)
             if source in (CrawlSource.CATALOGUE, CrawlSource.BOTH):
                 await crawl_catalogues(runner, target, logger)
             if source in (CrawlSource.MARKETPLACE, CrawlSource.BOTH):
                 await crawl_marketplaces(runner, target, logger)
+    refreshed = (
+        CrawlSource.IMPORT_JSON,
+        CrawlSource.RECLASSIFY,
+        CrawlSource.TRANSLATE,
+        CrawlSource.MARKETS,
+        CrawlSource.COMPANIES,
+        CrawlSource.LAUNCH_DATES,
+        CrawlSource.CORRESPOND,
+        CrawlSource.STATISTICS,
+        CrawlSource.CATALOGUE,
+        CrawlSource.MARKETPLACE,
+        CrawlSource.BOTH,
+    )
+    if source in refreshed:
+        await refresh_provider_metrics(storage, logger)
+    else:
+        logger.debug("The %s source feeds no provider metric: none computed again.", source.value)
 
 
 async def main() -> None:

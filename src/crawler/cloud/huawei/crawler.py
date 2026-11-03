@@ -404,6 +404,7 @@ class HuaweiCloudCrawler(BaseCloudCrawler):
             A service documented in several categories gets all of them.
         """
         entries = list(self._docs_entries(response))
+        self.logger.debug("Read %d documentation entries from %s.", len(entries), response.url)
         categories: Dict[str, List[str]] = {}
         for title, _, _, category, _ in entries:
             categories.setdefault(self._name_key(title), []).append(category)
@@ -746,7 +747,10 @@ class HuaweiCloudCrawler(BaseCloudCrawler):
         Yields:
             ServicePrice: The prices of every plan of every resource.
         """
+        self.logger.debug("Reading the calculator prices of %s in %s.", meta.get(self.SERVICE_META), meta.get(self.REGION_META))
         region = str(meta.get(self.REGION_META) or self.GLOBAL_REGION)
+        if not isinstance(product, dict):
+            self.logger.warning("The calculator answer of %s is not an object, no price read.", meta.get(self.SERVICE_META))
         for kind, resources in (product if isinstance(product, dict) else {}).items():
             for resource in resources if isinstance(resources, list) else []:
                 if not isinstance(resource, dict):
@@ -874,7 +878,9 @@ class HuaweiCloudCrawler(BaseCloudCrawler):
             CatalogueFormatError: If the documentation catalogue is not JSON or has no `data` list.
         """
         if self._is_docs_catalogue(response):
+            self.logger.debug("Reading the documentation catalogue %s.", response.url)
             return self._docs_products(response)
+        self.logger.debug("Reading the product cards of %s.", response.url)
         return self._card_products(response)
 
     async def parse(self, response: Response) -> AsyncGenerator[Union[Dict[str, JsonValue], Request]]:
@@ -895,5 +901,6 @@ class HuaweiCloudCrawler(BaseCloudCrawler):
         async for item in super().parse(response):
             yield item
         if self.PRODUCT_PAGE not in response.meta and self._is_docs_catalogue(response):
+            self.logger.debug("Following the documentation pages of %s.", response.url)
             for request in self._docs_page_requests(response):
                 yield request

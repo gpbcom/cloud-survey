@@ -11,6 +11,7 @@ import numpy
 from analytics.drivers.matrix.driver_matrix import DriverMatrix
 from analytics.drivers.panel.fixed_effects_demeaner import FixedEffectsDemeaner
 from analytics.drivers.regression.driver_regression import DriverRegression, RegressionOutcome
+from models.cloud.enums import CloudProvider
 from models.drivers.enums import DriverWarningKind
 from models.drivers.results.driver_warning import DriverWarning
 
@@ -20,14 +21,17 @@ class PanelRegression:
 
     Attributes:
         regression (DriverRegression): The fit and the split of the R².
-        demeaner (FixedEffectsDemeaner): The provider and quarter effects.
+        demeaner (FixedEffectsDemeaner): The provider and year effects.
         logger (Logger): The regression logger.
 
     Notes:
-        The provider effect removes what is constant per provider (brand, country, age), the quarter effect the
-        market-wide movement. The coefficients then read within-provider: how a provider's change of a criterion goes
-        with its later change of the target. The R² is the within R² (after the effects). The lead tests (Granger)
-        are run per criterion by the analysis, whether the regression runs or not.
+        - The provider effect removes what is constant per provider (brand, country, age), the year effect the
+          market-wide movement. The coefficients then read within-provider: how a provider's change of a criterion
+          goes with its later change of the target. The R² is the within R² (after the effects). The lead tests
+          (Granger) are run per criterion by the analysis, whether the regression runs or not.
+        - The time effects are per calendar year, not per quarter: the changes are already year on year (no season
+          left), and the company figures, yearly and closing in different quarters, would put almost every
+          observation in a quarter of its own, so that quarter effects would absorb the whole sample.
     """
 
     def __init__(
@@ -40,7 +44,7 @@ class PanelRegression:
 
         Args:
             regression (Optional[DriverRegression]): The fit and the split of the R².
-            demeaner (Optional[FixedEffectsDemeaner]): The provider and quarter effects.
+            demeaner (Optional[FixedEffectsDemeaner]): The provider and year effects.
             logger (Optional[Logger]): The regression logger.
         """
         self.logger = logger if logger else getLogger(__name__)
@@ -48,8 +52,37 @@ class PanelRegression:
         self.demeaner = demeaner if demeaner else FixedEffectsDemeaner(self.logger)
 
     ############################
+    # Internal Helpers Methods #
+    ############################
+
+    def _years(self, periods: List[str]) -> List[str]:
+        """Get the calendar year of each quarter (the time effect of the regression).
+
+        Args:
+            periods (List[str]): The quarters, written `YYYYQn`.
+
+        Returns:
+            List[str]: Their years.
+        """
+        return [period[:4] for period in periods]
+
+    ############################
     # Publicly Exposed Methods #
     ############################
+
+    def absorbed(self, providers: List[CloudProvider], periods: List[str]) -> int:
+        """Count the degrees of freedom the fixed effects of some observations use.
+
+        Args:
+            providers (List[CloudProvider]): The provider of each observation.
+            periods (List[str]): The quarter of each observation.
+
+        Returns:
+            int: The providers plus the years, minus 2.
+        """
+        absorbed = max(len(set(providers)) + len(set(self._years(periods))) - 2, 0)
+        self.logger.debug("%d observations: the fixed effects use %d degrees of freedom.", len(providers), absorbed)
+        return absorbed
 
     def regress(self, matrix: DriverMatrix, bootstrap: int, seed: int) -> RegressionOutcome:
         """Regress the complete panel observations.
@@ -80,9 +113,13 @@ class PanelRegression:
             return None, [], warnings
         values = numpy.column_stack([matrix.y[rows], matrix.x[rows]])
         within = self.demeaner.demean(
-            values, [self.demeaner.codes([provider.value for provider in providers]), self.demeaner.codes(periods)]
+            values,
+            [
+                self.demeaner.codes([provider.value for provider in providers]),
+                self.demeaner.codes(self._years(periods)),
+            ],
         )
-        absorbed = len(set(providers)) + len(set(periods)) - 2
+        absorbed = self.absorbed(providers, periods)
         fit, coefficients, found = self.regression.regress(
             within[:, 0], within[:, 1:], matrix.criteria, providers, bootstrap, seed, absorbed
         )

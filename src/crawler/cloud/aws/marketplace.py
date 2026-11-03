@@ -274,6 +274,7 @@ class AWSMarketplaceCrawler(BaseMarketplaceCrawler):
             labels.extend(
                 label for label in (parent, self._as_text(category.get(AwsListingField.DISPLAY_NAME))) if label
             )
+        self.logger.debug("Read %d categories from the listing.", len(labels))
         return list(dict.fromkeys(labels))
 
     def _category_paths(self, listing: Dict[str, JsonValue]) -> List[Optional[MarketplaceCategory]]:

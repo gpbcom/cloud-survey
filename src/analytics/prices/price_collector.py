@@ -315,7 +315,7 @@ class PriceCollector:
         await self._link(provider, catalog, prefixes)
         closed += await self._drop_superseded(f"{run_id}-drop", provider, statements, crawled)
         try:
-            await ComparisonFill(self.storage, logger=self.logger).fill([provider])
+            await ComparisonFill(self.storage, logger=self.logger).fill([provider], changed=closed + inserted)
         except PricingFileError as e:
             self.logger.error("The %s page prices are left uncompared: %s", provider.value, e)
         await self.storage.price_sources.upsert(self._sources(provider, reads, failures))

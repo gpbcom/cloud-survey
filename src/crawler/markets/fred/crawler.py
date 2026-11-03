@@ -80,6 +80,7 @@ class FredCrawler(BaseMarketsCrawler):
         query: Dict[str, str] = {FredField.ID: series}
         if self.scope.since:
             query[FredField.START] = f"{self.scope.since}-01"
+        self.logger.debug("Built the FRED CSV URL of the series %s (since %s).", series, self.scope.since)
         return f"{self.URL}?{urlencode(query)}"
 
     ############################

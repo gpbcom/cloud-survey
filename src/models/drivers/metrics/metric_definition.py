@@ -20,6 +20,9 @@ class MetricDefinition(BaseModel):
         scale (MetricScale): How it is transformed before the statistics.
         unit (str): Its unit (e.g. `products`, `USD bn`, `share`).
         description (str): What it measures, in one line.
+        formula (str): How it is computed, when it is a formula (e.g. `Net debt ÷ EBITDA`), empty otherwise.
+        reading (str): How to read it: what a high or a low value means, what a correlation with a target says,
+            and its trap.
         sources (List[str]): Where it comes from, or where to find it.
         target (bool): Whether it can be the target of an analysis (a measure of the rise).
     """
@@ -32,10 +35,12 @@ class MetricDefinition(BaseModel):
     scale: MetricScale = Field(description="How it is transformed.")
     unit: str = Field(default="", description="Its unit.")
     description: str = Field(default="", description="What it measures.")
+    formula: str = Field(default="", description="How it is computed.")
+    reading: str = Field(default="", description="How to read it.")
     sources: List[str] = Field(default_factory=list, description="Where it comes from.")
     target: bool = Field(default=False, description="Whether it can be a target.")
 
-    @field_validator("label", "unit", "description", mode="before")
+    @field_validator("label", "unit", "description", "formula", "reading", mode="before")
     def validate_text(cls, value: JsonValue) -> JsonValue:
         """Validate a raw text: spaces collapsed and trimmed.
 

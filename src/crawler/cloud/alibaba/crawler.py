@@ -323,6 +323,7 @@ class AlibabaCloudCrawler(BaseCloudCrawler):
             AlibabaPageSource: `nav`, `help`, `sitemap` or `cards`.
         """
         link = urlparse(url)
+        self.logger.debug("Telling the source of the page %s.", url)
         if link.netloc != urlparse(self.SITE_URL).netloc:
             return AlibabaPageSource.NAV
         if link.path.startswith("/help/"):

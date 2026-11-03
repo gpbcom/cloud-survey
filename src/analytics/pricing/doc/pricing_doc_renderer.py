@@ -73,7 +73,9 @@ class PricingDocRenderer:
             str: The table, or a sentence when it has no row.
         """
         if not rows:
+            self.logger.warning("A table of %d columns has no row: nothing measured is printed.", len(headers))
             return "Nothing measured yet."
+        self.logger.debug("Table of %d columns and %d rows printed.", len(headers), len(rows))
         lines = [f"| {' | '.join(headers)} |", f"|{'---|' * len(headers)}"]
         lines.extend(f"| {' | '.join(row)} |" for row in rows)
         return "\n".join(lines)
@@ -126,6 +128,9 @@ class PricingDocRenderer:
         rules = ", ".join(rule.provider.value for rule in self.config.egress)
         systems = ", ".join(self.config.compute.systems)
         excluded = ", ".join(f"`{pattern}`" for pattern in self.config.compute.excluded)
+        self.logger.debug(
+            "Scope printed: %d rules studied, %d egress rules.", len(self.config.events), len(self.config.egress)
+        )
         return "\n".join(
             [
                 f"- **Months:** from {self.config.first_month.isoformat()}, a price counted in each month it was valid "
@@ -149,6 +154,9 @@ class PricingDocRenderer:
             str: The block.
         """
         years = self._years(report)
+        if not years:
+            self.logger.warning("The analysis holds no index point: the run stamp names no month.")
+        self.logger.debug("Run stamp of %s printed.", day.isoformat())
         span = f"{years[0]} to {years[-1]}" if years else "no month"
         return (
             f"Computed on {day.isoformat()} from the development database by `render-prices-doc`: "
@@ -240,6 +248,7 @@ class PricingDocRenderer:
         for provider in self.config.focus:
             series = report.series(provider)
             if not series:
+                self.logger.warning("Focus provider %s has no compute index: left out of the table.", provider.value)
                 continue
             last: Dict[int, Tuple[float, float]] = {point.month.year: (point.value, point.price) for point in series}
             rows.append(
@@ -261,12 +270,16 @@ class PricingDocRenderer:
             str: The table: increases and decreases by year.
         """
         totals: Dict[Tuple[CloudProvider, int], Tuple[int, int]] = {}
+        resets = 0
         for row in report.changes:
             if row.reset:
+                resets += 1
                 continue
             up, down = totals.get((row.provider, row.month.year), (0, 0))
             totals[(row.provider, row.month.year)] = (up + row.increases, down + row.decreases)
         years = sorted({year for _, year in totals})
+        if resets:
+            self.logger.debug("%d provider months holding a key reset left out of the changes.", resets)
         rows = [
             [
                 provider.value,
@@ -368,6 +381,7 @@ class PricingDocRenderer:
         Returns:
             str: The block (the provider indicators for the controls).
         """
+        self.logger.debug("Printing the block of the %s card.", card.value)
         match card:
             case PricingCard.BLOCS:
                 return self.blocs(report)

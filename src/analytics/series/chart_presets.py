@@ -2,9 +2,11 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from logging import Logger, getLogger
-from typing import ClassVar, Dict, List, Optional
+from typing import ClassVar, Dict, List, Optional, Tuple
 
 # First Party Imports.
+from analytics.series.axis_rules import AxisRules
+from models.storage.enums import DatasetKind
 from models.trends.chart_axes import ChartAxes
 from models.trends.enums import (
     ChartKind,
@@ -25,10 +27,30 @@ class ChartPresets:
         PRESETS (ClassVar[Dict[ChartPreset, ChartAxes]]): The axes of each ready-made chart.
         FAMILIES (ClassVar[Dict[ChartPreset, PresetFamily]]): The question each ready-made chart answers.
         DEFAULTS (ClassVar[Dict[ChartScope, ChartPreset]]): The ready-made chart shown first in each scope.
+        ANALYSIS_METRICS (ClassVar[Dict[Tuple[DatasetKind, ChartMetric], ChartMetric]]): The analysis metric of each
+            item metric of a dataset (e.g. the listed software are the marketplace size).
+        rules (AxisRules): The chart rules, checking the charts translated to the analysis scope.
         logger (Logger): The presets logger.
+
+    Notes:
+        The analysis charts compare the datasets: the catalogue and marketplace charts are translated to them
+        (`in_analysis`), so that one analysis chart offers every ready-made chart of the stored items.
     """
 
     PRESETS: ClassVar[Dict[ChartPreset, ChartAxes]] = {
+        ChartPreset.COMPANY_FINANCIALS: ChartAxes(
+            scope=ChartScope.ANALYSIS,
+            x=ChartMetric.YEAR,
+            y=ChartMetric.COMPANY_NET_INCOME,
+            series_by=SeriesGrouping.COMPANY,
+        ),
+        ChartPreset.PROVIDER_GROWTH: ChartAxes(
+            scope=ChartScope.ANALYSIS,
+            x=ChartMetric.QUARTER,
+            y=ChartMetric.CATALOGUE_SIZE,
+            extra_y=(ChartMetric.MARKETPLACE_SIZE, ChartMetric.PUBLISHERS),
+            series_by=SeriesGrouping.PROVIDER,
+        ),
         ChartPreset.SHARE_RACE: ChartAxes(
             scope=ChartScope.STATISTICS,
             x=ChartMetric.PERIOD,
@@ -196,6 +218,8 @@ class ChartPresets:
         ),
     }
     FAMILIES: ClassVar[Dict[ChartPreset, PresetFamily]] = {
+        ChartPreset.COMPANY_FINANCIALS: PresetFamily.COMPETITIVE,
+        ChartPreset.PROVIDER_GROWTH: PresetFamily.COMPETITIVE,
         ChartPreset.SHARE_RACE: PresetFamily.COMPETITIVE,
         ChartPreset.REVENUE_OUTLOOK: PresetFamily.FORECAST,
         ChartPreset.MARKET_SIZE_OUTLOOK: PresetFamily.FORECAST,
@@ -224,7 +248,17 @@ class ChartPresets:
         ChartScope.STATISTICS: ChartPreset.SHARE_RACE,
         ChartScope.CATALOGUE: ChartPreset.CATALOGUE_GROWTH,
         ChartScope.MARKETPLACE: ChartPreset.NEW_LISTINGS_BY_BLOC,
-        ChartScope.ANALYSIS: ChartPreset.SHARE_VS_LISTINGS,
+        ChartScope.ANALYSIS: ChartPreset.PROVIDER_GROWTH,
+    }
+    ANALYSIS_METRICS: ClassVar[Dict[Tuple[DatasetKind, ChartMetric], ChartMetric]] = {
+        (DatasetKind.CATALOGUE, ChartMetric.LISTED): ChartMetric.CATALOGUE_SIZE,
+        (DatasetKind.CATALOGUE, ChartMetric.ADDED): ChartMetric.PRODUCTS_ADDED,
+        (DatasetKind.CATALOGUE, ChartMetric.DELETED): ChartMetric.PRODUCTS_DELETED,
+        (DatasetKind.CATALOGUE, ChartMetric.UPDATED): ChartMetric.PRODUCTS_UPDATED,
+        (DatasetKind.MARKETPLACE, ChartMetric.LISTED): ChartMetric.MARKETPLACE_SIZE,
+        (DatasetKind.MARKETPLACE, ChartMetric.ADDED): ChartMetric.SOFTWARE_ADDED,
+        (DatasetKind.MARKETPLACE, ChartMetric.DELETED): ChartMetric.SOFTWARE_DELETED,
+        (DatasetKind.MARKETPLACE, ChartMetric.UPDATED): ChartMetric.SOFTWARE_UPDATED,
     }
 
     def __init__(self, logger: Optional[Logger] = None) -> None:
@@ -234,6 +268,24 @@ class ChartPresets:
             logger (Optional[Logger]): The presets logger.
         """
         self.logger = logger if logger else getLogger(__name__)
+        self.rules = AxisRules(self.logger)
+
+    ############################
+    # Internal Helpers Methods #
+    ############################
+
+    def _analysis_metric(self, dataset: DatasetKind, metric: ChartMetric) -> ChartMetric:
+        """Get the analysis metric of a metric of a dataset.
+
+        Args:
+            dataset (DatasetKind): The dataset of the chart.
+            metric (ChartMetric): Its metric.
+
+        Returns:
+            ChartMetric: The metric bound to the dataset (e.g. `SOFTWARE_ADDED` for the marketplace `ADDED`), the
+                metric itself when it already names its dataset (or is a time metric).
+        """
+        return self.ANALYSIS_METRICS.get((dataset, metric), metric)
 
     ############################
     # Publicly Exposed Methods #
@@ -272,6 +324,9 @@ class ChartPresets:
             List[ChartPreset]: The ready-made charts, grouped by family (competitive, forecast, geopolitics).
         """
         presets = [preset for preset, axes in self.PRESETS.items() if axes.scope is scope]
+        if not presets:
+            self.logger.warning("The %s scope has no ready-made chart.", scope.value)
+        self.logger.debug("%d ready-made charts in the %s scope.", len(presets), scope.value)
         families = list(PresetFamily)
         return sorted(presets, key=lambda preset: families.index(self.FAMILIES[preset]))
 
@@ -285,3 +340,61 @@ class ChartPresets:
             ChartAxes: The axes of its default ready-made chart.
         """
         return self.axes(self.DEFAULTS[scope])
+
+    def in_analysis(self, axes: ChartAxes) -> Optional[ChartAxes]:
+        """Translate the axes of a chart to the analysis scope.
+
+        Args:
+            axes (ChartAxes): The axes, of any scope.
+
+        Returns:
+            Optional[ChartAxes]: The same chart in the analysis scope (its item metrics bound to their dataset), the
+                axes themselves for an analysis chart, `None` when the analysis scope cannot draw it (the market
+                statistics charts, the matrices of the catalogue products).
+
+        Notes:
+            The analysis matrices count the marketplace software: a marketplace matrix keeps its cells, a catalogue
+            one has no analysis equivalent.
+        """
+        if axes.scope is ChartScope.ANALYSIS:
+            return axes
+        dataset = axes.scope.dataset
+        if dataset not in (DatasetKind.CATALOGUE, DatasetKind.MARKETPLACE):
+            self.logger.debug("The %s chart has no analysis equivalent.", axes.scope.value)
+            return None
+        if axes.chart.is_matrix and dataset is not DatasetKind.MARKETPLACE:
+            self.logger.debug("The %s matrix has no analysis equivalent.", axes.scope.value)
+            return None
+        translated = axes.model_copy(
+            update={
+                "scope": ChartScope.ANALYSIS,
+                "x": self._analysis_metric(dataset, axes.x),
+                "y": self._analysis_metric(dataset, axes.y),
+                "extra_y": tuple(self._analysis_metric(dataset, metric) for metric in axes.extra_y),
+                "size": self._analysis_metric(dataset, axes.size) if axes.size is not None else None,
+            }
+        )
+        if not self.rules.is_valid(translated):
+            self.logger.warning(
+                "The %s chart of %s cannot be drawn in the analysis scope: %s.",
+                axes.scope.value,
+                axes.y.value,
+                self.rules.repair(translated),
+            )
+            return None
+        self.logger.debug("The %s chart of %s translated to the analysis scope.", axes.scope.value, axes.y.value)
+        return translated
+
+    def for_analysis(self) -> List[ChartPreset]:
+        """Get every ready-made chart an analysis chart can draw.
+
+        Returns:
+            List[ChartPreset]: The analysis ready-made charts, then those of the catalogues and marketplaces which
+                translate to the analysis scope, grouped by family.
+        """
+        presets = [preset for preset in self.PRESETS if self.in_analysis(self.PRESETS[preset]) is not None]
+        self.logger.debug(
+            "%d of %d ready-made charts can be drawn in the analysis scope.", len(presets), len(self.PRESETS)
+        )
+        families = list(PresetFamily)
+        return sorted(presets, key=lambda preset: families.index(self.FAMILIES[preset]))

@@ -17,6 +17,8 @@ class ComparisonFill:
 
     Attributes:
         BATCH (ClassVar[int]): The prices read and written at once.
+        ANALYZE_AFTER (ClassVar[int]): The rows written (keys, and the rows of the backfill before) from which the
+            planner statistics of the prices are refreshed.
         comparator (PriceComparator): Reads the priced item of a price.
         queries (PriceComparisonQueries): The page prices without key, and the writing of their keys.
         archived (Set[str]): The providers with archived page prices naming an item, read by `fill`.
@@ -29,9 +31,12 @@ class ComparisonFill:
           `unkeyed_apis`), so that the items with an archived history are found when drawn.
         - `reset` erases a provider's keys first, to read them again after a change of
           `conf/prices/comparison.yaml` (`CRAWLER_SOURCE=price-compare-keys`).
+        - After a large fill or backfill (`ANALYZE_AFTER`), the statistics are refreshed at once, so the first draws
+          of the Prices view do not wait for autovacuum.
     """
 
     BATCH: ClassVar[int] = 5000
+    ANALYZE_AFTER: ClassVar[int] = 10000
 
     def __init__(
         self, storage: Storage, comparator: Optional[PriceComparator] = None, logger: Optional[Logger] = None
@@ -125,18 +130,22 @@ class ComparisonFill:
     # Publicly Exposed Methods #
     ############################
 
-    async def fill(self, providers: Optional[Sequence[CloudProvider]] = None, reset: bool = False) -> int:
-        """Write the comparison keys of the page prices without one.
+    async def fill(
+        self, providers: Optional[Sequence[CloudProvider]] = None, reset: bool = False, changed: int = 0
+    ) -> int:
+        """Write the comparison keys of the page prices without one, then refresh the statistics after many.
 
         Args:
             providers (Optional[Sequence[CloudProvider]]): The providers, every provider with such prices when `None`.
             reset (bool): Whether their keys are erased first, to be read again with the rules of now.
+            changed (int): The price rows written just before (a backfill's ended and inserted rows), counted with
+                the keys toward `ANALYZE_AFTER`.
 
         Returns:
             int: The prices whose key is written.
 
         Raises:
-            StorageError: If they cannot be read or written.
+            StorageError: If they cannot be read, written or their statistics refreshed.
         """
         self.archived = set(await self.queries.archived())
         if providers is None:
@@ -150,4 +159,14 @@ class ComparisonFill:
         for provider in providers:
             written += await self._provider(provider, reset)
         self.logger.info("%d page prices compared over %d providers.", written, len(providers))
+        if written + changed >= self.ANALYZE_AFTER:
+            self.logger.info(
+                "%d keys and %d other rows written, at least %d: the statistics are refreshed now.",
+                written,
+                changed,
+                self.ANALYZE_AFTER,
+            )
+            await self.queries.analyze()
+        else:
+            self.logger.debug("%d rows written: the statistics are left to autovacuum.", written + changed)
         return written

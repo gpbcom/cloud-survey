@@ -35,7 +35,8 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
         REPLAY_KIND (ClassVar[PriceSourceKind]): The source kind of the replayed prices.
         READER (ClassVar[str]): The live crawler's method reading a price source, when its request names none.
         LIVE_LOG_LEVEL (ClassVar[int]): The level of the live crawler's logger during the replays: its own lines per
-            source read are left out, this crawler logs one line per capture.
+            source read are left out, and so are its errors on an archived page of an older format (this crawler
+            warns of each capture it cannot read, and logs one line per capture).
         name (str): The crawler name.
         live (Optional[BaseCloudCrawler]): The provider's live crawler, in price mode, never run: its readers read
             the captures (`None` when it has none, the captures then left unread).
@@ -45,13 +46,18 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
         whole (Set[Tuple[str, str]]): The snapshots (target and day) listing every price of their services and
             regions: a complete capture of the very URL the live crawler starts from, its target flagged `whole`.
         complete (int): The captures replayed whole so far (every page they lead to found).
-        chain_facts (Dict[str, List[ServicePrice]]): The prices of each capture being replayed, its pages included.
+        chain_counts (Dict[str, int]): The prices handed over so far by each capture being replayed, its pages
+            included.
         chain_pending (Dict[str, int]): The pages each capture being replayed still waits for.
         chain_pages (Dict[str, int]): The pages each capture being replayed read, its own included.
         chain_roots (Dict[str, Tuple[str, str, bool]]): The timestamp, the captured URL and whether the capture may
             list every price (see `whole`) of each capture being replayed.
         chain_broken (Set[str]): The captures being replayed one of whose pages was not found.
+        chain_queue (Dict[str, List[Request]]): The pages each capture being replayed leads to, not requested yet.
+        chain_hits (Dict[str, int]): The pages of the current wave of each capture being replayed found in the
+            archive.
         stalled (List[str]): The captures whose last page failed to download, replayed with the next answer.
+        chain_active (Dict[str, int]): The callbacks of each capture still streaming its pages.
 
     Notes:
         - It is the Internet Archive page crawler (`WaybackPriceCrawler`): the same capture index, one capture a
@@ -67,13 +73,17 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
           (pages, cache busters, API versions): a capture of another currency or subsidiary is left out.
         - The prices are marked `archived-src`, their source the capture, `captured` its day. Each capture read is
           recorded as a price source (with the prices it gave), which is how an interrupted backfill resumes.
+        - A capture settles its snapshot (`_settled`) once it is ended and the last callback streaming its pages
+          returns: a callback counts its page as read before its prices are sent, so the one ending the capture may
+          not be the last to send. The backfill then merges the snapshot at once. A capture whose callback failed
+          never settles: its snapshot is merged when the target ends.
         - The free offers a reader gives are left out: the history is the prices'.
     """
 
     FOLLOW_PRIORITY: ClassVar[int] = 30
     REPLAY_KIND: ClassVar[PriceSourceKind] = PriceSourceKind.ARCHIVED_SOURCE
     READER: ClassVar[str] = "_parse_prices"
-    LIVE_LOG_LEVEL: ClassVar[int] = logging.WARNING
+    LIVE_LOG_LEVEL: ClassVar[int] = logging.CRITICAL
     name = "archived-sources"
 
     def __init__(
@@ -103,12 +113,15 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
         self.snapshots: Dict[str, Tuple[str, str]] = {}
         self.whole: Set[Tuple[str, str]] = set()
         self.complete = 0
-        self.chain_facts: Dict[str, List[ServicePrice]] = {}
+        self.chain_counts: Dict[str, int] = {}
         self.chain_pending: Dict[str, int] = {}
         self.chain_pages: Dict[str, int] = {}
         self.chain_roots: Dict[str, Tuple[str, str, bool]] = {}
         self.chain_broken: Set[str] = set()
+        self.chain_queue: Dict[str, List[Request]] = {}
+        self.chain_hits: Dict[str, int] = {}
         self.stalled: List[str] = []
+        self.chain_active: Dict[str, int] = {}
         self.concurrent_requests = 1
         if live is None:
             self.logger.warning("No live crawler for %s: its archived sources cannot be replayed.", provider.value)
@@ -195,6 +208,7 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
         Returns:
             Optional[ArchiveTarget]: The target, `None` when none matches.
         """
+        self.logger.debug("Finding the archive target of %s among %d targets.", service, len(self.targets))
         for target in self.targets:
             if service in (target.service, target.url):
                 return target
@@ -208,6 +222,25 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
             None,
         )
 
+    def _first_page(self, url: str) -> bool:
+        """Tell whether a captured URL is at the first page of its source (its paging parameters, if any, at start).
+
+        Args:
+            url (str): The captured URL, with or without scheme.
+
+        Returns:
+            bool: Whether it starts a replay of its own (a later page is reached from the first page's capture).
+        """
+        query = self._query(self._absolute(url))
+        later = [
+            name
+            for name, starts in self.config.source_page_starts.items()
+            if name in query and query[name] not in starts
+        ]
+        if later:
+            self.logger.debug("%s is a later page (%s): reached from its first page's capture.", url, later[0])
+        return not later
+
     def _listed_pages(self, response: Response) -> List[Request]:
         """Request the capture index of each URL listed under a prefix that copies a live price request.
 
@@ -215,13 +248,14 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
             response (Response): The listing of the prefix.
 
         Returns:
-            List[Request]: One capture index request per distinct URL replayable.
+            List[Request]: One capture index request per distinct URL replayable, at the first page of its source.
         """
         listed = super()._listed_pages(response)
         kept = [
             request
             for request in listed
             if self._template(str(request.meta.get(WaybackPriceMeta.SERVICE) or ""), strict=True) is not None
+            and self._first_page(str(request.meta.get(WaybackPriceMeta.SERVICE) or ""))
         ]
         self.logger.info(
             "%d of the %d URLs listed under %s copy a live %s price request.",
@@ -297,20 +331,46 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
             dont_filter=True,
         )
 
+    def _wave(self, chain: str) -> List[Request]:
+        """Request the next wave of the pages a capture leads to.
+
+        Args:
+            chain (str): The capture being replayed.
+
+        Returns:
+            List[Request]: At most `source_follow_wave` requests, none when no page is left.
+        """
+        queue = self.chain_queue.get(chain, [])
+        wave = queue[: self.config.source_follow_wave]
+        self.chain_queue[chain] = queue[len(wave) :]
+        self.chain_pending[chain] += len(wave)
+        self.chain_hits[chain] = 0
+        if wave:
+            self.logger.debug(
+                "%d pages of the capture %s requested, %d left.", len(wave), chain, len(queue) - len(wave)
+            )
+        return wave
+
     def _follow(self, chain: str, follows: List[Request]) -> List[Request]:
-        """Request the pages a capture leads to, up to the configured number.
+        """Queue the pages a capture leads to, up to the configured number, and request the first wave of them.
 
         Args:
             chain (str): The capture being replayed.
             follows (List[Request]): The live crawler's requests of the pages.
 
         Returns:
-            List[Request]: The requests of their captures (a page that cannot be requested breaks the chain).
+            List[Request]: The requests of the next wave of captures (a page that cannot be requested breaks the
+                chain), none while a wave is still waited for.
+
+        Notes:
+            The pages are requested by waves of `source_follow_wave`: a wave the archive has none of ends the
+            capture (incomplete), so a source whose pages were never archived (a catalog of hundreds of entries)
+            is not asked page by page.
         """
         timestamp = self.chain_roots[chain][0]
-        requests: List[Request] = []
+        queue = self.chain_queue.setdefault(chain, [])
         for follow in follows:
-            if self.chain_pages[chain] + self.chain_pending[chain] >= self.config.source_follow_ups:
+            if self.chain_pages[chain] + self.chain_pending[chain] + len(queue) >= self.config.source_follow_ups:
                 self.logger.warning(
                     "The capture %s leads to more than %d pages: the rest is left.", chain, len(follows)
                 )
@@ -320,33 +380,56 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
             if request is None:
                 self.chain_broken.add(chain)
                 continue
-            self.chain_pending[chain] += 1
-            requests.append(request)
-        return requests
+            queue.append(request)
+        return self._wave(chain) if not self.chain_pending[chain] else []
 
-    def _finish(self, chain: str) -> List[PriceItem]:
-        """End the replay of a capture: mark its prices and record it as read.
+    def _mark(self, chain: str, facts: List[ServicePrice]) -> List[PriceItem]:
+        """Mark the prices of a page of a capture as an archived source captured on its day, to hand them over.
 
         Args:
             chain (str): The capture.
+            facts (List[ServicePrice]): The prices read from one of its pages.
 
         Returns:
-            List[PriceItem]: Its prices, marked as an archived source captured on its day.
+            List[PriceItem]: The prices marked, none when the capture has no day.
+
+        Notes:
+            The prices are handed over page by page, not held until the capture's last page: a capture of a paged API
+            (the Azure price API) leads to hundreds of pages.
+        """
+        day = self._day(self.chain_roots[chain][0])
+        if day is None:
+            self.logger.warning("The capture %s has no day: its prices are left.", chain)
+            return []
+        self.chain_counts[chain] = self.chain_counts.get(chain, 0) + len(facts)
+        return [
+            self._price_item(
+                fact.model_copy(update={"source_kind": self.REPLAY_KIND, "source_url": chain, "captured": day})
+            )
+            for fact in facts
+        ]
+
+    def _finish(self, chain: str) -> None:
+        """End the replay of a capture: record it as read, and as complete when every page it leads to was read.
+
+        Args:
+            chain (str): The capture.
         """
         timestamp, original, may_be_whole = self.chain_roots.pop(chain)
-        facts = self.chain_facts.pop(chain, [])
+        count = self.chain_counts.pop(chain, 0)
         pages = self.chain_pages.pop(chain, 0)
         self.chain_pending.pop(chain, None)
+        self.chain_queue.pop(chain, None)
+        self.chain_hits.pop(chain, None)
         broken = chain in self.chain_broken
         self.chain_broken.discard(chain)
         day = self._day(timestamp)
         if day is None:
-            return []
-        marked = [
-            fact.model_copy(update={"source_kind": self.REPLAY_KIND, "source_url": chain, "captured": day})
-            for fact in facts
-        ]
-        self._record_price_source(chain, len(marked), version=timestamp)
+            return
+        self._record_price_source(chain, count, version=timestamp)
+        if chain in self.snapshots:
+            self.snapshot_sources.setdefault(self.snapshots[chain], []).append(chain)
+            self.logger.debug("The capture %s is recorded under the snapshot %s.", chain, self.snapshots[chain])
         if not broken:
             self.complete += 1
             if may_be_whole and chain in self.snapshots:
@@ -356,24 +439,45 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
             self.price_provider.value,
             original,
             day.isoformat(),
-            len(marked),
+            count,
             pages,
             "incomplete" if broken else "complete",
         )
-        return [self._price_item(fact) for fact in marked]
 
-    def _flush(self) -> List[PriceItem]:
-        """End the replays left waiting by a page whose download failed.
-
-        Returns:
-            List[PriceItem]: Their prices.
-        """
-        items: List[PriceItem] = []
+    def _flush(self) -> None:
+        """End the replays left waiting by a page whose download failed."""
+        self.logger.debug("Ending %d replays stalled by a failed page download.", len(self.stalled))
         while self.stalled:
             chain = self.stalled.pop()
             if chain in self.chain_roots:
-                items.extend(self._finish(chain))
-        return items
+                self._finish(chain)
+
+    def _left(self, chain: str) -> List[PriceItem]:
+        """End a callback streaming the pages of a capture: settle its snapshot when it was the last of an ended one.
+
+        Args:
+            chain (str): The capture.
+
+        Returns:
+            List[PriceItem]: The `settled` item of the capture's snapshot when the capture is ended and no other
+                callback still streams its pages (every price of it was sent before), else none.
+        """
+        active = self.chain_active.get(chain, 0) - 1
+        if active > 0 or chain in self.chain_roots:
+            self.chain_active[chain] = active
+            self.logger.debug(
+                "The capture %s is %s: %d callbacks still stream its pages.",
+                chain,
+                "still replayed" if chain in self.chain_roots else "ended",
+                max(active, 0),
+            )
+            return []
+        self.chain_active.pop(chain, None)
+        if chain not in self.snapshots:
+            self.logger.warning("The ended capture %s has no snapshot: it is merged with its target.", chain)
+            return []
+        self.logger.debug("The last callback of the capture %s returned: its snapshot can settle.", chain)
+        return self._settled(self.snapshots[chain])
 
     async def _load_templates(self) -> None:
         """Ask the live crawler for its price requests: the sources it reads, and its state reset for a new read."""
@@ -434,14 +538,14 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
             response (Response): The raw capture.
 
         Yields:
-            Union[PriceItem, Request]: The prices of the capture once every page it leads to is read, or the requests
-                of those pages first.
+            Union[PriceItem, Request]: The prices of the capture, then the requests of the pages it leads to.
         """
         timestamp = str(response.meta.get(WaybackPriceMeta.TIMESTAMP) or "")
         original = str(response.meta.get(WaybackPriceMeta.ORIGINAL) or "")
         service = str(response.meta.get(WaybackPriceMeta.SERVICE) or original)
         day = self._day(timestamp)
         if day is None:
+            self.logger.warning("The replayed capture %s has a malformed timestamp %r, skipping it.", response.url, timestamp)
             return
         chain = str(response.url)
         self.captures += 1
@@ -454,13 +558,17 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
         self.chain_roots[chain] = (timestamp, original, bool(found and found[1] and target and target.whole))
         self.chain_pending[chain] = 0
         self.chain_pages[chain] = 1
+        self.chain_active[chain] = 1
+        self.logger.debug("Replaying the capture %s of %s with the reader %s.", timestamp, original, reader)
         facts, follows = await self._replay(original, response.body, meta, reader)
-        self.chain_facts[chain] = facts
+        for item in self._mark(chain, facts):
+            yield item
         for request in self._follow(chain, follows):
             yield request
         if not self.chain_pending[chain]:
-            for item in self._finish(chain):
-                yield item
+            self._finish(chain)
+        for item in self._left(chain):
+            yield item
 
     async def _read_capture(self, response: Response) -> AsyncGenerator[Union[PriceItem, Request]]:
         """Replay a capture of a source, or read a capture of a page with the page reader.
@@ -471,8 +579,7 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
         Yields:
             Union[PriceItem, Request]: The prices of the capture, and the requests of the pages it leads to.
         """
-        for item in self._flush():
-            yield item
+        self._flush()
         if str(response.meta.get(ArchivedSourceMeta.KIND) or ArchiveKind.SOURCE.value) != ArchiveKind.SOURCE.value:
             async for page_item in super()._read_capture(response):
                 yield page_item
@@ -490,16 +597,16 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
             response (Response): The raw capture of the page.
 
         Yields:
-            Union[PriceItem, Request]: The requests of the pages it leads to, then the prices of the capture it was
-                reached from once its last page is read.
+            Union[PriceItem, Request]: The prices of the page, then the requests of the pages it leads to (the
+                capture it was reached from is ended with its last page).
         """
-        for item in self._flush():
-            yield item
+        self._flush()
         chain = str(response.meta.get(ArchivedSourceMeta.CHAIN) or "")
         if chain not in self.chain_roots:
             self.logger.warning("The page %s belongs to no capture being replayed: skipped.", response.url)
             return
         self.chain_pending[chain] -= 1
+        self.chain_active[chain] = self.chain_active.get(chain, 0) + 1
         found = self.CAPTURE_KEY.search(str(response.url))
         wanted, captured = self._day(self.chain_roots[chain][0]), self._day(found.group(1)) if found else None
         if response.status != 200:
@@ -517,12 +624,27 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
                 str(response.meta.get(ArchivedSourceMeta.CALLBACK) or self.READER),
             )
             self.chain_pages[chain] += 1
-            self.chain_facts[chain].extend(facts)
+            self.chain_hits[chain] = self.chain_hits.get(chain, 0) + 1
+            for item in self._mark(chain, facts):
+                yield item
             for request in self._follow(chain, follows):
                 yield request
+        if not self.chain_pending[chain] and self.chain_queue.get(chain):
+            if self.chain_hits.get(chain, 0):
+                for request in self._wave(chain):
+                    yield request
+            else:
+                self.logger.info(
+                    "No page of the last wave of %s is archived: its %d other pages are left.",
+                    chain,
+                    len(self.chain_queue[chain]),
+                )
+                self.chain_broken.add(chain)
+                self.chain_queue[chain] = []
         if not self.chain_pending[chain]:
-            for item in self._finish(chain):
-                yield item
+            self._finish(chain)
+        for item in self._left(chain):
+            yield item
 
     ############################
     # Publicly Exposed Methods #
@@ -560,6 +682,7 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
         Yields:
             Request: One capture index request per exact target, one listing request per prefix target.
         """
+        self.logger.debug("Loading the request templates before the archived source requests.")
         await self._load_templates()
         async for request in super().start_requests():
             yield request

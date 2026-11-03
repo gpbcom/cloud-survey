@@ -93,6 +93,7 @@ class IdcCrawler(BasePressCrawler):
             "page": str(page),
             "_fields": self.FIELDS,
         }
+        self.logger.debug("Building the IDC search request for %r, page %d.", search, page)
         since = self._since()
         if since:
             query["after"] = f"{since.isoformat()}T00:00:00"
@@ -133,8 +134,10 @@ class IdcCrawler(BasePressCrawler):
         Args:
             resuming (bool): Whether the crawl is resumed from a checkpoint.
         """
+        self.logger.debug("Starting the IDC crawl (resuming=%s).", resuming)
         await super().on_start(resuming=resuming)
         if not resuming:
+            self.logger.debug("Forgetting the %d releases seen by a previous crawl.", len(self.seen))
             self.seen.clear()
 
     async def start_requests(self) -> AsyncGenerator[Request]:

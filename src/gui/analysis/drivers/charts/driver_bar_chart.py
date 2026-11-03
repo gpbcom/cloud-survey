@@ -20,6 +20,9 @@ class DriverBarChart(QWidget):
 
     Attributes:
         ROW_HEIGHT (ClassVar[int]): The height of a row, in pixels.
+        FIT_HEIGHT (ClassVar[int]): The tallest chart, in pixels: the rows shrink beyond it, so that the chart is seen
+            whole without scrolling.
+        MIN_ROW_HEIGHT (ClassVar[int]): The smallest height of a row, in pixels.
         LABEL_WIDTH (ClassVar[int]): The width of the criterion names.
         VALUE_WIDTH (ClassVar[int]): The width of the values written right of the bars.
         theme (Theme): The application theme.
@@ -35,6 +38,8 @@ class DriverBarChart(QWidget):
     """
 
     ROW_HEIGHT: ClassVar[int] = 26
+    FIT_HEIGHT: ClassVar[int] = 400
+    MIN_ROW_HEIGHT: ClassVar[int] = 12
     LABEL_WIDTH: ClassVar[int] = 210
     VALUE_WIDTH: ClassVar[int] = 70
 
@@ -59,6 +64,23 @@ class DriverBarChart(QWidget):
     ############################
     # Internal Helpers Methods #
     ############################
+
+    def _row(self) -> float:
+        """Get the height of a row: the full height while every row fits `FIT_HEIGHT`, less beyond.
+
+        Returns:
+            float: The height of a row, from `MIN_ROW_HEIGHT` to `ROW_HEIGHT`, in pixels.
+        """
+        count = max(len(self.bars), 3)
+        return float(max(self.MIN_ROW_HEIGHT, min(self.ROW_HEIGHT, (self.FIT_HEIGHT - 8) / count)))
+
+    def _height(self) -> int:
+        """Get the height of the chart: every row and the margins.
+
+        Returns:
+            int: The height, in pixels, `FIT_HEIGHT` at most unless even the smallest rows do not fit it.
+        """
+        return round(self._row() * max(len(self.bars), 3)) + 8
 
     def _plot(self) -> QRectF:
         """Get the area of the bars.
@@ -100,7 +122,7 @@ class DriverBarChart(QWidget):
         values = [abs(value) for _, value, low, high, _, _, _ in bars for value in (value, low or 0.0, high or 0.0)]
         self.limit = limit if limit is not None else max([*values, 0.05])
         self.message = message or self.message
-        self.setFixedHeight(self.ROW_HEIGHT * max(len(self.bars), 3) + 8)
+        self.setFixedHeight(self._height())
         self.updateGeometry()
         self.update()
         self.logger.debug("Driver chart shows %d bars.", len(self.bars))
@@ -113,7 +135,7 @@ class DriverBarChart(QWidget):
         Returns:
             QSize: The preferred size.
         """
-        return QSize(640, self.ROW_HEIGHT * max(len(self.bars), 3) + 8)
+        return QSize(640, self._height())
 
     def event(self, event: Optional[QEvent]) -> bool:
         """Show the tooltip of the hovered row (Qt override).
@@ -125,7 +147,7 @@ class DriverBarChart(QWidget):
             bool: Whether the event was handled.
         """
         if event is not None and event.type() is QEvent.Type.ToolTip and isinstance(event, QHelpEvent):
-            row = int((event.pos().y() - 4) // self.ROW_HEIGHT)
+            row = int((event.pos().y() - 4) // self._row())
             if 0 <= row < len(self.bars):
                 QToolTip.showText(event.globalPos(), self.bars[row][5], self)
             else:
@@ -155,19 +177,21 @@ class DriverBarChart(QWidget):
         painter.setPen(QPen(QColor(self.theme.BORDER), 1))
         painter.drawLine(QPointF(zero, plot.top()), QPointF(zero, plot.bottom()))
         for index, (label, value, low, high, color, _, marker) in enumerate(self.bars):
-            top = 4 + index * self.ROW_HEIGHT
-            middle = top + self.ROW_HEIGHT / 2
+            top = 4 + index * self._row()
+            middle = top + self._row() / 2
             painter.setPen(QColor(self.theme.TEXT))
             name = painter.fontMetrics().elidedText(label, Qt.TextElideMode.ElideRight, self.LABEL_WIDTH - 12)
             painter.drawText(
-                QRectF(0, top, self.LABEL_WIDTH - 8, self.ROW_HEIGHT),
+                QRectF(0, top, self.LABEL_WIDTH - 8, self._row()),
                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                 name,
             )
             end = self._x(value)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(color))
-            painter.drawRoundedRect(QRectF(min(zero, end), top + 6, abs(end - zero), self.ROW_HEIGHT - 12), 3, 3)
+            painter.drawRoundedRect(
+                QRectF(min(zero, end), top + self._row() / 4, abs(end - zero), self._row() / 2), 3, 3
+            )
             if low is not None and high is not None:
                 painter.setPen(QPen(QColor(self.theme.TEXT), 1.4))
                 painter.drawLine(QPointF(self._x(low), middle), QPointF(self._x(high), middle))
@@ -184,7 +208,7 @@ class DriverBarChart(QWidget):
                 )
             painter.setPen(QColor(self.theme.TEXT_MUTED))
             painter.drawText(
-                QRectF(plot.right() + 6, top, self.VALUE_WIDTH - 6, self.ROW_HEIGHT),
+                QRectF(plot.right() + 6, top, self.VALUE_WIDTH - 6, self._row()),
                 Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                 f"{value:+.2f}" if self.symmetric else f"{value:.2f}",
             )

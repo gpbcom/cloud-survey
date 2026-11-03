@@ -118,9 +118,11 @@ class PressSentenceReader:
         """
         found = self.PERIOD_AFTER.match(tail)
         if found:
+            self.logger.debug("Read the period stated after the share: %r.", found.group(1))
             return self.periods.parse(found.group(1)) or default
         before = [match.group(0) for match in self.PERIOD_ANY.finditer(head)]
         stated = self.periods.parse(before[-1]) if before else None
+        self.logger.debug("Using the %s period (%d period mentions before the share).", "stated" if stated else "default", len(before))
         return stated or default
 
     def _consistent(self, shares: List[TableShare]) -> List[TableShare]:

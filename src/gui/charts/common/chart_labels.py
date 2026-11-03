@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 # Standard Library Imports.
+import html
+from datetime import date
 from logging import Logger, getLogger
 from typing import ClassVar, Dict, Optional, Tuple
 
@@ -8,8 +10,14 @@ from typing import ClassVar, Dict, Optional, Tuple
 from PyQt6.QtGui import QColor
 
 # First Party Imports.
+from crawler.companies.catalog_loader import CompaniesCatalogLoader
+from crawler.exception import CompaniesCatalogError
+from curated.bundle.bundle_catalogs import BundleCatalogs
+from curated.exception import CuratedError
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider, DeliveryMethod, GeoBloc, MarketPlayer, SoftwareAudience
+from models.companies.help.financials_help import FinancialsHelp
+from models.history.chronology import Chronology
 from models.taxonomy.nodes.taxonomy import Taxonomy
 from models.trends.enums import (
     ChartKind,
@@ -52,7 +60,14 @@ class ChartLabels:
         theme (Theme): The application theme.
         taxonomy (Optional[Taxonomy]): The unified taxonomy naming the category and domain series, read from the seed
             of the project when first needed (unless given).
+        chronology (Optional[Chronology]): The companies naming and colouring the company series, read from the
+            bundle when first needed (unless given).
+        helps (Optional[FinancialsHelp]): The titles, families and explanations of the company indicators, read from
+            the help file when first needed (unless given).
         logger (Logger): The labels logger.
+
+    Notes:
+        A company series has the colour of the provider the company runs, as everywhere else (`Theme.company_color`).
     """
 
     METRIC_LABELS: ClassVar[Dict[ChartMetric, str]] = {
@@ -74,6 +89,12 @@ class ChartLabels:
         ChartMetric.CATALOGUE_SIZE: "Catalogue size",
         ChartMetric.MARKETPLACE_SIZE: "Marketplace size",
         ChartMetric.PUBLISHERS: "Publishers",
+        ChartMetric.PRODUCTS_ADDED: "Added products",
+        ChartMetric.PRODUCTS_DELETED: "Deleted products",
+        ChartMetric.PRODUCTS_UPDATED: "Updated products",
+        ChartMetric.SOFTWARE_ADDED: "Added software",
+        ChartMetric.SOFTWARE_DELETED: "Deleted software",
+        ChartMetric.SOFTWARE_UPDATED: "Updated software",
     }
     ITEM_METRICS: ClassVar[Dict[ChartMetric, str]] = {
         ChartMetric.ADDED: "added",
@@ -93,6 +114,7 @@ class ChartLabels:
         SeriesGrouping.AUDIENCE: "Audience",
         SeriesGrouping.CATEGORY: "Category",
         SeriesGrouping.DOMAIN: "Domain",
+        SeriesGrouping.COMPANY: "Company",
     }
     GROUPING_PLURALS: ClassVar[Dict[SeriesGrouping, str]] = {
         SeriesGrouping.PLAYER: "player",
@@ -102,6 +124,7 @@ class ChartLabels:
         SeriesGrouping.AUDIENCE: "audience",
         SeriesGrouping.CATEGORY: "category",
         SeriesGrouping.DOMAIN: "domain",
+        SeriesGrouping.COMPANY: "company",
     }
     TRANSFORM_LABELS: ClassVar[Dict[ValueTransform, str]] = {
         ValueTransform.RAW: "Values",
@@ -155,6 +178,8 @@ class ChartLabels:
         ChartPreset.CATEGORY_MIX_BY_PROVIDER: "Category mix by provider",
         ChartPreset.CATALOGUE_DOMAINS_BY_PROVIDER: "Catalogue domains by provider",
         ChartPreset.DOMAIN_MIX_BY_BLOC: "Domain mix by bloc",
+        ChartPreset.PROVIDER_GROWTH: "Catalogue, marketplace and publishers per provider",
+        ChartPreset.COMPANY_FINANCIALS: "Company financials: net income of the leading companies",
     }
     FAMILY_LABELS: ClassVar[Dict[PresetFamily, str]] = {
         PresetFamily.COMPETITIVE: "Competitive analysis",
@@ -176,6 +201,7 @@ class ChartLabels:
         OptionBlock.NO_STATISTICS: "No market statistics yet: refresh them from Synergy first",
         OptionBlock.SAME_AS_SERIES: "Already the grouping of the series",
         OptionBlock.NEEDS_LINE_CHART: "Needs a line chart",
+        OptionBlock.TOO_MANY_UNITS: "A chart has four value axes: this unit would be a fifth",
     }
     NOTE_LABELS: ClassVar[Dict[ChartNote, str]] = {
         ChartNote.FIRST_CRAWL_DATES: "Items without a published date are dated by the crawl which first found them",
@@ -189,11 +215,18 @@ class ChartLabels:
             "Rate of change: the change between two consecutive points divided by the time between them (per year), "
             "shown at the later point; gaps are not bridged"
         ),
+        ChartNote.COMPANY_PERIODS: (
+            "Company points sit at the last day of their fiscal period, a missing year or quarter breaks the line"
+        ),
+        ChartNote.COMPANY_ESTIMATES: (
+            "Dotted company points: estimates or annualized run-rates, never joined to the filed figures"
+        ),
     }
     UNIT_SUFFIXES: ClassVar[Dict[MetricUnit, str]] = {
         MetricUnit.PERCENT: "%",
         MetricUnit.BILLIONS: "bn",
         MetricUnit.INDEX: "first = 100",
+        MetricUnit.RATIO: "x",
     }
     SERIES_PALETTE: ClassVar[Tuple[str, ...]] = (
         "#56B4E9",
@@ -212,7 +245,14 @@ class ChartLabels:
     OTHERS_COLOR: ClassVar[str] = "#6b7486"
     SHADE_STEP: ClassVar[int] = 22
 
-    def __init__(self, theme: Theme, logger: Optional[Logger] = None, taxonomy: Optional[Taxonomy] = None) -> None:
+    def __init__(
+        self,
+        theme: Theme,
+        logger: Optional[Logger] = None,
+        taxonomy: Optional[Taxonomy] = None,
+        chronology: Optional[Chronology] = None,
+        helps: Optional[FinancialsHelp] = None,
+    ) -> None:
         """Initialize the labels.
 
         Args:
@@ -220,10 +260,14 @@ class ChartLabels:
             logger (Optional[Logger]): The labels logger.
             taxonomy (Optional[Taxonomy]): The unified taxonomy, the seed of the project (read when first needed) by
                 default.
+            chronology (Optional[Chronology]): The companies, those of the bundle (read when first needed) by default.
+            helps (Optional[FinancialsHelp]): The help of the company indicators, read when first needed by default.
         """
         self.theme = theme
         self.logger = logger if logger else getLogger(__name__)
         self.taxonomy = taxonomy
+        self.chronology = chronology
+        self.helps = helps
 
     ############################
     # Internal Helpers Methods #
@@ -250,6 +294,34 @@ class ChartLabels:
             self.logger.debug("Reading the taxonomy seed for the chart labels.")
             self.taxonomy = TaxonomySeedLoader(self.logger).load_taxonomy()
         return self.taxonomy
+
+    def _chronology(self) -> Chronology:
+        """Get the companies naming the company series, reading the bundle the first time.
+
+        Returns:
+            Chronology: The chronology (empty when the bundle cannot be read).
+        """
+        if self.chronology is None:
+            try:
+                self.chronology = BundleCatalogs(logger=self.logger).chronology()
+            except CuratedError as e:
+                self.logger.error("The companies cannot be named: %s", e)
+                self.chronology = Chronology(as_of=date.today().isoformat())
+        return self.chronology
+
+    def _helps(self) -> FinancialsHelp:
+        """Get the help of the company indicators, reading the help file the first time.
+
+        Returns:
+            FinancialsHelp: The help (empty when the file cannot be read).
+        """
+        if self.helps is None:
+            try:
+                self.helps = CompaniesCatalogLoader(self.logger).help()
+            except CompaniesCatalogError as e:
+                self.logger.error("The company indicators have no help: %s", e)
+                self.helps = FinancialsHelp()
+        return self.helps
 
     def _node_color(self, slug: str) -> QColor:
         """Colour a taxonomy node: one hue per domain, its categories in lighter shades of it.
@@ -288,7 +360,69 @@ class ChartLabels:
         noun = self.ITEM_NOUNS.get(scope)
         if metric in self.ITEM_METRICS and noun:
             return f"{self.METRIC_LABELS[metric]} {noun}"
+        if metric.indicator is not None:
+            found = self._helps().indicator(metric.indicator)
+            return found.title if found else metric.indicator.value
         return self.METRIC_LABELS[metric]
+
+    def company_help(self) -> FinancialsHelp:
+        """Get the help of the company indicators and of their options.
+
+        Returns:
+            FinancialsHelp: The help, read when first needed.
+        """
+        return self._helps()
+
+    def metric_tip(self, metric: ChartMetric) -> Optional[str]:
+        """Explain a company metric, as its tooltip.
+
+        Args:
+            metric (ChartMetric): The metric.
+
+        Returns:
+            Optional[str]: Its title, formula, meaning and caveat (rich text), `None` for the other metrics.
+        """
+        found = self._helps().indicator(metric.indicator) if metric.indicator is not None else None
+        if found is None:
+            return None
+        caveat = f"<br><i>{html.escape(found.caveat)}</i>" if found.caveat else ""
+        return (
+            f"<qt><b>{html.escape(found.title)}</b><br>{html.escape(found.formula)}<br>"
+            f"{html.escape(found.summary)}{caveat}</qt>"
+        )
+
+    def metric_note(self, metric: ChartMetric) -> str:
+        """Explain a company metric in one sentence, under the chart.
+
+        Args:
+            metric (ChartMetric): The metric.
+
+        Returns:
+            str: Its formula, meaning and caveat, empty for the other metrics.
+        """
+        found = self._helps().indicator(metric.indicator) if metric.indicator is not None else None
+        if found is None:
+            return ""
+        caveat = f" {found.caveat}" if found.caveat else ""
+        return f"{found.title}: {found.formula}. {found.summary}{caveat}"
+
+    def metric_section(self, metric: ChartMetric) -> Tuple[int, str]:
+        """Place a metric in the y list: the chart metrics first, then the company metrics by family.
+
+        Args:
+            metric (ChartMetric): The metric.
+
+        Returns:
+            Tuple[int, str]: The rank of its section (0 for the chart metrics) and its title (empty for them).
+        """
+        found = self._helps().indicator(metric.indicator) if metric.indicator is not None else None
+        if metric.indicator is None:
+            return 0, ""
+        families = [family.family for family in self._helps().families]
+        if found is None or found.family not in families:
+            return len(families) + 1, "Company financials"
+        title = next(family.title for family in self._helps().families if family.family is found.family)
+        return families.index(found.family) + 1, f"Company financials: {title}"
 
     def axis_title(
         self,
@@ -351,6 +485,9 @@ class ChartLabels:
                     return self.theme.delivery_label(DeliveryMethod(key))
                 case SeriesGrouping.AUDIENCE:
                     return self.theme.audience_label(SoftwareAudience(key))
+                case SeriesGrouping.COMPANY:
+                    company = self._chronology().company(key)
+                    return company.label if company is not None else key
                 case _:
                     node = self._taxonomy().node(key)
                     return node.name_en if node is not None else key
@@ -385,6 +522,9 @@ class ChartLabels:
                     return self._palette(list(DeliveryMethod).index(DeliveryMethod(key)))
                 case SeriesGrouping.AUDIENCE:
                     return self.theme.audience_color(SoftwareAudience(key))
+                case SeriesGrouping.COMPANY:
+                    company = self._chronology().company(key)
+                    return self.theme.company_color(company) if company is not None else QColor(self.OTHERS_COLOR)
                 case _:
                     return self._node_color(key)
         except ValueError:

@@ -155,6 +155,8 @@ class AltmanScore:
             return []
         caps = [point for point in market if point.indicator is CompanyIndicator.MARKET_CAP]
         found: List[IndicatorValue] = []
+        incomplete = 0
+        unpriced = 0
         for granularity in self.PERIODS:
             base = (
                 FinancialGranularity.YEAR if granularity is FinancialGranularity.YEAR else FinancialGranularity.QUARTER
@@ -162,6 +164,7 @@ class AltmanScore:
             for end in book.ends(base, [FinancialMetric.REVENUE, FinancialMetric.OPERATING_INCOME]):
                 ratios = self._ratios(book, granularity, end)
                 if ratios is None:
+                    incomplete += 1
                     continue
                 working, retained, operating, revenue, book_equity, liabilities = ratios
                 a, b, c, d = self.Z_DOUBLE_PRIME
@@ -181,6 +184,7 @@ class AltmanScore:
                 assets = book.balance(FinancialMetric.TOTAL_ASSETS, end)
                 cap = self._market_cap(caps, end, assets[1] if assets else None)
                 if cap is None:
+                    unpriced += 1
                     continue
                 w1, w2, w3, w4, w5 = self.Z
                 score = w1 * working + w2 * retained + w3 * operating + w4 * cap / liabilities + w5 * revenue
@@ -190,5 +194,11 @@ class AltmanScore:
                         company, CompanyIndicator.ALTMAN_Z, granularity, end, score, IndicatorUnit.SCORE, inputs
                     )
                 )
+        if incomplete:
+            self.logger.debug("%s: %d periods lack an input of the Altman scores.", company, incomplete)
+        if unpriced:
+            self.logger.debug("%s: %d periods without a market capitalisation: no Altman Z.", company, unpriced)
+        if not found:
+            self.logger.warning("%s: no period states every input of the Altman scores.", company)
         self.logger.debug("%s: %d Altman score points.", company, len(found))
         return found

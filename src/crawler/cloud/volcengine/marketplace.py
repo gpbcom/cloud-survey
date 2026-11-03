@@ -130,6 +130,7 @@ class VolcanoEngineMarketplaceCrawler(BaseMarketplaceCrawler):
         Returns:
             Request: The `POST` request, whose page may be empty after the first one.
         """
+        self.logger.debug("Building the request of the listing page %d.", page)
         meta: Dict[str, JsonValue] = {self.PAGE: page}
         if page > 1:
             meta[self.MAY_BE_EMPTY] = True

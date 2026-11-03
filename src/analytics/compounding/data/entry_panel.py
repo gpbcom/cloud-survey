@@ -107,9 +107,12 @@ class EntryPanel:
         sizes = dict.fromkeys(range(first, last + 1), 0)
         launches = dict.fromkeys(range(first, last + 1), 0)
         held = 0
+        late = 0
+        uncategorised = 0
         for product in products:
             year = first if product.held or product.year < first else product.year
             if year > last:
+                late += 1
                 continue
             held += year == first and (product.held or product.year < first)
             if not product.held and first <= product.year <= last:
@@ -121,6 +124,15 @@ class EntryPanel:
                 column = self.index.get(slug)
                 if column is not None:
                     entries[column] = min(entries[column], year)
+                else:
+                    uncategorised += 1
+        if late:
+            self.logger.debug("%s: %d products added after %d left out.", provider.value, late, last)
+        if uncategorised:
+            self.logger.debug("%s: %d product categories outside the kept domains ignored.", provider.value, uncategorised)
+        self.logger.debug(
+            "%s timeline %d to %d: %d products, %d held at the start.", provider.value, first, last, len(products), held
+        )
         self.windows[provider] = (first, last)
         self.entries[provider] = entries
         self.sizes[provider] = sizes
@@ -192,6 +204,7 @@ class EntryPanel:
         """
         now, before = self.market.get(year), self.market.get(year - 1)
         if now is None or before is None or now[0] <= 0 or before[0] <= 0:
+            self.logger.debug("The market size of %d or %d is unknown: no growth.", year - 1, year)
             return None
         return math.log(now[0]) - math.log(before[0])
 
@@ -247,6 +260,7 @@ class EntryPanel:
                         share_origin=share[1] if share else ValueOrigin.NONE,
                     )
                 )
+        self.logger.debug("%d provider years listed.", len(years))
         return years
 
     def market_years(self) -> List[MarketYear]:
@@ -284,4 +298,7 @@ class EntryPanel:
                     share_years=sum(1 for year in range(first, last + 1) if (provider, year) in self.shares),
                 )
             )
+        if not rows:
+            self.logger.warning("No provider has a window: the coverage is empty.")
+        self.logger.debug("Coverage of %d providers listed.", len(rows))
         return rows

@@ -184,6 +184,7 @@ class SecIdentityCrawler(BaseCompanyCrawler):
             exchange, _, symbol = listing.symbol.partition(":")
             if exchange.upper() in self.US_EXCHANGES and symbol:
                 tickers.add(symbol.upper())
+        self.logger.debug("Found %d US tickers for %s.", len(tickers), company)
         return tickers
 
     def _lookups(self, response: Response) -> List[Request]:
@@ -324,5 +325,7 @@ class SecIdentityCrawler(BaseCompanyCrawler):
             CatalogueFormatError: If the tickers file is not JSON.
         """
         if response.status != 200 or self._step(response) != SecIdentityStep.TICKERS:
+            self.logger.debug("No follow-up for %s (status %s).", response.url, response.status)
             return iter(())
+        self.logger.debug("Planning the lookups of the tickers listed by %s.", response.url)
         return iter(self._lookups(response))

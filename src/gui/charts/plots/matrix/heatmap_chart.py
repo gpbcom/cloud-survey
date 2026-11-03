@@ -21,7 +21,8 @@ class HeatmapChart(MetricChart):
     """Heatmap of a matrix: one coloured cell per row and column, the darker the larger.
 
     Attributes:
-        ROW_HEIGHT (ClassVar[int]): The smallest height of a row, in pixels.
+        ROW_HEIGHT (ClassVar[int]): The height of a row while every row fits `FIT_HEIGHT`, in pixels.
+        MIN_ROW_HEIGHT (ClassVar[int]): The smallest height of a row, the rows shrinking to fit the chart height.
         HEADER_HEIGHT (ClassVar[int]): The height of the column headers, in pixels.
         SCALE_HEIGHT (ClassVar[int]): The height of the colour scale below the cells, in pixels.
         VALUE_WIDTH (ClassVar[int]): The smallest cell width showing its value, in pixels.
@@ -36,6 +37,7 @@ class HeatmapChart(MetricChart):
     """
 
     ROW_HEIGHT: ClassVar[int] = 26
+    MIN_ROW_HEIGHT: ClassVar[int] = 12
     HEADER_HEIGHT: ClassVar[int] = 44
     SCALE_HEIGHT: ClassVar[int] = 34
     VALUE_WIDTH: ClassVar[int] = 40
@@ -265,13 +267,16 @@ class HeatmapChart(MetricChart):
     ############################
 
     def needed_height(self) -> int:
-        """Get the height fitting every row.
+        """Get the height fitting every row: in full while it fits `FIT_HEIGHT`, shrunk rows otherwise.
 
         Returns:
-            int: The height, in pixels, at least `MIN_HEIGHT`.
+            int: The height, in pixels, at least `MIN_HEIGHT`, above `FIT_HEIGHT` only when even the smallest rows do
+                not fit it.
         """
         rows = len(self.matrix.rows) if self.matrix is not None and self._has_data() else 0
-        return max(self.MIN_HEIGHT, self.HEADER_HEIGHT + rows * self.ROW_HEIGHT + self.SCALE_HEIGHT + 8)
+        frame = self.HEADER_HEIGHT + self.SCALE_HEIGHT + 8
+        full = max(self.MIN_HEIGHT, frame + rows * self.ROW_HEIGHT)
+        return max(min(full, self.FIT_HEIGHT), frame + rows * self.MIN_ROW_HEIGHT)
 
     def natural_width(self) -> int:
         """Get the width of the widened chart: every column as wide as its header.

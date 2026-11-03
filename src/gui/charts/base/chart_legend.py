@@ -24,11 +24,13 @@ class ChartLegend:
         boxes (List[Tuple[QRectF, str]]): The painted box and label of each entry, for the hit tests.
 
     Notes:
-        A hidden entry is painted muted and struck through, the highlighted one bold.
+        - A hidden entry is painted muted and struck through, the highlighted one bold.
+        - Right of the plot, the entries fill as many columns as the chart needs to show them all at its height (the
+          chart never grows taller than its legend needs: it is seen whole without scrolling).
     """
 
     ROW_HEIGHT: ClassVar[int] = 20
-    SAMPLE_WIDTH: ClassVar[int] = 14
+    SAMPLE_WIDTH: ClassVar[int] = 24
     GAP: ClassVar[int] = 16
 
     def __init__(self, theme: Theme) -> None:
@@ -54,9 +56,9 @@ class ChartLegend:
         Returns:
             int: The width of the sample, the label and the gap, in pixels.
         """
-        return self.SAMPLE_WIDTH + 6 + metrics.horizontalAdvance(label) + self.GAP  # noqa: E501
+        return self.SAMPLE_WIDTH + 6 + metrics.horizontalAdvance(label) + self.GAP
 
-    def _rows_below(self, metrics: QFontMetrics, entries: List[LegendEntry], width: float) -> List[List[int]]:  # noqa: E501
+    def _rows_below(self, metrics: QFontMetrics, entries: List[LegendEntry], width: float) -> List[List[int]]:
         """Split the entries into rows fitting a width.
 
         Args:
@@ -82,7 +84,7 @@ class ChartLegend:
     # Publicly Exposed Methods #
     ############################
 
-    def height_below(self, metrics: QFontMetrics, entries: List[LegendEntry], width: float) -> int:  # noqa: E501
+    def height_below(self, metrics: QFontMetrics, entries: List[LegendEntry], width: float) -> int:
         """Get the height of the legend laid out below the plot.
 
         Args:
@@ -104,6 +106,7 @@ class ChartLegend:
         highlighted: Optional[str],
         below: bool,
         suffixes: Optional[Dict[str, str]] = None,
+        columns: int = 1,
     ) -> None:
         """Paint the legend, and remember where each entry is.
 
@@ -115,6 +118,7 @@ class ChartLegend:
             highlighted (Optional[str]): The label of the highlighted entry, if any.
             below (bool): Whether the legend is laid out in rows below the plot rather than in a column.
             suffixes (Optional[Dict[str, str]]): A text shown after some labels, e.g. their forecast trend.
+            columns (int): The number of columns of the legend right of the plot, filled top to bottom.
         """
         metrics = painter.fontMetrics()
         self.boxes = []
@@ -126,20 +130,30 @@ class ChartLegend:
                     positions.append((index, QPointF(left, rect.top() + row * self.ROW_HEIGHT)))
                     left += self._entry_width(metrics, entries[index][0])
         else:
+            per_column = max(-(-len(entries) // max(columns, 1)), 1)
+            column_width = rect.width() / max(columns, 1)
             positions = [
-                (index, QPointF(rect.left(), rect.top() + index * self.ROW_HEIGHT)) for index in range(len(entries))
+                (
+                    index,
+                    QPointF(
+                        rect.left() + (index // per_column) * column_width,
+                        rect.top() + (index % per_column) * self.ROW_HEIGHT,
+                    ),
+                )
+                for index in range(len(entries))
             ]
         for index, origin in positions:
             label, color, style = entries[index]
             text = f"{label}  {suffixes[label]}" if suffixes and label in suffixes else label
-            width = rect.width() - self.SAMPLE_WIDTH - 6 if not below else metrics.horizontalAdvance(text) + 4
+            column = rect.width() / max(columns, 1)
+            width = column - self.SAMPLE_WIDTH - 10 if not below else metrics.horizontalAdvance(text) + 4
             if origin.y() + self.ROW_HEIGHT > rect.bottom() + 1:
-                break
+                continue
             is_hidden = label in hidden
             middle = origin.y() + self.ROW_HEIGHT / 2
             sample = QColor(color)
             sample.setAlpha(70 if is_hidden else 255)
-            painter.setPen(QPen(sample, 3, style))
+            painter.setPen(QPen(sample, 2, style))
             painter.drawLine(QPointF(origin.x(), middle), QPointF(origin.x() + self.SAMPLE_WIDTH, middle))
             font = painter.font()
             font.setBold(label == highlighted)

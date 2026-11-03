@@ -121,6 +121,7 @@ class BaseMetricsCrawler(BaseCloudCrawler):
         Returns:
             Request: The request.
         """
+        self.logger.debug("Building the metric request of %s for %s.", url, provider)
         if provider is not None:
             meta[self.PROVIDER] = provider.value
         return Request(
@@ -178,8 +179,10 @@ class BaseMetricsCrawler(BaseCloudCrawler):
         Args:
             resuming (bool): Whether the crawl is resumed from a checkpoint.
         """
+        self.logger.debug("Starting the metrics crawl (resuming=%s).", resuming)
         await super().on_start(resuming=resuming)
         if not resuming:
+            self.logger.debug("Reset the metric fact count for a fresh crawl.")
             self.facts = 0
 
     async def on_close(self) -> None:

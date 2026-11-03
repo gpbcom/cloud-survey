@@ -800,6 +800,10 @@ class Theme:
             QToolButton#segment:checked {{ background-color: #263247; border-color: {self.ACCENT}; }}
             QToolButton#chartTool {{ padding: 3px 7px; }}
             QToolButton#chartTool::menu-indicator {{ image: none; }}
+            QToolButton#optionChecklist {{ background-color: {self.SURFACE}; border: 1px solid {self.BORDER};
+                border-radius: 6px; padding: 4px 8px; }}
+            QToolButton#optionChecklist:focus, QToolButton#optionChecklist:hover {{ border-color: {self.ACCENT}; }}
+            QToolButton#optionChecklist::menu-indicator {{ image: none; }}
             QLabel#chartSubtitle {{ color: {self.TEXT_MUTED}; font-size: 11px; background: transparent; }}
             QLabel#footnote {{ color: {self.TEXT_MUTED}; font-size: 10px; background: transparent; }}
             QMenu {{ background-color: {self.SURFACE_ALT}; border: 1px solid {self.BORDER}; padding: 4px; }}

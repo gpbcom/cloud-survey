@@ -333,6 +333,7 @@ class CommonCrawlPriceCrawler(ArchivedSourceCrawler):
             name, separator, value = line.decode(TextEncoding.LATIN_1, errors=TextEncoding.REPLACE).partition(":")
             if separator:
                 headers[name.strip().lower()] = value.strip()
+        self.logger.debug("Read %d headers from %d lines.", len(headers), len(lines))
         return headers
 
     def _dechunk(self, body: bytes) -> bytes:
@@ -374,6 +375,7 @@ class CommonCrawlPriceCrawler(ArchivedSourceCrawler):
             try:
                 return zlib.decompress(body, bits)
             except zlib.error:
+                self.logger.debug("The body is not compressed with the window bits %d, trying the next ones.", bits)
                 continue
         self.logger.debug("A body said compressed is not: it is read as it is.")
         return body
@@ -463,12 +465,14 @@ class CommonCrawlPriceCrawler(ArchivedSourceCrawler):
         Returns:
             Optional[Dict[str, JsonValue]]: The nearest capture, `None` without any.
         """
+        self.logger.debug("Picking the row nearest to %s among %d rows.", timestamp, len(rows))
         wanted = self._day(timestamp)
         dated: List[Tuple[int, Dict[str, JsonValue]]] = []
         for row in rows:
             day = self._day(str(row.get(CommonCrawlField.TIMESTAMP) or ""))
             if day is not None and wanted is not None:
                 dated.append((abs((day - wanted).days), row))
+        self.logger.debug("%d of the %d rows are dated.", len(dated), len(rows))
         return min(dated, key=lambda pair: pair[0])[1] if dated else None
 
     def _follow_request(self, follow: Request, chain: str, timestamp: str) -> Optional[Request]:

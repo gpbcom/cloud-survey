@@ -170,6 +170,13 @@ class RiskSetBuilder:
             RiskSet: The rows at risk, possibly none.
         """
         fitted = [provider for provider in providers if provider in self.panel.windows]
+        if len(fitted) < len(providers):
+            self.logger.warning(
+                "%d of %d providers have no window in the panel: left out of the %s risk set.",
+                len(providers) - len(fitted),
+                len(providers),
+                kind.value,
+            )
         names = self._names(kind, specification, fitted)
         share = specification is Specification.SHARE
         x: List[List[float]] = []
@@ -177,6 +184,7 @@ class RiskSetBuilder:
         owners: List[CloudProvider] = []
         columns: List[int] = []
         years: List[int] = []
+        unknown = 0
         for position, provider in enumerate(fitted):
             first, last = self.panel.windows[provider]
             entries = self.panel.entries[provider]
@@ -189,6 +197,7 @@ class RiskSetBuilder:
                 for year in range(first + 1, end + 1):
                     controls = self._controls(provider, column, year, share)
                     if controls is None:
+                        unknown += 1
                         continue
                     x.append(
                         self._row(
@@ -201,6 +210,8 @@ class RiskSetBuilder:
                     owners.append(provider)
                     columns.append(column)
                     years.append(year)
+        if unknown:
+            self.logger.debug("%d %s rows left out: a control is unknown.", unknown, kind.value)
         risk_set = RiskSet(
             names=names,
             x=numpy.array(x, dtype=float).reshape(len(y), len(names)),
@@ -229,6 +240,7 @@ class RiskSetBuilder:
         Returns:
             RiskSet: The same rows, the two foundation columns recomputed.
         """
+        self.logger.debug("Refilling the foundation columns of %d hazard rows (lag %d).", risk_set.rows(), lag)
         x = risk_set.x.copy()
         rows = zip(risk_set.providers, risk_set.columns, risk_set.years, strict=True)
         for row, (provider, column, year) in enumerate(rows):

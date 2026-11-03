@@ -23,6 +23,8 @@ class SeriesStyler:
         REGION_TAGS (ClassVar[Dict[MarketRegion, str]]): The short tag of each market region.
         SEGMENT_TAGS (ClassVar[Dict[MarketSegment, str]]): The short tag of each market segment.
         LINE_STYLES (ClassVar[Tuple[Qt.PenStyle, ...]]): The line style of each region and segment, in order.
+        METRIC_STYLES (ClassVar[Tuple[Qt.PenStyle, ...]]): The line style of each y metric of a chart drawing several,
+            in order (never dashed: a dashed line is a forecast).
         labels (ChartLabels): The names and colours of the series.
         logger (Logger): The styler logger.
 
@@ -30,6 +32,9 @@ class SeriesStyler:
         - A series keeps its provider, player or bloc colour in every chart.
         - The statistics of several regions or segments are told apart by a tag and a line style.
         - The bubbles are coloured by bloc: the geopolitical reading of a competitive chart.
+        - A chart drawing several y metrics names each line after its series and metric (e.g. `AWS · Publishers`):
+          the series keeps its colour, each metric has its line style. The metric comes last, after the region,
+          currency and estimate tags of the series (e.g. `Alibaba (CNY), estimates · Revenue`).
     """
 
     REGION_TAGS: ClassVar[Dict[MarketRegion, str]] = {MarketRegion.WORLDWIDE: "WW", MarketRegion.EUROPE: "EU"}
@@ -42,6 +47,12 @@ class SeriesStyler:
         Qt.PenStyle.DashLine,
         Qt.PenStyle.DotLine,
         Qt.PenStyle.DashDotLine,
+    )
+    METRIC_STYLES: ClassVar[Tuple[Qt.PenStyle, ...]] = (
+        Qt.PenStyle.SolidLine,
+        Qt.PenStyle.DotLine,
+        Qt.PenStyle.DashDotLine,
+        Qt.PenStyle.DashDotDotLine,
     )
 
     def __init__(self, labels: ChartLabels, logger: Optional[Logger] = None) -> None:
@@ -85,24 +96,31 @@ class SeriesStyler:
             len(groups),
             currencies,
         )
+        metrics = [axes.y, *axes.extra_y]
+        several_metrics = len(metrics) > 1
         lines: List[ChartLine] = []
         for one in series:
-            label = (
-                self.labels.series_label(axes.series_by, one.key)
-                if one.key
-                else self.labels.metric_label(axes.y, axes.scope)
-            )
+            metric = one.metric or axes.y
+            metric_label = self.labels.metric_label(metric, axes.scope)
+            label = self.labels.series_label(axes.series_by, one.key) if one.key else metric_label
             if several and one.region is not None:
                 label = f"{label} · {self.REGION_TAGS[one.region]}"
                 if several_segments and one.segment is not None:
                     label = f"{label} · {self.SEGMENT_TAGS[one.segment]}"
             if currencies and one.currency:
                 label = f"{label} ({one.currency})"
+            if one.estimate:
+                label = f"{label}, estimates"
+            if several_metrics and one.key:
+                label = f"{label} · {metric_label}"
             color = self.labels.series_color(axes.series_by, one.key)
             if axes.chart is ChartKind.BUBBLE:
                 bloc = self.labels.bloc_of(axes.series_by, one.key)
                 color = self.labels.theme.bloc_color(bloc) if bloc is not None else color
             style = self.LINE_STYLES[groups.index((one.region, one.segment)) % len(self.LINE_STYLES)]
+            if several_metrics:
+                index = metrics.index(metric) if metric in metrics else 0
+                style = self.METRIC_STYLES[index % len(self.METRIC_STYLES)]
             lines.append((one, label, color, style))
         self.logger.debug("%d chart lines styled.", len(lines))
         return lines

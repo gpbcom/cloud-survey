@@ -316,11 +316,14 @@ class ChinaTelecomCloudCrawler(BaseCloudCrawler):
             Optional[datetime]: The date in UTC, `None` when unreadable or implausible.
         """
         if not isinstance(text, str):
+            self.logger.debug("The release date is not text, no date read.")
             return None
         try:
             parsed = datetime.strptime(text.strip(), self.RELEASE_DATE_FORMAT).replace(tzinfo=UTC)
         except ValueError:
+            self.logger.warning("Dropped the unparsable release date %r.", text)
             return None
+        self.logger.debug("Read the release date %s.", parsed)
         return parsed if self.EARLIEST_DATE <= parsed <= datetime.now(UTC) else None
 
     def _first_update(self, payload: JsonValue, book: str) -> Optional[datetime]:
@@ -397,5 +400,7 @@ class ChinaTelecomCloudCrawler(BaseCloudCrawler):
             Iterator[CloudProduct]: The valid products of the page, duplicates included.
         """
         if urlparse(response.url).path.strip("/") == "":
+            self.logger.debug("Reading the products of the home page %s.", response.url)
             return self._home_products(response)
+        self.logger.debug("Reading the products of the catalogue page %s.", response.url)
         return self._catalogue_products(response)

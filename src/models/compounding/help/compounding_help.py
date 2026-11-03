@@ -23,7 +23,9 @@ class CompoundingHelp(BaseModel):
         warnings (List[HelpEntry]): The caveats (`CompoundingWarningKind`).
         verdicts (List[HelpEntry]): The verdicts (`Verdict`).
         curves (List[HelpEntry]): The growth curves (`CurveKind`).
-        cards (List[HelpEntry]): The cards (`CompoundingCard`).
+        cards (List[HelpEntry]): The cards (`CompoundingCard`), the views of the results.
+        overview (List[HelpEntry]): The headline figures and findings of the overview (`CompoundingFinding`): the
+            title is the caption of a figure, the text the template of its sentence.
 
     Notes:
         The file is the `compounding` block of `conf/help.yaml`. A test checks that every enum value is explained.
@@ -40,8 +42,11 @@ class CompoundingHelp(BaseModel):
     verdicts: List[HelpEntry] = Field(default_factory=list, description="The verdicts.")
     curves: List[HelpEntry] = Field(default_factory=list, description="The growth curves.")
     cards: List[HelpEntry] = Field(default_factory=list, description="The cards.")
+    overview: List[HelpEntry] = Field(default_factory=list, description="The figures and findings of the overview.")
 
-    @field_validator("controls", "choices", "columns", "warnings", "verdicts", "curves", "cards", mode="before")
+    @field_validator(
+        "controls", "choices", "columns", "warnings", "verdicts", "curves", "cards", "overview", mode="before"
+    )
     def validate_entries(cls, value: JsonValue, info: ValidationInfo) -> JsonValue:
         """Validate raw entries: a list, each key once.
 

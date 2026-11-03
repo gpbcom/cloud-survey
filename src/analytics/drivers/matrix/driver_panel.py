@@ -49,6 +49,7 @@ class DriverPanel:
 
     SOURCE_PREFERENCE: ClassVar[List[MetricSource]] = [
         MetricSource.MANUAL,
+        MetricSource.TRENDS,
         MetricSource.EDGAR,
         MetricSource.SYNERGY,
         MetricSource.WIKIDATA,
@@ -71,6 +72,7 @@ class DriverPanel:
         self.catalog = catalog
         self.logger = logger if logger else getLogger(__name__)
         self.calendar = calendar if calendar else QuarterCalendar()
+        self.logger.debug("Driver panel ready: %d metrics defined.", len(catalog.definitions))
 
     ############################
     # Internal Helpers Methods #
@@ -379,8 +381,13 @@ class DriverPanel:
         Returns:
             DriverMatrix: The observations.
         """
+        self.logger.debug(
+            "Building the %s observations of %s from %d measures.", query.scope, query.target, len(values)
+        )
         match query.scope:
             case DriverScope.PANEL:
+                self.logger.info("Observations of %s built as a panel (lag %d).", query.target, query.lag)
                 return self.panel(query, values)
             case _:
+                self.logger.info("Observations of %s built as a cross-section.", query.target)
                 return self.cross_section(query, values)

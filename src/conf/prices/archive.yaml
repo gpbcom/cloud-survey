@@ -1,6 +1,6 @@
 # Where the past prices of each provider may be archived: the targets looked up in the Internet Archive by
 # `CRAWLER_SOURCE=price-history-survey` (results in conf/prices/archive-survey.yaml, documented in
-# docs/technical/23-price-history.md).
+# docs/technical/22-price-sources.md).
 #
 # A target is a URL without scheme:
 # - `match: exact` (default): the URL alone, its successful captures counted month by month.
@@ -11,7 +11,7 @@
 #   through that reader, so their prices have the live keys). It tells the backfill how a capture is read back.
 #   `whole: true` marks a `source` one capture of which lists every price of its services and regions (a complete
 #   capture of the live crawler's own request then ends the rows it no longer lists).
-# The current price endpoints come from docs/technical/22a-price-source-urls.md, the older ones from the pages the
+# The current price endpoints come from the appendix of docs/technical/22-price-sources.md, the older ones from the pages the
 # providers published before their APIs. The `source` targets are the URLs the live crawlers read in price mode
 # (`_price_requests`), none for AWS (its own archive holds its price lists) nor for the providers read by the page
 # reader only (their pages already give the live keys).
@@ -39,7 +39,21 @@ min_free_disk_gb: 60
 # replayed only when its query parameters equal the live request's, but those named here (lower case).
 source_window_days: 31
 source_follow_ups: 500
+# The pages of a capture looked up at once: a wave the archive has none of ends the capture (incomplete), so that a
+# source whose pages were never archived (a catalog of hundreds of entries) is not asked page by page.
+source_follow_wave: 10
 source_free_parameters: [$skip, skip, page, page_size, pagesize, pagetoken, offset, _offset, limitfrom, limit, _limit, api-version, _]
+# The paging parameters and the values of their first page: a URL listed under a `source` prefix at another page
+# (`$skip=3000`) starts no replay of its own, the replay of the first page's capture reaching it (else every page of a
+# paged API would replay its own chain of next pages, the same pages read over and over).
+source_page_starts:
+  $skip: ["0"]
+  skip: ["0"]
+  page: ["0", "1"]
+  offset: ["0"]
+  _offset: ["0"]
+  pagetoken: [""]
+  limitfrom: ["0"]
 # Common Crawl, the second archive, for the providers the Internet Archive barely holds (pricing pages rendered by
 # scripts, few captures): `CRAWLER_SOURCE=price-history-survey CRAWLER_TARGET=common-crawl` looks their targets up
 # in the first `survey_per_year` crawls of each year, the backfill (`CRAWLER_TARGET=common-crawl`) in the first

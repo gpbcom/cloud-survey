@@ -56,8 +56,8 @@ class MarketplaceRepository(ItemRepository[MarketplaceSoftware]):
             MarketplaceSoftware, tables[SoftwareRow.__tablename__], tables[SoftwareVersionRow.__tablename__]
         )
         super().__init__(database, mapper, DatasetKind.MARKETPLACE, logger, categorizer)
-        self.lock = DatasetLock(self.logger)
-        self.recorder = CrawlRecorder(self.logger)
+        self.lock = DatasetLock()
+        self.recorder = CrawlRecorder()
         self.logger.debug("Marketplace repository ready.")
 
     ############################

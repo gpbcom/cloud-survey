@@ -92,7 +92,7 @@ class TaxonomySeeder:
         self.labels = labels
         self.paths = paths
         self.logger = logger if logger else getLogger(__name__)
-        self.loader = TaxonomySeedLoader(self.logger)
+        self.loader = TaxonomySeedLoader()
         self.normalizer = LabelNormalizer()
         self.logger.debug("Taxonomy seeder ready (%s).", ", ".join(path.name for path in paths))
 

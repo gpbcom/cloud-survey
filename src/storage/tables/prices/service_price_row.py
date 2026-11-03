@@ -32,7 +32,8 @@ class ServicePriceRow(PriceColumns, Base):
         The current prices are the rows without `valid_to`: a partial unique index keeps one per provider and
         `sku_key`, and the indexes of the readings (by service and region, by unit and model, the workload
         candidates by typed attribute) are partial on the current rows too. The prices of a service link are
-        found by `ix_service_prices_link` (provider, service, source and product detail), the unpriced statements
+        found by `ix_service_prices_link` (provider, service, source, product detail, model and unit, so a sample
+        of the on-demand prices of a unit reads no other row), the unpriced statements
         by the small `ix_service_prices_unpriced`.
     """
 
@@ -65,6 +66,8 @@ class ServicePriceRow(PriceColumns, Base):
             "service",
             "source_url",
             text("coalesce(attributes ->> 'productName', '')"),
+            "model",
+            "unit",
             postgresql_where=text("valid_to IS NULL"),
         ),
         Index(

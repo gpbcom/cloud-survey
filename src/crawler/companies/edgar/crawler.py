@@ -124,6 +124,7 @@ class EdgarFinancialsCrawler(BaseCompanyCrawler):
                 for unit, facts in self._concept_units(document, name).items():
                     if self.CURRENCY.match(unit) and isinstance(facts, list):
                         counts[unit] += len(facts)
+        self.logger.debug("Counted the facts of %d reporting currencies.", len(counts))
         return counts.most_common(1)[0][0] if counts else None
 
     def _unit_of(self, concept: FinancialConcept, currency: str) -> Tuple[str, Optional[str]]:
@@ -156,9 +157,11 @@ class EdgarFinancialsCrawler(BaseCompanyCrawler):
         Returns:
             List[Dict[str, JsonValue]]: The facts, as filed.
         """
+        self.logger.debug("Reading the %s facts of %s.", concept.metric, name)
         unit, _ = self._unit_of(concept, currency)
         found = self._concept_units(document, name).get(unit)
         facts = [self._as_object(fact) for fact in found] if isinstance(found, list) else []
+        self.logger.debug("Found %d facts of %s in %s.", len(facts), name, unit)
         return [fact for fact in facts if str(fact.get(CompanyFactsField.FORM, "")).startswith(self.FILINGS)]
 
     def _fact(

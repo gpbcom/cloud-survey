@@ -3,9 +3,10 @@ from __future__ import annotations
 # Standard Library Imports.
 import html
 from logging import Logger, getLogger
-from typing import Dict, List, Optional, Sequence
+from typing import ClassVar, Dict, FrozenSet, List, Optional, Sequence
 
 # First Party Imports.
+from analytics.metrics.trends.trend_metric_bridge import TrendMetricBridge
 from gui.theme import Theme
 from models.drivers.enums import DriverRole, DriverScope, DriverWarningKind, MetricFamily, ProviderMetric
 from models.drivers.help.driver_help import DriverHelp
@@ -17,6 +18,9 @@ class CriterionTooltip:
     """Write the tooltips of the Rise drivers card: each criterion, choice and button.
 
     Attributes:
+        COMPANY_FAMILIES (ClassVar[FrozenSet[MetricFamily]]): The families of the company financials (a figure per
+            company, put in each quarter by the company rule).
+        TREND_METRICS (ClassVar[FrozenSet[ProviderMetric]]): The metrics the trend charts' pipeline measures.
         theme (Theme): The application theme.
         catalog (MetricCatalog): The definitions of the criteria and the targets.
         help (DriverHelp): The explanations of the roles, the scales, the scopes and the warnings.
@@ -32,7 +36,24 @@ class CriterionTooltip:
         (the definitions) and the `drivers` block of
         `conf/help.yaml` (the roles, the scales, the scopes, the warnings),
         the coverage from the stored `provider_metrics`.
+        The definition card of the pickers (`definition`) is the long form of a criterion's tooltip.
     """
+
+    COMPANY_FAMILIES: ClassVar[FrozenSet[MetricFamily]] = frozenset(
+        {
+            MetricFamily.SIZE,
+            MetricFamily.PROFITABILITY,
+            MetricFamily.LIQUIDITY,
+            MetricFamily.SOLIDITY,
+            MetricFamily.GROWTH,
+            MetricFamily.SCORES,
+            MetricFamily.RD_EFFORT,
+            MetricFamily.RD_OUTPUT,
+            MetricFamily.RD_EFFICIENCY,
+            MetricFamily.PRIVATE,
+        }
+    )
+    TREND_METRICS: ClassVar[FrozenSet[ProviderMetric]] = frozenset(TrendMetricBridge.METRICS.values())
 
     def __init__(
         self, theme: Theme, catalog: MetricCatalog, help_: DriverHelp, logger: Optional[Logger] = None
@@ -48,6 +69,7 @@ class CriterionTooltip:
         self.theme, self.catalog, self.help = theme, catalog, help_
         self.logger = logger if logger else getLogger(__name__)
         self.coverage: Dict[ProviderMetric, MetricCoverage] = {}
+        self.logger.debug("Criterion tooltips ready for %d metrics.", len(catalog.definitions))
 
     ############################
     # Internal Helpers Methods #
@@ -95,6 +117,37 @@ class CriterionTooltip:
         explained = self.help.choice(definition.scale.value) if definition is not None else None
         return explained.summary if explained is not None else ""
 
+    def _period(self, metric: ProviderMetric) -> str:
+        """Get how the value of a metric is put in a quarter.
+
+        Args:
+            metric (ProviderMetric): The metric.
+
+        Returns:
+            str: The key of its explanation in the `periods` help: `company`, `trends` or `quarterly`.
+        """
+        definition = self.catalog.get(metric)
+        if definition is not None and definition.family in self.COMPANY_FAMILIES:
+            return "company"
+        return "trends" if metric in self.TREND_METRICS else "quarterly"
+
+    def _fact(self, name: str, value: str) -> str:
+        """Write a row of the facts of the definition card.
+
+        Args:
+            name (str): The fact.
+            value (str): Its value, plain text.
+
+        Returns:
+            str: The rich text table row, empty without value.
+        """
+        if not value:
+            return ""
+        return (
+            f"<tr><td style='color:{self.theme.TEXT_MUTED}; padding:3px 12px 3px 0px' valign='top'>"
+            f"{html.escape(name)}</td><td style='padding:3px 0px'>{html.escape(value)}</td></tr>"
+        )
+
     ############################
     # Publicly Exposed Methods #
     ############################
@@ -107,6 +160,18 @@ class CriterionTooltip:
         """
         self.coverage = {entry.metric: entry for entry in coverage}
         self.logger.debug("Coverage of %d criteria kept for the tooltips.", len(self.coverage))
+
+    def family(self, family: MetricFamily) -> str:
+        """Get the section title of a family of criteria.
+
+        Args:
+            family (MetricFamily): The family.
+
+        Returns:
+            str: Its title from the `families` help, its value made readable when it has none.
+        """
+        explained = self.help.family(family)
+        return explained.title if explained is not None else family.value.replace("-", " ").capitalize()
 
     def metric(self, metric: ProviderMetric, role: DriverRole) -> str:
         """Explain a criterion in the role it would play.
@@ -125,11 +190,14 @@ class CriterionTooltip:
         parts = [
             self._title(definition.label),
             f"<p>{html.escape(definition.description)}</p>",
-            f"<p><b>Family:</b> {html.escape(definition.family.value)}. <b>Unit:</b> {html.escape(definition.unit)}. "
+            f"<p><b>Family:</b> {html.escape(self.family(definition.family))}. "
+            f"<b>Unit:</b> {html.escape(definition.unit)}. "
             f"<b>Source:</b> {html.escape(', '.join(definition.sources))}.</p>",
             f"<p><b>Transformed:</b> {html.escape(self._transform(metric))}</p>",
             self._stored(metric),
         ]
+        if definition.reading:
+            parts.append(f"<p><b>How to read it:</b> {html.escape(definition.reading)}</p>")
         explained = self.help.role(role)
         if explained is not None:
             parts.append(f"<p><b>Role ({html.escape(explained.title)}):</b> {html.escape(explained.summary)}</p>")
@@ -137,6 +205,80 @@ class CriterionTooltip:
         if definition.family is MetricFamily.SUPPLY_CONTEXT and common is not None:
             parts.append(f"<p><b>{html.escape(common.title)}:</b> {html.escape(common.meaning)}</p>")
         return "<qt>" + "".join(parts) + "</qt>"
+
+    def definition(self, metric: ProviderMetric, role: DriverRole) -> str:
+        """Write the definition card of a metric: what it measures, how it is analysed and how to read it.
+
+        Args:
+            metric (ProviderMetric): The metric.
+            role (DriverRole): The role it would play (target, criterion or control).
+
+        Returns:
+            str: The rich text card, for a text browser.
+        """
+        definition = self.catalog.get(metric)
+        if definition is None:
+            self.logger.warning("The metric %s has no definition: its card is its key.", metric.value)
+            return f"<p>{html.escape(metric.value)}</p>"
+        theme = self.theme
+        period = self._period(metric)
+        stored = self.coverage.get(metric)
+        coverage = (
+            f"{stored.providers} providers, {stored.first} to {stored.last}, {stored.observations} measures"
+            if stored is not None
+            else "Nothing stored yet: it is computed at the next run, or after the crawl of its source."
+        )
+        regression = ""
+        if role is DriverRole.TARGET and stored is not None:
+            room = stored.providers - 3
+            regression = (
+                f"On the latest quarter its {stored.providers} providers fit at most {room} criteria (the strongest "
+                "are kept). A panel adds the quarters."
+                if room >= 1
+                else f"Only {stored.providers} providers measure it: no regression on the latest quarter (4 needed), "
+                "only the correlations and a panel can answer."
+            )
+        facts = "".join(
+            [
+                self._fact("Formula", definition.formula),
+                self._fact("Unit", definition.unit),
+                self._fact("Analysed as", self._transform(metric)),
+                self._fact("Period", f"{self.help.title('periods', period)}. {self.help.text('periods', period)}"),
+                self._fact("Sources", ", ".join(definition.sources)),
+                self._fact("Stored", coverage),
+                self._fact("Regression", regression),
+            ]
+        )
+        explained = self.help.role(role)
+        badge = " · can be a target" if definition.target and role is not DriverRole.TARGET else ""
+        parts = [
+            f"<p style='margin:0; color:{theme.ACCENT}; font-size:11px; font-weight:600'>"
+            f"{html.escape((self.family(definition.family) + badge).upper())}</p>",
+            f"<p style='margin:2px 0px 8px 0px; font-size:19px; font-weight:700'>{html.escape(definition.label)}</p>",
+            f"<p style='margin:0px 0px 10px 0px'>{html.escape(definition.description)}</p>",
+            f"<table cellspacing='0' cellpadding='0' style='margin-bottom:12px'>{facts}</table>",
+        ]
+        if definition.reading:
+            parts.append(
+                "<table width='100%' cellspacing='0' cellpadding='0' style='margin-bottom:12px'><tr>"
+                f"<td width='4' bgcolor='{theme.ACCENT}'></td>"
+                f"<td bgcolor='{theme.SURFACE_ALT}' style='padding:10px 12px'>"
+                f"<p style='margin:0px 0px 4px 0px; color:{theme.ACCENT}; font-weight:700'>How to read it</p>"
+                f"<p style='margin:0'>{html.escape(definition.reading)}</p></td></tr></table>"
+            )
+        if explained is not None:
+            parts.append(
+                f"<p style='margin:0; color:{theme.TEXT_MUTED}'><b>As {html.escape(explained.title.lower())}:</b> "
+                f"{html.escape(explained.summary)}</p>"
+            )
+        common = self.help.warning(DriverWarningKind.COMMON_CRITERION)
+        if definition.family is MetricFamily.SUPPLY_CONTEXT and common is not None:
+            parts.append(
+                f"<p style='margin:6px 0px 0px 0px; color:{theme.WARNING}'><b>{html.escape(common.title)}:</b> "
+                f"{html.escape(common.meaning)}</p>"
+            )
+        self.logger.debug("Definition card of %s written for the %s role.", metric.value, role.value)
+        return "".join(parts)
 
     def scope(self, scope: DriverScope) -> str:
         """Explain a scope.
@@ -182,6 +324,9 @@ class CriterionTooltip:
             str: The rich text tooltip.
         """
         explained = self.help.role(role)
+        if explained is None:
+            self.logger.warning("The %s role is not explained in the drivers help.", role.value)
+        self.logger.debug("Tooltip of the %s button: %d picked.", role.value, len(metrics))
         names = ", ".join(html.escape(self.catalog.label(metric)) for metric in metrics) or "none"
         head = self._title(explained.title if explained else role.value)
         body = f"<p>{html.escape(explained.details)}</p>" if explained else ""
@@ -195,6 +340,7 @@ class CriterionTooltip:
         scope: DriverScope,
         lag: int,
         resamples: int,
+        others: int = 0,
     ) -> str:
         """Say exactly what a run will compute with the parameters picked.
 
@@ -205,6 +351,7 @@ class CriterionTooltip:
             scope (DriverScope): The scope.
             lag (int): The lag, in quarters (panel only).
             resamples (int): The bootstrap resamples of the intervals.
+            others (int): The other targets picked, each analysed by a run of its own.
 
         Returns:
             str: The rich text tooltip.
@@ -226,7 +373,9 @@ class CriterionTooltip:
         criterion_role = self.help.role(DriverRole.CRITERION)
         parts = [
             self._title("Run"),
-            f"<p><b>Explain</b> {html.escape(self.catalog.label(target))} ({html.escape(self._transform(target))})</p>",
+            f"<p><b>Explain</b> {html.escape(self.catalog.label(target))} ({html.escape(self._transform(target))})"
+            + (f", then {others} more targets, one run each with the same criteria" if others else "")
+            + "</p>",
             f"<p><b>With {len(criteria)} criteria:</b> {names}.</p>",
             f"<p><b>Held constant:</b> {held}.</p>",
             f"<p><b>Observations:</b> {html.escape(explained_scope.summary if explained_scope else scope.value)}</p>",

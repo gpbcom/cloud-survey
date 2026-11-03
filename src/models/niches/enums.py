@@ -75,3 +75,30 @@ class NicheControl(StrEnum):
 
     RUN = "run"
     YEAR = "year"
+
+
+@unique
+class NicheFinding(StrEnum):
+    """Enums representing the headline figures and findings of the niche-dynamics overview.
+
+    Attributes:
+        CATALOGUES (str): The number of catalogues measured (a tile).
+        YEARS (str): The number of years measured (a tile).
+        DOMAINS (str): The number of domains of the taxonomy (a tile).
+        OVERLAPS (str): The number of overlaps measured (a tile).
+        COVERAGE (str): The least dated catalogue.
+        BREADTH (str): The broadest and the narrowest niches of the latest year.
+        OVERLAP (str): The strongest overlap of the latest year.
+        PAIRS (str): The configured pair whose overlap moved the most.
+        MARKET (str): How the median overlap moved over the years.
+    """
+
+    CATALOGUES = "catalogues"
+    YEARS = "years"
+    DOMAINS = "domains"
+    OVERLAPS = "overlaps"
+    COVERAGE = "coverage"
+    BREADTH = "breadth"
+    OVERLAP = "overlap"
+    PAIRS = "pairs"
+    MARKET = "market"

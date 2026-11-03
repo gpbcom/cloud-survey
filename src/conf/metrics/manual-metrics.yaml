@@ -5,5 +5,362 @@
 #     - {provider: ovh-cloud, period: 2025Q4, metric: cloud-revenue, value: 0.28, source_url: "https://corporate.ovhcloud.com/…"}
 #
 # The periods are quarters (YYYYQn): a yearly figure goes on the last quarter of its year.
+#
+# cloud-revenue: the cloud segment revenue of each quarter as the company's own earnings release first published it
+# (SEC 8-K / 6-K exhibits, results announcements), in US dollars bn, on the calendar quarter holding the fiscal
+# quarter's last day. Collected 2026-11-03. The definitions differ between companies and each block lists its breaks
+# (resegmentations, spin-offs, currency translation): compare the changes within a provider's consistent stretch,
+# not the levels across providers. Left out: OVHcloud (its site's robots.txt closes it to AI agents), Huawei (yearly
+# figures only, which a quarterly series would read as four times too large), Tencent (no cloud-only figure),
+# Yandex Cloud (roubles, yearly).
 
-values: []
+values:
+
+  # ---------------------------------------------------------------------------------------------
+  # AMAZON WEB SERVICES (provider: amazon-web-services)
+  # Segment: "AWS" segment net sales (Amazon reports three segments: North America, International,
+  #   AWS). Calendar fiscal year, so fiscal quarter = calendar quarter. USD as reported.
+  # Source: Exhibit 99.1 (earnings release) of each Item 2.02 8-K on SEC EDGAR, segment table
+  #   "Three Months Ended", current-quarter column. No AWS revenue restatement 2019-2026: the
+  #   trailing five-quarter columns of later releases repeat the first-published values exactly.
+  - {provider: amazon-web-services, period: 2019Q1, metric: cloud-revenue, value: 7.696, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872419000041/amzn-2019331xex991.htm"}   # US$7,696m, release of 2019-04-25
+  - {provider: amazon-web-services, period: 2019Q2, metric: cloud-revenue, value: 8.381, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872419000069/amzn-2019630xex991.htm"}   # US$8,381m, release of 2019-07-25
+  - {provider: amazon-web-services, period: 2019Q3, metric: cloud-revenue, value: 8.995, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872419000087/amzn-2019930xex991.htm"}   # US$8,995m, release of 2019-10-24
+  - {provider: amazon-web-services, period: 2019Q4, metric: cloud-revenue, value: 9.954, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872420000002/amzn-20191231xex991.htm"}   # US$9,954m, release of 2020-01-30
+  - {provider: amazon-web-services, period: 2020Q1, metric: cloud-revenue, value: 10.219, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872420000008/amzn-20200331xex991.htm"}   # US$10,219m, release of 2020-04-30
+  - {provider: amazon-web-services, period: 2020Q2, metric: cloud-revenue, value: 10.808, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872420000019/amzn-20200630xex991.htm"}   # US$10,808m, release of 2020-07-30
+  - {provider: amazon-web-services, period: 2020Q3, metric: cloud-revenue, value: 11.601, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872420000028/amzn-20200930xex991.htm"}   # US$11,601m, release of 2020-10-29
+  - {provider: amazon-web-services, period: 2020Q4, metric: cloud-revenue, value: 12.742, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872421000002/amzn-20201231xex991.htm"}   # US$12,742m, release of 2021-02-02
+  - {provider: amazon-web-services, period: 2021Q1, metric: cloud-revenue, value: 13.503, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872421000008/amzn-20210331xex991.htm"}   # US$13,503m, release of 2021-04-29
+  - {provider: amazon-web-services, period: 2021Q2, metric: cloud-revenue, value: 14.809, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872421000018/amzn-20210630xex991.htm"}   # US$14,809m, release of 2021-07-29
+  - {provider: amazon-web-services, period: 2021Q3, metric: cloud-revenue, value: 16.110, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872421000026/amzn-20210930xex991.htm"}   # US$16,110m, release of 2021-10-28
+  - {provider: amazon-web-services, period: 2021Q4, metric: cloud-revenue, value: 17.780, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872422000002/amzn-20211231xex991.htm"}   # US$17,780m, release of 2022-02-03
+  - {provider: amazon-web-services, period: 2022Q1, metric: cloud-revenue, value: 18.441, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872422000011/amzn-20220331xex991.htm"}   # US$18,441m, release of 2022-04-28
+  - {provider: amazon-web-services, period: 2022Q2, metric: cloud-revenue, value: 19.739, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872422000017/amzn-20220630xex991.htm"}   # US$19,739m, release of 2022-07-28
+  - {provider: amazon-web-services, period: 2022Q3, metric: cloud-revenue, value: 20.538, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872422000021/amzn-20220930xex991.htm"}   # US$20,538m, release of 2022-10-27
+  - {provider: amazon-web-services, period: 2022Q4, metric: cloud-revenue, value: 21.378, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872423000002/amzn-20221231xex991.htm"}   # US$21,378m, release of 2023-02-02
+  - {provider: amazon-web-services, period: 2023Q1, metric: cloud-revenue, value: 21.354, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872423000006/amzn-20230331xex991.htm"}   # US$21,354m, release of 2023-04-27
+  - {provider: amazon-web-services, period: 2023Q2, metric: cloud-revenue, value: 22.140, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872423000010/amzn-20230630xex991.htm"}   # US$22,140m, release of 2023-08-03
+  - {provider: amazon-web-services, period: 2023Q3, metric: cloud-revenue, value: 23.059, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872423000016/amzn-20230930xex991.htm"}   # US$23,059m, release of 2023-10-26
+  - {provider: amazon-web-services, period: 2023Q4, metric: cloud-revenue, value: 24.204, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872424000006/amzn-20231231xex991.htm"}   # US$24,204m, release of 2024-02-01
+  - {provider: amazon-web-services, period: 2024Q1, metric: cloud-revenue, value: 25.037, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872424000081/amzn-20240331xex991.htm"}   # US$25,037m, release of 2024-04-30
+  - {provider: amazon-web-services, period: 2024Q2, metric: cloud-revenue, value: 26.281, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872424000128/amzn-20240630xex991.htm"}   # US$26,281m, release of 2024-08-01
+  - {provider: amazon-web-services, period: 2024Q3, metric: cloud-revenue, value: 27.452, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872424000158/amzn-20240930xex991.htm"}   # US$27,452m, release of 2024-10-31
+  - {provider: amazon-web-services, period: 2024Q4, metric: cloud-revenue, value: 28.786, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872425000002/amzn-20241231xex991.htm"}   # US$28,786m, release of 2025-02-06
+  - {provider: amazon-web-services, period: 2025Q1, metric: cloud-revenue, value: 29.267, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872425000034/amzn-20250331xex991.htm"}   # US$29,267m, release of 2025-05-01
+  - {provider: amazon-web-services, period: 2025Q2, metric: cloud-revenue, value: 30.873, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872425000084/amzn-20250630xex991.htm"}   # US$30,873m, release of 2025-07-31
+  - {provider: amazon-web-services, period: 2025Q3, metric: cloud-revenue, value: 33.006, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872425000121/amzn-20250930xex991.htm"}   # US$33,006m, release of 2025-10-30
+  - {provider: amazon-web-services, period: 2025Q4, metric: cloud-revenue, value: 35.579, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000002/amzn-20251231xex991.htm"}   # US$35,579m, release of 2026-02-05
+  - {provider: amazon-web-services, period: 2026Q1, metric: cloud-revenue, value: 37.587, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000012/amzn-20260331xex991.htm"}   # US$37,587m, release of 2026-04-29
+  - {provider: amazon-web-services, period: 2026Q2, metric: cloud-revenue, value: 42.232, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000024/amzn-20260630xex991.htm"}   # US$42,232m, release of 2026-07-30
+  - {provider: amazon-web-services, period: 2026Q3, metric: cloud-revenue, value: 45.984, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000038/amzn-20260930xex991.htm"}   # US$45,984m, release of 2026-10-29
+
+  # ---------------------------------------------------------------------------------------------
+  # MICROSOFT (provider: microsoft-azure)
+  # Segment: "Intelligent Cloud" segment revenue (Azure and other cloud services, SQL Server,
+  #   Windows Server, Visual Studio, GitHub, Nuance, Enterprise and partner services). It is NOT
+  #   Azure alone and NOT the broader "Microsoft Cloud" figure. USD as reported.
+  # Fiscal year ends 30 June: fiscal quarter -> calendar quarter holding its last day
+  #   (FY Q1 = Jul-Sep = calendar Q3, Q2 = Q4, Q3 = Q1, Q4 = Q2). E.g. FY2025 Q1 = 2024Q3.
+  # Source: Exhibit 99.1 (earnings release) of each Item 2.02 8-K on SEC EDGAR, segment table,
+  #   three-months current-year column. Values are AS FIRST PUBLISHED in the quarter's own release.
+  # Breaks (Microsoft recast its segments; the recast comparatives are NOT used as values):
+  #   1. FY2023 recast (from 2022Q3): small; e.g. Sep 2021 quarter 16,964 first published ->
+  #      16,912 recast; Dec 2021 18,327 -> 18,262; Mar 2022 19,051 -> 18,987; Jun 2022 20,909 -> 20,804.
+  #   2. FY2025 recast (from 2024Q3, announced Aug 2024): LARGE downward level break - Microsoft 365
+  #      commercial components (Enterprise Mobility + Security, Windows Commercial cloud parts etc.)
+  #      moved out of Intelligent Cloud into Productivity and Business Processes. Recast FY2024
+  #      comparatives (stated in the FY2025 releases): 2023Q3 20.013 (vs 24.259 first published),
+  #      2023Q4 21.525 (vs 25.880), 2024Q1 22.141 (vs 26.708), 2024Q2 23.785 (vs 28.515).
+  #      So the series drops from 28.515 (2024Q2) to 24.092 (2024Q3) by definition, not by demand.
+  #      Alternative recast-basis values for 2023Q3-2024Q2 (commented out, from the FY2025 releases):
+  #   - {provider: microsoft-azure, period: 2023Q3, metric: cloud-revenue, value: 20.013, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000095017024118955/msft-ex99_1.htm"}
+  #   - {provider: microsoft-azure, period: 2023Q4, metric: cloud-revenue, value: 21.525, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000095017025010484/msft-ex99_1.htm"}
+  #   - {provider: microsoft-azure, period: 2024Q1, metric: cloud-revenue, value: 22.141, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000095017025061032/msft-ex99_1.htm"}
+  #   - {provider: microsoft-azure, period: 2024Q2, metric: cloud-revenue, value: 23.785, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000095017025100226/msft-ex99_1.htm"}
+  #   3. FY2027 resegmentation (announced Sept 2026, from 2026Q3): Intelligent Cloud no longer
+  #      exists; the segments are "Agents and Infra" (2026Q3 76.795) and "Devices and Consumer".
+  #      The series therefore ENDS at 2026Q2. The 2026Q3 release states, for the first time, an
+  #      "Azure" revenue line: 2026Q3 33.165, recast 2025Q3 22.384 (narrower than Intelligent Cloud,
+  #      a different definition; commented out, not an entry):
+  #   - {provider: microsoft-azure, period: 2026Q3, metric: cloud-revenue, value: 33.165, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312526436122/msft-ex99_1.htm"}   # "Azure" line, FY2027 basis
+  - {provider: microsoft-azure, period: 2019Q1, metric: cloud-revenue, value: 9.649, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312519117108/d661527dex991.htm"}   # FY2019 Q3, US$9,649m, release of 2019-04-24
+  - {provider: microsoft-azure, period: 2019Q2, metric: cloud-revenue, value: 11.391, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312519196501/d777737dex991.htm"}   # FY2019 Q4, US$11,391m, release of 2019-07-18
+  - {provider: microsoft-azure, period: 2019Q3, metric: cloud-revenue, value: 10.845, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312519272562/d823675dex991.htm"}   # FY2020 Q1, US$10,845m, release of 2019-10-23
+  - {provider: microsoft-azure, period: 2019Q4, metric: cloud-revenue, value: 11.869, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312520018383/d875975dex991.htm"}   # FY2020 Q2, US$11,869m, release of 2020-01-29
+  - {provider: microsoft-azure, period: 2020Q1, metric: cloud-revenue, value: 12.281, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312520126089/d844377dex991.htm"}   # FY2020 Q3, US$12,281m, release of 2020-04-29
+  - {provider: microsoft-azure, period: 2020Q2, metric: cloud-revenue, value: 13.371, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312520197109/d941281dex991.htm"}   # FY2020 Q4, US$13,371m, release of 2020-07-22
+  - {provider: microsoft-azure, period: 2020Q3, metric: cloud-revenue, value: 12.986, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312520278410/d10535dex991.htm"}   # FY2021 Q1, US$12,986m, release of 2020-10-27
+  - {provider: microsoft-azure, period: 2020Q4, metric: cloud-revenue, value: 14.601, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312521017683/d65802dex991.htm"}   # FY2021 Q2, US$14,601m, release of 2021-01-26
+  - {provider: microsoft-azure, period: 2021Q1, metric: cloud-revenue, value: 15.118, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312521134213/d179564dex991.htm"}   # FY2021 Q3, US$15,118m, release of 2021-04-27
+  - {provider: microsoft-azure, period: 2021Q2, metric: cloud-revenue, value: 17.375, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312521225746/d200100dex991.htm"}   # FY2021 Q4, US$17,375m, release of 2021-07-27
+  - {provider: microsoft-azure, period: 2021Q3, metric: cloud-revenue, value: 16.964, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312521307941/d239488dex991.htm"}   # FY2022 Q1, US$16,964m, release of 2021-10-26
+  - {provider: microsoft-azure, period: 2021Q4, metric: cloud-revenue, value: 18.327, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312522017041/d299919dex991.htm"}   # FY2022 Q2, US$18,327m, release of 2022-01-25
+  - {provider: microsoft-azure, period: 2022Q1, metric: cloud-revenue, value: 19.051, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312522120207/d328712dex991.htm"}   # FY2022 Q3, US$19,051m, release of 2022-04-26
+  - {provider: microsoft-azure, period: 2022Q2, metric: cloud-revenue, value: 20.909, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312522202034/d372382dex991.htm"}   # FY2022 Q4, US$20,909m, release of 2022-07-26
+  - {provider: microsoft-azure, period: 2022Q3, metric: cloud-revenue, value: 20.325, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312522268356/d361432dex991.htm"}   # FY2023 Q1, US$20,325m, release of 2022-10-25
+  - {provider: microsoft-azure, period: 2022Q4, metric: cloud-revenue, value: 21.508, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312523014230/d406070dex991.htm"}   # FY2023 Q2, US$21,508m, release of 2023-01-24
+  - {provider: microsoft-azure, period: 2023Q1, metric: cloud-revenue, value: 22.081, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312523115280/d321368dex991.htm"}   # FY2023 Q3, US$22,081m, release of 2023-04-25
+  - {provider: microsoft-azure, period: 2023Q2, metric: cloud-revenue, value: 23.993, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000095017023034400/msft-ex99_1.htm"}   # FY2023 Q4, US$23,993m, release of 2023-07-25
+  - {provider: microsoft-azure, period: 2023Q3, metric: cloud-revenue, value: 24.259, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000095017023054848/msft-ex99_1.htm"}   # FY2024 Q1, US$24,259m, release of 2023-10-24
+  - {provider: microsoft-azure, period: 2023Q4, metric: cloud-revenue, value: 25.880, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000095017024008809/msft-ex99_1.htm"}   # FY2024 Q2, US$25,880m, release of 2024-01-30
+  - {provider: microsoft-azure, period: 2024Q1, metric: cloud-revenue, value: 26.708, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000095017024048268/msft-ex99_1.htm"}   # FY2024 Q3, US$26,708m, release of 2024-04-25
+  - {provider: microsoft-azure, period: 2024Q2, metric: cloud-revenue, value: 28.515, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000095017024087835/msft-ex99_1.htm"}   # FY2024 Q4, US$28,515m, release of 2024-07-30
+  - {provider: microsoft-azure, period: 2024Q3, metric: cloud-revenue, value: 24.092, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000095017024118955/msft-ex99_1.htm"}   # FY2025 Q1, US$24,092m, release of 2024-10-30
+  - {provider: microsoft-azure, period: 2024Q4, metric: cloud-revenue, value: 25.544, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000095017025010484/msft-ex99_1.htm"}   # FY2025 Q2, US$25,544m, release of 2025-01-29
+  - {provider: microsoft-azure, period: 2025Q1, metric: cloud-revenue, value: 26.751, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000095017025061032/msft-ex99_1.htm"}   # FY2025 Q3, US$26,751m, release of 2025-04-30
+  - {provider: microsoft-azure, period: 2025Q2, metric: cloud-revenue, value: 29.878, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000095017025100226/msft-ex99_1.htm"}   # FY2025 Q4, US$29,878m, release of 2025-07-30
+  - {provider: microsoft-azure, period: 2025Q3, metric: cloud-revenue, value: 30.897, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312525256310/msft-ex99_1.htm"}   # FY2026 Q1, US$30,897m, release of 2025-10-29
+  - {provider: microsoft-azure, period: 2025Q4, metric: cloud-revenue, value: 32.907, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312526027198/msft-ex99_1.htm"}   # FY2026 Q2, US$32,907m, release of 2026-01-28
+  - {provider: microsoft-azure, period: 2026Q1, metric: cloud-revenue, value: 34.681, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312526191457/msft-ex99_1.htm"}   # FY2026 Q3, US$34,681m, release of 2026-04-29
+  - {provider: microsoft-azure, period: 2026Q2, metric: cloud-revenue, value: 39.306, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/789019/000119312526323632/msft-ex99_1.htm"}   # FY2026 Q4, US$39,306m, release of 2026-07-29
+
+  # ---------------------------------------------------------------------------------------------
+  # ALPHABET / GOOGLE CLOUD (provider: google-cloud-platform)
+  # Segment: "Google Cloud" revenues = Google Cloud Platform + Google Workspace + other enterprise
+  #   services; from the 2026Q2 release it also states product revenue from the sale of TPU
+  #   systems (the 2026 jump, +103% y/y in 2026Q3, is partly that new hardware revenue). Calendar
+  #   fiscal year. USD as reported. Not restated 2019-2026 (later comparatives equal first published).
+  # Source: Exhibit 99.1 (earnings release) of each Item 2.02 8-K on SEC EDGAR.
+  # 2019: Alphabet first disclosed Google Cloud revenue in the Q4 2019 release (2020-02-03), which
+  #   states Q4 2019 (2,614) but only full years before; 2019Q1-Q3 are first stated as the
+  #   year-ago comparatives of the Q1-Q3 2020 releases, whose URLs are given.
+  - {provider: google-cloud-platform, period: 2019Q4, metric: cloud-revenue, value: 2.614, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204420000004/googexhibit991q42019.htm"}   # US$2,614m, release of 2020-02-03
+  - {provider: google-cloud-platform, period: 2019Q1, metric: cloud-revenue, value: 1.825, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204420000018/googexhibit991q12020.htm"}   # US$1,825m, year-ago comparative in the release of 2020-04-28
+  - {provider: google-cloud-platform, period: 2020Q1, metric: cloud-revenue, value: 2.777, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204420000018/googexhibit991q12020.htm"}   # US$2,777m, release of 2020-04-28
+  - {provider: google-cloud-platform, period: 2019Q2, metric: cloud-revenue, value: 2.100, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204420000031/googexhibit991q22020.htm"}   # US$2,100m, year-ago comparative in the release of 2020-07-30
+  - {provider: google-cloud-platform, period: 2020Q2, metric: cloud-revenue, value: 3.007, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204420000031/googexhibit991q22020.htm"}   # US$3,007m, release of 2020-07-30
+  - {provider: google-cloud-platform, period: 2019Q3, metric: cloud-revenue, value: 2.379, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204420000046/googexhibit991q320.htm"}   # US$2,379m, year-ago comparative in the release of 2020-10-29
+  - {provider: google-cloud-platform, period: 2020Q3, metric: cloud-revenue, value: 3.444, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204420000046/googexhibit991q320.htm"}   # US$3,444m, release of 2020-10-29
+  - {provider: google-cloud-platform, period: 2020Q4, metric: cloud-revenue, value: 3.831, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204421000006/googexhibit991q420.htm"}   # US$3,831m, release of 2021-02-02
+  - {provider: google-cloud-platform, period: 2021Q1, metric: cloud-revenue, value: 4.047, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204421000018/googexhibit991q12021.htm"}   # US$4,047m, release of 2021-04-27
+  - {provider: google-cloud-platform, period: 2021Q2, metric: cloud-revenue, value: 4.628, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204421000041/googexhibit991q22021.htm"}   # US$4,628m, release of 2021-07-27
+  - {provider: google-cloud-platform, period: 2021Q3, metric: cloud-revenue, value: 4.990, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204421000054/googexhibit991q32021.htm"}   # US$4,990m, release of 2021-10-26
+  - {provider: google-cloud-platform, period: 2021Q4, metric: cloud-revenue, value: 5.541, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204422000015/googexhibit991q42021.htm"}   # US$5,541m, release of 2022-02-01
+  - {provider: google-cloud-platform, period: 2022Q1, metric: cloud-revenue, value: 5.821, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204422000025/googexhibit991q12022.htm"}   # US$5,821m, release of 2022-04-26
+  - {provider: google-cloud-platform, period: 2022Q2, metric: cloud-revenue, value: 6.276, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204422000068/googexhibit991q22022.htm"}   # US$6,276m, release of 2022-07-26
+  - {provider: google-cloud-platform, period: 2022Q3, metric: cloud-revenue, value: 6.868, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204422000085/googexhibit991q32022.htm"}   # US$6,868m, release of 2022-10-25
+  - {provider: google-cloud-platform, period: 2022Q4, metric: cloud-revenue, value: 7.315, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204423000013/googexhibit991q42022.htm"}   # US$7,315m, release of 2023-02-02
+  - {provider: google-cloud-platform, period: 2023Q1, metric: cloud-revenue, value: 7.454, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204423000041/googexhibit991q12023.htm"}   # US$7,454m, release of 2023-04-25
+  - {provider: google-cloud-platform, period: 2023Q2, metric: cloud-revenue, value: 8.031, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204423000067/googexhibit991q22023.htm"}   # US$8,031m, release of 2023-07-25
+  - {provider: google-cloud-platform, period: 2023Q3, metric: cloud-revenue, value: 8.411, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204423000088/googexhibit991q32023.htm"}   # US$8,411m, release of 2023-10-24
+  - {provider: google-cloud-platform, period: 2023Q4, metric: cloud-revenue, value: 9.192, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204424000014/googexhibit991q42023.htm"}   # US$9,192m, release of 2024-01-30
+  - {provider: google-cloud-platform, period: 2024Q1, metric: cloud-revenue, value: 9.574, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204424000047/googexhibit991q12024.htm"}   # US$9,574m, release of 2024-04-25
+  - {provider: google-cloud-platform, period: 2024Q2, metric: cloud-revenue, value: 10.347, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204424000076/googexhibit991q22024.htm"}   # US$10,347m, release of 2024-07-23
+  - {provider: google-cloud-platform, period: 2024Q3, metric: cloud-revenue, value: 11.353, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204424000115/googexhibit991q32024.htm"}   # US$11,353m, release of 2024-10-29
+  - {provider: google-cloud-platform, period: 2024Q4, metric: cloud-revenue, value: 11.955, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204425000010/googexhibit991q42024.htm"}   # US$11,955m, release of 2025-02-04
+  - {provider: google-cloud-platform, period: 2025Q1, metric: cloud-revenue, value: 12.260, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204425000040/googexhibit991q12025.htm"}   # US$12,260m, release of 2025-04-24
+  - {provider: google-cloud-platform, period: 2025Q2, metric: cloud-revenue, value: 13.624, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204425000056/googexhibit991q22025.htm"}   # US$13,624m, release of 2025-07-23
+  - {provider: google-cloud-platform, period: 2025Q3, metric: cloud-revenue, value: 15.157, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204425000087/googexhibit991q32025.htm"}   # US$15,157m, release of 2025-10-29
+  - {provider: google-cloud-platform, period: 2025Q4, metric: cloud-revenue, value: 17.664, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000012/googexhibit991q42025.htm"}   # US$17,664m, release of 2026-02-04
+  - {provider: google-cloud-platform, period: 2026Q1, metric: cloud-revenue, value: 20.028, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000043/googexhibit991q12026.htm"}   # US$20,028m, release of 2026-04-29
+  - {provider: google-cloud-platform, period: 2026Q2, metric: cloud-revenue, value: 24.768, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000066/googexhibit991q22026.htm"}   # US$24,768m, release of 2026-07-22
+  - {provider: google-cloud-platform, period: 2026Q3, metric: cloud-revenue, value: 30.709, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000080/googexhibit991q32026.htm"}   # US$30,709m, release of 2026-10-28
+
+
+  # ---------------------------------------------------------------------------
+  # ORACLE (provider: oracle-cloud)
+  # Source: Exhibit 99.1 (earnings press release) of each Oracle Form 8-K, Item 2.02,
+  #   on SEC EDGAR (CIK 1341439). Value = the quarter's own income-statement line in
+  #   the release that reports that quarter (first-published figure).
+  # Fiscal year ends 31 May. Fiscal quarter -> calendar quarter holding its last day:
+  #   FQ1 (ends 31 Aug) = CY Q3, FQ2 (30 Nov) = CY Q4, FQ3 (28/29 Feb) = CY Q1 of
+  #   the same calendar year, FQ4 (31 May) = CY Q2.
+  # DEFINITION 1 (2019Q1 .. 2025Q2 = FY2019 Q3 .. FY2025 Q4):
+  #   "Cloud services and license support" revenue line = cloud SaaS + cloud IaaS
+  #   + software license support. It is NOT pure cloud: license support was ~2/3 of it
+  #   in FY2022 Q1 (4,910 of 7,371 $M) and ~42% in FY2025 Q4 (4,961 of 11,698). Includes Cerner from June 2022 (FY2023 Q1
+  #   jump, 2022Q3). The line was never restated in later releases: every year-ago
+  #   comparative and every supplemental quarterly table matches the first-published value.
+  # BREAK at FY2026 Q1 (quarter ended 31 Aug 2025 = 2025Q3): Oracle replaced its revenue
+  #   lines with "Cloud" (= IaaS + SaaS, a.k.a. "total cloud revenues"), "Software"
+  #   (license + license support), "Hardware", "Services". "Cloud services and license
+  #   support" no longer exists.
+  # DEFINITION 2 (2025Q3 onward): "Cloud" income-statement line (IaaS plus SaaS). It is
+  #   a narrower definition: expect a level drop at the break (2025Q2 CSLS 11.698 vs
+  #   2025Q3 Cloud 7.186). The FY2026 releases restate FY2025 on the new basis:
+  #   FY2025 Q1..Q4 Cloud = 5,623 / 5,937 / 6,210 / 6,737 $M — identical to the
+  #   "Cloud services" (IaaS+SaaS) sub-line Oracle had published since FY2023, so the
+  #   IaaS+SaaS series below is the only definition-consistent series across the break
+  #   (it starts 2021Q3). Entries use definition 1 then definition 2 as instructed; the
+  #   IaaS+SaaS figures for earlier quarters are kept as commented-out alternatives.
+  # Not covered: 2022-07-11 8-K (d331231dex991.htm) is a supplemental note restating the
+  #   FY2022 Q4 IaaS+SaaS figure ($2.9B), not a new quarter.
+  - {provider: oracle-cloud, period: 2019Q1, metric: cloud-revenue, value: 6.662, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459019007818/orcl-ex991_6.htm"}   # FY2019 Q3 (quarter ended 28 Feb 2019); "Cloud services and license support" $6,662M
+  - {provider: oracle-cloud, period: 2019Q2, metric: cloud-revenue, value: 6.799, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459019022864/orcl-ex991_6.htm"}   # FY2019 Q4 (quarter ended 31 May 2019); "Cloud services and license support" $6,799M
+  - {provider: oracle-cloud, period: 2019Q3, metric: cloud-revenue, value: 6.805, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459019034522/orcl-ex991_6.htm"}   # FY2020 Q1 (quarter ended 31 Aug 2019); "Cloud services and license support" $6,805M
+  - {provider: oracle-cloud, period: 2019Q4, metric: cloud-revenue, value: 6.811, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459019045836/orcl-ex991_7.htm"}   # FY2020 Q2 (quarter ended 30 Nov 2019); "Cloud services and license support" $6,811M
+  - {provider: oracle-cloud, period: 2020Q1, metric: cloud-revenue, value: 6.930, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459020010464/orcl-ex991_6.htm"}   # FY2020 Q3 (quarter ended 29 Feb 2020); "Cloud services and license support" $6,930M
+  - {provider: oracle-cloud, period: 2020Q2, metric: cloud-revenue, value: 6.845, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459020029533/orcl-ex991_6.htm"}   # FY2020 Q4 (quarter ended 31 May 2020); "Cloud services and license support" $6,845M
+  - {provider: oracle-cloud, period: 2020Q3, metric: cloud-revenue, value: 6.947, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459020043143/orcl-ex991_6.htm"}   # FY2021 Q1 (quarter ended 31 Aug 2020); "Cloud services and license support" $6,947M
+  - {provider: oracle-cloud, period: 2020Q4, metric: cloud-revenue, value: 7.112, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459020056722/orcl-ex991_6.htm"}   # FY2021 Q2 (quarter ended 30 Nov 2020); "Cloud services and license support" $7,112M
+  - {provider: oracle-cloud, period: 2021Q1, metric: cloud-revenue, value: 7.252, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459021012058/orcl-ex991_6.htm"}   # FY2021 Q3 (quarter ended 28 Feb 2021); "Cloud services and license support" $7,252M
+  - {provider: oracle-cloud, period: 2021Q2, metric: cloud-revenue, value: 7.389, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459021032994/orcl-ex991_6.htm"}   # FY2021 Q4 (quarter ended 31 May 2021); "Cloud services and license support" $7,389M
+  - {provider: oracle-cloud, period: 2021Q3, metric: cloud-revenue, value: 7.371, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459021047736/orcl-ex991_6.htm"}   # FY2022 Q1 (quarter ended 31 Aug 2021); "Cloud services and license support" $7,371M
+  # ALT IaaS+SaaS (total cloud revenue): - {provider: oracle-cloud, period: 2021Q3, metric: cloud-revenue, value: 2.461, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459022031466/orcl-ex991_6.htm"}   # headline $2.5 billion first stated in https://www.sec.gov/Archives/edgar/data/1341439/000156459021047736/orcl-ex991_6.htm ; $2,461M from the FY2023 supplemental table
+  - {provider: oracle-cloud, period: 2021Q4, metric: cloud-revenue, value: 7.554, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459021059893/orcl-ex991_6.htm"}   # FY2022 Q2 (quarter ended 30 Nov 2021); "Cloud services and license support" $7,554M
+  # ALT IaaS+SaaS (total cloud revenue): - {provider: oracle-cloud, period: 2021Q4, metric: cloud-revenue, value: 2.667, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459022031466/orcl-ex991_6.htm"}   # headline $2.7 billion first stated in https://www.sec.gov/Archives/edgar/data/1341439/000156459021059893/orcl-ex991_6.htm ; $2,667M from the FY2023 supplemental table
+  - {provider: oracle-cloud, period: 2022Q1, metric: cloud-revenue, value: 7.637, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459022009640/orcl-ex991_6.htm"}   # FY2022 Q3 (quarter ended 28 Feb 2022); "Cloud services and license support" $7,637M
+  # ALT IaaS+SaaS (total cloud revenue): - {provider: oracle-cloud, period: 2022Q1, metric: cloud-revenue, value: 2.791, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459022031466/orcl-ex991_6.htm"}   # headline $2.8 billion first stated in https://www.sec.gov/Archives/edgar/data/1341439/000156459022009640/orcl-ex991_6.htm ; $2,791M from the FY2023 supplemental table
+  - {provider: oracle-cloud, period: 2022Q2, metric: cloud-revenue, value: 7.612, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459022023099/orcl-ex991_6.htm"}   # FY2022 Q4 (quarter ended 31 May 2022); "Cloud services and license support" $7,612M
+  # ALT IaaS+SaaS (total cloud revenue): - {provider: oracle-cloud, period: 2022Q2, metric: cloud-revenue, value: 2.890, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459022031466/orcl-ex991_6.htm"}   # headline $2.9 billion first stated in https://www.sec.gov/Archives/edgar/data/1341439/000156459022023099/orcl-ex991_6.htm ; $2,890M from the FY2023 supplemental table
+  - {provider: oracle-cloud, period: 2022Q3, metric: cloud-revenue, value: 8.417, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459022031466/orcl-ex991_6.htm"}   # FY2023 Q1 (quarter ended 31 Aug 2022); "Cloud services and license support" $8,417M
+  # ALT IaaS+SaaS (total cloud revenue): - {provider: oracle-cloud, period: 2022Q3, metric: cloud-revenue, value: 3.579, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459022031466/orcl-ex991_6.htm"}   # headline "Cloud Revenue (IaaS plus SaaS) $3.6 billion"; supplemental "Cloud services" $3,579M
+  - {provider: oracle-cloud, period: 2022Q4, metric: cloud-revenue, value: 8.598, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459022039236/orcl-ex991_6.htm"}   # FY2023 Q2 (quarter ended 30 Nov 2022); "Cloud services and license support" $8,598M
+  # ALT IaaS+SaaS (total cloud revenue): - {provider: oracle-cloud, period: 2022Q4, metric: cloud-revenue, value: 3.813, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459022039236/orcl-ex991_6.htm"}   # headline "Cloud Revenue (IaaS plus SaaS) $3.8 billion"; supplemental "Cloud services" $3,813M
+  - {provider: oracle-cloud, period: 2023Q1, metric: cloud-revenue, value: 8.923, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459023003362/orcl-ex991_6.htm"}   # FY2023 Q3 (quarter ended 28 Feb 2023); "Cloud services and license support" $8,923M
+  # ALT IaaS+SaaS (total cloud revenue): - {provider: oracle-cloud, period: 2023Q1, metric: cloud-revenue, value: 4.053, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000156459023003362/orcl-ex991_6.htm"}   # headline "Cloud Revenue (IaaS plus SaaS) $4.1 billion"; supplemental "Cloud services" $4,053M
+  - {provider: oracle-cloud, period: 2023Q2, metric: cloud-revenue, value: 9.370, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017023027490/orcl-ex99_1.htm"}   # FY2023 Q4 (quarter ended 31 May 2023); "Cloud services and license support" $9,370M
+  # ALT IaaS+SaaS (total cloud revenue): - {provider: oracle-cloud, period: 2023Q2, metric: cloud-revenue, value: 4.437, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017023027490/orcl-ex99_1.htm"}   # headline "Cloud Revenue (IaaS plus SaaS) $4.4 billion"; supplemental "Cloud services" $4,437M
+  - {provider: oracle-cloud, period: 2023Q3, metric: cloud-revenue, value: 9.547, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017023047471/orcl-ex99_1.htm"}   # FY2024 Q1 (quarter ended 31 Aug 2023); "Cloud services and license support" $9,547M
+  # ALT IaaS+SaaS (total cloud revenue): - {provider: oracle-cloud, period: 2023Q3, metric: cloud-revenue, value: 4.635, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017023047471/orcl-ex99_1.htm"}   # headline "Cloud Revenue (IaaS plus SaaS) $4.6 billion"; supplemental "Cloud services" $4,635M
+  - {provider: oracle-cloud, period: 2023Q4, metric: cloud-revenue, value: 9.639, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017023069410/orcl-ex99_1.htm"}   # FY2024 Q2 (quarter ended 30 Nov 2023); "Cloud services and license support" $9,639M
+  # ALT IaaS+SaaS (total cloud revenue): - {provider: oracle-cloud, period: 2023Q4, metric: cloud-revenue, value: 4.775, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017023069410/orcl-ex99_1.htm"}   # headline "Cloud Revenue (IaaS plus SaaS) $4.8 billion"; supplemental "Cloud services" $4,775M
+  - {provider: oracle-cloud, period: 2024Q1, metric: cloud-revenue, value: 9.963, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017024029250/orcl-ex99_1.htm"}   # FY2024 Q3 (quarter ended 29 Feb 2024); "Cloud services and license support" $9,963M
+  # ALT IaaS+SaaS (total cloud revenue): - {provider: oracle-cloud, period: 2024Q1, metric: cloud-revenue, value: 5.054, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017024029250/orcl-ex99_1.htm"}   # headline "Cloud Revenue (IaaS plus SaaS) $5.1 billion"; supplemental "Cloud services" $5,054M
+  - {provider: oracle-cloud, period: 2024Q2, metric: cloud-revenue, value: 10.234, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017024071916/orcl-ex99_1.htm"}   # FY2024 Q4 (quarter ended 31 May 2024); "Cloud services and license support" $10,234M
+  # ALT IaaS+SaaS (total cloud revenue): - {provider: oracle-cloud, period: 2024Q2, metric: cloud-revenue, value: 5.311, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017024071916/orcl-ex99_1.htm"}   # headline "Cloud Revenue (IaaS plus SaaS) $5.3 billion"; supplemental "Cloud services" $5,311M
+  - {provider: oracle-cloud, period: 2024Q3, metric: cloud-revenue, value: 10.519, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017024104753/orcl-ex99_1.htm"}   # FY2025 Q1 (quarter ended 31 Aug 2024); "Cloud services and license support" $10,519M
+  # ALT IaaS+SaaS (total cloud revenue): - {provider: oracle-cloud, period: 2024Q3, metric: cloud-revenue, value: 5.623, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017024104753/orcl-ex99_1.htm"}   # headline "Cloud Revenue (IaaS plus SaaS) $5.6 billion"; supplemental "Cloud services" $5,623M
+  - {provider: oracle-cloud, period: 2024Q4, metric: cloud-revenue, value: 10.806, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017024134537/orcl-ex99_1.htm"}   # FY2025 Q2 (quarter ended 30 Nov 2024); "Cloud services and license support" $10,806M
+  # ALT IaaS+SaaS (total cloud revenue): - {provider: oracle-cloud, period: 2024Q4, metric: cloud-revenue, value: 5.937, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017024134537/orcl-ex99_1.htm"}   # headline "Cloud Revenue (IaaS plus SaaS) $5.9 billion"; supplemental "Cloud services" $5,937M
+  - {provider: oracle-cloud, period: 2025Q1, metric: cloud-revenue, value: 11.007, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017025036295/orcl-ex99_1.htm"}   # FY2025 Q3 (quarter ended 28 Feb 2025); "Cloud services and license support" $11,007M
+  # ALT IaaS+SaaS (total cloud revenue): - {provider: oracle-cloud, period: 2025Q1, metric: cloud-revenue, value: 6.210, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017025036295/orcl-ex99_1.htm"}   # headline "Cloud Revenue (IaaS plus SaaS) $6.2 billion"; supplemental "Cloud services" $6,210M
+  - {provider: oracle-cloud, period: 2025Q2, metric: cloud-revenue, value: 11.698, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017025084831/orcl-ex99_1.htm"}   # FY2025 Q4 (quarter ended 31 May 2025); "Cloud services and license support" $11,698M
+  # ALT IaaS+SaaS (total cloud revenue): - {provider: oracle-cloud, period: 2025Q2, metric: cloud-revenue, value: 6.737, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000095017025084831/orcl-ex99_1.htm"}   # headline "Cloud Revenue (IaaS plus SaaS) $6.7 billion"; supplemental "Cloud services" $6,737M
+  # --- BREAK: new revenue-line definition from FY2026 Q1 ("Cloud" = IaaS + SaaS) ---
+  - {provider: oracle-cloud, period: 2025Q3, metric: cloud-revenue, value: 7.186, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000119312525199175/orcl-ex99_1.htm"}   # FY2026 Q1 (quarter ended 31 Aug 2025); "Cloud" (IaaS+SaaS) $7,186M
+  - {provider: oracle-cloud, period: 2025Q4, metric: cloud-revenue, value: 7.977, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000119312525314207/orcl-ex99_1.htm"}   # FY2026 Q2 (quarter ended 30 Nov 2025); "Cloud" (IaaS+SaaS) $7,977M
+  - {provider: oracle-cloud, period: 2026Q1, metric: cloud-revenue, value: 8.914, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000119312526100148/orcl-ex99_1.htm"}   # FY2026 Q3 (quarter ended 28 Feb 2026); "Cloud" (IaaS+SaaS) $8,914M
+  - {provider: oracle-cloud, period: 2026Q2, metric: cloud-revenue, value: 9.913, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000119312526265848/orcl-ex99_1.htm"}   # FY2026 Q4 (quarter ended 31 May 2026); "Cloud" (IaaS+SaaS) $9,913M
+  - {provider: oracle-cloud, period: 2026Q3, metric: cloud-revenue, value: 11.607, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1341439/000119312526387905/orcl-ex99_1.htm"}   # FY2027 Q1 (quarter ended 31 Aug 2026); "Cloud" (IaaS+SaaS) $11,607M
+
+  # ---------------------------------------------------------------------------
+  # IBM (provider: ibm-cloud)
+  # Source: IBM Form 8-K Item 2.02 exhibits on SEC EDGAR (CIK 51143): Exhibit 99.1 =
+  #   earnings press release; Exhibit 99.3 (2019-2022) = earnings presentation charts.
+  #   Calendar fiscal year (no mapping needed). Values are stated to one decimal in $bn.
+  # DEFINITION A (2019Q1 .. 2021Q3): "Total cloud revenue" = IBM's cross-segment cloud
+  #   metric (as-a-service + cloud-enabling hardware, software and services across all
+  #   segments), pre-Kyndryl (includes Global Technology Services cloud). Red Hat
+  #   included from 2019Q3 (acquired July 2019). Management metric, not a GAAP line.
+  # BREAK at 2021Q4: after the Kyndryl spin-off (3 Nov 2021) IBM reports "hybrid cloud
+  #   revenue" for continuing operations only, under new segments (Software, Consulting,
+  #   Infrastructure). IBM says the methodology is "consistent with the prior methodology
+  #   for cloud revenue", but the scope drops Kyndryl's managed-infrastructure business,
+  #   so 2021Q4+ is NOT comparable with 2021Q3 and before (e.g. 2021Q4 hybrid cloud
+  #   $6.2B "up 16%" implies a recast 2020Q4 of ~$5.3B vs $7.5B first published).
+  #   No recast quarterly cloud figures were published (the 2021-12-27 recast 8-K has
+  #   revenue/segment data but no cloud revenue), so first-published values are used.
+  # DEFINITION B (2021Q4 .. 2022Q1): "Hybrid cloud revenue" for the quarter.
+  # From 2022Q2 IBM states only trailing-twelve-month hybrid cloud revenue, and from
+  #   2023Q1 none at all (checked every 8-K Item 2.02 exhibit through the 2026-10-21
+  #   3Q26 release). Quarters 2022Q2 .. 2026Q3 therefore have no entry.
+  # Trailing-twelve-month / full-year figures (comments only, NOT entries):
+  #   2019Q1 LTM $19.5B (a19-7798_1ex99d1.htm); 2019Q2 LTM $19.5B (ex-99d1.htm 2019-07-17);
+  #   2019Q3 LTM $20.0B; FY2019 $21.2B; 2020Q1 LTM $22B; 2020Q2 LTM $23.5B;
+  #   2020Q3 LTM $24.4B; FY2020 $25.1B; 2021Q1 LTM $26.3B; 2021Q2 LTM $27.0B;
+  #   2021Q3 LTM $27.8B; [new hybrid-cloud basis] FY2021 $20.2B; 2022Q1 LTM $20.8B;
+  #   2022Q2 LTM $21.7B; 2022Q3 LTM $22.2B; FY2022 $22.4B (2023-01-25 release).
+  #   Also FY2018 $19.2B (2019-01-22 release, outside range).
+  - {provider: ibm-cloud, period: 2019Q1, metric: cloud-revenue, value: 4.500, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/51143/000110465919021671/a19-7798_1ex99d3.htm"}   # 1Q19 earnings charts (Ex. 99.3) "Total Cloud - 1Q19 $4.5" (release itself gives LTM only); def. A, pre-Red Hat
+  - {provider: ibm-cloud, period: 2019Q2, metric: cloud-revenue, value: 4.800, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/51143/000155837019006130/ex-99d3.htm"}   # 2Q19 earnings charts (Ex. 99.3) "Total Cloud - 2Q19 $4.8" (release gives LTM only); def. A, pre-Red Hat
+  - {provider: ibm-cloud, period: 2019Q3, metric: cloud-revenue, value: 5.000, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/51143/000155837019008923/ibm-20191016ex9918007bd.htm"}   # "Cloud revenue of $5.0 billion in the third quarter"; def. A, Red Hat included from here
+  - {provider: ibm-cloud, period: 2019Q4, metric: cloud-revenue, value: 6.800, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/51143/000155837020000200/ex-99d1.htm"}   # "Total cloud revenue of $6.8 billion" (4Q19); def. A
+  - {provider: ibm-cloud, period: 2020Q1, metric: cloud-revenue, value: 5.400, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/51143/000155837020004062/ibm-20200420xex99d1.htm"}   # "Total cloud revenue of $5.4 billion"; def. A
+  - {provider: ibm-cloud, period: 2020Q2, metric: cloud-revenue, value: 6.300, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/51143/000155837020008241/ibm-20200720xex99d1.htm"}   # "Total cloud revenue of $6.3 billion"; def. A
+  - {provider: ibm-cloud, period: 2020Q3, metric: cloud-revenue, value: 6.000, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/51143/000155837020011556/ibm-20201019xex99d1.htm"}   # "Total cloud revenue of $6.0 billion"; def. A
+  - {provider: ibm-cloud, period: 2020Q4, metric: cloud-revenue, value: 7.500, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/51143/000155837021000327/ibm-20210121xex99d1.htm"}   # "Total cloud revenue of $7.5 billion" (4Q20); def. A
+  - {provider: ibm-cloud, period: 2021Q1, metric: cloud-revenue, value: 6.500, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/51143/000155837021004470/ibm-20210419xex99d1.htm"}   # "Total cloud revenue of $6.5 billion"; def. A
+  - {provider: ibm-cloud, period: 2021Q2, metric: cloud-revenue, value: 7.000, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/51143/000155837021009005/ibm-20210719xex99d1.htm"}   # "Total cloud revenue in the quarter of $7.0 billion"; def. A
+  - {provider: ibm-cloud, period: 2021Q3, metric: cloud-revenue, value: 6.700, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/51143/000155837021013312/ibm-20211020xex99d3.htm"}   # 3Q21 earnings charts (Ex. 99.3) "Revenue Highlights 3Q21 ... Cloud $6.7, Cloud (LTM) $27.8" (release gives LTM only); def. A, last pre-Kyndryl quarter
+  # --- BREAK: Kyndryl separation; "hybrid cloud revenue", continuing operations only (def. B) ---
+  - {provider: ibm-cloud, period: 2021Q4, metric: cloud-revenue, value: 6.200, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/51143/000155837022000384/ibm-20220124xex99d1.htm"}   # "Hybrid cloud revenue: Fourth Quarter: $6.2 billion"; def. B
+  - {provider: ibm-cloud, period: 2022Q1, metric: cloud-revenue, value: 5.000, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/51143/000155837022005584/ibm-20220419xex99d1.htm"}   # "Hybrid cloud revenue: First Quarter: $5.0 billion"; def. B; last quarter with a quarterly figure
+
+  # ---------------------------------------------------------------------------------------------
+  # ALIBABA (provider: alibaba-cloud)
+  # Fiscal year ends 31 March. Fiscal quarter -> calendar quarter holding its last day:
+  #   quarter ended 31 Mar = calendar Q1 (= FY Qn4), 30 Jun = Q2 (FY Q1), 30 Sep = Q3 (FY Q2),
+  #   31 Dec = Q4 (FY Q3). E.g. quarter ended 30 Jun 2023 = FY2024 Q1 = 2023Q2.
+  # Currency: each value is the US$ convenience translation the release itself states for that
+  #   figure (period-end H.10 rate, quoted in the comment so it can be redone from the RMB value).
+  # Segment definitions / breaks (each release's comparatives are restated; we keep first-published):
+  #   A. 2019Q1-2021Q1: "Cloud computing" segment revenue, excluding DingTalk.
+  #   B. 2021Q2-2023Q1: "Cloud computing" / "Cloud" segment, DingTalk reclassified INTO cloud from
+  #      1 Apr 2021 (June 2021 quarter release; comparatives restated, e.g. Dec 2020 first published
+  #      RMB16,115m -> restated 16,227m). From the Dec 2021 quarter release the figure is labelled
+  #      "after inter-segment elimination" (i.e. external revenue only).
+  #   C. 2023Q2: "Cloud Intelligence Group" (reorganisation into six business groups). Segment revenue
+  #      is now presented BEFORE inter-segment elimination (includes revenue from Alibaba-consolidated
+  #      businesses), still including DingTalk. Big level break: June 2022 restated 17,685 -> 24,127.
+  #   D. 2023Q3-2026Q1: Cloud Intelligence Group with DingTalk moved OUT to "All others" (from the
+  #      Sept 2023 quarter); comparatives restated (June 2023 25,123 -> 25,065). FY2026 re-alignment
+  #      (June 2025 quarter: China E-commerce Group etc.) left Cloud Intelligence Group unchanged.
+  #   E. 2026Q2: new segment "AI Cloud and Compute Services" = Cloud Intelligence Group + T-Head
+  #      (chips). The release no longer states a Cloud Intelligence Group figure; its recast
+  #      June 2025 comparative is RMB33,418m vs 33,398m first published for CIG.
+  - {provider: alibaba-cloud, period: 2019Q1, metric: cloud-revenue, value: 1.151, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465919029738/a19-10031_1ex99d1.htm"}   # RMB 7,726m (US$1,151m stated) at 6.7112 (FY2019 Q4, qtr ended 31 Mar 2019); basis A
+  - {provider: alibaba-cloud, period: 2019Q2, metric: cloud-revenue, value: 1.134, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465919046150/a19-17229_1ex99d1.htm"}   # RMB 7,787m (US$1,134m stated) at 6.8650 (FY2020 Q1); basis A
+  - {provider: alibaba-cloud, period: 2019Q3, metric: cloud-revenue, value: 1.300, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465919059003/a19-21664_1ex99d1.htm"}   # RMB 9,291m (US$1,300m stated) at 7.1477 (FY2020 Q2); basis A
+  - {provider: alibaba-cloud, period: 2019Q4, metric: cloud-revenue, value: 1.540, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465920020231/a20-7896_1ex99d1.htm"}   # RMB 10,721m (US$1,540m stated) at 6.9618 (FY2020 Q3); basis A
+  - {provider: alibaba-cloud, period: 2020Q1, metric: cloud-revenue, value: 1.725, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465920065398/a20-20766_1ex99d1.htm"}   # RMB 12,217m (US$1,725m stated) at 7.0808 (FY2020 Q4); basis A
+  - {provider: alibaba-cloud, period: 2020Q2, metric: cloud-revenue, value: 1.747, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465920097260/a20-29076_1ex99d1.htm"}   # RMB 12,345m (US$1,747m stated) at 7.0651 (FY2021 Q1); basis A
+  - {provider: alibaba-cloud, period: 2020Q3, metric: cloud-revenue, value: 2.194, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465920121812/a20-35108_1ex99d1.htm"}   # RMB 14,899m (US$2,194m stated) at 6.7896 (FY2021 Q2); basis A
+  - {provider: alibaba-cloud, period: 2020Q4, metric: cloud-revenue, value: 2.470, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465921011016/a21-1839_6ex99d1.htm"}   # RMB 16,115m (US$2,470m stated) at 6.5250 (FY2021 Q3); basis A
+  - {provider: alibaba-cloud, period: 2021Q1, metric: cloud-revenue, value: 2.558, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465921065916/tm2116252d1_ex99-1.htm"}   # RMB 16,761m (US$2,558m stated) at 6.5518 (FY2021 Q4); basis A (last quarter without DingTalk)
+  - {provider: alibaba-cloud, period: 2021Q2, metric: cloud-revenue, value: 2.486, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465921099438/tm2123939d1_ex99-1.htm"}   # RMB 16,051m (US$2,486m stated) at 6.4566 (FY2022 Q1); BREAK: basis B, DingTalk included from this quarter
+  - {provider: alibaba-cloud, period: 2021Q3, metric: cloud-revenue, value: 3.105, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465921141204/tm2133400d1_ex99-1.htm"}   # RMB 20,007m (US$3,105m stated) at 6.4434 (FY2022 Q2); basis B
+  - {provider: alibaba-cloud, period: 2021Q4, metric: cloud-revenue, value: 3.066, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465922026569/tm227577d1_ex99-1.htm"}   # RMB 19,539m (US$3,066m stated) at 6.3726 (FY2022 Q3); basis B, first labelled "after inter-segment elimination"
+  - {provider: alibaba-cloud, period: 2022Q1, metric: cloud-revenue, value: 2.993, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465922065269/tm2217018d1_ex99-1.htm"}   # RMB 18,971m (US$2,993m stated) at 6.3393 (FY2022 Q4); basis B
+  - {provider: alibaba-cloud, period: 2022Q2, metric: cloud-revenue, value: 2.640, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465922086110/tm2222585d1_ex99-1.htm"}   # RMB 17,685m (US$2,640m stated) at 6.6981 (FY2023 Q1); basis B
+  - {provider: alibaba-cloud, period: 2022Q3, metric: cloud-revenue, value: 2.918, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465922119884/tm2230824d3_ex99-1.htm"}   # RMB 20,757m (US$2,918m stated) at 7.1135 (FY2023 Q2); basis B
+  - {provider: alibaba-cloud, period: 2022Q4, metric: cloud-revenue, value: 2.925, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465923024752/tm237669d2_ex99-1.htm"}   # RMB 20,179m (US$2,925m stated) at 6.8972 (FY2023 Q3); basis B
+  - {provider: alibaba-cloud, period: 2023Q1, metric: cloud-revenue, value: 2.706, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465923062243/tm2316208d1_ex99-1.htm"}   # RMB 18,582m (US$2,706m stated) at 6.8676 (FY2023 Q4); basis B (last quarter after inter-segment elimination)
+  - {provider: alibaba-cloud, period: 2023Q2, metric: cloud-revenue, value: 3.465, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465923089768/tm2323406d1_ex99-1.htm"}   # RMB 25,123m (US$3,465m stated) at 7.2513 (FY2024 Q1); BREAK: basis C, Cloud Intelligence Group before inter-segment elimination, incl. DingTalk
+  - {provider: alibaba-cloud, period: 2023Q3, metric: cloud-revenue, value: 3.789, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465923119081/tm2330915d1_ex99-1.htm"}   # RMB 27,648m (US$3,789m stated) at 7.2960 (FY2024 Q2); BREAK: basis D, DingTalk moved out
+  - {provider: alibaba-cloud, period: 2023Q4, metric: cloud-revenue, value: 3.953, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465924011604/tm245446d1_ex99-1.htm"}   # RMB 28,066m (US$3,953m stated) at 7.0999 (FY2024 Q3); basis D
+  - {provider: alibaba-cloud, period: 2024Q1, metric: cloud-revenue, value: 3.545, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465924061145/tm2414429d1_ex99-1.htm"}   # RMB 25,595m (US$3,545m stated) at 7.2203 (FY2024 Q4); basis D
+  - {provider: alibaba-cloud, period: 2024Q2, metric: cloud-revenue, value: 3.653, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465924090102/tm2421791d1_ex99-1.htm"}   # RMB 26,549m (US$3,653m stated) at 7.2672 (FY2025 Q1); basis D
+  - {provider: alibaba-cloud, period: 2024Q3, metric: cloud-revenue, value: 4.219, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465924119688/tm2428590d1_ex99-1.htm"}   # RMB 29,610m (US$4,219m stated) at 7.0176 (FY2025 Q2); basis D
+  - {provider: alibaba-cloud, period: 2024Q4, metric: cloud-revenue, value: 4.349, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465925015648/tm257183d1_ex99-1.htm"}   # RMB 31,742m (US$4,349m stated) at 7.2993 (FY2025 Q3); basis D
+  - {provider: alibaba-cloud, period: 2025Q1, metric: cloud-revenue, value: 4.152, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465925049400/tm2515233d1_ex99-1.htm"}   # RMB 30,127m (US$4,152m stated) at 7.2567 (FY2025 Q4); basis D
+  - {provider: alibaba-cloud, period: 2025Q2, metric: cloud-revenue, value: 4.662, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465925085638/tm2524743d1_ex99-1.htm"}   # RMB 33,398m (US$4,662m stated) at 7.1636 (FY2026 Q1); basis D (group re-alignment, CIG unchanged)
+  - {provider: alibaba-cloud, period: 2025Q3, metric: cloud-revenue, value: 5.594, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465925115949/tm2532163d1_ex99-1.htm"}   # RMB 39,824m (US$5,594m stated) at 7.1190 (FY2026 Q2); basis D
+  - {provider: alibaba-cloud, period: 2025Q4, metric: cloud-revenue, value: 6.190, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465926032060/tm269353d1_ex99-1.htm"}   # RMB 43,284m (US$6,190m stated) at 6.9931 (FY2026 Q3); basis D
+  - {provider: alibaba-cloud, period: 2026Q1, metric: cloud-revenue, value: 6.035, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465926060224/tm2614494d1_ex99-1.htm"}   # RMB 41,626m (US$6,035m stated) at 6.8980 (FY2026 Q4); basis D
+  - {provider: alibaba-cloud, period: 2026Q2, metric: cloud-revenue, value: 7.139, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1577552/000110465926099220/tm2623667d1_ex99-1.htm"}   # RMB 48,437m (US$7,139m stated) at 6.7851 (FY2027 Q1); BREAK: basis E, "AI Cloud and Compute Services" = CIG + T-Head
+
+  # ---------------------------------------------------------------------------------------------
+  # BAIDU (provider: baidu-ai-cloud)
+  # Baidu's quarterly releases (6-K Ex. 99.1) state an RMB amount for cloud ONLY from Q3 2025.
+  # Before that (2019Q1-2025Q2) the releases give growth rates only (e.g. "AI Cloud ... surged 42%
+  # year over year", Q1 2025; "annualized run rate of US$2.0 billion", Q4 2020) or mention cloud as a
+  # driver of "non-online marketing revenue"; no AI Cloud revenue amount is stated in any release,
+  # so those quarters are left out (the RMB amounts quoted in the press come from earnings calls).
+  # Definition from Q3 2025: "AI Cloud Infra" = AI infrastructure and platform services within AI
+  #   Cloud serving enterprises and the public sector (part of a new "AI-native view" of Baidu Core;
+  #   narrower than the historical "Baidu AI Cloud" which the press quoted; derived from unaudited
+  #   internal management accounts). Amounts stated rounded to RMB 0.1 billion.
+  # Currency: Baidu states no US$ translation for these figures; converted at the release's own
+  #   convenience rate ("All translations from RMB to U.S. dollars are made at a rate of RMB x to
+  #   US$1.00", the H.10 rate at quarter end).
+  - {provider: baidu-ai-cloud, period: 2025Q3, metric: cloud-revenue, value: 0.590, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1329099/000119312525285391/d52736dex991.htm"}   # RMB 4.2bn at 7.1190 (AI Cloud Infra, first quarter disclosed)
+  - {provider: baidu-ai-cloud, period: 2025Q4, metric: cloud-revenue, value: 0.829, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1329099/000119312526076505/d117608dex991.htm"}   # RMB 5.8bn at 6.9931 (AI Cloud Infra; FY2025 approx RMB 20bn also stated)
+  - {provider: baidu-ai-cloud, period: 2026Q1, metric: cloud-revenue, value: 1.276, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1329099/000119312526228123/d156481dex991.htm"}   # RMB 8.8bn at 6.8980 (AI Cloud Infra, "up 79% year over year")
+  - {provider: baidu-ai-cloud, period: 2026Q2, metric: cloud-revenue, value: 1.076, source: manual, source_url: "https://www.sec.gov/Archives/edgar/data/1329099/000119312526355431/d112854dex991.htm"}   # RMB 7.3bn at 6.7851 (AI Cloud Infra, "up 50% year over year")
+
+  # ---------------------------------------------------------------------------------------------
+  # TENCENT (provider: tencent-cloud) - NO ENTRIES.
+  # Releases state only "FinTech and Business Services" (and qualitative "Business Services revenue
+  # rose by a high-teens rate ... cloud services"); no cloud-only revenue amount is stated
+  # (checked: 3Q2025 presentation, 2025 annual and 4Q results announcement of 18 Mar 2026,
+  # https://static.www.tencent.com/uploads/2026/03/18/bd32d8ee320b72f0d72d545fd2d65851.pdf).
+
+  # ---------------------------------------------------------------------------------------------
+  # YANDEX (provider: yandex-cloud) - NO ENTRIES.
+  # Quarterly press releases state only "B2B Tech" (Yandex Cloud + Yandex 360). A cloud-only figure
+  # is stated only per year / half-year on Yandex Cloud's own blog, in RUB, with no USD figure or
+  # stated exchange rate, so it is not converted here (would require an outside rate):
+  #   FY2024 Yandex Cloud revenue RUB 19.80bn (+50%): https://yandex.cloud/en/blog/posts/2025/03/financial-results-2024
+  #   FY2025 RUB 27.6bn (+39%): https://yandex.cloud/en/blog/financial-results-2025

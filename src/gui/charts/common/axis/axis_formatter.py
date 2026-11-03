@@ -65,6 +65,27 @@ class AxisFormatter:
             return f"{self._number(value / 1_000, 1)}k"
         return self._number(value, 0 if value == round(value) else 1)
 
+    def _money(self, value: float, currency: Optional[str]) -> str:
+        """Write an amount of a company, shortened in billions, millions or thousands.
+
+        Args:
+            value (float): The amount.
+            currency (Optional[str]): Its currency, `None` when unknown or mixed.
+
+        Returns:
+            str: e.g. `$143.4bn`, `€12.5m` or `85.1bn CNY` (a currency without symbol after the amount).
+        """
+        size = abs(value)
+        scales = ((1e12, "tn"), (1e9, "bn"), (1e6, "m"), (1e3, "k"))
+        scaled = next(
+            (f"{self._number(value / factor, 1)}{suffix}" for factor, suffix in scales if size >= factor),
+            self._number(value, 0),
+        )
+        symbol = self.CURRENCY_SYMBOLS.get(currency or "")
+        if symbol:
+            return f"-{symbol}{scaled[1:]}" if scaled.startswith("-") else f"{symbol}{scaled}"
+        return f"{scaled} {currency}" if currency else scaled
+
     ############################
     # Publicly Exposed Methods #
     ############################
@@ -87,7 +108,8 @@ class AxisFormatter:
             compact (bool): Whether the large counts are shortened.
 
         Returns:
-            str: e.g. `1,234`, `12.3k`, `28%`, `$143.4bn`, `#3` or `112`.
+            str: e.g. `1,234`, `12.3k`, `28%`, `$143.4bn`, `#3`, `112`, `$85.1bn` (a company amount), `1.25` (a
+                ratio) or `3.4` (a score).
         """
         decimals = 1 if step is None or step < 1 else 0
         match unit:
@@ -102,6 +124,12 @@ class AxisFormatter:
                 return f"#{round(value)}"
             case MetricUnit.DATE:
                 return self.time.label(ChartMetric.PUBLISHED, value)
+            case MetricUnit.MONEY:
+                return self._money(value, currency)
+            case MetricUnit.RATIO:
+                return self._number(value, 2)
+            case MetricUnit.SCORE:
+                return self._number(value, 1)
             case _:
                 return self._count(value, compact)
 

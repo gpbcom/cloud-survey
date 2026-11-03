@@ -21,6 +21,8 @@ class MixBarChart(MetricChart):
     Attributes:
         BAR_HEIGHT (ClassVar[int]): The height of a bar, in pixels.
         BAR_SPACING (ClassVar[int]): The space between two bars, in pixels.
+        MIN_PITCH (ClassVar[int]): The smallest height of a bar and its spacing, when the bars shrink to fit the chart
+            height, in pixels.
         VALUE_WIDTH (ClassVar[int]): The smallest segment width showing its share, in pixels.
         HEADER_LIMIT (ClassVar[int]): The largest width of the row names of a chart fitted to the view, in pixels.
 
@@ -31,6 +33,7 @@ class MixBarChart(MetricChart):
 
     BAR_HEIGHT: ClassVar[int] = 22
     BAR_SPACING: ClassVar[int] = 10
+    MIN_PITCH: ClassVar[int] = 14
     VALUE_WIDTH: ClassVar[int] = 36
     HEADER_LIMIT: ClassVar[int] = 180
 
@@ -72,6 +75,19 @@ class MixBarChart(MetricChart):
         """
         return {}
 
+    def _pitch(self, plot: QRectF) -> float:
+        """Get the height of a bar and its spacing: their full size, or less for the bars to fit the plot.
+
+        Args:
+            plot (QRectF): The area of the bars.
+
+        Returns:
+            float: The height, in pixels, from `MIN_PITCH` to `BAR_HEIGHT + BAR_SPACING`.
+        """
+        rows = len(self.matrix.rows) if self.matrix is not None else 0
+        full = float(self.BAR_HEIGHT + self.BAR_SPACING)
+        return full if not rows else max(float(self.MIN_PITCH), min(full, plot.height() / rows))
+
     def _segments(self, plot: QRectF) -> List[Segment]:
         """Place the segments of the bars.
 
@@ -88,8 +104,10 @@ class MixBarChart(MetricChart):
         self.zoom.zoom_y = False
         self.zoom.set_frame(frame, full, None)
         segments: List[Segment] = []
+        pitch = self._pitch(plot)
+        bar = pitch * self.BAR_HEIGHT / (self.BAR_HEIGHT + self.BAR_SPACING)
         for index, row in enumerate(self.matrix.rows):
-            top = plot.top() + index * (self.BAR_HEIGHT + self.BAR_SPACING)
+            top = plot.top() + index * pitch
             start = 0.0
             cells = self.matrix.cells.get(row, {})
             total = sum(cells.get(column, 0.0) for column in self.matrix.columns) or 1.0
@@ -97,7 +115,7 @@ class MixBarChart(MetricChart):
                 share = cells.get(column, 0.0)
                 end = start + 100.0 * share / max(total, 100.0)
                 left, right = max(frame.map_x(start), plot.left()), min(frame.map_x(end), plot.right())
-                segments.append((QRectF(left, top, max(right - left, 0.0), self.BAR_HEIGHT), row, column, share))
+                segments.append((QRectF(left, top, max(right - left, 0.0), bar), row, column, share))
                 start = end
         return segments
 
@@ -117,10 +135,12 @@ class MixBarChart(MetricChart):
         header = header if self.wide else min(header, self.HEADER_LIMIT)
         bars = QRectF(plot.left() - self.LEFT + header, plot.top(), plot.width() + self.LEFT - header, plot.height())
         self.plot_area = bars
+        pitch = self._pitch(bars)
+        bar = pitch * self.BAR_HEIGHT / (self.BAR_HEIGHT + self.BAR_SPACING)
         for index, name in enumerate(names):
-            top = bars.top() + index * (self.BAR_HEIGHT + self.BAR_SPACING)
+            top = bars.top() + index * pitch
             painter.setPen(QColor(self.theme.TEXT_MUTED))
-            box = QRectF(bars.left() - header, top, header - 10, self.BAR_HEIGHT)
+            box = QRectF(bars.left() - header, top, header - 10, bar)
             elided = metrics.elidedText(name, Qt.TextElideMode.ElideRight, int(header - 12))
             painter.drawText(box, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, elided)
         for rect, _, column, share in self._segments(bars):
@@ -130,7 +150,7 @@ class MixBarChart(MetricChart):
             painter.fillRect(
                 rect.adjusted(0, 0, -1, 0), self._faded(self.labels.series_color(axes.columns, column), label)
             )
-            if rect.width() >= self.VALUE_WIDTH:
+            if rect.width() >= self.VALUE_WIDTH and rect.height() >= 12:
                 painter.setPen(QColor(self.theme.WINDOW))
                 painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, f"{share:.0f}%")
 
@@ -166,12 +186,15 @@ class MixBarChart(MetricChart):
         return max(self.MIN_HEIGHT, self.TOP + rows * (self.BAR_HEIGHT + self.BAR_SPACING) + self.BOTTOM + 40)
 
     def needed_height(self) -> int:
-        """Get the height fitting every bar and the legend.
+        """Get the height the chart asks for: every bar in full while it fits `FIT_HEIGHT`, shrunk bars otherwise.
 
         Returns:
-            int: The height, in pixels, at least the chart minimum.
+            int: The height, in pixels, at least the chart minimum, above `FIT_HEIGHT` only when even the smallest
+                bars do not fit it.
         """
-        return self.preferred_height()
+        rows = len(self.matrix.rows) if self.matrix is not None else 0
+        smallest = self.TOP + rows * self.MIN_PITCH + self.BOTTOM + 40
+        return max(min(self.preferred_height(), self.FIT_HEIGHT), smallest)
 
     def natural_width(self) -> int:
         """Get the width of the widened chart: the row names in full beside wide bars.

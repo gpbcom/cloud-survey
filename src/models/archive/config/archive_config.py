@@ -40,10 +40,15 @@ class ArchiveConfig(BaseModel):
         source_window_days (int): How far from the capture of a `source` target the capture of a page it leads to
             (the next page of an API, a file it names) may be, in days: a farther one leaves the capture incomplete.
         source_follow_ups (int): The most pages a capture of a `source` target leads to that are looked up.
+        source_follow_wave (int): The pages of a capture looked up at once: a wave the archive has none of ends the
+            capture (a source whose pages were never archived is not asked page by page).
         source_free_parameters (List[str]): The query parameters (lower case) a captured URL of a `source` prefix may
             carry with another value than the live crawler's request, or that the request lacks (pages, cache
             busters, API versions): a captured URL with any other differing parameter (another currency, another
             subsidiary) is not replayed.
+        source_page_starts (Dict[str, List[str]]): The paging query parameters (lower case) and the values of the
+            first page: a captured URL of a `source` prefix at another page (`$skip=3000`) starts no replay of its
+            own, as the replay of the first page's capture reaches it.
         common_crawl (CommonCrawlConfig): How Common Crawl, the second archive, is read.
         providers (Dict[CloudProvider, List[ArchiveTarget]]): The targets of each provider.
     """
@@ -73,13 +78,38 @@ class ArchiveConfig(BaseModel):
     min_free_disk_gb: int = Field(default=60, ge=0, le=100000, description="The free space a backfill keeps.")
     source_window_days: int = Field(default=31, ge=0, le=366, description="How far a followed page may be.")
     source_follow_ups: int = Field(default=500, ge=0, le=100000, description="The most pages followed.")
+    source_follow_wave: int = Field(default=10, ge=1, le=1000, description="The pages looked up at once.")
     source_free_parameters: List[str] = Field(
         default_factory=list, description="The query parameters a replayed URL may change."
+    )
+    source_page_starts: Dict[str, List[str]] = Field(
+        default_factory=dict, description="The paging parameters and the values of the first page."
     )
     common_crawl: CommonCrawlConfig = Field(default_factory=CommonCrawlConfig, description="How Common Crawl is read.")
     providers: Dict[CloudProvider, List[ArchiveTarget]] = Field(
         default_factory=dict, description="The targets of each provider."
     )
+
+    @field_validator("source_page_starts", mode="before")
+    def validate_source_page_starts(cls, value: JsonValue) -> JsonValue:
+        """Validate the raw paging parameters: lower-case names, each with a list of first-page values.
+
+        Args:
+            value (JsonValue): The raw parameters and their first-page values.
+
+        Returns:
+            JsonValue: The parameters (checked by pydantic afterwards).
+
+        Raises:
+            InvalidArchiveValueError: If a name is not in lower case, or its values are not a list.
+        """
+        if isinstance(value, dict):
+            for name, starts in value.items():
+                if str(name) != str(name).lower():
+                    raise InvalidArchiveValueError("paging query parameter", str(name), "a lower-case name")
+                if not isinstance(starts, list):
+                    raise InvalidArchiveValueError("first page values", repr(starts), "a list of values")
+        return value
 
     @field_validator("source_free_parameters", mode="before")
     def validate_source_free_parameters(cls, value: JsonValue) -> JsonValue:

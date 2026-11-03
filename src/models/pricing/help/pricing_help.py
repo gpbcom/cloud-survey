@@ -19,7 +19,9 @@ class PricingHelp(BaseModel):
         CHECK (ClassVar[MarketFieldCheck]): The checks of the raw fields.
         controls (List[HelpEntry]): The controls (`PricingControl`).
         columns (List[HelpEntry]): The columns of the tables (`PricingColumn`).
-        cards (List[HelpEntry]): The cards (`PricingCard`).
+        cards (List[HelpEntry]): The cards (`PricingCard`), the views of the results.
+        overview (List[HelpEntry]): The headline figures and findings of the overview (`PricingFinding`): the title
+            is the caption of a figure, the text the template of its sentence.
         reasons (List[HelpEntry]): Why a service picked is not drawn in the price evolution chart (`LeftOutReason`).
 
     Notes:
@@ -33,9 +35,10 @@ class PricingHelp(BaseModel):
     controls: List[HelpEntry] = Field(default_factory=list, description="The controls.")
     columns: List[HelpEntry] = Field(default_factory=list, description="The columns of the tables.")
     cards: List[HelpEntry] = Field(default_factory=list, description="The cards.")
+    overview: List[HelpEntry] = Field(default_factory=list, description="The figures and findings of the overview.")
     reasons: List[HelpEntry] = Field(default_factory=list, description="Why a service is not drawn.")
 
-    @field_validator("controls", "columns", "cards", "reasons", mode="before")
+    @field_validator("controls", "columns", "cards", "reasons", "overview", mode="before")
     def validate_entries(cls, value: JsonValue, info: ValidationInfo) -> JsonValue:
         """Validate raw entries: a list, each key once.
 
@@ -68,7 +71,7 @@ class PricingHelp(BaseModel):
         """Get an explanation.
 
         Args:
-            group (str): The group (`controls`, `columns`, `cards`, `reasons`).
+            group (str): The group (`controls`, `columns`, `cards`, `reasons`, `overview`).
             key (str): What is explained.
 
         Returns:

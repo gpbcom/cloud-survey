@@ -95,7 +95,9 @@ class BasePressCrawler(BaseMarketsCrawler):
             next(((index, family) for index, family in families if family.matches(caption)), None) if caption else None
         )
         if by_caption is not None:
+            self.logger.debug("The caption %r names the family %d.", caption, by_caption[0])
             return by_caption
+        self.logger.debug("Matching the families against the title %r.", title)
         text = f"{title} | {caption}"
         return next(((index, family) for index, family in families if family.matches(text)), None)
 

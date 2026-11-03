@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 # Standard Library Imports.
+from logging import Logger
 from typing import ClassVar, Dict, List, Optional, Tuple
 
 # Third Party Imports.
@@ -10,7 +11,8 @@ from PyQt6.QtGui import QColor, QPainter, QPen
 # First Party Imports.
 from gui.charts.base.metric_chart import ChartLine, MetricChart
 from gui.charts.base.plot_frame import PlotFrame
-from models.trends.enums import MetricKind, MetricUnit, ValueTransform
+from gui.theme import Theme
+from models.trends.enums import ChartMetric, MetricKind, MetricUnit, ValueTransform
 from models.trends.metric_point import MetricPoint
 
 
@@ -20,6 +22,8 @@ class MetricLineChart(MetricChart):
     Attributes:
         MARKER_LIMIT (ClassVar[int]): The number of points of a series above which its markers are not drawn.
         HOVER_DISTANCE (ClassVar[float]): How close the mouse must be to a point of a numeric x axis, in pixels.
+        side_axes (Dict[int, Tuple[PlotFrame, List[float], float]]): The frame, values and step of each other value
+            axis than the left one, by place (1 right of the plot, 2 outer left, 3 outer right), of the latest frame.
 
     Notes:
         - The x spacing follows the real time (a half-year report sits six months after the previous quarter) or
@@ -27,10 +31,25 @@ class MetricLineChart(MetricChart):
         - The forecast is dashed, with hollow markers, after a vertical line at the latest observation.
         - A rank axis is inverted (1 at the top): with the rank transform, the chart is a bump chart.
         - Hovering a time axis shows a crosshair and every series value at the nearest x value.
+        - Several y metrics of up to four units share the chart: the metrics of the unit of the y metric on the left
+          axis, those of each other unit on an axis of its own scale (zoomed like the left one), right of the plot,
+          then outside the left and right axes, each value written in its unit.
+        - A series drawn as dots (estimates, indicators stated at a date) has no line, and a series with a gap
+          (company indicators) breaks its line where two points are farther apart than it.
     """
 
     MARKER_LIMIT: ClassVar[int] = 40
     HOVER_DISTANCE: ClassVar[float] = 24.0
+
+    def __init__(self, theme: Theme, logger: Optional[Logger] = None) -> None:
+        """Build an empty line chart.
+
+        Args:
+            theme (Theme): The application theme.
+            logger (Optional[Logger]): The chart logger.
+        """
+        super().__init__(theme, logger)
+        self.side_axes: Dict[int, Tuple[PlotFrame, List[float], float]] = {}
 
     ############################
     # Internal Helpers Methods #
@@ -52,17 +71,83 @@ class MetricLineChart(MetricChart):
         """
         return [point for series, _, _, _ in self._visible() for point in series.points]
 
+    def _unit_points(self, unit: MetricUnit) -> List[MetricPoint]:
+        """Get the points of the series of one value axis.
+
+        Args:
+            unit (MetricUnit): The unit of the axis.
+
+        Returns:
+            List[MetricPoint]: The points of the visible series of that unit, of every series of it when they are all
+                hidden.
+        """
+        lines = [line for line in self.lines if self._line_unit(line) is unit]
+        shown = {id(line) for line in self._visible()}
+        visible = [point for line in lines if id(line) in shown for point in line[0].points]
+        return visible or [point for line in lines for point in line[0].points]
+
+    def _side_frame(
+        self, plot: QRectF, left: PlotFrame, full_y: Tuple[float, float], unit: MetricUnit
+    ) -> Optional[Tuple[PlotFrame, List[float], float]]:
+        """Fit the series of another value axis in the plot, zoomed like the left axis.
+
+        Args:
+            plot (QRectF): The plot area.
+            left (PlotFrame): The frame of the left axis.
+            full_y (Tuple[float, float]): The full range of the left axis, before the zoom.
+            unit (MetricUnit): The unit of the axis.
+
+        Returns:
+            Optional[Tuple[PlotFrame, List[float], float]]: Its frame, values and step, `None` without point.
+        """
+        points = self._unit_points(unit)
+        if not points:
+            return None
+        ys = [point.y for point in points]
+        low, high, step = self.scale.linear(min(ys), max(ys), include_zero=min(ys) >= 0)
+        span = (full_y[1] - full_y[0]) or 1.0
+        start, end = (left.y_low - full_y[0]) / span, (left.y_high - full_y[0]) / span
+        shown = (low + start * (high - low), low + end * (high - low))
+        if shown == (low, high):
+            ticks = self.scale.ticks(low, high, step)
+        else:
+            nice_low, nice_high, step = self.scale.linear(shown[0], shown[1], include_zero=False)
+            margin = step * 1e-6
+            ticks = [
+                value
+                for value in self.scale.ticks(nice_low, nice_high, step)
+                if shown[0] - margin <= value <= shown[1] + margin
+            ]
+        return PlotFrame(plot, (left.x_low, left.x_high), shown), ticks, step
+
+    def _frame_of(self, frame: PlotFrame, line: ChartLine) -> PlotFrame:
+        """Get the frame a series is drawn in.
+
+        Args:
+            frame (PlotFrame): The frame of the left axis.
+            line (ChartLine): The series.
+
+        Returns:
+            PlotFrame: The frame of the value axis of its unit, the left one for the unit of the y metric.
+        """
+        units = self._units()
+        unit = self._line_unit(line)
+        slot = units.index(unit) if unit in units else 0
+        return self.side_axes[slot][0] if slot in self.side_axes else frame
+
     def _frame(self, plot: QRectF) -> Tuple[PlotFrame, List[float], Optional[float]]:
-        """Fit the visible points in the plot.
+        """Fit the visible points in the plot: the left axis, and each other value axis (`side_axes`).
 
         Args:
             plot (QRectF): The plot area.
 
         Returns:
-            Tuple[PlotFrame, List[float], Optional[float]]: The frame, the y grid values and the y step.
+            Tuple[PlotFrame, List[float], Optional[float]]: The frame, the y grid values and the y step of the left
+                axis.
         """
         points = self._points() or [point for series, _, _, _ in self.lines for point in series.points]
-        xs, ys = [point.x for point in points], [point.y for point in points]
+        xs = [point.x for point in points]
+        ys = [point.y for point in self._unit_points(self._y_unit())] or [point.y for point in points]
         x_low, x_high = min(xs), max(xs)
         if not self._is_time():
             x_low, x_high, _ = self.scale.linear(x_low, x_high, include_zero=False)
@@ -79,12 +164,47 @@ class MetricLineChart(MetricChart):
             visible = [value for value in ticks if shown_y[0] <= value <= shown_y[1]]
             frame = PlotFrame(plot, shown_x, shown_y, invert_y=True)
             self.zoom.set_frame(frame, full_x, full_y)
+            self.side_axes = {}
             return frame, visible, step
         low, high, step = self.scale.linear(min(ys), max(ys), include_zero=min(ys) >= 0)
         shown_low, shown_high, ticks, step = self._zoomed_y(low, high, self.scale.ticks(low, high, step), step)
         frame = PlotFrame(plot, shown_x, (shown_low, shown_high))
         self.zoom.set_frame(frame, full_x, (low, high))
+        self.side_axes = {}
+        for slot, unit in enumerate(self._units()[1:4], start=1):
+            side = self._side_frame(plot, frame, (low, high), unit)
+            if side is not None:
+                self.side_axes[slot] = side
         return frame, ticks, step
+
+    def _axis_title(self, unit: MetricUnit, rate: Optional[str]) -> str:
+        """Title a value axis after the metrics drawn on it.
+
+        Args:
+            unit (MetricUnit): The unit of the axis.
+            rate (Optional[str]): What the rate of change is per, `None` for the values.
+
+        Returns:
+            str: The title of the metric, or the names of the metrics of the axis (e.g. `Catalogue size, Publishers`),
+                empty for an axis without metric.
+        """
+        if self.axes is None:
+            return ""
+        axes = self.axes
+        metrics: List[ChartMetric] = [
+            metric for metric in (axes.y, *axes.extra_y) if (axes.transform.unit or metric.unit) is unit
+        ]
+        if not metrics:
+            return ""
+        if len(metrics) == 1:
+            title = self.labels.axis_title(metrics[0], axes.scope, axes.transform, rate)
+        else:
+            names = ", ".join(self.labels.metric_label(metric, axes.scope) for metric in metrics)
+            suffix = self.labels.UNIT_SUFFIXES.get(axes.transform.unit or metrics[0].unit)
+            title = f"{names} ({suffix})" if suffix else names
+            title = f"Change per {rate} of: {title}" if rate is not None else title
+        currency = self._currency(unit) if unit is MetricUnit.MONEY else None
+        return f"{title} ({currency})" if currency else title
 
     def _x_values(self) -> List[Tuple[float, str]]:
         """Get the x values of a time axis and their labels.
@@ -147,18 +267,25 @@ class MetricLineChart(MetricChart):
             frame (PlotFrame): The plot frame.
             line (ChartLine): The series.
         """
-        series, label, color, style = line
+        series, _, color, style = line
+        frame = self._frame_of(frame, line)
         points = sorted(series.points, key=lambda point: point.x) if not self._is_time() else series.points
-        shown = self._faded(color, label)
-        markers = len(points) <= self.MARKER_LIMIT
-        width = 3 if self.highlighted == label else 2
+        shown = QColor(color)
+        shown.setAlpha(255 if self._lit(line) else 55)
+        markers = len(points) <= self.MARKER_LIMIT or series.dots
+        width = 3 if self.highlighted is not None and self._lit(line) else 2
         previous: Optional[QPointF] = None
+        previous_x: Optional[float] = None
         for point in points:
             position = frame.map(point.x, point.y)
-            if previous is not None:
+            joined = not series.dots and (
+                series.gap is None or previous_x is None or point.x - previous_x <= series.gap
+            )
+            if previous is not None and joined:
                 pen_style = Qt.PenStyle.DashLine if point.projected else style
                 painter.setPen(QPen(shown, width, pen_style))
                 painter.drawLine(previous, position)
+            previous_x = point.x
             if markers or point.projected:
                 painter.setPen(QPen(shown, 1.5))
                 painter.setBrush(QColor(self.theme.SURFACE) if point.projected else shown)
@@ -194,24 +321,28 @@ class MetricLineChart(MetricChart):
         x = frame.map_x(nearest)
         painter.setPen(QPen(QColor(self.theme.TEXT_MUTED), 1))
         painter.drawLine(QPointF(x, frame.area.top()), QPointF(x, frame.area.bottom()))
-        for series, _, color, _ in self._visible():
+        for line in self._visible():
+            series, _, color, _ = line
+            line_frame = self._frame_of(frame, line)
             for point in series.points:
                 if round(point.x, 6) == nearest:
                     painter.setPen(QPen(QColor(self.theme.SURFACE), 2))
                     painter.setBrush(color)
-                    painter.drawEllipse(frame.map(point.x, point.y), 5, 5)
+                    painter.drawEllipse(line_frame.map(point.x, point.y), 5, 5)
         painter.setBrush(Qt.BrushStyle.NoBrush)
 
-    def _value(self, value: float) -> str:
+    def _value(self, value: float, unit: Optional[MetricUnit] = None, currency: Optional[str] = None) -> str:
         """Write a y value with its unit.
 
         Args:
             value (float): The value.
+            unit (Optional[MetricUnit]): The unit of the value, that of the y metric by default.
+            currency (Optional[str]): The currency of its series, that of every amount shown by default.
 
         Returns:
             str: The written value.
         """
-        return self.formatter.value(self._y_unit(), value, self._currency())
+        return self.formatter.value(unit or self._y_unit(), value, currency or self._currency())
 
     def _paint_plot(self, painter: QPainter, plot: QRectF) -> None:
         """Paint the grid, the axes, the marks, the series and the crosshair.
@@ -231,16 +362,21 @@ class MetricLineChart(MetricChart):
             if self.axes.derivative
             else None
         )
-        y_title = self.labels.axis_title(self.axes.y, self.axes.scope, self.axes.transform, rate)
-        self._paint_titles(painter, plot, x_title, y_title)
+        units = self._units()
+        y_title = self._axis_title(units[0], rate)
+        side_titles: Dict[int, str] = {}
+        for slot, (side_frame, side_ticks, side_step) in self.side_axes.items():
+            self._paint_side_values(painter, side_frame, side_ticks, units[slot], side_step, slot)
+            side_titles[slot] = self._axis_title(units[slot], rate)
+        self._paint_titles(painter, plot, x_title, y_title, side_titles)
         painter.save()
         painter.setClipRect(plot if self.zoom.is_zoomed() else plot.adjusted(-6, -6, 6, 6))
         self._paint_marks(painter, frame)
         for line in self._visible():
-            if line[1] != self.highlighted:
+            if self.highlighted is None or not self._lit(line):
                 self._paint_series(painter, frame, line)
         for line in self._visible():
-            if line[1] == self.highlighted:
+            if self.highlighted is not None and self._lit(line):
                 self._paint_series(painter, frame, line)
         self._paint_crosshair(painter, frame)
         painter.restore()
@@ -267,35 +403,38 @@ class MetricLineChart(MetricChart):
                 return None
             rows: List[Tuple[float, str]] = []
             name = ""
-            for series, label, _, _ in self._visible():
+            for line in self._visible():
+                series, label, _, _ = line
                 for point in series.points:
                     if round(point.x, 6) == nearest:
                         name = self.formatter.x_label(axes.x, point.x, point.label)
                         forecast = " (forecast)" if point.projected else ""
-                        rows.append((point.y, f"{label}: {self._value(point.y)}{forecast}"))
+                        value = self._value(point.y, self._line_unit(line), series.currency)
+                        rows.append((point.y, f"{label}: {value}{forecast}"))
             ascending = self._y_unit() is MetricUnit.RANK
             ordered = [text for _, text in sorted(rows, key=lambda row: row[0], reverse=not ascending)]
             return "\n".join([name, *ordered]) if ordered else None
         candidates = [
             (
-                abs(frame.map(point.x, point.y).x() - position.x())
-                + abs(frame.map(point.x, point.y).y() - position.y()),
-                label,
+                abs(self._frame_of(frame, line).map(point.x, point.y).x() - position.x())
+                + abs(self._frame_of(frame, line).map(point.x, point.y).y() - position.y()),
+                line,
                 point,
             )
-            for series, label, _, _ in self._visible()
-            for point in series.points
+            for line in self._visible()
+            for point in line[0].points
         ]
         if not candidates:
             return None
-        distance, label, point = min(candidates, key=lambda candidate: candidate[0])
+        distance, line, point = min(candidates, key=lambda candidate: candidate[0])
         if distance > self.HOVER_DISTANCE:
             return None
         x_name = self.labels.metric_label(axes.x, axes.scope)
-        y_name = self.labels.metric_label(axes.y, axes.scope)
+        y_name = self.labels.metric_label(line[0].metric or axes.y, axes.scope)
         x_value = self.formatter.value(axes.x.unit, point.x, self._currency())
         when = f" ({point.label})" if point.label else ""
-        return f"{label}{when}\n{x_name}: {x_value}\n{y_name}: {self._value(point.y)}"
+        y_value = self._value(point.y, self._line_unit(line), line[0].currency)
+        return f"{line[1]}{when}\n{x_name}: {x_value}\n{y_name}: {y_value}"
 
     ############################
     # Publicly Exposed Methods #

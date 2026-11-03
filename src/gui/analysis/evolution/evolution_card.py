@@ -35,6 +35,8 @@ class EvolutionCard(QWidget):
         - The views are the widgets themselves (a configurable chart keeps its key, so its saved axes): the card only
           switches between them, and remembers the view shown (`ChartStateStore.view`).
         - The tools stack follows the tabs, so the card's header shows the tools of the view shown only.
+        - The card is as tall as the view shown needs, not as its tallest view: the hidden views ignore their height
+          (a tall view would stretch a chart past the screen).
     """
 
     changed = pyqtSignal(str)
@@ -86,7 +88,11 @@ class EvolutionCard(QWidget):
             self.logger.warning("No view at the tab %d of the card %s.", index, self.key)
             return
         view = self.view_keys[index]
+        for position, key in enumerate(self.view_keys):
+            vertical = QSizePolicy.Policy.Preferred if position == index else QSizePolicy.Policy.Ignored
+            self.bodies[key].setSizePolicy(QSizePolicy.Policy.Preferred, vertical)
         self.views.setCurrentIndex(index)
+        self.views.updateGeometry()
         self.tools.setCurrentIndex(index)
         if self.restored:
             self.store.set_view(self.key, view)

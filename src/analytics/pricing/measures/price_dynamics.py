@@ -184,6 +184,8 @@ class PriceDynamics:
             ]
             logs = [math.log(price) for price in prices if price > 0]
             if len(logs) < self.config.min_months:
+                if prices:
+                    self.logger.debug("%s index of %d months is too short to back-test.", provider.value, len(logs))
                 continue
             start = self.config.min_months // 2
             naive: List[float] = []
@@ -202,4 +204,7 @@ class PriceDynamics:
                     ratio=drift_error / naive_error if naive_error > 0 else 1.0,
                 )
             )
+        if not rows:
+            self.logger.warning("No compute index of %d months: no forecast back-tested.", self.config.min_months)
+        self.logger.info("Forecasts back-tested for %d providers.", len(rows))
         return rows

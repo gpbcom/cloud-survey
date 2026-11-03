@@ -83,11 +83,17 @@ class EgressEventStudy:
                 continue
             before, after = sides.setdefault(value.region, ([], []))
             (before if value.month < event.day else after).append(value.value)
-        return {
+        changes = {
             region: math.log(fmean(after) / fmean(before))
             for region, (before, after) in sides.items()
             if before and after
         }
+        if len(changes) < len(sides):
+            self.logger.debug(
+                "%s: %d regions priced on one side only left out.", event.title, len(sides) - len(changes)
+            )
+        self.logger.debug("%s: log changes of %d regions measured.", event.title, len(changes))
+        return changes
 
     ############################
     # Publicly Exposed Methods #

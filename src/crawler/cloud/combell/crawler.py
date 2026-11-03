@@ -262,7 +262,9 @@ class CombellCrawler(BaseCloudCrawler):
             ServicePrice: The monthly price of each row, a storage volume priced per GB and month.
         """
         if len(rows) < 2:
+            self.logger.warning("The price table of %s (%s) has no data row, skipping it.", url, group)
             return
+        self.logger.debug("Reading %d price rows of %s (%s).", len(rows) - 1, url, group)
         header = rows[0]
         column = next((index for index, text in enumerate(header) if text.startswith("Price")), len(header) - 1)
         for row in rows[1:]:
@@ -305,6 +307,7 @@ class CombellCrawler(BaseCloudCrawler):
         Yields:
             ServicePrice: The regular price of each package, per month or year.
         """
+        self.logger.debug("Reading the package prices of %s.", response.url)
         url = str(response.url)
         service = str(response.meta.get(self.SERVICE_META) or "")
         family = response.meta.get(self.FAMILY_META)
@@ -408,8 +411,10 @@ class CombellCrawler(BaseCloudCrawler):
             CatalogueFormatError: If the home page or the managed services page has no product links.
         """
         if self.PRODUCT_PAGE in response.meta:
+            self.logger.debug("Parsing the product page %s.", response.url)
             async for item in super().parse(response):
                 yield item
             return
+        self.logger.debug("Following the product pages linked from %s.", response.url)
         for request in self._page_requests(response):
             yield request

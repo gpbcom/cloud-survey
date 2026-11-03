@@ -22,8 +22,12 @@ class CoefficientChart(QWidget):
 
     Attributes:
         ROW_HEIGHT (ClassVar[int]): The height of a row, in pixels.
+        FIT_HEIGHT (ClassVar[int]): The tallest chart, in pixels: the rows shrink beyond it, so that the chart is seen
+            whole without scrolling.
+        MIN_ROW_HEIGHT (ClassVar[int]): The smallest height of a row, in pixels.
         LABEL_WIDTH (ClassVar[int]): The width of the row names.
         VALUE_WIDTH (ClassVar[int]): The width of the values written right of the plot.
+        HINT_HEIGHT (ClassVar[int]): The band above the plot holding the zoom hint, so that it never covers a row.
         theme (Theme): The application theme.
         rows (List[CoefficientRow]): The name, value, interval low and high, colour and tooltip of each row.
         zero (bool): Whether the axis always shows zero (coefficients), else it starts at the lowest value.
@@ -37,8 +41,11 @@ class CoefficientChart(QWidget):
     """
 
     ROW_HEIGHT: ClassVar[int] = 26
+    FIT_HEIGHT: ClassVar[int] = 400
+    MIN_ROW_HEIGHT: ClassVar[int] = 12
     LABEL_WIDTH: ClassVar[int] = 220
     VALUE_WIDTH: ClassVar[int] = 200
+    HINT_HEIGHT: ClassVar[int] = 18
 
     def __init__(self, theme: Theme, zero: bool = True, logger: Optional[Logger] = None) -> None:
         """Build an empty chart.
@@ -63,6 +70,23 @@ class CoefficientChart(QWidget):
     # Internal Helpers Methods #
     ############################
 
+    def _row(self) -> float:
+        """Get the height of a row: the full height while every row fits `FIT_HEIGHT`, less beyond.
+
+        Returns:
+            float: The height of a row, from `MIN_ROW_HEIGHT` to `ROW_HEIGHT`, in pixels.
+        """
+        count = max(len(self.rows), 3)
+        return float(max(self.MIN_ROW_HEIGHT, min(self.ROW_HEIGHT, (self.FIT_HEIGHT - 30) / count)))
+
+    def _height(self) -> int:
+        """Get the height of the chart: every row and the margins.
+
+        Returns:
+            int: The height, in pixels, `FIT_HEIGHT` at most unless even the smallest rows do not fit it.
+        """
+        return round(self._row() * max(len(self.rows), 3)) + 30 + self.HINT_HEIGHT
+
     def _full(self) -> Tuple[float, float]:
         """Get the full range of the value axis, padded.
 
@@ -85,7 +109,10 @@ class CoefficientChart(QWidget):
             PlotFrame: The frame of the plot.
         """
         area = QRectF(
-            self.LABEL_WIDTH, 4, max(self.width() - self.LABEL_WIDTH - self.VALUE_WIDTH, 40), self.height() - 26
+            self.LABEL_WIDTH,
+            4 + self.HINT_HEIGHT,
+            max(self.width() - self.LABEL_WIDTH - self.VALUE_WIDTH, 40),
+            self.height() - 26 - self.HINT_HEIGHT,
         )
         full = self._full()
         frame = PlotFrame(area, self.zoom.x_range(*full), (0.0, float(max(len(self.rows), 1))), invert_y=True)
@@ -117,7 +144,7 @@ class CoefficientChart(QWidget):
         """
         self.rows = list(rows)
         self.message = message or self.message
-        self.setFixedHeight(self.ROW_HEIGHT * max(len(self.rows), 3) + 30)
+        self.setFixedHeight(self._height())
         self.zoom.follow(key)
         self.update()
         self.logger.debug("Coefficient chart shows %d rows.", len(self.rows))
@@ -142,7 +169,7 @@ class CoefficientChart(QWidget):
             bool: Whether the event was handled.
         """
         if event is not None and event.type() is QEvent.Type.ToolTip and isinstance(event, QHelpEvent):
-            row = int((event.pos().y() - 4) // self.ROW_HEIGHT)
+            row = int((event.pos().y() - 4) // self._row())
             if self.rows and 0 <= row < len(self.rows):
                 QToolTip.showText(event.globalPos(), self.rows[row][5], self)
             else:
@@ -182,10 +209,10 @@ class CoefficientChart(QWidget):
             painter.drawText(QRectF(area.left(), area.bottom() + 4, area.width(), 18), alignment, f"{value:.3g}")
         painter.setClipRect(QRectF(0, 0, self.width(), self.height()))
         for index, (label, value, low, high, color, _) in enumerate(self.rows):
-            middle = area.top() + (index + 0.5) * self.ROW_HEIGHT
+            middle = area.top() + (index + 0.5) * self._row()
             painter.setPen(QColor(self.theme.TEXT))
             painter.drawText(
-                QRectF(8, middle - self.ROW_HEIGHT / 2, self.LABEL_WIDTH - 16, self.ROW_HEIGHT),
+                QRectF(8, middle - self._row() / 2, self.LABEL_WIDTH - 16, self._row()),
                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
                 painter.fontMetrics().elidedText(label, Qt.TextElideMode.ElideRight, self.LABEL_WIDTH - 16),
             )
@@ -202,7 +229,7 @@ class CoefficientChart(QWidget):
             painter.restore()
             painter.setPen(QColor(self.theme.TEXT_MUTED))
             painter.drawText(
-                QRectF(area.right() + 8, middle - self.ROW_HEIGHT / 2, self.VALUE_WIDTH - 8, self.ROW_HEIGHT),
+                QRectF(area.right() + 8, middle - self._row() / 2, self.VALUE_WIDTH - 8, self._row()),
                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
                 self._figure(value)
                 if low is None or high is None

@@ -71,20 +71,25 @@ class ChartExporter:
             series (List[Tuple[str, MetricSeries]]): The label and points of each series.
 
         Returns:
-            str: One row per point: series, x label, x, y, size and whether it is a forecast.
+            str: One row per point: series, x label, x, y, size and whether it is a forecast, and the y metric of the
+                series for a chart drawing several (`ChartAxes.extra_y`).
         """
         self.logger.debug("Writing %d series of %s by %s as CSV.", len(series), axes.y.value, axes.x.value)
         if not series:
             self.logger.warning("No series to export: the CSV holds the header only.")
         buffer = io.StringIO()
         writer = csv.writer(buffer)
-        writer.writerow(["series", axes.x.value, "x", axes.y.value, "size", "forecast"])
+        several = bool(axes.extra_y)
+        header = ["series", axes.x.value, "x", "y" if several else axes.y.value, "size", "forecast"]
+        writer.writerow([*header, "metric"] if several else header)
         points = 0
         for label, one in series:
+            metric = (one.metric or axes.y).value
             for point in one.points:
                 name = self.formatter.x_label(axes.x, point.x, point.label)
                 size = "" if point.size is None else point.size
-                writer.writerow([label, name, point.x, point.y, size, point.projected])
+                row = [label, name, point.x, point.y, size, point.projected]
+                writer.writerow([*row, metric] if several else row)
             points += len(one.points)
         self.logger.info("%d points of %d series written as CSV.", points, len(series))
         return buffer.getvalue()

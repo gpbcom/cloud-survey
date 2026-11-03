@@ -476,6 +476,7 @@ class SynergyResearchCrawler(BaseStatsCrawler):
             " and not(ancestor::*[@id='sales-info'])]"
         ).getall()
         text = " ".join(str(part) for part in parts)
+        self.logger.debug("Gathered %d text parts from the article.", len(parts))
         return self._clean_text(re.sub(r"[\u201c\u201d]", '"', re.sub(r"[\u2018\u2019]", "'", text)))
 
     def _published(self, text: str, response: Response) -> date:
@@ -514,6 +515,7 @@ class SynergyResearchCrawler(BaseStatsCrawler):
         """
         quarter = (published.month - 1) // 3
         if quarter == 0:
+            self.logger.debug("The article published on %s reports the previous year's last quarter.", published)
             return f"{published.year - 1}Q4"
         return f"{published.year}Q{quarter}"
 
@@ -547,6 +549,7 @@ class SynergyResearchCrawler(BaseStatsCrawler):
         """
         groups = match.groupdict()
         approximate = groups.get(SynergyPatternGroup.QUALIFIER) is not None
+        self.logger.debug("Reading the share of %s (approximate=%s, part of %s).", player, approximate, part_of)
         low = float(match.group(SynergyPatternGroup.LOW))
         if groups.get(SynergyPatternGroup.HIGH) is None:
             return MarketShare(player=player, share_pct=low, approximate=approximate, part_of=part_of)
@@ -600,6 +603,7 @@ class SynergyResearchCrawler(BaseStatsCrawler):
             List[MarketShare]: The shares. Amazon, Microsoft and Google are part of the big three when the combined
                 share is given, the other players never are, and every share is dropped when they are implausible.
         """
+        self.logger.debug("Reading the world market shares of %s.", response.url)
         big_three = self.BIG_THREE.search(text)
         part_of = MarketPlayer.BIG_THREE if big_three else None
         by_position: Dict[MarketPlayer, MarketShare] = {}
@@ -623,9 +627,11 @@ class SynergyResearchCrawler(BaseStatsCrawler):
             if match is not None:
                 shares.append(self._share(player, match, part_of if player in self.LEADERS else None))
         if shares and not self._plausible(shares, response):
+            self.logger.debug("Discarding the world market shares of %s.", response.url)
             shares = []
         if big_three is not None:
             shares.insert(0, self._share(MarketPlayer.BIG_THREE, big_three, None))
+        self.logger.debug("Read %d world market shares from %s.", len(shares), response.url)
         return shares
 
     def _europe_shares(self, text: str) -> List[MarketShare]:
@@ -652,6 +658,7 @@ class SynergyResearchCrawler(BaseStatsCrawler):
             for name in self.EUROPE_LEADER_NAMES:
                 if re.search(rf"\b{name}\b", leaders.group(SynergyPatternGroup.NAMES)):
                     shares.append(self._share(self.NAMED_PLAYERS[name], leaders, part_of))
+        self.logger.debug("Read %d European market shares.", len(shares))
         return shares
 
     def _mentions(self, text: str, shares: List[MarketShare]) -> List[ProviderMention]:
@@ -688,6 +695,7 @@ class SynergyResearchCrawler(BaseStatsCrawler):
             Optional[float]: The figure of the matched alternative, `None` when nothing matched.
         """
         if match is None:
+            self.logger.debug("No value matched, returning no value.")
             return None
         return float(next(value for value in match.groups() if value is not None))
 
@@ -797,7 +805,9 @@ class SynergyResearchCrawler(BaseStatsCrawler):
                 the half-year report when the article gives no year or quarter.
         """
         if not self.EUROPE_WORDING.search(text):
+            self.logger.debug("The text has no European market wording, skipping the European reports.")
             return
+        self.logger.debug("Reading the European market reports of the article.")
         shares = self._europe_shares(text)
         mentions = self._mentions(text, shares)
         europe: Dict[str, JsonValue] = {
@@ -845,7 +855,9 @@ class SynergyResearchCrawler(BaseStatsCrawler):
         """
         known = self.reports.get((report.period, report.region, report.segment))
         if known is None:
+            self.logger.debug("No earlier report for %s %s %s, keeping the report as read.", report.period, report.region, report.segment)
             return report
+        self.logger.debug("Merging the report for %s %s %s with the one read earlier.", report.period, report.region, report.segment)
         primary, other = (report, known) if len(report.shares) >= len(known.shares) else (known, report)
         shared = {share.player for share in primary.shares}
         named = {mention.name for mention in primary.mentions}
@@ -854,6 +866,7 @@ class SynergyResearchCrawler(BaseStatsCrawler):
             for mention in other.mentions
             if mention.name not in named and self.NAMED_PLAYERS.get(mention.name) not in shared
         ]
+        self.logger.debug("Added %d mentions from the other report.", len(extra))
         return primary.model_copy(
             update={
                 "market_size_bn": primary.market_size_bn or other.market_size_bn,
@@ -923,12 +936,15 @@ class SynergyResearchCrawler(BaseStatsCrawler):
         """
         link = urlparse(response.url)
         if link.netloc == urlparse(self.CDX_URL).netloc:
+            self.logger.debug("Reading the archive index %s.", response.url)
             for request in self._archive_requests(response):
                 yield request
             return
         if link.path.rstrip("/") == urlparse(self.ARTICLES_URL).path:
+            self.logger.debug("Reading the article listing %s.", response.url)
             for request in self._listing_requests(response):
                 yield request
             return
+        self.logger.debug("Parsing the article %s.", response.url)
         async for item in super().parse(response):
             yield item

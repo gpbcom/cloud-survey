@@ -605,7 +605,7 @@ drivers:
       summary: Which observations are compared.
       details: >
         Latest quarter compares the providers with each other (one observation per provider). Every quarter (panel)
-        follows each provider over time: the yearly changes, with provider and quarter effects removing what is constant
+        follows each provider over time: the yearly changes, with provider and year effects removing what is constant
         per provider and the market-wide trend. The panel answers "does a change of the criterion go with a later change
         of the target", and needs several quarters of crawls.
     - role: lag
@@ -681,6 +681,14 @@ drivers:
         There are too few observations for the number of criteria: a regression would fit them exactly and explain
         nothing. Only the correlations answer.
       remedy: Choose fewer criteria (at most observations minus 3).
+    - kind: reduced-regression
+      severity: caution
+      title: Fewer criteria regressed
+      meaning: >
+        There are too few observations to regress every criterion: only the ones most correlated with the target are
+        regressed (at most the observations minus 3), the others answer by their correlations only. The fit rests on
+        very few observations: read it as a hint, and check its leave-one-out R².
+      remedy: Add providers measuring the target, or quarters (a panel), or pick fewer criteria.
     - kind: unstable
       severity: caution
       title: Unstable coefficients
@@ -700,7 +708,7 @@ drivers:
       severity: blocking
       title: Panel too short
       meaning: >
-        A panel needs at least 2 providers over 2 quarters of yearly changes to remove the provider and quarter
+        A panel needs at least 2 providers over 2 quarters of yearly changes to remove the provider and year
         effects.
       remedy: Crawl the catalogues and marketplaces every week; after 2 to 4 quarters the panel can run.
     - kind: common-criterion
@@ -710,7 +718,7 @@ drivers:
         A market context (the TrendForce chip supplier concentrations) takes the same value for every provider in a
         quarter. On the latest quarter it differs between providers only when their latest quarters differ, so its
         correlation there says nothing about them. In a panel its yearly changes are correlated with the target's and
-        tested for leading it (timing, not differences between providers); the regression's quarter effects absorb
+        tested for leading it (timing, not differences between providers); the regression's year effects absorb
         it, so it gets no share of R².
       remedy: >
         Read its correlation and Granger p-value in a panel only. To explain differences between providers, pick a
@@ -783,7 +791,8 @@ drivers:
         An amount (US dollars, people, millions of users): compared as log(x); zero and negative values are left out.
     - choice: share
       summary: >
-        A share, a change or an index (percent, HHI from 0 to 1, log change): used as it is.
+        Used as it is: a share, a ratio, a score, a growth rate, an index or a change, or an amount that can be negative
+        (a profit, a cash flow, a net debt). A panel compares its changes in points or in units, not in percent.
     - choice: cross-section
       summary: >
         One observation per provider: its latest quarter holding the target and the criteria. Compares the providers
@@ -792,7 +801,7 @@ drivers:
       summary: >
         One observation per provider and quarter: the change of each measure over a year (four quarters), the criteria
         taken the lag before the target. The correlations use these changes; the regression also removes the provider
-        and quarter effects (fixed effects), the Granger tests the provider effects.
+        and year effects (fixed effects), the Granger tests the provider effects.
   value_columns:
     - column: provider
       title: Provider
@@ -827,6 +836,154 @@ drivers:
       summary: >
         The page or document the measure was read from, when there is one. Double-click a row to open it in the
         browser.
+  cards:
+    - key: overview
+      title: Overview
+      text: "The headline figures and findings of the last run, each with a link to the view showing its numbers, and the warnings limiting the conclusions."
+    - key: comparison
+      title: All targets
+      text: "The Spearman correlation of every criterion with every target of the last run, side by side (* q < 5%, ** q < 1%): which criteria go with which measure of the rise. Click a cell to open that target's results."
+    - key: results
+      title: Results
+      text: "Which criteria are predominant in the rise of the providers: correlations, regression and the split of the explained variance, every figure of every criterion."
+    - key: correlations
+      title: Correlations
+      text: "Spearman correlation of each criterion with the target, its 95% interval, the partial correlation (diamond) and the significance (* q < 5%, ** q < 1%)."
+    - key: importance
+      title: Predominance
+      text: "Share of the explained variance (R²) each criterion carries (Shapley split), with its 95% interval."
+    - key: coefficients
+      title: Coefficients
+      text: "The standardized regression coefficient (beta) of each criterion with its 95% interval: an interval away from zero is a significant effect, the others held constant. The Granger p-value is in the tooltip."
+    - key: scatter
+      title: Target against each criterion
+      text: "One chart per criterion, the most predominant first, sharing the target axis: a dot per observation, coloured by provider, with the least-squares line."
+    - key: metrics
+      title: Provider metrics
+      text: "Every measure stored for the analysis, one per provider, quarter, metric and source: its value with the unit of the metric, where it comes from and when it was read. Double-click a row to open its source."
+  overview:
+    - key: observations
+      title: Observations
+      text: "The observations of the regression (provider and period)."
+    - key: providers
+      title: Providers
+      text: "The distinct providers observed."
+    - key: r2
+      title: R²
+      text: "The share of the variance of the target the regression explains."
+    - key: loo-r2
+      title: Leave-one-out R²
+      text: "The same, each observation predicted by a regression fitted without it: how well the fit holds for a new observation."
+    - key: predominant
+      title: Predominant criterion
+      text: "{criterion} carries the most of the explained variance of {target}: {share} of R² {r2}."
+    - key: fit
+      title: Fit
+      text: "The regression explains R² {r2} of the variance of {target}, {loo} when each observation is predicted without it."
+    - key: correlated
+      title: Correlated criteria
+      text: "{count} of {total} criteria are significantly correlated with {target} (q below 5 %): {names}."
+    - key: coefficients
+      title: Significant coefficients
+      text: "{count} of {total} regression coefficients have a 95 % interval away from zero: {names}."
+    - key: leads
+      title: Leading criteria
+      text: "{names} lead {target} (Granger p below 5 %): their changes come before its changes."
+    - key: caveats
+      title: Caveats
+      text: "{count} warnings limit the conclusions: read them below before relying on the figures."
+
+  periods:
+    # How the value of a metric is put in a quarter, shown in the definition card of the pickers.
+    - key: quarterly
+      title: Quarterly measure
+      text: "Measured per quarter by its source, or a snapshot on the quarter of the last computation."
+    - key: trends
+      title: As the trend charts count it
+      text: "The trend charts' own figures per provider and quarter: a level at the quarter end (rebuilt from the dates items were added and deleted), or the count of the quarter. The share and the revenue come from the quarterly reports only."
+    - key: company
+      title: Company figure per quarter
+      text: "The trailing twelve months at each quarter end, or the fiscal year in its closing quarter when the quarters are missing. A balance or a ratio is its value at the quarter end. Every provider of the company gets it (AWS gets Amazon's)."
+  families:
+    # The sections of the target, criteria and controls pickers, in the order of MetricFamily.
+    - key: economic
+      title: Market verdict
+      text: "Revenue and market share as the market research firms measure them: the clearest measures of a rise."
+    - key: breadth
+      title: Catalogue breadth
+      text: "How much of the cloud offer the catalogue covers: products, taxonomy domains and categories."
+    - key: mix
+      title: Catalogue mix
+      text: "What the catalogue is made of: the shares of AI, data, security, compute and developer products."
+    - key: velocity
+      title: Catalogue velocity
+      text: "How fast the catalogue changes: the products added, deleted and updated in each quarter."
+    - key: ecosystem
+      title: Marketplace ecosystem
+      text: "The third-party marketplace: its listings, its publishers, how fast it grows and how it delivers."
+    - key: parity
+      title: Parity with the leaders
+      text: "How much of the offer of AWS, Azure and Google Cloud the provider matches."
+    - key: visibility
+      title: Analyst visibility
+      text: "How often the market analysts name the provider."
+    - key: capacity
+      title: Infrastructure capacity
+      text: "What the provider builds: capital expenditure, regions, zones, countries and large GPU clusters."
+    - key: network
+      title: Interconnection
+      text: "Where the provider's network meets the others: internet exchanges and interconnection facilities."
+    - key: trust
+      title: Trust and sovereignty
+      text: "The sovereignty and compliance certifications the provider holds."
+    - key: adoption
+      title: Developer adoption
+      text: "How much developers use the provider's tools: the GitHub stars of its SDKs and Terraform provider."
+    - key: company
+      title: Company facts
+      text: "Facts of the provider or its group from open registries: its headcount and its age."
+    - key: usage
+      title: Consumer usage
+      text: "How much the group's consumer products (search, browsers, operating systems, devices, chatbots) are used."
+    - key: shipments
+      title: Device shipments
+      text: "How many of the group's devices (PCs, smartphones, tablets) are sold."
+    - key: home-market
+      title: Home market
+      text: "The group's home country: the change of its currency against the dollar, and its internet users."
+    - key: supply-context
+      title: Chip supply context
+      text: "The concentration of the chip suppliers in the quarter, the same for every provider: a market context."
+    - key: size
+      title: Company size and value
+      text: "How big the provider's company is and what the market or its investors value it at (company financials)."
+    - key: profitability
+      title: Company profit
+      text: "What the company earns, before and after its costs, and what it returns to its shareholders."
+    - key: liquidity
+      title: Company liquidity
+      text: "Whether the company can pay what it owes within a year from what it holds or collects within a year."
+    - key: solidity
+      title: Company debt and solidity
+      text: "How much the company borrows against what it owns and earns, and whether its profit covers the interest."
+    - key: growth
+      title: Company growth
+      text: "How fast the company's revenue, profit and research effort grow from one year to the next."
+    - key: scores
+      title: Financial health scores
+      text: "Composite scores of financial strength: the Altman Z-scores of distress, the Piotroski F-score of improvement."
+    - key: rd-effort
+      title: R&D effort
+      text: "What the company spends on research and development, how much of its revenue that is, and its papers."
+    - key: rd-output
+      title: R&D results
+      text: "The patents and the citations the company's research produces."
+    - key: rd-efficiency
+      title: R&D efficiency
+      text: "What the research effort returns, in revenue growth and in citations per patent or paper."
+    - key: private
+      title: Private company figures
+      text: "What a company without published accounts makes public: funding rounds, valuations and announced revenue."
 
 # The tooltips of the Service compounding cards.
 compounding:
@@ -983,6 +1140,9 @@ compounding:
       text: "The catalogue as a power of the cloud-market size: the rival explanation, where the catalogue just follows demand."
 
   cards:
+    - key: overview
+      title: Overview
+      text: "The headline figures and what the models say about each provider, each with a link to the view showing its numbers."
     - key: controls
       title: Controls and coverage
       text: "Pick the providers, the controls, the lag and the foundations, then run. The table shows what the database holds for each provider, and the buttons crawl the missing sources."
@@ -1022,6 +1182,26 @@ compounding:
     - key: foundations
       title: Foundations catalogue
       text: "The foundation sets used, the providers and the domains kept, and why a provider is left out."
+
+  overview:
+    - key: providers
+      title: Providers
+      text: "The providers analysed (the flagged robustness rows included)."
+    - key: events
+      title: Entries fitted
+      text: "The entries into new categories the models are fitted on."
+    - key: hazards
+      title: Hazards fitted
+      text: "The foundation hazard models which converged."
+    - key: placebo
+      title: Placebo tests
+      text: "The placebo tests run against random foundation sets."
+    - key: verdict
+      title: Verdict
+      text: "{provider}: {verdict}. {estimates}"
+    - key: caveats
+      title: Caveats
+      text: "{count} caveats limit the conclusions: they are listed under the controls."
 
 
 niches:
@@ -1088,6 +1268,9 @@ niches:
       text: "The mean overlap among the configured leaders (AWS, Azure and Google by default)."
 
   cards:
+    - key: overview
+      title: Overview
+      text: "The headline figures and findings of the last run, each with a link to the view showing its numbers."
     - key: controls
       title: Coverage
       text: "How much of each catalogue is dated, and the run. The niches are measured from catalogue domains and launch dates (market-models chapter 10)."
@@ -1103,6 +1286,35 @@ niches:
     - key: market
       title: Market summary
       text: "The median and spread of all the overlaps each year, and the mean among the leaders."
+
+  overview:
+    - key: catalogues
+      title: Catalogues
+      text: "The catalogues measured."
+    - key: years
+      title: Years
+      text: "The years measured, from the launch dates of the products."
+    - key: domains
+      title: Domains
+      text: "The domains of the taxonomy the niches are measured over."
+    - key: overlaps
+      title: Overlaps
+      text: "The overlaps measured, one per pair of providers and year."
+    - key: coverage
+      title: Least dated catalogue
+      text: "The catalogue of {provider} is the least dated: {share} of its {products} products have a launch date."
+    - key: breadth
+      title: Niche breadth
+      text: "In {year}, {broadest} spans the broadest niche (breadth {broad}), {narrowest} the narrowest ({narrow})."
+    - key: overlap
+      title: Strongest overlap
+      text: "In {year}, {rival} presses the most on {provider}: an overlap alpha of {alpha}."
+    - key: pairs
+      title: Pairs over time
+      text: "Of the pairs followed, {pair} moved the most: from {first} in {start} to {last} in {end}."
+    - key: market
+      title: Market summary
+      text: "The median overlap between providers moved from {first} in {start} to {last} in {end} (P10 to P90: {p10} to {p90})."
 
 ecosystems:
   # The explanations of the Analysis tab's "Ecosystem cooperation" section and of the generated `ecosystems` blocks of
@@ -1171,6 +1383,9 @@ ecosystems:
       text: "The share of the platform's categories where a partner had a dated listing in an earlier year: the share of launches expected in partners' categories if the platform ignored them. A share into partners above it is targeting."
 
   cards:
+    - key: overview
+      title: Overview
+      text: "The headline figures and findings of the last run, each with a link to the view showing its numbers."
     - key: controls
       title: Marketplaces
       text: "Each marketplace's publishers, how much of it is dated, and how many of its publishers list on rival marketplaces too (market-models chapter 10, §10.7)."
@@ -1189,6 +1404,35 @@ ecosystems:
     - key: encroachment
       title: Launches into partners' categories
       text: "Per platform and year, its launches into categories its partners already held, against the share of its categories they held."
+
+  overview:
+    - key: marketplaces
+      title: Marketplaces
+      text: "The marketplaces measured."
+    - key: publishers
+      title: Publishers
+      text: "The distinct publishers of every marketplace."
+    - key: multihomed
+      title: Multihomed publishers
+      text: "The share of the publishers listed on two marketplaces or more."
+    - key: reach
+      title: Multihoming
+      text: "{most_share} of the publishers of {most} also list on another marketplace, {least_share} of those of {least}."
+    - key: shared
+      title: Shared publishers
+      text: "{share} of the publishers of {provider} also list on the marketplace of {rival}: the most shared pair today."
+    - key: degree
+      title: Multihoming degree
+      text: "{single} of the publishers list on one marketplace only, {multi} on two or more."
+    - key: series
+      title: Shared publishers over time
+      text: "Of the pairs followed, {pair} moved the most: from {first} in {start} to {last} in {end}."
+    - key: precedence
+      title: Who entered first
+      text: "In {share} of the compared categories of {platform}, its partners came first ({partners} of {compared})."
+    - key: encroachment
+      title: Launches into partners' categories
+      text: "In {year}, {share} of the launches of {platform} went into categories its partners already held ({held} of its categories held)."
 
   precedence:
     - key: partners-first
@@ -1362,6 +1606,9 @@ pricing:
       text: "The drift error over the naive error: below 1 the drift beats the benchmark."
 
   cards:
+    - key: overview
+      title: Overview
+      text: "The headline figures and findings of the last run, each with a link to the view showing its numbers."
     - key: controls
       title: Indicators
       text: "Per provider: how much of its catalogue has a public price, its compute and egress prices and its free tiers, today."
@@ -1383,3 +1630,32 @@ pricing:
     - key: backtest
       title: Forecast back-test
       text: "One-month forecasts of each long enough compute index against the naive benchmark."
+
+  overview:
+    - key: providers
+      title: Providers measured
+      text: "The providers whose catalogue and prices were measured today."
+    - key: month
+      title: Latest month
+      text: "The latest month of the price history, the archived past included."
+    - key: index-months
+      title: Index months
+      text: "The provider-months of the compute index (the median vCPU-hour price)."
+    - key: coverage
+      title: Price coverage
+      text: "{best} publishes a price for {best_share} of its catalogue, {worst} for {worst_share} (the lowest)."
+    - key: index
+      title: Compute index
+      text: "The compute index of {provider} moved the most: from {first} in {start} to {last} in {end} ({change})."
+    - key: changes
+      title: Price changes
+      text: "{provider} changed the most prices: {decreases} decreases and {increases} increases over {months} months, {resets} key resets."
+    - key: reactions
+      title: Reactions
+      text: "The strongest lead-lag link is {pair}: rho {rho} at a lag of {lag} months, over {months} months."
+    - key: events
+      title: EU Data Act
+      text: "The largest egress effect: {provider} around {event}, the EU regions moving {effect} against the other regions."
+    - key: backtest
+      title: Forecast back-test
+      text: "The drift forecast beats the naive benchmark for {better} of {total} compute indexes (ratio below 1)."

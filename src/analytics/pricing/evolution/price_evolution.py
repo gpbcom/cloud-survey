@@ -114,12 +114,17 @@ class PriceEvolution:
             StorageReadError: If they cannot be read.
         """
         if query.product_ids:
+            self.logger.debug("Reading the %d services picked.", len(query.product_ids))
             rows = await self.queries.named(query.product_ids)
         else:
             category = query.category or self.config.default_category
+            self.logger.debug("Reading the services of %d providers in category %r.", len(query.providers), category)
             rows = await self.queries.products(
                 [provider.value for provider in query.providers], category, self.config.max_products
             )
+        if not rows:
+            self.logger.warning("No priced service found for the services or the category picked.")
+        self.logger.debug("%d services picked.", len(rows))
         return [PricedProduct(id=row[0], provider=CloudProvider(row[1]), name=row[2]) for row in rows]
 
     async def _equivalents(self, query: PriceEvolutionQuery) -> List[PricedProduct]:
@@ -193,6 +198,7 @@ class PriceEvolution:
             StorageReadError: If the prices cannot be read.
         """
         if query.unit is not None:
+            self.logger.debug("Unit %s asked for %d services.", query.unit.value, len(ids))
             return query.unit.value
         return self._chosen(await self.queries.units(ids, query.on_demand, self.config.items_per_link))
 
@@ -209,6 +215,7 @@ class PriceEvolution:
         if stored is not None:
             return stored
         if provider not in CloudProvider:
+            self.logger.warning("Price of the unknown provider %r: no comparison key.", provider)
             return ""
         key = self.comparator.key(CloudProvider(provider), kind, unit, model, term, instance_type, os, attributes)
         return key or ""
@@ -358,6 +365,7 @@ class PriceEvolution:
         first = min((line[0][0][0] for line in lines if line[0]), default=None)
         archived = max((line[2] for line in lines if line[2] is not None), default=None)
         if first is None:
+            self.logger.debug("The lines of %s hold no point: no source named.", provider.value)
             return ""
         if archived is None:
             return f"{provider.value}: live prices since {first:%Y-%m}"
@@ -660,7 +668,10 @@ class PriceEvolution:
         Raises:
             StorageReadError: If they cannot be read.
         """
-        return await self.queries.categories([provider.value for provider in providers])
+        self.logger.debug("Listing the priced categories of %d providers.", len(providers))
+        categories = await self.queries.categories([provider.value for provider in providers])
+        self.logger.debug("%d priced categories listed.", len(categories))
+        return categories
 
     async def products(self, providers: List[CloudProvider], category: str) -> List[PricedProduct]:
         """List the priced services of some providers in a category, for the service picker.
@@ -678,6 +689,7 @@ class PriceEvolution:
         rows = await self.queries.products(
             [provider.value for provider in providers], category, self.config.max_products
         )
+        self.logger.debug("%d priced services of %d providers in category %r.", len(rows), len(providers), category)
         return [PricedProduct(id=row[0], provider=CloudProvider(row[1]), name=row[2]) for row in rows]
 
     async def regions(self, ids: List[int], on_demand: bool) -> List[str]:
@@ -696,7 +708,9 @@ class PriceEvolution:
         if not ids:
             self.logger.debug("No service picked: no region offered.")
             return []
-        return [region for region, _ in await self.queries.regions(ids, on_demand, self.config.sample_per_link)]
+        regions = [region for region, _ in await self.queries.regions(ids, on_demand, self.config.sample_per_link)]
+        self.logger.debug("%d regions offered for %d services.", len(regions), len(ids))
+        return regions
 
     async def run(self, query: PriceEvolutionQuery) -> PriceEvolutionResult:
         """Draw what is asked.

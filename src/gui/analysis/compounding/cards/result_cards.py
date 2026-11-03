@@ -5,9 +5,10 @@ from logging import Logger, getLogger
 from typing import ClassVar, Dict, List, Optional, Sequence
 
 # Third Party Imports.
-from PyQt6.QtWidgets import QCheckBox, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QWidget
 
 # First Party Imports.
+from gui.analysis.cards.chart_table_view import ChartTableView
 from gui.analysis.compounding.cards.card_format import CardFormat
 from gui.analysis.compounding.cards.report_table import ReportTable
 from gui.analysis.compounding.charts.coefficient_chart import CoefficientChart, CoefficientRow
@@ -48,12 +49,14 @@ class ResultCards:
         transfer_chart (CoefficientChart): The area under the ROC curve of the AWS model on each provider.
         transfer_table (ReportTable): The transfer scores.
         summary_table (ReportTable): What every model says about each provider.
-        heaps_body (QWidget): The card of Heaps' law.
-        growth_body (QWidget): The card of the growth curves.
-        entry_body (QWidget): The card of the density model.
-        hazard_body (QWidget): The card of the foundation hazard.
-        placebo_body (QWidget): The card of the placebo test.
-        transfer_body (QWidget): The card of the transfer.
+        heaps_body (ChartTableView): The card of Heaps' law (each chart over its table, the table scrolling).
+        growth_body (ChartTableView): The card of the growth curves.
+        growth_tools (QWidget): Its provider picker and rate-of-change switch (in the header of the card).
+        entry_body (ChartTableView): The card of the density model.
+        hazard_body (ChartTableView): The card of the foundation hazard.
+        placebo_body (PlaceboChart): The card of the placebo test.
+        placebo_tools (QWidget): Its fit picker (in the header of the card).
+        transfer_body (ChartTableView): The card of the transfer.
         logger (Logger): The cards logger.
     """
 
@@ -78,29 +81,32 @@ class ResultCards:
         self.format = CardFormat(theme, self.logger)
         self.report: Optional[CompoundingReport] = None
         self.heaps_chart = HeapsChart(theme, self.logger)
-        self.heaps_table = ReportTable(self.logger)
+        self.heaps_table = ReportTable(self.logger, fitted=False)
         self.growth_box = CompactCombo(18, self.logger)
         self.growth_chart = TimeSeriesChart(theme, self.logger)
-        self.growth_table = ReportTable(self.logger)
+        self.growth_table = ReportTable(self.logger, fitted=False)
         self.entry_chart = CoefficientChart(theme, logger=self.logger)
-        self.entry_table = ReportTable(self.logger)
+        self.entry_table = ReportTable(self.logger, fitted=False)
         self.hazard_chart = CoefficientChart(theme, logger=self.logger)
-        self.hazard_table = ReportTable(self.logger)
+        self.hazard_table = ReportTable(self.logger, fitted=False)
         self.placebo_box = CompactCombo(18, self.logger)
         self.placebo_chart = PlaceboChart(theme, self.logger)
         self.lags_chart = CoefficientChart(theme, logger=self.logger)
         self.transfer_chart = CoefficientChart(theme, zero=False, logger=self.logger)
-        self.transfer_table = ReportTable(self.logger)
-        self.summary_table = ReportTable(self.logger)
+        self.transfer_table = ReportTable(self.logger, fitted=False)
+        self.summary_table = ReportTable(self.logger, fitted=False)
         derivative = QCheckBox(help_texts.title("controls", CompoundingControl.DERIVATIVE.value))
         derivative.setToolTip(help_texts.text("controls", CompoundingControl.DERIVATIVE.value))
         derivative.toggled.connect(self.growth_chart.set_derivative)
-        self.heaps_body = self._stack([self.heaps_chart, self.heaps_table])
-        self.growth_body = self._stack([self.growth_box, derivative, self.growth_chart, self.growth_table])
-        self.entry_body = self._stack([self.entry_chart, self.entry_table])
-        self.hazard_body = self._stack([self.hazard_chart, self.hazard_table])
-        self.placebo_body = self._stack([self.placebo_box, self.placebo_chart])
-        self.transfer_body = self._stack([self.transfer_chart, self.transfer_table])
+        self.heaps_body = ChartTableView(self.heaps_chart, self.heaps_table, self.logger)
+        growth_view = ChartTableView(self.growth_chart, self.growth_table, self.logger)
+        self.growth_body = growth_view
+        self.growth_tools = self._tools_row([self.growth_box, derivative])
+        self.entry_body = ChartTableView(self.entry_chart, self.entry_table, self.logger)
+        self.hazard_body = ChartTableView(self.hazard_chart, self.hazard_table, self.logger)
+        self.placebo_body = self.placebo_chart
+        self.placebo_tools = self._tools_row([self.placebo_box])
+        self.transfer_body = ChartTableView(self.transfer_chart, self.transfer_table, self.logger)
         self.growth_box.currentIndexChanged.connect(self._draw_growth)
         self.placebo_box.currentIndexChanged.connect(self._draw_placebo)
         self.clear("Run the analysis to see the results.")
@@ -109,21 +115,22 @@ class ResultCards:
     # Internal Helpers Methods #
     ############################
 
-    def _stack(self, widgets: Sequence[QWidget]) -> QWidget:
-        """Stack widgets in a card body.
+    def _tools_row(self, widgets: Sequence[QWidget]) -> QWidget:
+        """Line up the pickers of a card in a row, shown in the header of the card.
 
         Args:
-            widgets (Sequence[QWidget]): The widgets, top first.
+            widgets (Sequence[QWidget]): The widgets, left first.
 
         Returns:
-            QWidget: The card body.
+            QWidget: The row.
         """
-        body = QWidget()
-        layout = QVBoxLayout(body)
+        row = QWidget()
+        layout = QHBoxLayout(row)
         layout.setContentsMargins(0, 0, 0, 0)
         for widget in widgets:
             layout.addWidget(widget)
-        return body
+        self.logger.debug("Card tools of %d widgets.", len(widgets))
+        return row
 
     def _column(self, column: CompoundingColumn) -> str:
         """Get a column title.

@@ -125,7 +125,9 @@ class GoogleFinanceStatementsCrawler(BaseCompanyCrawler):
         """
         candidates = listing.google_candidates()
         if candidate >= len(candidates):
+            self.logger.warning("No Google Finance candidate left for %s (%s) after %d tries.", company, listing.symbol, candidate)
             return None
+        self.logger.debug("Requesting the quote page of %s with the candidate %d of %d.", listing.symbol, candidate, len(candidates))
         ticker, exchange = candidates[candidate]
         cookies = "; ".join(f"{key}={value}" for key, value in self.markets.google_finance.consent_cookies.items())
         headers = self._headers("text/html")
@@ -166,6 +168,7 @@ class GoogleFinanceStatementsCrawler(BaseCompanyCrawler):
                 depth -= 1
                 if depth == 0:
                     return text[start : index + 1]
+        self.logger.warning("The array opened at %d is never closed in a %d-character text.", start, len(text))
         return None
 
     def _blocks(self, html: str) -> List[JsonValue]:
@@ -233,6 +236,7 @@ class GoogleFinanceStatementsCrawler(BaseCompanyCrawler):
             year, month, day = int(str(value[0])), int(str(value[1])), int(str(value[2]))
             return date(year, month, day) if 1900 < year < 2200 else None
         except ValueError:
+            self.logger.warning("Dropped the impossible Google Finance date %r.", value[:3])
             return None
 
     def _is_values(self, value: JsonValue) -> bool:
@@ -284,6 +288,7 @@ class GoogleFinanceStatementsCrawler(BaseCompanyCrawler):
                 if statement is not None:
                     key = (statement[1] is None, self._day(statement[2][end_slot]))
                     found.setdefault(key, statement)
+        self.logger.debug("Read %d statements from %d blocks.", len(found), len(blocks))
         return list(found.values())
 
     def _market_cap(self, blocks: List[JsonValue], ticker: str, exchange: str) -> Optional[Tuple[float, str]]:
@@ -305,7 +310,9 @@ class GoogleFinanceStatementsCrawler(BaseCompanyCrawler):
                     continue
                 cap, currency = node[layout.quote_market_cap_slot], node[layout.quote_currency_slot]
                 if self._is_number(cap) and isinstance(currency, str) and len(currency) == 3:
+                    self.logger.debug("Read the market cap of %s in %s.", slug, currency)
                     return float(str(cap)), currency
+        self.logger.warning("No market cap found for %s in %d blocks.", slug, len(blocks))
         return None
 
     def _period_facts(self, response: Response, statement: Statement) -> Iterator[FinancialFact]:

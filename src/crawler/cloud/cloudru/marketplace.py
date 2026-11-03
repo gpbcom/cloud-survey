@@ -228,6 +228,7 @@ class CloudRuMarketplaceCrawler(BaseMarketplaceCrawler):
         Returns:
             Optional[MarketplaceSoftware]: The software, `None` (logged) when the card is invalid.
         """
+        self.logger.debug("Building the software of a card (detail %s).", "read" if detail else "missing")
         record = detail or {}
         name = self._as_text(card.get(CloudRuCardField.DISPLAY_NAME))
         redirect = (self._as_text(card.get(CloudRuCardField.REDIRECT_URL)) or "").strip()
@@ -298,6 +299,7 @@ class CloudRuMarketplaceCrawler(BaseMarketplaceCrawler):
         Yields:
             MarketplaceSoftware: Each valid software of a card without marketplace page (a console software).
         """
+        self.logger.debug("Reading the software of %d listing cards without their own page.", len(cards))
         for card in cards:
             if self._page_url(card) is None and (software := self._card_software(card, taxonomy)):
                 yield software
@@ -312,6 +314,7 @@ class CloudRuMarketplaceCrawler(BaseMarketplaceCrawler):
         Yields:
             Request: Each marketplace page request, unless its software was already streamed.
         """
+        self.logger.debug("Requesting the pages of %d listing cards.", len(cards))
         for card in cards:
             url = self._page_url(card)
             if url and (request := self._page_request(card, taxonomy, url)):

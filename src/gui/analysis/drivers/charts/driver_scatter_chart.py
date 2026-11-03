@@ -204,7 +204,9 @@ class DriverScatterChart(QWidget):
         self.update()
         self.logger.debug("Driver scatter of %s against %s shows %d dots.", y_label, x_label, len(self.points))
         if not self.points:
-            self.logger.warning("Driver scatter of %s against %s without dots: it shows %r.", y_label, x_label, self.message)
+            self.logger.warning(
+                "Driver scatter of %s against %s without dots: it shows %r.", y_label, x_label, self.message
+            )
 
     def sizeHint(self) -> QSize:
         """Get the preferred size (Qt override).
@@ -225,7 +227,13 @@ class DriverScatterChart(QWidget):
         """
         if event is not None and event.type() is QEvent.Type.ToolTip and isinstance(event, QHelpEvent):
             point = self._nearest(QPointF(event.pos())) if self.points else None
-            if point is None:
+            if point is None and (self.title or self.x_label):
+                QToolTip.showText(
+                    event.globalPos(),
+                    f"<b>{self.title or self.x_label}</b><br>x: {self.x_label}<br>y: {self.y_label}",
+                    self,
+                )
+            elif point is None:
                 QToolTip.hideText()
             else:
                 provider, period, x, y = point
@@ -268,9 +276,12 @@ class DriverScatterChart(QWidget):
         painter.setPen(QPen(QColor(self.theme.BORDER), 1))
         painter.drawRect(plot)
         x_low, x_high, y_low, y_high = self._bounds()
+        metrics = painter.fontMetrics()
         painter.setPen(self.x_color)
         painter.drawText(
-            QRectF(plot.left(), plot.bottom() + 4, plot.width(), 18), Qt.AlignmentFlag.AlignCenter, self.x_label
+            QRectF(plot.left(), plot.bottom() + 24, plot.width(), 18),
+            Qt.AlignmentFlag.AlignCenter,
+            metrics.elidedText(self.x_label, Qt.TextElideMode.ElideMiddle, int(plot.width())),
         )
         painter.setPen(QColor(self.theme.TEXT_MUTED))
         painter.drawText(
@@ -289,7 +300,11 @@ class DriverScatterChart(QWidget):
         painter.translate(12, plot.center().y())
         painter.rotate(-90)
         painter.setPen(self.y_color)
-        painter.drawText(QRectF(-plot.height() / 2, -10, plot.height(), 20), Qt.AlignmentFlag.AlignCenter, self.y_label)
+        painter.drawText(
+            QRectF(-plot.height() / 2, -10, plot.height(), 20),
+            Qt.AlignmentFlag.AlignCenter,
+            metrics.elidedText(self.y_label, Qt.TextElideMode.ElideMiddle, int(plot.height())),
+        )
         painter.restore()
         painter.setClipRect(plot.adjusted(-self.RADIUS, -self.RADIUS, self.RADIUS, self.RADIUS))
         line = self._line()

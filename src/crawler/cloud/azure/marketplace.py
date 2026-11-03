@@ -322,6 +322,7 @@ class AzureMarketplaceCrawler(BaseMarketplaceCrawler):
         Raises:
             CatalogueFormatError: If the search page has no category taxonomy.
         """
+        self.logger.debug("Requesting the tiles of the categories of %s.", response.url)
         for key, raw in self._taxonomy(response).items():
             category = self._as_object(raw)
             filters: Dict[str, str] = {
@@ -330,6 +331,7 @@ class AzureMarketplaceCrawler(BaseMarketplaceCrawler):
             labels = [self._label(category, key)]
             subcategories = self._as_object(category.get(AzureTaxonomyField.SUB_CATEGORY_DATA_MAPPING))
             if not subcategories:
+                self.logger.debug("The category %s has no subcategory, requesting it as a whole.", key)
                 yield self._tiles_request(1, filters, labels)
             for sub_key, sub_raw in subcategories.items():
                 subcategory = self._as_object(sub_raw)

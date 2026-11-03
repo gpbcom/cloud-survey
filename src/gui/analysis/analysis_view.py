@@ -10,10 +10,13 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSplitter, QVBoxLayout, QWidget
 
 # First Party Imports.
+from analytics.pipeline.companies.company_links import CompanyLinks
+from gui.analysis.cards.results_card import ResultsCard
 from gui.analysis.compounding.compounding_panel import CompoundingPanel
 from gui.analysis.drivers.drivers_panel import DriversPanel
 from gui.analysis.ecosystems.ecosystems_panel import EcosystemsPanel
 from gui.analysis.evolution.evolution_card import EvolutionCard
+from gui.analysis.evolution.former_charts import FormerCharts
 from gui.analysis.evolution.prices.price_evolution_panel import PriceEvolutionPanel
 from gui.analysis.financials.financials_panel import CompanyFinancialsPanel
 from gui.analysis.history.history_panel import HistoryPanel
@@ -29,13 +32,12 @@ from gui.layout.panes.section_stack import SectionStack
 from gui.prices.profiles.profile_catalog import ProfileCatalog
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
-from models.compounding.enums import CompoundingCard
+from models.companies.enums import CompanyIndicator
 from models.curated.records.catalogue_set import CatalogueSet
-from models.ecosystems.enums import EcosystemCard
-from models.niches.enums import NicheCard
-from models.pricing.enums import PricingCard
 from models.storage.enums import DatasetKind
-from models.trends.enums import ChartPreset, ChartScope
+from models.trends.chart_axes import ChartAxes
+from models.trends.enums import ChartPreset, ChartScope, SeriesGrouping
+from models.trends.trend_result import TrendResult
 
 
 class AnalysisView(QWidget):
@@ -46,15 +48,31 @@ class AnalysisView(QWidget):
         EVOLUTION_TITLE (ClassVar[str]): Its title.
         LEADERS_KEY (ClassVar[str]): The key of its view of the leaders.
         PRICES_KEY (ClassVar[str]): The key of its view of the prices.
+        DRIVERS_KEY (ClassVar[str]): The key of the rise drivers card.
+        DRIVERS_TITLE (ClassVar[str]): Its title.
+        COMPOUNDING_KEY (ClassVar[str]): The key of the service compounding card.
+        COMPOUNDING_TITLE (ClassVar[str]): Its title.
+        NICHES_KEY (ClassVar[str]): The key of the niche dynamics card.
+        NICHES_TITLE (ClassVar[str]): Its title.
+        ECOSYSTEMS_KEY (ClassVar[str]): The key of the ecosystem cooperation card.
+        ECOSYSTEMS_TITLE (ClassVar[str]): Its title.
+        PRICING_KEY (ClassVar[str]): The key of the price history card.
+        PRICING_TITLE (ClassVar[str]): Its title.
+        FIGURES_HEIGHT (ClassVar[int]): The smallest height of the latest company figures under the chart, in pixels.
         CHARTS (ClassVar[Tuple[Tuple[str, ChartScope, ChartPreset], ...]]): The key, scope and first ready-made chart
-            of each configurable chart of the merged card (the marketplace charts compare the software of the
-            providers).
+            of the configurable chart of the merged card: one chart comparing the datasets, drawing every y metric
+            ticked.
         theme (Theme): The application theme.
         store (ChartStateStore): The store of the chart states.
-        panels (List[ChartPanel]): The configurable charts.
-        controllers (List[StoredChartController]): Read the data of each chart.
+        panels (List[ChartPanel]): The configurable chart (one).
+        controllers (List[StoredChartController]): Read the data of the chart.
+        trends (QSplitter): The view of the chart: the chart over the latest company figures (shown while a company
+            metric is drawn).
+        links (CompanyLinks): The parent company of each provider (the companies of the company figures).
+        former (FormerCharts): The charts saved in the former tabs of the merged card, offered by the chart.
         sections (SectionsToolbar): Expands or collapses every chart of the view.
-        evolution (EvolutionCard): The merged card's views: the configurable charts, the leaders and the prices.
+        evolution (EvolutionCard): The merged card's views: the configurable chart (with the company financials), the
+            leaders and the prices.
         evolution_section (ChartSection): The merged card.
         history (HistoryPanel): The leaders of digital infrastructure since 1964 (the chart, its notable events and
             the chronology).
@@ -63,32 +81,48 @@ class AnalysisView(QWidget):
         markets (MarketsPanel): The market shares and stock values of the leaders, worldwide and by area, and their
             correlation.
         market_sections (List[ChartSection]): The cards of the markets: the shares, the stocks, their correlation.
-        financials (CompanyFinancialsPanel): The financial statements and health indicators of the companies.
-        financial_sections (List[ChartSection]): The cards of the company financials: the chart, then the latest
-            values with their sources.
-        drivers (DriversPanel): The "Rise drivers" analysis (its pickers and table).
-        driver_sections (List[ChartSection]): The cards of the rise drivers: the pickers and table, then the
-            correlations, the predominance, the scatters and the stored provider metrics.
-        compounding (CompoundingPanel): The "Service compounding" analysis (its pickers, coverage and crawl buttons).
-        compounding_sections (List[ChartSection]): The cards of the service compounding: the controls, the inputs,
-            every model, the summary and the foundations catalogue.
-        niches (NichesPanel): The "Niche dynamics" analysis (its run button, year picker and coverage).
-        niche_sections (List[ChartSection]): The cards of the niche dynamics: the controls, the breadth, the overlap
-            matrix, the pairs followed and the market summary.
-        ecosystems (EcosystemsPanel): The "Ecosystem cooperation" analysis (its run button and marketplaces).
-        ecosystem_sections (List[ChartSection]): The cards of the ecosystem cooperation: the marketplaces, the shared
-            publishers, the multihoming degree, the pairs followed, the precedence and the encroachment.
-        pricing (PricingPanel): The "Price history" analysis (its run button and provider indicators).
-        pricing_sections (List[ChartSection]): The cards of the price history: the indicators per provider and bloc,
-            the compute index, the price changes, the reactions, the EU Data Act and the forecast back-test.
+        financials (CompanyFinancialsPanel): The latest figures of the companies drawn, with how each was computed and
+            the document it was read from, and the explanation of the indicators drawn.
+        drivers (DriversPanel): The "Rise drivers" analysis: its controls (pickers, run and export buttons, status).
+        drivers_card (ResultsCard): The body of the rise drivers card: its controls over a tab per view (the overview
+            with the warnings, the results table, the correlations, the predominance, the coefficients, the scatters
+            and the stored provider metrics).
+        drivers_section (ChartSection): The rise drivers card.
+        compounding (CompoundingPanel): The "Service compounding" analysis: its controls (pickers, run, export and crawl
+            buttons, status, caveats).
+        compounding_card (ResultsCard): The body of the service compounding card: its controls over a tab per view
+            (the overview, the coverage, the inputs, every model, the summary and the foundations catalogue).
+        compounding_section (ChartSection): The service compounding card.
+        niches (NichesPanel): The "Niche dynamics" analysis: its controls (run button, status).
+        niches_card (ResultsCard): The body of the niche dynamics card: its controls over a tab per view (the overview,
+            the coverage, the breadth, the overlap matrix, the pairs followed and the market summary).
+        niches_section (ChartSection): The niche dynamics card.
+        ecosystems (EcosystemsPanel): The "Ecosystem cooperation" analysis: its controls (run button, status).
+        ecosystems_card (ResultsCard): The body of the ecosystem cooperation card: its controls over a tab per view
+            (the overview, the marketplaces, the shared publishers, the multihoming degree, the pairs followed, the
+            precedence and the encroachment).
+        ecosystems_section (ChartSection): The ecosystem cooperation card.
+        pricing (PricingPanel): The "Price history" analysis: its controls (run button, usage profile, status).
+        pricing_card (ResultsCard): The body of the price history card: its controls over a tab per view (the
+            overview, the indicators per provider and bloc, the compute index, the price changes, the reactions, the
+            EU Data Act and the forecast back-test).
+        pricing_section (ChartSection): The price history card.
         logger (Logger): The view logger.
 
     Notes:
-        - One card ("Cloud Provider general trends") holds a view per configurable chart, the leaders and the prices,
-          one shown at a time (the view shown is remembered).
-        - The charts compare the datasets with each other: the market statistics, the catalogues and the
-          marketplaces, per provider or per geopolitical bloc.
-        - Every chart can be switched to any other analysis metric, kind or ready-made chart.
+        - One card ("Cloud Provider general trends") holds three views, one shown at a time (the view shown is
+          remembered): the configurable chart, the leaders and the prices.
+        - The chart draws the company financials too: the indicators of the companies (revenue, profit, margins,
+          R&D, patents, health scores...) are y metrics, per company or per provider (its parent company), on up to
+          four value axes. Under the chart, the latest figures of the companies drawn (every indicator of the
+          families drawn, with its sources) and the explanation of each indicator.
+        - The chart compares the datasets with each other: the market statistics, the catalogues and the
+          marketplaces, per provider, per geopolitical bloc, or per delivery method, audience, domain or category of
+          the stored items. Its y axis draws every metric ticked, one line per series and metric, on two value axes
+          when they have two units.
+        - The chart can be switched to any other analysis metric, kind or ready-made chart (those of the catalogues
+          and marketplaces included), or back to the charts saved in the former tabs of the card (one per chart,
+          before they were merged: `FormerCharts`).
         - The prices view draws the prices of providers and services over the stored history, and adds the
           equivalent services of the other providers from the correspondences (`PriceEvolution`).
         - The leaders of digital infrastructure (1964 to today) show who led each segment, with the notable events
@@ -113,13 +147,19 @@ class AnalysisView(QWidget):
     EVOLUTION_TITLE: ClassVar[str] = "Cloud Provider general trends"
     LEADERS_KEY: ClassVar[str] = "analysis/leaders"
     PRICES_KEY: ClassVar[str] = "analysis/prices"
+    DRIVERS_KEY: ClassVar[str] = "analysis/drivers"
+    DRIVERS_TITLE: ClassVar[str] = "Rise drivers"
+    COMPOUNDING_KEY: ClassVar[str] = "analysis/compounding"
+    COMPOUNDING_TITLE: ClassVar[str] = "Service compounding"
+    NICHES_KEY: ClassVar[str] = "analysis/niches"
+    NICHES_TITLE: ClassVar[str] = "Niche dynamics"
+    ECOSYSTEMS_KEY: ClassVar[str] = "analysis/ecosystems"
+    ECOSYSTEMS_TITLE: ClassVar[str] = "Ecosystem cooperation"
+    PRICING_KEY: ClassVar[str] = "analysis/pricing"
+    PRICING_TITLE: ClassVar[str] = "Price history"
+    FIGURES_HEIGHT: ClassVar[int] = 200
     CHARTS: ClassVar[Tuple[Tuple[str, ChartScope, ChartPreset], ...]] = (
-        ("analysis/positioning", ChartScope.ANALYSIS, ChartPreset.SHARE_VS_LISTINGS),
-        ("analysis/rank", ChartScope.ANALYSIS, ChartPreset.RANK_RACE),
-        ("analysis/blocs", ChartScope.ANALYSIS, ChartPreset.BLOC_CATALOGUE),
-        ("analysis/publishers", ChartScope.ANALYSIS, ChartPreset.CATALOGUE_VS_PUBLISHERS),
-        ("analysis/domain-trends", ChartScope.MARKETPLACE, ChartPreset.DOMAIN_TRENDS_BY_PROVIDER),
-        ("analysis/audience", ChartScope.MARKETPLACE, ChartPreset.AUDIENCE_MIX_BY_PROVIDER),
+        ("analysis/trends", ChartScope.ANALYSIS, ChartPreset.PROVIDER_GROWTH),
     )
 
     def __init__(
@@ -148,15 +188,45 @@ class AnalysisView(QWidget):
         self.sections = SectionsToolbar(self.logger)
         self.panels: List[ChartPanel] = []
         self.controllers: List[StoredChartController] = []
+        self.history = HistoryPanel(theme, catalogues.chronology if catalogues else None, logger=self.logger)
+        self.financials = CompanyFinancialsPanel(
+            theme,
+            loop,
+            chronology=self.history.chronology,
+            markets=catalogues.markets if catalogues else None,
+            companies=catalogues.companies if catalogues else None,
+            logger=self.logger,
+        )
+        self.financials.figures_body.setMinimumHeight(self.FIGURES_HEIGHT)
+        self.links = CompanyLinks(self.history.chronology, self.logger)
         self.evolution = EvolutionCard(self.EVOLUTION_KEY, self.store, self.logger)
+        self.former = FormerCharts(theme, self.store, self.logger)
+        self.trends = QSplitter(Qt.Orientation.Vertical)
+        self.trends.setChildrenCollapsible(False)
         for key, scope, preset in self.CHARTS:
-            panel = ChartPanel(theme, scope, key, self.store, preset)
+            panel = ChartPanel(
+                theme,
+                scope,
+                key,
+                self.store,
+                preset,
+                logger=self.logger,
+                former=self.former.charts(),
+                initial=self.former.merged(),
+                companies=self.financials.choices,
+            )
+            self.trends.addWidget(panel)
             title, subtitle = panel.heading()
-            self.evolution.add_view(key, title, panel, panel.tools, subtitle)
+            self.evolution.add_view(key, title, self.trends, panel.tools, subtitle)
             panel.heading_changed.connect(partial(self.evolution.rename, key))
+            panel.axes_changed.connect(self._on_trend_axes)
+            panel.result_shown.connect(self._on_trend_result)
             self.panels.append(panel)
             self.controllers.append(StoredChartController(panel, loop, statistics_source))
-        self.history = HistoryPanel(theme, catalogues.chronology if catalogues else None, logger=self.logger)
+        self.trends.addWidget(self.financials.figures_body)
+        self.trends.setStretchFactor(0, 3)
+        self.trends.setStretchFactor(1, 2)
+        self.financials.figures_body.setVisible(self._company_metrics(self.panels[0].axes()) != [])
         self.leaders = QSplitter(Qt.Orientation.Vertical)
         self.leaders.setChildrenCollapsible(False)
         self.leaders.addWidget(self.history.chart)
@@ -231,179 +301,39 @@ class AnalysisView(QWidget):
             )
             market_section.set_heading(market_title, market_subtitle)
             self.market_sections.append(market_section)
-        self.financials = CompanyFinancialsPanel(
-            theme,
-            loop,
-            chronology=self.history.chronology,
-            markets=catalogues.markets if catalogues else None,
-            companies=catalogues.companies if catalogues else None,
-            logger=self.logger,
-        )
-        self.financial_sections: List[ChartSection] = []
-        for financial_card, financial_title, financial_subtitle, financial_body, detachable in (
-            (
-                "analysis/financials/chart",
-                "Company financials",
-                "The profit, the R&D expenditure and the health of each company over time (margins, returns, "
-                "liquidity, debt, growth, Altman and Piotroski scores), from its filings, Google Finance and its "
-                "annual reports since 1980, in its own currency or in US dollars.",
-                self.financials.chart_body,
-                True,
-            ),
-            (
-                "analysis/financials/latest",
-                "Latest company figures",
-                "The latest value of every indicator of the family picked, how it was computed and the document it "
-                "was read from (double-click a row to open it).",
-                self.financials.table_body,
-                False,
-            ),
-        ):
-            financial_section = self.sections.add(
-                ChartSection(
-                    financial_card,
-                    financial_title,
-                    financial_body,
-                    self.store,
-                    logger=self.logger,
-                    detachable=detachable,
-                )
-            )
-            financial_section.set_heading(financial_title, financial_subtitle)
-            self.financial_sections.append(financial_section)
         self.history.selector.changed.connect(self._on_events)
         self.history.chart.picked.connect(self._on_leader)
         self._on_events(self.history.selector.selected())
         self.drivers = DriversPanel(theme, loop, logger=self.logger)
-        self.driver_sections: List[ChartSection] = []
-        for key, title, subtitle, body, tools, detachable in (
-            (
-                "analysis/drivers/table",
-                "Rise drivers",
-                "Which criteria are predominant in the rise of the providers: correlations, regression and the "
-                "split of the explained variance.",
-                self.drivers,
-                None,
-                False,
-            ),
-            (
-                "analysis/drivers-correlations",
-                "Rise drivers: correlations",
-                "Spearman correlation of each criterion with the target, its 95% interval, the partial "
-                "correlation (diamond) and the significance (* q < 5%, ** q < 1%).",
-                self.drivers.correlation_chart,
-                None,
-                True,
-            ),
-            (
-                "analysis/drivers-importance",
-                "Rise drivers: predominance",
-                "Share of the explained variance (R²) each criterion carries (Shapley split), with its 95% interval.",
-                self.drivers.importance_chart,
-                None,
-                True,
-            ),
-            (
-                "analysis/drivers-scatter",
-                "Rise drivers: target against each criterion",
-                "One chart per criterion, the most predominant first, sharing the target axis: a dot per "
-                "observation, coloured by provider, with the least-squares line.",
-                self.drivers.scatters,
-                self.drivers.scale_button,
-                True,
-            ),
-            (
-                "analysis/drivers-metrics",
-                "Rise drivers: provider metrics",
-                "Every measure stored for the analysis, one per provider, quarter, metric and source: its value with "
-                "the unit of the metric, where it comes from and when it was read. Double-click a row to open its "
-                "source.",
-                self.drivers.metrics_table,
-                None,
-                True,
-            ),
-        ):
-            section = self.sections.add(
-                ChartSection(key, title, body, self.store, tools, logger=self.logger, detachable=detachable)
-            )
-            section.set_heading(title, subtitle)
-            self.driver_sections.append(section)
+        self.drivers_card = ResultsCard(self.DRIVERS_KEY, self.store, self.drivers, self.logger)
+        self.drivers_card.add_views(self.drivers.result_views())
+        self.drivers.overview.view_requested.connect(self.drivers_card.select)
+        self.drivers.comparison.view_requested.connect(self.drivers_card.select)
+        self.drivers_section = self._results_section(self.DRIVERS_KEY, self.DRIVERS_TITLE, self.drivers_card)
         self.compounding = CompoundingPanel(theme, loop, chronology=self.history.chronology, logger=self.logger)
-        self.compounding_sections: List[ChartSection] = []
-        for card, compounding_body, widened in self.compounding.cards():
-            card_title = "Service compounding" + (
-                "" if card is CompoundingCard.CONTROLS else f": {self.compounding.help.title('cards', card.value)}"
-            )
-            card_section = self.sections.add(
-                ChartSection(
-                    f"analysis/compounding-{card.value}",
-                    card_title,
-                    compounding_body,
-                    self.store,
-                    logger=self.logger,
-                    detachable=widened,
-                )
-            )
-            card_section.set_heading(card_title, self.compounding.help.text("cards", card.value))
-            self.compounding_sections.append(card_section)
+        self.compounding_card = ResultsCard(self.COMPOUNDING_KEY, self.store, self.compounding, self.logger)
+        self.compounding_card.add_views(self.compounding.result_views())
+        self.compounding.overview.view_requested.connect(self.compounding_card.select)
+        self.compounding_section = self._results_section(
+            self.COMPOUNDING_KEY, self.COMPOUNDING_TITLE, self.compounding_card
+        )
         self.niches = NichesPanel(theme, loop, logger=self.logger)
-        self.niche_sections: List[ChartSection] = []
-        for niche_card, niche_body, niche_widened in self.niches.cards():
-            niche_title = "Niche dynamics" + (
-                "" if niche_card is NicheCard.CONTROLS else f": {self.niches.help.title('cards', niche_card.value)}"
-            )
-            niche_section = self.sections.add(
-                ChartSection(
-                    f"analysis/niches-{niche_card.value}",
-                    niche_title,
-                    niche_body,
-                    self.store,
-                    logger=self.logger,
-                    detachable=niche_widened,
-                )
-            )
-            niche_section.set_heading(niche_title, self.niches.help.text("cards", niche_card.value))
-            self.niche_sections.append(niche_section)
+        self.niches_card = ResultsCard(self.NICHES_KEY, self.store, self.niches, self.logger)
+        self.niches_card.add_views(self.niches.result_views())
+        self.niches.overview.view_requested.connect(self.niches_card.select)
+        self.niches_section = self._results_section(self.NICHES_KEY, self.NICHES_TITLE, self.niches_card)
         self.ecosystems = EcosystemsPanel(theme, loop, logger=self.logger)
-        self.ecosystem_sections: List[ChartSection] = []
-        for ecosystem_card, ecosystem_body, ecosystem_widened in self.ecosystems.cards():
-            ecosystem_title = "Ecosystem cooperation" + (
-                ""
-                if ecosystem_card is EcosystemCard.CONTROLS
-                else f": {self.ecosystems.help.title('cards', ecosystem_card.value)}"
-            )
-            ecosystem_section = self.sections.add(
-                ChartSection(
-                    f"analysis/ecosystems-{ecosystem_card.value}",
-                    ecosystem_title,
-                    ecosystem_body,
-                    self.store,
-                    logger=self.logger,
-                    detachable=ecosystem_widened,
-                )
-            )
-            ecosystem_section.set_heading(ecosystem_title, self.ecosystems.help.text("cards", ecosystem_card.value))
-            self.ecosystem_sections.append(ecosystem_section)
+        self.ecosystems_card = ResultsCard(self.ECOSYSTEMS_KEY, self.store, self.ecosystems, self.logger)
+        self.ecosystems_card.add_views(self.ecosystems.result_views())
+        self.ecosystems.overview.view_requested.connect(self.ecosystems_card.select)
+        self.ecosystems_section = self._results_section(
+            self.ECOSYSTEMS_KEY, self.ECOSYSTEMS_TITLE, self.ecosystems_card
+        )
         self.pricing = PricingPanel(theme, loop, logger=self.logger)
-        self.pricing_sections: List[ChartSection] = []
-        for pricing_card, pricing_body, pricing_widened in self.pricing.cards():
-            pricing_title = "Price history" + (
-                ""
-                if pricing_card is PricingCard.CONTROLS
-                else f": {self.pricing.help.title('cards', pricing_card.value)}"
-            )
-            pricing_section = self.sections.add(
-                ChartSection(
-                    f"analysis/pricing-{pricing_card.value}",
-                    pricing_title,
-                    pricing_body,
-                    self.store,
-                    logger=self.logger,
-                    detachable=pricing_widened,
-                )
-            )
-            pricing_section.set_heading(pricing_title, self.pricing.help.text("cards", pricing_card.value))
-            self.pricing_sections.append(pricing_section)
+        self.pricing_card = ResultsCard(self.PRICING_KEY, self.store, self.pricing, self.logger)
+        self.pricing_card.add_views(self.pricing.result_views())
+        self.pricing.overview.view_requested.connect(self.pricing_card.select)
+        self.pricing_section = self._results_section(self.PRICING_KEY, self.PRICING_TITLE, self.pricing_card)
         heading = QLabel("Competitive & geopolitical analysis")
         heading.setObjectName("title")
         caption = QLabel(
@@ -429,18 +359,11 @@ class AnalysisView(QWidget):
         column.add_section(self.evolution_section, 1)
         for index, section in enumerate(self.market_sections):
             column.add_section(section, 1 if index < 2 else 0)
-        for index, section in enumerate(self.financial_sections):
-            column.add_section(section, 0 if index else 1)
-        for index, section in enumerate(self.driver_sections):
-            column.add_section(section, 1 if index else 0)
-        for index, section in enumerate(self.compounding_sections):
-            column.add_section(section, 1 if index else 0)
-        for index, section in enumerate(self.niche_sections):
-            column.add_section(section, 1 if index else 0)
-        for index, section in enumerate(self.ecosystem_sections):
-            column.add_section(section, 1 if index else 0)
-        for index, section in enumerate(self.pricing_sections):
-            column.add_section(section, 1 if index else 0)
+        column.add_section(self.drivers_section, 1)
+        column.add_section(self.compounding_section, 1)
+        column.add_section(self.niches_section, 1)
+        column.add_section(self.ecosystems_section, 1)
+        column.add_section(self.pricing_section, 1)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 10, 10, 10)
         layout.addWidget(column, 1)
@@ -450,6 +373,47 @@ class AnalysisView(QWidget):
     ############################
     # Internal Helpers Methods #
     ############################
+
+    def _company_metrics(self, axes: ChartAxes) -> List[CompanyIndicator]:
+        """Get the company indicators a chart draws.
+
+        Args:
+            axes (ChartAxes): The chart axes.
+
+        Returns:
+            List[CompanyIndicator]: The indicators of its company metrics, none for a chart without one.
+        """
+        return [metric.indicator for metric in (axes.y, *axes.extra_y) if metric.indicator is not None]
+
+    def _on_trend_axes(self, axes: ChartAxes) -> None:
+        """Show the company figures under the chart while it draws a company metric (filled once it is drawn).
+
+        Args:
+            axes (ChartAxes): The chart axes.
+        """
+        indicators = self._company_metrics(axes)
+        self.financials.figures_body.setVisible(bool(indicators))
+        if not indicators:
+            self.logger.debug("No company metric drawn: the company figures are hidden.")
+
+    def _on_trend_result(self, axes: ChartAxes, result: TrendResult) -> None:
+        """Print the latest figures of the companies drawn, for the families of the company metrics drawn.
+
+        Args:
+            axes (ChartAxes): The axes of the series drawn.
+            result (TrendResult): The series drawn (the companies are those of their lines).
+        """
+        indicators = self._company_metrics(axes)
+        if not indicators:
+            return
+        keys = dict.fromkeys(one.key for one in result.series if one.key)
+        if axes.series_by is SeriesGrouping.COMPANY:
+            companies = list(keys)
+        else:
+            companies = [company for key in keys if (company := self.links.company_of(key)) is not None]
+        companies = list(dict.fromkeys(companies)) or self.links.companies(axes)
+        self.logger.info("Company figures of %d companies for %d indicators.", len(companies), len(indicators))
+        self.financials.show_figures(companies, indicators)
 
     def _on_events(self, keys: List[str]) -> None:
         """Mark the events picked in the leaders card on the market charts too.
@@ -465,6 +429,34 @@ class AnalysisView(QWidget):
         self.logger.debug("Marking %d of the %d picked events on the market and price charts.", len(events), len(keys))
         self.markets.set_events(events)
         self.prices.set_events(events, chronology)
+
+    def _on_card_subtitle(self, section: ChartSection, title: str, subtitle: str) -> None:
+        """Show under the title of an analysis card what its view shown shows.
+
+        Args:
+            section (ChartSection): The card.
+            title (str): Its title.
+            subtitle (str): What the view shows.
+        """
+        section.set_heading(title, subtitle)
+
+    def _results_section(self, key: str, title: str, card: ResultsCard) -> ChartSection:
+        """Build the card of an analysis: its controls over a tab per view of its results.
+
+        Args:
+            key (str): The card key.
+            title (str): The card title.
+            card (ResultsCard): The body: the controls and the views.
+
+        Returns:
+            ChartSection: The card, its header showing the tools of the view shown, the view shown last restored.
+        """
+        section = self.sections.add(ChartSection(key, title, card, self.store, card.tools(), logger=self.logger))
+        card.subtitle_changed.connect(partial(self._on_card_subtitle, section, title))
+        card.restore()
+        section.set_heading(title, card.subtitle())
+        self.logger.debug("Analysis card %s built with %d views.", key, len(card.view_keys()))
+        return section
 
     def _on_evolution_subtitle(self, subtitle: str) -> None:
         """Show under the title of the merged card what its view shown draws.
@@ -511,7 +503,6 @@ class AnalysisView(QWidget):
         for controller in self.controllers:
             controller.refresh()
         self.markets.refresh()
-        self.financials.refresh()
         self.drivers.refresh()
         self.compounding.refresh()
         self.niches.refresh()

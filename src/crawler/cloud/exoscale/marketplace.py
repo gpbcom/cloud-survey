@@ -127,7 +127,9 @@ class ExoscaleMarketplaceCrawler(BaseMarketplaceCrawler):
         """
         description = self._page_description(response)
         if description and self._name_key(description) != self._name_key(name):
+            self.logger.debug("Kept the page description of the listing %s.", name)
             return description
+        self.logger.debug("The page description of %s is missing or repeats its name, reading the overview.", name)
         overview = ".mkplace-listing__blob-item--product-overview .mkplace-listing__blob-item__blob"
         return self._text(response, f"{overview} p") or self._text(response, overview) or description
 
@@ -188,7 +190,9 @@ class ExoscaleMarketplaceCrawler(BaseMarketplaceCrawler):
             Iterator[MarketplaceSoftware]: The valid software of the page.
         """
         if ExoscaleRequestMeta.LISTING in response.meta:
+            self.logger.debug("Reading the listing page %s.", response.url)
             return self._listing_software(response)
+        self.logger.debug("Reading the listing cards of %s.", response.url)
         return self._cards_software(response)
 
     async def parse(self, response: Response) -> AsyncGenerator[Union[Dict[str, JsonValue], Request]]:

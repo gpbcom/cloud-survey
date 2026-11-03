@@ -46,7 +46,7 @@ class DriverAnalysis:
         The method follows `docs/analysis/rise-drivers.md`: Spearman correlations with bootstrap intervals,
         q-values and partial correlations, then a standardized regression judged by its leave-one-out R², and the
         Shapley split of its R² ranking the criteria. A panel uses the yearly changes, the criteria lagged, with
-        provider and quarter effects. In a panel each correlated criterion is also tested for leading the target
+        provider and year effects. In a panel each correlated criterion is also tested for leading the target
         (Granger), whether the regression runs or not: the test needs only the history of that criterion and of the
         target, not of every criterion.
     """
@@ -170,6 +170,70 @@ class DriverAnalysis:
         )
         return replace(kept, dropped=int(numpy.isfinite(kept.y).sum()) - complete)
 
+    def _coverable(
+        self, query: DriverQuery, matrix: DriverMatrix, correlations: List[CorrelationCell]
+    ) -> Tuple[DriverMatrix, List[DriverWarning]]:
+        """Keep, for the regression, the criteria the observations can hold together, the most correlated first.
+
+        Args:
+            query (DriverQuery): The analysis.
+            matrix (DriverMatrix): The observations of the usable criteria.
+            correlations (List[CorrelationCell]): Their correlations with the target.
+
+        Returns:
+            Tuple[DriverMatrix, List[DriverWarning]]: The observations of the criteria kept, and the warning naming
+                those left out.
+
+        Notes:
+            A regression needs every criterion of an observation: one criterion measured for few providers or
+            quarters would leave too few complete observations for any fit. Taken by decreasing correlation, a
+            criterion is kept when the observations holding it and the criteria kept so far still number its
+            criteria plus 3, plus the degrees of freedom of the fixed effects in a panel. When none can be kept, the
+            matrix is left as it is and the regression says why it cannot run.
+        """
+        strength = {cell.criterion: abs(cell.rho) for cell in correlations}
+        weakness = [-strength.get(criterion, 0.0) for criterion in matrix.criteria]
+        ordered = sorted(range(len(matrix.criteria)), key=weakness.__getitem__)
+        held = numpy.isfinite(matrix.y)
+        kept: List[int] = []
+        sparse: List[ProviderMetric] = []
+        for column in ordered:
+            trial = [*kept, column]
+            rows = numpy.flatnonzero(held & numpy.isfinite(matrix.x[:, trial]).all(axis=1))
+            absorbed = (
+                self.panel_regression.absorbed(
+                    [matrix.providers[row] for row in rows], [matrix.periods[row] for row in rows]
+                )
+                if query.scope is DriverScope.PANEL
+                else 0
+            )
+            if len(rows) >= len(trial) + 3 + absorbed:
+                kept = trial
+            else:
+                sparse.append(matrix.criteria[column])
+        if not kept or not sparse:
+            self.logger.debug("Every usable criterion of %s kept for the regression.", query.target)
+            return matrix, []
+        columns = sorted(kept)
+        names = ", ".join(criterion.value for criterion in sparse)
+        self.logger.warning(
+            "%d criteria of %s left out of the regression: too few observations hold them with the others.",
+            len(sparse),
+            query.target,
+        )
+        narrowed = replace(matrix, criteria=[matrix.criteria[column] for column in columns], x=matrix.x[:, columns])
+        complete = int(narrowed.complete_rows().sum())
+        self.logger.info(
+            "%d criteria of %s regressed on %d complete observations.", len(columns), query.target, complete
+        )
+        warning = DriverWarning(
+            kind=DriverWarningKind.REDUCED_REGRESSION,
+            message=f"Left out of the regression, too few observations hold them with the other criteria: {names}. "
+            "Their correlations still answer.",
+            subjects=sparse,
+        )
+        return replace(narrowed, dropped=int(held.sum()) - complete), [warning]
+
     def _leads(
         self, query: DriverQuery, matrix: DriverMatrix, correlations: List[CorrelationCell]
     ) -> List[CorrelationCell]:
@@ -245,7 +309,8 @@ class DriverAnalysis:
         usable = [cell.criterion for cell in correlations]
         left_out = [criterion for criterion in matrix.criteria if criterion not in usable]
         matrix = self._usable(matrix, usable)
-        warnings = self._caveats(query, matrix)
+        matrix, sparse = self._coverable(query, matrix, correlations)
+        warnings = self._caveats(query, matrix) + sparse
         if not usable:
             history = query.scope is DriverScope.PANEL
             warnings.append(

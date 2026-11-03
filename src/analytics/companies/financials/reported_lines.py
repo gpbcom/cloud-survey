@@ -81,6 +81,11 @@ class ReportedLines:
             try:
                 return date(year.fiscal_year, 2, 29)
             except ValueError:
+                self.logger.warning(
+                    "%s fiscal year %d ends on 29 February in a common year: the 28th is used.",
+                    company.company,
+                    year.fiscal_year,
+                )
                 return date(year.fiscal_year, 2, 28)
         return date(year.fiscal_year, month, day)
 
@@ -120,6 +125,8 @@ class ReportedLines:
             List[FinancialValue]: A yearly line per flow, a dated line per balance.
         """
         end = self._period_end(company, year)
+        if not year.figures:
+            self.logger.warning("%s fiscal year %d states no figure.", company.company, year.fiscal_year)
         lines: List[FinancialValue] = []
         for metric, raw in year.figures.items():
             nature = self.concepts.nature(metric)
@@ -141,6 +148,7 @@ class ReportedLines:
                     note=year.note,
                 )
             )
+        self.logger.debug("%s fiscal year %d: %d researched lines.", company.company, year.fiscal_year, len(lines))
         return lines
 
     def _event_lines(self, company: ReportedCompany) -> List[FinancialValue]:
@@ -160,6 +168,10 @@ class ReportedLines:
             known = lines.get(key)
             if known is not None and event.metric is FinancialMetric.FUNDING_RAISED:
                 value += known.value
+            elif known is not None:
+                self.logger.warning(
+                    "%s states %s twice on %s: the last figure is kept.", company.company, event.metric.value, day
+                )
             lines[key] = FinancialValue(
                 company=company.company,
                 metric=event.metric,
@@ -172,6 +184,7 @@ class ReportedLines:
                 source_url=event.source,
                 note=event.note,
             )
+        self.logger.debug("%s: %d events turned into %d dated lines.", company.company, len(company.events), len(lines))
         return list(lines.values())
 
     ############################

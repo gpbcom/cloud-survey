@@ -321,6 +321,7 @@ class KrystalCrawler(BaseCloudCrawler):
             ServicePrice: A monthly price per package and per GPU (the storage of a package being billed apart),
                 then each unit price of a resource.
         """
+        self.logger.debug("Reading the cloud packages, GPUs and resource prices.")
         packages = props.get(KrystalPriceField.PACKAGES)
         for group, listed in (packages if isinstance(packages, dict) else {}).items():
             for package in listed if isinstance(listed, list) else []:
@@ -364,6 +365,7 @@ class KrystalCrawler(BaseCloudCrawler):
             )
             if fact is not None:
                 yield fact
+        self.logger.debug("Read the cloud packages and GPUs, reading the resource prices.")
         resources = props.get(KrystalPriceField.PRICE)
         for path, unit in self.RESOURCE_UNITS.items():
             value: JsonValue = resources
@@ -393,7 +395,10 @@ class KrystalCrawler(BaseCloudCrawler):
             ServicePrice: A price per plan and period (a longer period a commitment, per month, its factor being
                 its months).
         """
+        self.logger.debug("Reading the hosting plan prices.")
         plans = props.get(KrystalPriceField.PLANS)
+        if not isinstance(plans, list):
+            self.logger.warning("The hosting page carries no plan list.")
         for plan in plans if isinstance(plans, list) else []:
             if not isinstance(plan, dict):
                 continue

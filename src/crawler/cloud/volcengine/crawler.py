@@ -728,6 +728,7 @@ class VolcanoEngineCrawler(BaseCloudCrawler):
             CatalogueFormatError: If the call has no result.
         """
         if self.DOCS_STAGE_META in response.meta:
+            self.logger.debug("Reading the price documentation %s.", response.url)
             for fact in self._docs_facts(response):
                 yield fact
             return
@@ -736,11 +737,13 @@ class VolcanoEngineCrawler(BaseCloudCrawler):
         try:
             result = self._api_result(response)
         except CatalogueFormatError:
+            self.logger.error("The Volcano Engine %s answer %s is malformed.", action, response.url)
             self.price_failures.add(response.url)
             self._price_settled()
             raise
         code = str(meta.get(self.TEMPLATE_META) or "")
         if action == VolcanoEnginePriceAction.NAVIGATION:
+            self.logger.debug("Reading the price navigation of %s.", response.url)
             navigation = result.get(VolcanoEnginePriceField.NAVIGATION)
             nodes: JsonValue = json.loads(navigation) if isinstance(navigation, str) else navigation
             for product, category in self._leaf_products(nodes, ""):
@@ -761,11 +764,13 @@ class VolcanoEngineCrawler(BaseCloudCrawler):
                             },
                         )
         elif action == VolcanoEnginePriceAction.TEMPLATE:
+            self.logger.debug("Reading the charge items of the template %s.", code)
             items: Dict[str, Dict[str, JsonValue]] = {}
             listed = result.get(VolcanoEnginePriceField.LIST)
             for entry in listed if isinstance(listed, list) else []:
                 definition = entry.get(VolcanoEnginePriceField.TEMPLATE) if isinstance(entry, dict) else None
                 self._charge_items(json.loads(definition) if isinstance(definition, str) else definition, items)
+            self.logger.debug("The template %s defines %d charge items.", code, len(items))
             self.price_templates[code] = items
             yield self._api_request(
                 VolcanoEnginePriceAction.TABLE, {VolcanoEnginePriceField.TEMPLATE_CODE.value: code}, meta

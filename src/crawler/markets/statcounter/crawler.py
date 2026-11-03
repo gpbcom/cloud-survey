@@ -133,6 +133,7 @@ class StatCounterCrawler(BaseMarketsCrawler):
         try:
             value = float(raw)
         except ValueError:
+            self.logger.debug("Skipped the unreadable StatCounter share cell %r.", raw)
             return None
         return value if value > 0 else None
 

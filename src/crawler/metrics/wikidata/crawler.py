@@ -120,6 +120,7 @@ class WikidataCrawler(BaseMetricsCrawler):
         Returns:
             List[Dict[str, JsonValue]]: The fields of each fact.
         """
+        self.logger.debug("Reading the raw facts of the Wikidata item %s for %s.", item, provider)
         page = self.PAGE.format(item=item)
         raw: List[Dict[str, JsonValue]] = [
             {"provider": provider.value, "item": item, "inception": time, "source_url": page}
@@ -141,6 +142,7 @@ class WikidataCrawler(BaseMetricsCrawler):
                     "source_url": page,
                 }
             )
+        self.logger.debug("Read %d raw facts from the Wikidata item %s.", len(raw), item)
         return raw
 
     ############################

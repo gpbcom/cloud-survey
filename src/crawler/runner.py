@@ -172,6 +172,7 @@ class CatalogueRunner:
         try:
             return CloudProvider(target)
         except ValueError:
+            self.logger.debug("The target %r is not a cloud provider, leaving it to the crawler factory.", target)
             return None
 
     async def _guarded(

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from typing import ClassVar, Dict, Optional
+from typing import ClassVar, Dict, Optional, Tuple
 
 # Third Party Imports.
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 
 # First Party Imports.
+from models.companies.enums import FinancialGranularity
 from models.trends.enums import (
     ChartKind,
     ChartMetric,
@@ -25,7 +26,10 @@ class ChartAxes(BaseModel):
         scope (ChartScope): Where the chart is shown, which sets the data it reads.
         chart (ChartKind): The kind of chart.
         x (ChartMetric): The metric of the x axis (unused by the matrix charts).
-        y (ChartMetric): The metric of the y axis (unused by the matrix charts).
+        y (ChartMetric): The metric of the y axis (unused by the matrix charts): the first one drawn, on the left
+            axis.
+        extra_y (Tuple[ChartMetric, ...]): The other metrics a line chart draws besides `y`, in the order they were
+            chosen: one line per series and metric, on the left axis or (another unit) on the right one.
         size (Optional[ChartMetric]): The metric sizing the bubbles, `None` outside the bubble charts.
         series_by (SeriesGrouping): What each series stands for, the rows of the matrix charts.
         facet_by (Optional[SeriesGrouping]): One small chart per value of this grouping (e.g. per provider), sharing
@@ -40,10 +44,16 @@ class ChartAxes(BaseModel):
         top (Optional[int]): The largest number of series (or matrix rows and columns) shown, the largest first,
             `None` to show every one of them.
         preset (Optional[ChartPreset]): The ready-made chart these axes come from, `None` once customized.
+        companies (Tuple[str, ...]): The companies drawn per company (`SeriesGrouping.COMPANY`), by key, the default
+            companies of the company financials when empty.
+        granularity (FinancialGranularity): The period of the company indicators: fiscal years, quarters or trailing
+            twelve months.
+        in_usd (bool): Whether the amounts of the company indicators are drawn in US dollars (else in each company's
+            own currency).
 
     Notes:
         - The axes are not validated against each other here: `AxisRules` tells which combinations are valid, and
-          repairs the others.
+          repairs the others (e.g. at most four units over `y` and `extra_y`, four value axes).
         - Axes saved before the software types were replaced by the taxonomy are read with the categories instead
           (`type` groupings) and the domain trends preset instead of the type mix one.
     """
@@ -57,6 +67,9 @@ class ChartAxes(BaseModel):
     chart: ChartKind = Field(default=ChartKind.LINE, description="The kind of chart.")
     x: ChartMetric = Field(default=ChartMetric.QUARTER, description="The metric of the x axis.")
     y: ChartMetric = Field(default=ChartMetric.LISTED, description="The metric of the y axis.")
+    extra_y: Tuple[ChartMetric, ...] = Field(
+        default=(), max_length=12, description="The other metrics a line chart draws besides `y`."
+    )
     size: Optional[ChartMetric] = Field(default=None, description="The metric sizing the bubbles.")
     series_by: SeriesGrouping = Field(default=SeriesGrouping.PROVIDER, description="What each series stands for.")
     facet_by: Optional[SeriesGrouping] = Field(default=None, description="One small chart per value of this grouping.")
@@ -68,6 +81,11 @@ class ChartAxes(BaseModel):
     derivative: bool = Field(default=False, description="Whether the lines draw the rate of change of the values.")
     top: Optional[int] = Field(default=None, ge=1, le=20, description="The largest number of series, `None` for all.")
     preset: Optional[ChartPreset] = Field(default=None, description="The ready-made chart of the axes.")
+    companies: Tuple[str, ...] = Field(default=(), max_length=200, description="The companies drawn per company.")
+    granularity: FinancialGranularity = Field(
+        default=FinancialGranularity.YEAR, description="The period of the company indicators."
+    )
+    in_usd: bool = Field(default=False, description="Whether the company amounts are drawn in US dollars.")
 
     @field_validator("series_by", "facet_by", "columns", mode="before")
     def validate_grouping(cls, value: JsonValue) -> JsonValue:

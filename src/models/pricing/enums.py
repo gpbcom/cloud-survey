@@ -192,3 +192,127 @@ class LeftOutReason(StrEnum):
     OVER_LINES = "over-lines"
     NO_HISTORY = "no-history"
     MISSING_ITEM = "missing-item"
+
+
+@unique
+class BenchmarkSource(StrEnum):
+    """Enums representing the outside price sources the stored prices are benchmarked against.
+
+    Attributes:
+        AZURE_RETAIL (str): The Azure Retail Prices API (official).
+        AWS_PRICE_LIST (str): The AWS Price List bulk files (official).
+        GOOGLE_BILLING (str): The Google Cloud Billing Catalog API (official, with an API key).
+        VANTAGE (str): The instance lists of Vantage (ec2instances.info) for Azure and Google.
+        INFRACOST (str): The Infracost Cloud Pricing API (with an API key).
+        EU_PRICE_INDEX (str): The EU Cloud Price Index of MoveInfra (CC BY 4.0).
+        STORAGE_SERIES (str): The object storage prices over time of datahub (public domain).
+        LITERATURE (str): The yearly price changes measured by the academic studies.
+        AWS_VERSIONS (str): The past versions of the AWS EC2 price list, compared with the stored history.
+        AZURE_EFFECTIVE (str): The effective start dates of the Azure Retail prices, compared with the stored history.
+    """
+
+    AZURE_RETAIL = "azure-retail"
+    AWS_PRICE_LIST = "aws-price-list"
+    GOOGLE_BILLING = "google-billing"
+    VANTAGE = "vantage"
+    INFRACOST = "infracost"
+    EU_PRICE_INDEX = "eu-price-index"
+    STORAGE_SERIES = "storage-series"
+    LITERATURE = "literature"
+    AWS_VERSIONS = "aws-versions"
+    AZURE_EFFECTIVE = "azure-effective-dates"
+
+
+@unique
+class BenchmarkKind(StrEnum):
+    """Enums representing what an outside price source is.
+
+    Attributes:
+        OFFICIAL (str): The provider's own price list or API.
+        THIRD_PARTY (str): A company's collection of the providers' prices.
+        OPEN_DATASET (str): An open dataset under a free licence.
+        LITERATURE (str): A figure published by a study.
+    """
+
+    OFFICIAL = "official"
+    THIRD_PARTY = "third-party"
+    OPEN_DATASET = "open-dataset"
+    LITERATURE = "literature"
+
+
+@unique
+class BenchmarkStatus(StrEnum):
+    """Enums representing how the benchmark against a source went.
+
+    Attributes:
+        OK (str): The source was read and compared.
+        SKIPPED (str): The source was not read (its API key is not set, or it was not asked).
+        FAILED (str): The source could not be read or understood.
+    """
+
+    OK = "ok"
+    SKIPPED = "skipped"
+    FAILED = "failed"
+
+
+@unique
+class MatchVerdict(StrEnum):
+    """Enums representing how a stored price compares with the outside one.
+
+    Attributes:
+        SAME (str): Within the `same` tolerance (rounding, exchange rate).
+        CLOSE (str): Within the `close` tolerance.
+        FAR (str): Further apart.
+        MISSING (str): No stored price of the item in the region.
+    """
+
+    SAME = "same"
+    CLOSE = "close"
+    FAR = "far"
+    MISSING = "missing"
+
+
+@unique
+class DateVerdict(StrEnum):
+    """Enums representing how the stored history dates an official price.
+
+    Attributes:
+        AGREES (str): The stored history has the price from the official start, within a month.
+        LATER_COVERAGE (str): The stored history starts after the official start: it cannot say.
+        LATE (str): The stored history had another price after the official start.
+        EARLY (str): The stored history had the price before the official start.
+        MISSING (str): The stored history never had the price.
+    """
+
+    AGREES = "agrees"
+    LATER_COVERAGE = "later-coverage"
+    LATE = "late"
+    EARLY = "early"
+    MISSING = "missing"
+
+
+@unique
+class PricingFinding(StrEnum):
+    """Enums representing the headline figures and findings of the price-history overview.
+
+    Attributes:
+        PROVIDERS (str): The number of providers measured (a tile).
+        MONTH (str): The latest month of the history (a tile).
+        INDEX_MONTHS (str): The number of provider-months of the compute index (a tile).
+        COVERAGE (str): The providers publishing the most and the fewest prices.
+        INDEX (str): The compute index which moved the most over the history.
+        CHANGES (str): The provider which changed the most prices.
+        REACTIONS (str): The strongest lead-lag link between two providers.
+        EVENTS (str): The largest egress effect around a Data Act date.
+        BACKTEST (str): How often the drift forecast beats the naive benchmark.
+    """
+
+    PROVIDERS = "providers"
+    MONTH = "month"
+    INDEX_MONTHS = "index-months"
+    COVERAGE = "coverage"
+    INDEX = "index"
+    CHANGES = "changes"
+    REACTIONS = "reactions"
+    EVENTS = "events"
+    BACKTEST = "backtest"

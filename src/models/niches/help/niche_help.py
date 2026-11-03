@@ -19,7 +19,9 @@ class NicheHelp(BaseModel):
         CHECK (ClassVar[MarketFieldCheck]): The checks of the raw fields.
         controls (List[HelpEntry]): The controls (`NicheControl`).
         columns (List[HelpEntry]): The columns of the tables (`NicheColumn`).
-        cards (List[HelpEntry]): The cards (`NicheCard`).
+        cards (List[HelpEntry]): The cards (`NicheCard`), the views of the results.
+        overview (List[HelpEntry]): The headline figures and findings of the overview (`NicheFinding`): the title is
+            the caption of a figure, the text the template of its sentence.
 
     Notes:
         The file is the `niches` block of `conf/help.yaml`. A test checks that every enum value is explained.
@@ -32,8 +34,9 @@ class NicheHelp(BaseModel):
     controls: List[HelpEntry] = Field(default_factory=list, description="The controls.")
     columns: List[HelpEntry] = Field(default_factory=list, description="The columns of the tables.")
     cards: List[HelpEntry] = Field(default_factory=list, description="The cards.")
+    overview: List[HelpEntry] = Field(default_factory=list, description="The figures and findings of the overview.")
 
-    @field_validator("controls", "columns", "cards", mode="before")
+    @field_validator("controls", "columns", "cards", "overview", mode="before")
     def validate_entries(cls, value: JsonValue, info: ValidationInfo) -> JsonValue:
         """Validate raw entries: a list, each key once.
 
@@ -66,7 +69,7 @@ class NicheHelp(BaseModel):
         """Get an explanation.
 
         Args:
-            group (str): The group (`controls`, `columns`, `cards`).
+            group (str): The group (`controls`, `columns`, `cards`, `overview`).
             key (str): What is explained.
 
         Returns:

@@ -311,8 +311,10 @@ class BaseMarketplaceCrawler(BaseCloudCrawler):
         Args:
             resuming (bool): Whether the crawl is resumed from a checkpoint.
         """
+        self.logger.debug("Starting the marketplace crawl (resuming=%s).", resuming)
         await super().on_start(resuming=resuming)
         if not resuming:
+            self.logger.debug("Forgetting the %d software categories of a previous crawl.", len(self.software_categories))
             self.software_categories.clear()
             self.software_category_paths.clear()
 

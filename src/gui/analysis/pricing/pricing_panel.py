@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 from functools import partial
 from logging import Logger, getLogger
-from typing import ClassVar, Dict, List, Optional, Tuple
+from typing import ClassVar, Dict, List, Optional
 
 # Third Party Imports.
 from PyQt6 import sip
@@ -19,8 +19,16 @@ from analytics.pricing.data.pricing_loader import PricingLoader
 from analytics.pricing.exception import PricingError
 from analytics.pricing.help_loader import PricingHelpLoader
 from analytics.pricing.pricing_analysis import PricingAnalysis
+from gui.analysis.cards.chart_table_view import ChartTableView
+from gui.analysis.cards.overview_board import OverviewBoard
+from gui.analysis.cards.results_card import ResultsView
 from gui.analysis.compounding.cards.card_format import CardFormat
 from gui.analysis.compounding.cards.report_table import ReportTable
+from gui.analysis.compounding.charts.coefficient_chart import CoefficientChart
+from gui.analysis.drivers.charts.driver_bar_chart import DriverBarChart
+from gui.analysis.markets.charts.time_series_chart import TimeSeriesChart
+from gui.analysis.pricing.pricing_charts import PricingCharts
+from gui.analysis.pricing.pricing_overview import PricingOverview
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
 from models.archive.history.price_history import PriceHistory
@@ -32,8 +40,6 @@ from models.pricing.pricing_report import PricingReport
 from storage.exception import StorageError
 from storage.storage import Storage
 
-type PricingCardBody = Tuple[PricingCard, QWidget, bool]
-
 
 class PricingPanel(QWidget):
     """The "Price history" analysis: the providers' price indicators today, and their prices over the history.
@@ -41,6 +47,8 @@ class PricingPanel(QWidget):
     Attributes:
         MISSING (ClassVar[str]): The cell of a value not computed.
         NO_PROFILE (ClassVar[str]): The entry of the profile picker measuring the compute prices.
+        OVERVIEW (ClassVar[str]): The key of the overview view.
+        EMPTY (ClassVar[str]): What the charts say before a run.
         theme (Theme): The application theme.
         loop (StorageLoop): Runs the database reads off the GUI thread.
         help (PricingHelp): The explanations shown in the tooltips.
@@ -51,18 +59,33 @@ class PricingPanel(QWidget):
         profile_box (QComboBox): The usage profile whose monthly cost replaces the compute prices, none by default.
         profiles (Dict[str, UsageProfile]): The usage profiles offered, by name.
         summary (QLabel): What the last run did.
-        tables (Dict[PricingCard, ReportTable]): The table of each card.
+        tables (Dict[PricingCard, ReportTable]): The table of each view (every number of the results).
+        charts (PricingCharts): The builder of the data of the charts.
+        overview_writer (PricingOverview): The writer of the overview.
+        overview (OverviewBoard): The headline figures and the findings of the latest run.
+        coverage_chart (DriverBarChart): The price coverage of each provider.
+        blocs_chart (DriverBarChart): The price coverage of each bloc.
+        index_chart (TimeSeriesChart): The compute index of each provider over the history.
+        changes_chart (TimeSeriesChart): The median monthly price change of each provider.
+        reactions_chart (CoefficientChart): The lead-lag correlation of each pair.
+        events_chart (CoefficientChart): The egress effect of each rule and provider.
+        backtest_chart (DriverBarChart): The forecast error ratio of each provider.
+        views (Dict[PricingCard, ChartTableView]): The chart over the table of each card.
         generation (int): The number of the latest run (a late answer of an earlier run is dropped).
         report (Optional[PricingReport]): The latest analysis shown.
         logger (Logger): The panel logger.
 
     Notes:
-        The measures are described in `docs/analysis/price-history.md`, whose tables `render-prices-doc` writes from
-        the same analysis.
+        - The measures are described in `docs/analysis/price-history.md`, whose tables `render-prices-doc` writes from
+          the same analysis.
+        - The panel is the controls of the "Price history" card (run, profile, what the last run did), its results
+          are views of the card (`views`): the overview, then a chart over its full table per card.
     """
 
     MISSING: ClassVar[str] = "-"
     NO_PROFILE: ClassVar[str] = "Compute basket (no usage profile)"
+    OVERVIEW: ClassVar[str] = "overview"
+    EMPTY: ClassVar[str] = "Run the analysis to see the results."
 
     def __init__(self, theme: Theme, loop: StorageLoop, logger: Optional[Logger] = None) -> None:
         """Build the panel.
@@ -94,7 +117,30 @@ class PricingPanel(QWidget):
         self.summary = QLabel(" ".join(problems) or "Run the analysis to measure the prices.")
         self.summary.setObjectName("muted")
         self.summary.setWordWrap(True)
-        self.tables: Dict[PricingCard, ReportTable] = {card: ReportTable() for card in PricingCard}
+        self.tables: Dict[PricingCard, ReportTable] = {card: ReportTable(fitted=False) for card in PricingCard}
+        self.charts = PricingCharts(theme, self.format, self.logger)
+        self.overview_writer = PricingOverview(self.help, self.format, self.logger)
+        self.overview = OverviewBoard(theme, self.logger)
+        self.coverage_chart = DriverBarChart(theme, False, self.logger)
+        self.blocs_chart = DriverBarChart(theme, False, self.logger)
+        self.index_chart = TimeSeriesChart(theme, self.logger)
+        self.changes_chart = TimeSeriesChart(theme, self.logger)
+        self.reactions_chart = CoefficientChart(theme, logger=self.logger)
+        self.events_chart = CoefficientChart(theme, logger=self.logger)
+        self.backtest_chart = DriverBarChart(theme, False, self.logger)
+        chart_of: Dict[PricingCard, QWidget] = {
+            PricingCard.CONTROLS: self.coverage_chart,
+            PricingCard.BLOCS: self.blocs_chart,
+            PricingCard.INDEX: self.index_chart,
+            PricingCard.CHANGES: self.changes_chart,
+            PricingCard.REACTIONS: self.reactions_chart,
+            PricingCard.EVENTS: self.events_chart,
+            PricingCard.BACKTEST: self.backtest_chart,
+        }
+        self.views: Dict[PricingCard, ChartTableView] = {
+            card: ChartTableView(chart_of[card], self.tables[card], self.logger) for card in PricingCard
+        }
+        self._clear_charts()
         self.generation = 0
         self.report: Optional[PricingReport] = None
         self.profile_box = QComboBox()
@@ -110,12 +156,43 @@ class PricingPanel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(controls)
         layout.addWidget(self.summary)
-        layout.addWidget(self.tables[PricingCard.CONTROLS])
         self.logger.debug("Pricing panel built.")
 
     ############################
     # Internal Helpers Methods #
     ############################
+
+    def _clear_charts(self) -> None:
+        """Say in every chart that the analysis has not run yet."""
+        for bars in (self.coverage_chart, self.blocs_chart, self.backtest_chart):
+            bars.set_bars([], message=self.EMPTY)
+        for lines in (self.index_chart, self.changes_chart):
+            lines.set_message(self.EMPTY)
+        for rows in (self.reactions_chart, self.events_chart):
+            rows.set_rows([], message=self.EMPTY)
+
+    def _draw(self, report: PricingReport) -> None:
+        """Draw the charts and the overview of a run.
+
+        Args:
+            report (PricingReport): The analysis.
+        """
+        none = "Nothing measured for this view."
+        self.coverage_chart.set_bars(self.charts.coverage_bars(report), message=none)
+        self.blocs_chart.set_bars(self.charts.bloc_bars(report), message=none)
+        self.backtest_chart.set_bars(self.charts.backtest_bars(report), message=none)
+        for chart, lines, unit, key in (
+            (self.index_chart, self.charts.index_lines(report), "", "pricing-index"),
+            (self.changes_chart, self.charts.change_lines(report), "%", "pricing-changes"),
+        ):
+            if lines:
+                chart.set_data(lines, [], unit, False, False, key)
+            else:
+                chart.set_message(none)
+        self.reactions_chart.set_rows(self.charts.reaction_rows(report), message=none, key="pricing-reactions")
+        self.events_chart.set_rows(self.charts.event_rows(report), message=none, key="pricing-events")
+        self.overview.set_content(self.overview_writer.content(report))
+        self.logger.debug("Price charts and overview drawn.")
 
     async def _compute(self, config: PricingConfig, profile: Optional[UsageProfile], storage: Storage) -> PricingReport:
         """Read the price history and measure it (on the storage thread, the measures in a worker thread).
@@ -334,6 +411,7 @@ class PricingPanel(QWidget):
         self.report = report
         self.run_button.setEnabled(True)
         self._show(report)
+        self._draw(report)
         priced = str(self.profile_box.currentData() or "")
         self.summary.setText(
             f"{len(report.providers)} providers, {len(report.index)} index months, {len(report.changes)} months of "
@@ -359,21 +437,36 @@ class PricingPanel(QWidget):
         self.logger.error("The price analysis failed: %s", error)
         self.run_button.setEnabled(True)
         self.summary.setText(f"The analysis failed: {error}")
+        self.overview.set_message(f"The analysis failed: {error}")
 
     ############################
     # Publicly Exposed Methods #
     ############################
 
-    def cards(self) -> List[PricingCardBody]:
-        """Get the body of every card, in display order.
+    def result_views(self) -> List[ResultsView]:
+        """Get the views of the results, in display order: the overview, then a chart over its table per card.
 
         Returns:
-            List[PricingCardBody]: The card, its body and whether it can be widened in its own window.
+            List[ResultsView]: The key, tab title, body, header tools and subtitle of each view.
         """
-        return [
-            (card, self if card is PricingCard.CONTROLS else self.tables[card], card is not PricingCard.CONTROLS)
+        overview: ResultsView = (
+            self.OVERVIEW,
+            self.help.title("cards", self.OVERVIEW),
+            self.overview,
+            None,
+            self.help.text("cards", self.OVERVIEW),
+        )
+        cards: List[ResultsView] = [
+            (
+                card.value,
+                self.help.title("cards", card.value),
+                self.views[card],
+                None,
+                self.help.text("cards", card.value),
+            )
             for card in PricingCard
         ]
+        return [overview, *cards]
 
     def run(self) -> None:
         """Run the analysis."""

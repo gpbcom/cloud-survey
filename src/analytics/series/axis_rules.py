@@ -13,6 +13,7 @@ from models.trends.enums import (
     ChartScope,
     MatrixCell,
     MetricKind,
+    MetricUnit,
     OptionBlock,
     SeriesGrouping,
     ValueTransform,
@@ -36,6 +37,14 @@ class AxisRules:
         CALENDAR_METRICS (ClassVar[FrozenSet[ChartMetric]]): The time metrics counting calendar buckets or periods.
         ITEM_GROUPINGS (ClassVar[FrozenSet[SeriesGrouping]]): The groupings known per stored item only (the audience
             the domain and the category for the products and the software, the delivery for the software).
+        ITEM_DATASETS (ClassVar[FrozenSet[DatasetKind]]): The datasets of stored items, split by the item groupings
+            in the analysis scope too.
+        VALUE_AXES (ClassVar[int]): The number of value axes of a line chart: the number of distinct units its
+            metrics may have (two left of the plot, two right of it).
+        COMPANY_METRICS (ClassVar[Tuple[ChartMetric, ...]]): The metrics of the company financials, offered by the
+            analysis charts.
+        COMPANY_GROUPINGS (ClassVar[FrozenSet[SeriesGrouping]]): The groupings the company metrics are known per (a
+            company, or the providers it runs).
         DATA_BLOCKS (ClassVar[Dict[DatasetKind, OptionBlock]]): Why an option needing a dataset not stored yet is
             blocked.
         FACETS (ClassVar[Dict[ChartScope, Tuple[SeriesGrouping, ...]]]): The facet groupings of each scope (one small
@@ -54,7 +63,7 @@ class AxisRules:
         ChartScope.STATISTICS: (ChartKind.LINE, ChartKind.AREA),
         ChartScope.CATALOGUE: (ChartKind.LINE, ChartKind.AREA, ChartKind.HEATMAP, ChartKind.MIX),
         ChartScope.MARKETPLACE: (ChartKind.LINE, ChartKind.AREA, ChartKind.HEATMAP, ChartKind.MIX),
-        ChartScope.ANALYSIS: (ChartKind.LINE, ChartKind.AREA, ChartKind.BUBBLE),
+        ChartScope.ANALYSIS: (ChartKind.LINE, ChartKind.AREA, ChartKind.BUBBLE, ChartKind.HEATMAP, ChartKind.MIX),
     }
     X_METRICS: ClassVar[Dict[ChartScope, Tuple[ChartMetric, ...]]] = {
         ChartScope.STATISTICS: (
@@ -86,7 +95,9 @@ class AxisRules:
         ),
         ChartScope.ANALYSIS: (
             ChartMetric.QUARTER,
+            ChartMetric.MONTH,
             ChartMetric.YEAR,
+            ChartMetric.CRAWL_DATE,
             ChartMetric.SHARE,
             ChartMetric.REVENUE,
             ChartMetric.CATALOGUE_SIZE,
@@ -116,6 +127,13 @@ class AxisRules:
             ChartMetric.PUBLISHERS,
             ChartMetric.SHARE,
             ChartMetric.REVENUE,
+            ChartMetric.PRODUCTS_ADDED,
+            ChartMetric.PRODUCTS_DELETED,
+            ChartMetric.PRODUCTS_UPDATED,
+            ChartMetric.SOFTWARE_ADDED,
+            ChartMetric.SOFTWARE_DELETED,
+            ChartMetric.SOFTWARE_UPDATED,
+            *(metric for metric in ChartMetric if metric.indicator is not None),
         ),
     }
     GROUPINGS: ClassVar[Dict[ChartScope, Tuple[SeriesGrouping, ...]]] = {
@@ -135,7 +153,15 @@ class AxisRules:
             SeriesGrouping.DOMAIN,
             SeriesGrouping.CATEGORY,
         ),
-        ChartScope.ANALYSIS: (SeriesGrouping.PROVIDER, SeriesGrouping.BLOC),
+        ChartScope.ANALYSIS: (
+            SeriesGrouping.PROVIDER,
+            SeriesGrouping.BLOC,
+            SeriesGrouping.DELIVERY,
+            SeriesGrouping.AUDIENCE,
+            SeriesGrouping.DOMAIN,
+            SeriesGrouping.CATEGORY,
+            SeriesGrouping.COMPANY,
+        ),
     }
     MATRIX_GROUPINGS: ClassVar[Tuple[SeriesGrouping, ...]] = (
         SeriesGrouping.PROVIDER,
@@ -166,6 +192,14 @@ class AxisRules:
             SeriesGrouping.CATEGORY,
         }
     )
+    ITEM_DATASETS: ClassVar[FrozenSet[DatasetKind]] = frozenset({DatasetKind.CATALOGUE, DatasetKind.MARKETPLACE})
+    VALUE_AXES: ClassVar[int] = 4
+    COMPANY_METRICS: ClassVar[Tuple[ChartMetric, ...]] = tuple(
+        metric for metric in ChartMetric if metric.indicator is not None
+    )
+    COMPANY_GROUPINGS: ClassVar[FrozenSet[SeriesGrouping]] = frozenset(
+        {SeriesGrouping.PROVIDER, SeriesGrouping.COMPANY}
+    )
     DATA_BLOCKS: ClassVar[Dict[DatasetKind, OptionBlock]] = {
         DatasetKind.CATALOGUE: OptionBlock.NO_CATALOGUES,
         DatasetKind.MARKETPLACE: OptionBlock.NO_MARKETPLACES,
@@ -189,7 +223,14 @@ class AxisRules:
             SeriesGrouping.DOMAIN,
             SeriesGrouping.CATEGORY,
         ),
-        ChartScope.ANALYSIS: (SeriesGrouping.PROVIDER, SeriesGrouping.BLOC),
+        ChartScope.ANALYSIS: (
+            SeriesGrouping.PROVIDER,
+            SeriesGrouping.BLOC,
+            SeriesGrouping.DELIVERY,
+            SeriesGrouping.AUDIENCE,
+            SeriesGrouping.DOMAIN,
+            SeriesGrouping.CATEGORY,
+        ),
     }
     FACET_KINDS: ClassVar[FrozenSet[ChartKind]] = frozenset({ChartKind.LINE, ChartKind.AREA})
     FACET_GRAINS: ClassVar[FrozenSet[ChartMetric]] = frozenset(
@@ -203,6 +244,10 @@ class AxisRules:
             ChartMetric.PUBLISHERS,
             ChartMetric.CATALOGUE_SIZE,
             ChartMetric.MARKETPLACE_SIZE,
+            ChartMetric.PRODUCTS_ADDED,
+            ChartMetric.PRODUCTS_DELETED,
+            ChartMetric.SOFTWARE_ADDED,
+            ChartMetric.SOFTWARE_DELETED,
         }
     )
 
@@ -259,15 +304,25 @@ class AxisRules:
             Optional[OptionBlock]: `NOT_PER_GROUPING` when the metric is unknown per value, `None` otherwise.
 
         Notes:
-            The delivery methods, the audiences, the domains and the categories are only known for the items of the
-            chart's own dataset: the market statistics, the other datasets and the crawl records are not split by
-            them.
+            - The delivery methods, the audiences, the domains and the categories are only known for the items of the
+              chart's own dataset: the market statistics, the other datasets and the crawl records are not split by
+              them.
+            - The analysis scope compares the datasets: there, the items of the catalogues and of the marketplaces
+              are both split by them (the delivery methods are known for the marketplace software only).
+            - The company metrics are known per company, or per provider (its parent company's).
         """
+        if metric.indicator is not None:
+            return None if axes.series_by in self.COMPANY_GROUPINGS else OptionBlock.NOT_PER_GROUPING
         if axes.series_by not in self.ITEM_GROUPINGS:
             return None
-        own = metric.source in (None, axes.scope.dataset)
-        recorded = metric in (ChartMetric.UPDATED, ChartMetric.CRAWL_DATE)
-        return OptionBlock.NOT_PER_GROUPING if recorded or not own else None
+        if metric.counted is ChartMetric.UPDATED or metric is ChartMetric.CRAWL_DATE:
+            return OptionBlock.NOT_PER_GROUPING
+        if metric.source in (None, axes.scope.dataset):
+            return None
+        if axes.scope is ChartScope.ANALYSIS and metric.source in self.ITEM_DATASETS:
+            delivery = axes.series_by is SeriesGrouping.DELIVERY and metric.source is not DatasetKind.MARKETPLACE
+            return OptionBlock.NOT_PER_GROUPING if delivery else None
+        return OptionBlock.NOT_PER_GROUPING
 
     def _metric_block(
         self, metric: ChartMetric, axes: ChartAxes, available: Optional[FrozenSet[DatasetKind]]
@@ -284,6 +339,90 @@ class AxisRules:
         """
         return self._grouping_block(metric, axes) or self._data_block(metric, axes.scope, available)
 
+    def _time_block(self, metric: ChartMetric, axes: ChartAxes) -> Optional[OptionBlock]:
+        """Tell whether a company metric lacks its time axis.
+
+        Args:
+            metric (ChartMetric): The y metric.
+            axes (ChartAxes): The chart axes.
+
+        Returns:
+            Optional[OptionBlock]: `NEEDS_TIME_AXIS` for a company metric over a measured x axis, `None` otherwise
+                (the crawl dates are blocked as not recorded by the crawls).
+        """
+        if metric.indicator is not None and axes.x.kind is not MetricKind.TIME:
+            return OptionBlock.NEEDS_TIME_AXIS
+        return None
+
+    def _unit(self, axes: ChartAxes, metric: ChartMetric) -> MetricUnit:
+        """Get the unit a metric is drawn in.
+
+        Args:
+            axes (ChartAxes): The chart axes.
+            metric (ChartMetric): The metric.
+
+        Returns:
+            MetricUnit: The unit of the transform (e.g. a share of total in percent), or of the metric.
+        """
+        return axes.transform.unit or metric.unit
+
+    def _extra_block(
+        self, metric: ChartMetric, axes: ChartAxes, available: Optional[FrozenSet[DatasetKind]]
+    ) -> Optional[OptionBlock]:
+        """Tell why a line chart cannot draw a metric besides its other y metrics.
+
+        Args:
+            metric (ChartMetric): The metric, not `y`.
+            axes (ChartAxes): The chart axes.
+            available (Optional[FrozenSet[DatasetKind]]): The stored datasets, `None` when unknown.
+
+        Returns:
+            Optional[OptionBlock]: Why the metric cannot be drawn too, `None` when it can.
+        """
+        others = {self._unit(axes, other) for other in [axes.y, *axes.extra_y] if other is not metric}
+        block: Optional[OptionBlock] = None
+        if axes.chart is not ChartKind.LINE:
+            block = OptionBlock.NEEDS_LINE_CHART
+        elif metric is axes.x:
+            block = OptionBlock.SAME_AS_X
+        elif axes.x is ChartMetric.CRAWL_DATE and not metric.from_crawls:
+            block = OptionBlock.NOT_FROM_CRAWLS
+        elif self._time_block(metric, axes) is not None:
+            block = self._time_block(metric, axes)
+        elif axes.transform is ValueTransform.SHARE_OF_TOTAL and not metric.additive:
+            block = OptionBlock.NOT_ADDITIVE
+        elif axes.facet_by is not None and (
+            metric not in self.FACET_METRICS
+            or self._grouping_block(metric, axes.model_copy(update={"series_by": axes.facet_by})) is not None
+        ):
+            block = OptionBlock.NOT_PER_GROUPING
+        elif self._unit(axes, metric) not in others and len(others) >= self.VALUE_AXES:
+            block = OptionBlock.TOO_MANY_UNITS
+        return block or self._metric_block(metric, axes, available)
+
+    def _extras(self, axes: ChartAxes, available: Optional[FrozenSet[DatasetKind]]) -> Tuple[ChartMetric, ...]:
+        """Keep the other y metrics of a chart which can be drawn with its other options.
+
+        Args:
+            axes (ChartAxes): The chart axes, every other option settled.
+            available (Optional[FrozenSet[DatasetKind]]): The stored datasets, `None` when unknown.
+
+        Returns:
+            Tuple[ChartMetric, ...]: The other y metrics allowed, in their order, once each, without `y` (the first
+                ones chosen win the value axes).
+        """
+        kept: List[ChartMetric] = []
+        for metric in dict.fromkeys(axes.extra_y):
+            if metric is axes.y:
+                continue
+            candidate = axes.model_copy(update={"extra_y": tuple(kept)})
+            allowed = metric in self.Y_METRICS[axes.scope] and self._extra_block(metric, candidate, available) is None
+            if allowed:
+                kept.append(metric)
+            else:
+                self.logger.debug("Other y metric %s left out: it cannot be drawn with the chart options.", metric)
+        return tuple(kept)
+
     def _pick[T](self, options: List[Tuple[T, Optional[OptionBlock]]], current: T) -> T:
         """Keep an option if it can be chosen, otherwise take the first one which can.
 
@@ -297,7 +436,10 @@ class AxisRules:
         """
         allowed = [option for option, block in options if block is None]
         if current in allowed or not allowed:
+            if not allowed:
+                self.logger.debug("Every option is blocked: %s is kept.", current)
             return current
+        self.logger.debug("Option %s is blocked: %s is taken instead.", current, allowed[0])
         return allowed[0]
 
     ############################
@@ -371,6 +513,51 @@ class AxisRules:
             return [MatrixCell.LISTED, MatrixCell.ROW_SHARE]
         return list(MatrixCell)
 
+    def drawn(self, axes: ChartAxes) -> List[ChartMetric]:
+        """Get the y metrics a chart draws.
+
+        Args:
+            axes (ChartAxes): The chart axes.
+
+        Returns:
+            List[ChartMetric]: `y`, then the other y metrics of a line chart.
+        """
+        return [axes.y, *axes.extra_y]
+
+    def units(self, axes: ChartAxes) -> List[MetricUnit]:
+        """Get the units of the value axes of a chart.
+
+        Args:
+            axes (ChartAxes): The chart axes.
+
+        Returns:
+            List[MetricUnit]: The unit of the left axis (that of `y`), then those of the other axes (right, outer left,
+                outer right), if any.
+        """
+        return list(dict.fromkeys(self._unit(axes, metric) for metric in self.drawn(axes)))
+
+    def extra_options(self, axes: ChartAxes, available: Optional[FrozenSet[DatasetKind]] = None) -> List[MetricOption]:
+        """Get the other y metrics a chart can draw besides `y`, and why each is blocked.
+
+        Args:
+            axes (ChartAxes): The chart axes.
+            available (Optional[FrozenSet[DatasetKind]]): The stored datasets, `None` when unknown.
+
+        Returns:
+            List[MetricOption]: Each y metric of the scope but `y`, with why it cannot be drawn too (`None` when it
+                can).
+
+        Notes:
+            - Only a line chart draws several metrics: one line per series and metric.
+            - A line chart has four value axes: the metrics may have four distinct units (after the transform), the
+              unit of `y` on the left axis, the others right of the plot, then outside the left and right axes.
+        """
+        return [
+            (metric, self._extra_block(metric, axes, available))
+            for metric in self.Y_METRICS[axes.scope]
+            if metric is not axes.y
+        ]
+
     def x_options(self, axes: ChartAxes, available: Optional[FrozenSet[DatasetKind]] = None) -> List[MetricOption]:
         """Get the x axis metrics and why each is blocked.
 
@@ -382,12 +569,17 @@ class AxisRules:
             List[MetricOption]: Each metric, with why it cannot be chosen (`None` when it can).
         """
         options: List[MetricOption] = []
+        companies = any(drawn.indicator is not None for drawn in self.drawn(axes))
         for metric in self.X_METRICS[axes.scope]:
             block: Optional[OptionBlock] = None
             if axes.chart is ChartKind.AREA and metric.kind is not MetricKind.TIME:
                 block = OptionBlock.NEEDS_TIME_AXIS
             elif axes.chart is ChartKind.BUBBLE and metric.kind is MetricKind.TIME:
                 block = OptionBlock.NEEDS_NUMERIC_AXIS
+            elif companies and metric.kind is not MetricKind.TIME:
+                block = OptionBlock.NEEDS_TIME_AXIS
+            elif companies and metric is ChartMetric.CRAWL_DATE:
+                block = OptionBlock.NOT_FROM_CRAWLS
             options.append((metric, block or self._metric_block(metric, axes, available)))
         return options
 
@@ -410,6 +602,8 @@ class AxisRules:
                 block = OptionBlock.NOT_ADDITIVE
             elif axes.x is ChartMetric.CRAWL_DATE and not metric.from_crawls:
                 block = OptionBlock.NOT_FROM_CRAWLS
+            else:
+                block = self._time_block(metric, axes)
             options.append((metric, block or self._metric_block(metric, axes, available)))
         return options
 
@@ -426,7 +620,7 @@ class AxisRules:
         metrics = dict.fromkeys(self.Y_METRICS[axes.scope] + self.X_METRICS[axes.scope])
         options: List[MetricOption] = []
         for metric in metrics:
-            if metric.kind is MetricKind.TIME:
+            if metric.kind is MetricKind.TIME or metric.indicator is not None:
                 continue
             same = metric in (axes.x, axes.y)
             options.append((metric, OptionBlock.SAME_AS_X if same else self._metric_block(metric, axes, available)))
@@ -449,7 +643,7 @@ class AxisRules:
                 block = OptionBlock.NEEDS_TIME_AXIS
             elif transform is ValueTransform.YOY and axes.x not in self.CALENDAR_METRICS:
                 block = OptionBlock.NEEDS_CALENDAR_AXIS
-            elif transform is ValueTransform.SHARE_OF_TOTAL and not axes.y.additive:
+            elif transform is ValueTransform.SHARE_OF_TOTAL and not all(m.additive for m in self.drawn(axes)):
                 block = OptionBlock.NOT_ADDITIVE
             options.append((transform, block))
         return options
@@ -474,7 +668,7 @@ class AxisRules:
             common = OptionBlock.NEEDS_TIME_AXIS
         elif axes.x not in self.FACET_GRAINS:
             common = OptionBlock.NEEDS_CALENDAR_AXIS
-        elif axes.y not in self.FACET_METRICS:
+        elif any(metric not in self.FACET_METRICS for metric in self.drawn(axes)):
             common = OptionBlock.NOT_PER_GROUPING
         for grouping in self.FACETS[axes.scope]:
             if common is not None:
@@ -482,9 +676,9 @@ class AxisRules:
             elif grouping is axes.series_by:
                 options.append((grouping, OptionBlock.SAME_AS_SERIES))
             else:
-                options.append(
-                    (grouping, self._grouping_block(axes.y, axes.model_copy(update={"series_by": grouping})))
-                )
+                split = axes.model_copy(update={"series_by": grouping})
+                blocks = [self._grouping_block(metric, split) for metric in self.drawn(axes)]
+                options.append((grouping, next((block for block in blocks if block is not None), None)))
         return options
 
     def forecastable(self, axes: ChartAxes) -> Optional[OptionBlock]:
@@ -522,9 +716,10 @@ class AxisRules:
             ChartAxes: The valid axes, equal to the given ones when they are valid.
 
         Notes:
-            The options are settled in dependency order: the chart kind, then the grouping (or the matrix cell, rows and
-            columns), the x axis, the y axis, the bubble size, the transform, the forecast and the facets. An option
-            which cannot be kept is replaced with the first one which can.
+            - The options are settled in dependency order: the chart kind, then the grouping (or the matrix cell, rows
+              and columns), the x axis, the y axis, the bubble size, the transform, the forecast, the facets and the
+              other y metrics. An option which cannot be kept is replaced with the first one which can.
+            - The other y metrics give way to every other option: one which cannot be drawn with them is dropped.
         """
         kinds = self.kinds(axes.scope)
         fixed = axes if axes.chart in kinds else axes.model_copy(update={"chart": kinds[0]})
@@ -540,6 +735,7 @@ class AxisRules:
                 "derivative": False,
                 "size": None,
                 "facet_by": None,
+                "extra_y": (),
             }
             repaired = fixed.model_copy(update=update)
         else:
@@ -553,7 +749,7 @@ class AxisRules:
                 sizes = self.size_options(fixed, available)
                 allowed = [metric for metric, block in sizes if block is None]
                 size = fixed.size if fixed.size in allowed else (allowed[0] if allowed else None)
-            transform = self._pick(self.transforms(fixed), fixed.transform)
+            transform = self._pick(self.transforms(fixed.model_copy(update={"extra_y": ()})), fixed.transform)
             repaired = fixed.model_copy(
                 update={
                     "size": size,
@@ -563,9 +759,10 @@ class AxisRules:
                     "derivative": fixed.derivative and self.derivable(fixed) is None,
                 }
             )
-            facets = dict(self.facet_options(repaired))
+            facets = dict(self.facet_options(repaired.model_copy(update={"extra_y": ()})))
             if repaired.facet_by is not None and facets.get(repaired.facet_by, OptionBlock.NOT_PER_GROUPING):
                 repaired = repaired.model_copy(update={"facet_by": None})
+            repaired = repaired.model_copy(update={"extra_y": self._extras(repaired, available)})
         if repaired != axes:
             self.logger.debug("Chart axes repaired: %s became %s.", axes, repaired)
         return repaired

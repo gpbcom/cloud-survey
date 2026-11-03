@@ -41,7 +41,7 @@ class MetricsTable(QWidget):
     """Every stored provider metric, with its source: filters, a sortable table, a CSV export.
 
     Attributes:
-        TABLE_HEIGHT (ClassVar[int]): The height of the table, in pixels (it scrolls beyond).
+        TABLE_HEIGHT (ClassVar[int]): The smallest height of the table, in pixels: it fills the view and scrolls beyond.
         URL_WIDTH (ClassVar[int]): The widest the address column gets before it is elided, in pixels.
         CSV_HEADER (ClassVar[Tuple[str, ...]]): The columns of the CSV export (keys and display names both).
         theme (Theme): The application theme.
@@ -126,7 +126,7 @@ class MetricsTable(QWidget):
         if header is not None:
             header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
             header.setStretchLastSection(True)
-        self.view.setFixedHeight(self.TABLE_HEIGHT)
+        self.view.setMinimumHeight(self.TABLE_HEIGHT)
         self.view.setToolTip("Double-click a row to open the page or document its measure was read from")
         filters = QHBoxLayout()
         filters.setSpacing(6)
@@ -141,7 +141,7 @@ class MetricsTable(QWidget):
         layout.setSpacing(6)
         layout.addLayout(filters)
         layout.addWidget(self.message)
-        layout.addWidget(self.view)
+        layout.addWidget(self.view, 1)
         self._fill_box(self.metric_box, "All metrics", [])
         self._fill_box(self.source_box, "All sources", [])
         self.provider_picker.changed.connect(self._apply)

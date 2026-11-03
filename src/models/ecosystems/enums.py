@@ -105,3 +105,30 @@ class Precedence(StrEnum):
     UNDATED = "undated"
     PARTNERS_ONLY = "partners-only"
     PLATFORM_ONLY = "platform-only"
+
+
+@unique
+class EcosystemFinding(StrEnum):
+    """Enums representing the headline figures and findings of the ecosystem-cooperation overview.
+
+    Attributes:
+        MARKETPLACES (str): The number of marketplaces measured (a tile).
+        PUBLISHERS (str): The number of distinct publishers (a tile).
+        MULTIHOMED (str): The share of the publishers listed on two marketplaces or more (a tile).
+        REACH (str): The marketplaces whose publishers list elsewhere the most and the least.
+        SHARED (str): The pair of focus marketplaces sharing the most publishers.
+        DEGREE (str): How the publishers spread over the marketplaces.
+        SERIES (str): The configured pair whose shared share moved the most over the years.
+        PRECEDENCE (str): The platform whose partners entered its categories first the most often.
+        ENCROACHMENT (str): The platform launching the most into its partners' categories in the latest year.
+    """
+
+    MARKETPLACES = "marketplaces"
+    PUBLISHERS = "publishers"
+    MULTIHOMED = "multihomed"
+    REACH = "reach"
+    SHARED = "shared"
+    DEGREE = "degree"
+    SERIES = "series"
+    PRECEDENCE = "precedence"
+    ENCROACHMENT = "encroachment"

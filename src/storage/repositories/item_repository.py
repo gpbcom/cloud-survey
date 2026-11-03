@@ -7,13 +7,29 @@ from typing import AsyncIterator, ClassVar, Dict, List, Optional, Sequence, Set,
 
 # Third Party Imports.
 from pydantic import JsonValue, ValidationError
-from sqlalchemy import BigInteger, Select, String, any_, bindparam, column, delete, func, insert, select, true, update
+from sqlalchemy import (
+    BigInteger,
+    ColumnElement,
+    Select,
+    String,
+    any_,
+    bindparam,
+    column,
+    delete,
+    func,
+    insert,
+    or_,
+    select,
+    true,
+    update,
+)
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 # First Party Imports.
+from classifier.software_classifier import SoftwareClassifier
 from models.cloud.categorized_item import CategorizedItem
 from models.cloud.enums import CloudProvider
 from models.storage.crawl_summary import CrawlSummary
@@ -299,6 +315,15 @@ class ItemRepository[T: CategorizedItem]:
             self.logger.error("The %s cannot be read: %s", self._label(provider), e)
             raise StorageReadError(self._label(provider), str(e)) from e
         return stamp, items, max(revision, stamp.revision)
+
+    def _uncategorized(self) -> ColumnElement[bool]:
+        """Build the condition of an item nothing categorized.
+
+        Returns:
+            ColumnElement[bool]: Filed under `other` (nothing known), or under domains only (no category).
+        """
+        categories = self.mapper.table.c.service_categories
+        return or_(categories.any_() == SoftwareClassifier.OTHER, func.cardinality(categories) == 0)
 
     ############################
     # Publicly Exposed Methods #
@@ -1104,7 +1129,7 @@ class ItemRepository[T: CategorizedItem]:
         return counts
 
     async def unclassified(self) -> List[UnclassifiedCount]:
-        """Count the listed items of each provider, and those nothing could categorize (filed under `other`).
+        """Count the listed items of each provider, and those nothing could categorize (`other` or domains only).
 
         Returns:
             List[UnclassifiedCount]: The counts of each stored provider, the largest share of unclassified items first.
@@ -1113,7 +1138,7 @@ class ItemRepository[T: CategorizedItem]:
             StorageReadError: If the items cannot be counted.
         """
         table = self.mapper.table
-        unclassified = func.count().filter(table.c.service_categories.any_() == "other")
+        unclassified = func.count().filter(self._uncategorized())
         statement = (
             select(table.c.provider, func.count(), unclassified)
             .where(table.c.deleted_at.is_(None))
@@ -1185,9 +1210,11 @@ class ItemRepository[T: CategorizedItem]:
             StorageWriteError: If the categories cannot be written.
 
         Notes:
-            Only the items still uncategorized (filed under `other` or under domains only, and not set by hand)
-            change. The categories are kept until the content of the item changes (`categories_fingerprint`, the
-            content hash they were given for).
+            - Only the items still uncategorized (filed under `other` or under domains only, and not set by hand)
+              change. The categories are kept until the content of the item changes (`categories_fingerprint`, the
+              content hash they were given for).
+            - The items changed are those locked as still uncategorized before the update: the driver reports no
+              row count for a batch update (`-1`).
         """
         table = self.mapper.table
         rows = [
@@ -1197,11 +1224,20 @@ class ItemRepository[T: CategorizedItem]:
         ]
         if not rows:
             return 0
+        eligible = (
+            select(table.c.id, table.c.provider)
+            .where(
+                table.c.id.in_([row["row_id"] for row in rows]),
+                self._uncategorized(),
+                table.c.categories_source.is_distinct_from(CategorySource.USER.value),
+            )
+            .with_for_update()
+        )
         statement = (
             update(table)
             .where(
                 table.c.id == bindparam("row_id"),
-                table.c.service_categories.any_() == "other",
+                self._uncategorized(),
                 table.c.categories_source.is_distinct_from(CategorySource.USER.value),
             )
             .values(
@@ -1214,23 +1250,23 @@ class ItemRepository[T: CategorizedItem]:
         )
         try:
             async with self.database.connect() as connection, connection.begin():
-                result = await connection.execute(statement, rows)
-                providers = sorted(
-                    set(
-                        (
-                            await connection.execute(
-                                select(table.c.provider).where(table.c.id.in_([row["row_id"] for row in rows]))
-                            )
-                        ).scalars()
-                    )
-                )
-                await self._touch(connection, providers)
+                locked = {int(row_id): str(provider) for row_id, provider in (await connection.execute(eligible)).all()}
+                changing = [row for row in rows if row["row_id"] in locked]
+                if changing:
+                    await connection.execute(statement, changing)
+                    await self._touch(connection, sorted(set(locked.values())))
         except SQLAlchemyError as e:
             self.categorizer.invalidate()
             self.logger.error(
                 "The model categories of %d %s items cannot be written: %s", len(rows), self.kind.value, e
             )
             raise StorageWriteError(f"{self.kind.value} items", str(e)) from e
-        changed = int(result.rowcount or 0)
-        self.logger.info("%d %s items categorized by the language model.", changed, self.kind.value)
-        return changed
+        if len(changing) < len(rows):
+            self.logger.warning(
+                "%d of %d %s items were categorized meanwhile and are left as they are.",
+                len(rows) - len(changing),
+                len(rows),
+                self.kind.value,
+            )
+        self.logger.info("%d %s items categorized by the language model.", len(changing), self.kind.value)
+        return len(changing)

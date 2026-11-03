@@ -172,8 +172,10 @@ class BaseMarketsCrawler(BaseCloudCrawler):
         Args:
             resuming (bool): Whether the crawl is resumed from a checkpoint.
         """
+        self.logger.debug("Starting the markets crawl (resuming=%s).", resuming)
         await super().on_start(resuming=resuming)
         if not resuming:
+            self.logger.debug("Reset the market fact count for a fresh crawl.")
             self.facts = 0
 
     async def on_close(self) -> None:

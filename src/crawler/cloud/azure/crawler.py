@@ -393,6 +393,7 @@ class AzureCrawler(BaseCloudCrawler):
             if ancestor.tag == AzureHtmlTag.DIV and self.LEARN_SECTION_CLASS in classes:
                 heading = ancestor.css("h3").first
                 return heading.get_all_text(separator=" ", strip=True) if heading is not None else None
+        self.logger.debug("The Learn card has no section heading, no category read.")
         return None
 
     def _learn_cards(self, response: Response) -> Iterator[CloudProduct]:

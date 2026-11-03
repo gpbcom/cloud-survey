@@ -24,7 +24,7 @@ from crawler.tls.ca_bundle import CaBundle
 from models.archive.config.archive_config import ArchiveConfig
 from models.archive.config.archive_target import ArchiveTarget
 from models.archive.enums import ArchiveMatch, ArchiveParser
-from models.cloud.enums import CloudProvider, PriceModel, PriceSourceKind, PriceTerm, PriceUnit
+from models.cloud.enums import CloudProvider, PriceFactKind, PriceModel, PriceSourceKind, PriceTerm, PriceUnit
 from models.cloud.prices.facts.service_price import ServicePrice
 
 
@@ -43,6 +43,8 @@ class WaybackPriceCrawler(BaseCloudCrawler):
         SERVICE_LENGTH (ClassVar[int]): The longest service name stored: a page with a longer URL is not read.
         TIMESTAMP_FORMAT (ClassVar[str]): The format of the day of a capture timestamp.
         SOURCE_KIND (ClassVar[PriceSourceKind]): The source kind of the prices read from a page capture.
+        SETTLED_SERVICE_KEY, SETTLED_DAY_KEY (ClassVar[str]): The item keys of the service and day of a settled
+            snapshot (an item of kind `settled`).
         name (str): The crawler name.
         catalogue_url (ClassVar[str]): The Internet Archive host.
         lazy_browser (ClassVar[bool]): The stealth browser is only started when a request uses it (never here).
@@ -54,6 +56,10 @@ class WaybackPriceCrawler(BaseCloudCrawler):
             the next capture of its page already merged (where its snapshot stops changing the history).
         read_days (Dict[str, Set[str]]): The days (`YYYYMMDD`) already read of each page, by page key.
         merged_days (Dict[str, List[str]]): The days already read of each page that gave prices, in order.
+        pending_captures (Dict[Tuple[str, str], int]): The captures requested of each snapshot (service and day) and
+            not read yet.
+        snapshot_sources (Dict[Tuple[str, str], List[str]]): The captures read of each snapshot, by their key in
+            `price_reads`.
         captures (int): The captures read so far.
 
     Notes:
@@ -66,6 +72,10 @@ class WaybackPriceCrawler(BaseCloudCrawler):
           price table) under the page's own URL, so its keys are those a live read of the page gives. Each price is
           marked `wayback`, its source the capture, `captured` its day.
         - A page whose prices load from scripts gives none: its price files are other targets (`files`).
+        - Once the last capture requested of a snapshot is read, a `settled` item follows its prices in the stream
+          (one callback sends its items in order), so the backfill merges it and records its captures at once: an
+          interrupted run loses only the snapshots still being read. A snapshot whose capture failed never settles,
+          and is merged when the target ends.
     """
 
     CALLBACK: ClassVar[str] = "callback("
@@ -78,6 +88,8 @@ class WaybackPriceCrawler(BaseCloudCrawler):
     SERVICE_LENGTH: ClassVar[int] = 300
     TIMESTAMP_FORMAT: ClassVar[str] = "%Y%m%d"
     SOURCE_KIND: ClassVar[PriceSourceKind] = PriceSourceKind.WAYBACK
+    SETTLED_SERVICE_KEY: ClassVar[str] = "service"
+    SETTLED_DAY_KEY: ClassVar[str] = "day"
     name = "wayback-prices"
     catalogue_url: ClassVar[str] = "https://web.archive.org/"
     lazy_browser: ClassVar[bool] = True
@@ -108,6 +120,8 @@ class WaybackPriceCrawler(BaseCloudCrawler):
         self.bounds: Dict[Tuple[str, str], Optional[date]] = {}
         self.read_days: Dict[str, Set[str]] = {}
         self.merged_days: Dict[str, List[str]] = {}
+        self.pending_captures: Dict[Tuple[str, str], int] = {}
+        self.snapshot_sources: Dict[Tuple[str, str], List[str]] = {}
         self.price_provider = provider
         self.download_delay = config.request_delay_ms / 1000
         self.max_blocked_retries = config.max_retries
@@ -168,6 +182,7 @@ class WaybackPriceCrawler(BaseCloudCrawler):
         Returns:
             str: The CDX request URL.
         """
+        self.logger.debug("Building the CDX index query of %s.", url)
         collapse = CdxField.DIGEST if self.config.wayback_step_months == 0 else CdxField.MONTH
         parameters: List[Tuple[str, str]] = [
             (CdxParameter.URL, url),
@@ -187,6 +202,7 @@ class WaybackPriceCrawler(BaseCloudCrawler):
         Returns:
             str: The CDX request URL.
         """
+        self.logger.debug("Building the CDX listing query of %s (match %s).", target.url, target.match)
         parameters: List[Tuple[str, str]] = [
             (CdxParameter.URL, target.url),
             (CdxParameter.MATCH_TYPE, ArchiveMatch.PREFIX.value),
@@ -231,6 +247,7 @@ class WaybackPriceCrawler(BaseCloudCrawler):
         """
         captures = [(str(row[0]), str(row[1])) for row in rows if len(row) > 1 and str(row[0])[:8].isdigit()]
         if not captures:
+            self.logger.warning("None of the %d CDX rows is a dated capture.", len(rows))
             return []
         origin = int(captures[0][0][:4]) * 12 + int(captures[0][0][4:6])
         months = self.config.wayback_step_months
@@ -242,6 +259,7 @@ class WaybackPriceCrawler(BaseCloudCrawler):
                 else (int(timestamp[:4]) * 12 + int(timestamp[4:6]) - origin) // months
             )
             picked.setdefault(step, (timestamp, original))
+        self.logger.debug("Picked %d of %d captures with a %d-month step.", len(picked), len(captures), months)
         return [picked[step] for step in sorted(picked)]
 
     def _next_merged(self, page: str, day: str) -> Optional[date]:
@@ -278,9 +296,11 @@ class WaybackPriceCrawler(BaseCloudCrawler):
             if (until and day > until) or url in self.done or day in self.read_days.get(page, set()):
                 continue
             self.read_days.setdefault(page, set()).add(day)
-            self.bounds[(service, datetime.strptime(day, self.TIMESTAMP_FORMAT).date().isoformat())] = (
-                self._next_merged(page, day)
-            )
+            snapshot = (service, datetime.strptime(day, self.TIMESTAMP_FORMAT).date().isoformat())
+            self.bounds[snapshot] = self._next_merged(page, day)
+            self.pending_captures[snapshot] = self.pending_captures.get(snapshot, 0) + 1
+            if self.pending_captures[snapshot] > 1:
+                self.logger.debug("%d captures of %s on %s requested.", self.pending_captures[snapshot], *snapshot)
             meta: Dict[str, JsonValue] = {
                 WaybackPriceMeta.STAGE: WaybackPriceMeta.CAPTURE.value,
                 WaybackPriceMeta.TIMESTAMP: timestamp,
@@ -440,6 +460,36 @@ class WaybackPriceCrawler(BaseCloudCrawler):
             for fact in facts
         ]
 
+    def _settled(self, snapshot: Tuple[str, str]) -> List[PriceItem]:
+        """Count a capture of a snapshot as read, and settle the snapshot once its last capture is.
+
+        Args:
+            snapshot (Tuple[str, str]): The service and day (ISO) of the capture.
+
+        Returns:
+            List[PriceItem]: The `settled` item of the snapshot when no capture of it is left to read, else none (and
+                none for a snapshot whose captures were not counted: it is merged when the target ends).
+        """
+        if snapshot not in self.pending_captures:
+            self.logger.debug(
+                "The snapshot %s of %s was not counted: merged with its target.", snapshot[1], snapshot[0]
+            )
+            return []
+        left = self.pending_captures[snapshot] - 1
+        if left > 0:
+            self.pending_captures[snapshot] = left
+            self.logger.debug("%d captures of %s on %s left to read.", left, snapshot[0], snapshot[1])
+            return []
+        del self.pending_captures[snapshot]
+        self.logger.debug("The snapshot of %s on %s is settled.", snapshot[0], snapshot[1])
+        return [
+            {
+                self.PRICE_KIND_KEY: PriceFactKind.SETTLED.value,
+                self.SETTLED_SERVICE_KEY: snapshot[0],
+                self.SETTLED_DAY_KEY: snapshot[1],
+            }
+        ]
+
     async def _read_capture(self, response: Response) -> AsyncGenerator[Union[PriceItem, Request]]:
         """Stream the prices of a capture, as price items, and record the capture as read.
 
@@ -447,18 +497,34 @@ class WaybackPriceCrawler(BaseCloudCrawler):
             response (Response): The raw capture.
 
         Yields:
-            Union[PriceItem, Request]: Each price of the capture.
+            Union[PriceItem, Request]: Each price of the capture, then the `settled` item of its snapshot when it was
+                the last capture of it to read.
         """
+        timestamp = str(response.meta.get(WaybackPriceMeta.TIMESTAMP) or "")
+        service = str(response.meta.get(WaybackPriceMeta.SERVICE) or "")
+        try:
+            snapshot = (service, datetime.strptime(timestamp[:8], self.TIMESTAMP_FORMAT).date().isoformat())
+        except ValueError:
+            self.logger.debug("The capture timestamp %r is not a date.", timestamp)
+            snapshot = (service, "")
+        if not snapshot[1]:
+            self.logger.warning(
+                "The capture %s has a malformed timestamp %r: it never settles.", response.url, timestamp
+            )
         if response.status != 200:
             self.logger.warning("The archive answered %s for the capture %s: skipped.", response.status, response.url)
+            for item in self._settled(snapshot):
+                yield item
             return
         prices = self._capture_prices(response)
         self.captures += 1
-        timestamp = str(response.meta.get(WaybackPriceMeta.TIMESTAMP))
         self._record_price_source(str(response.url), len(prices), version=timestamp)
+        self.snapshot_sources.setdefault(snapshot, []).append(str(response.url))
         self.logger.debug("%d prices in the capture %s.", len(prices), response.url)
         for fact in prices:
             yield self._price_item(fact)
+        for item in self._settled(snapshot):
+            yield item
 
     ############################
     # Publicly Exposed Methods #
@@ -516,6 +582,7 @@ class WaybackPriceCrawler(BaseCloudCrawler):
             Request: One capture index request per exact target, one listing request per prefix target.
         """
         self._index_done()
+        self.logger.info("Requesting the archive indexes of %d targets.", len(self.targets))
         for target in self.targets:
             until = target.until.strftime(self.TIMESTAMP_FORMAT) if target.until else None
             if target.match is ArchiveMatch.PREFIX:

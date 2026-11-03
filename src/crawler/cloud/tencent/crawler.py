@@ -514,6 +514,7 @@ class TencentCloudCrawler(BaseCloudCrawler):
             try:
                 nodes: JsonValue = json.loads(self._as_text(detail.get(TencentArticleField.SLATE)) or "[]")
             except json.JSONDecodeError:
+                self.logger.warning("The slate of the article %s is not valid JSON, no paragraph read.", response.url)
                 nodes = []
             paragraphs = (
                 node
@@ -583,6 +584,7 @@ class TencentCloudCrawler(BaseCloudCrawler):
         Returns:
             Request: The POST request, with the headers the console proxy expects.
         """
+        self.logger.debug("Requesting the %s CVM prices of %s.", charge.value, region)
         self.price_pending += 1
         body: Dict[str, JsonValue] = {
             **self.PRICE_CALL,
@@ -658,6 +660,7 @@ class TencentCloudCrawler(BaseCloudCrawler):
         prices = quota.get(TencentPriceField.PRICE)
         zone, instance = quota.get(TencentPriceField.ZONE), quota.get(TencentPriceField.INSTANCE_TYPE)
         if not isinstance(prices, dict) or not isinstance(instance, str) or not instance:
+            self.logger.debug("The quota of %s in %s carries no price or instance type, skipping it.", instance, region)
             return
         cpu, memory, gpu = (
             quota.get(TencentPriceField.CPU),
@@ -871,6 +874,7 @@ class TencentCloudCrawler(BaseCloudCrawler):
             CatalogueFormatError: If the documentation lists no region, or a call has no price.
         """
         if self.SIDEBAR_META in response.meta:
+            self.logger.debug("Reading the price pages of the documentation sidebar %s.", response.url)
             for request in self._price_doc_pages(response):
                 yield request
             return
@@ -894,6 +898,7 @@ class TencentCloudCrawler(BaseCloudCrawler):
                 self.price_rows += found
                 self.logger.debug("%s CVM %s prices of %s: %d prices.", self.name, charge, region, found)
         except CatalogueFormatError:
+            self.logger.error("The %s price answer %s is malformed.", self.name, response.url)
             self.price_failures.add(response.url)
             raise
         finally:

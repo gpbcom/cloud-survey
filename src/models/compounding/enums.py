@@ -219,3 +219,24 @@ class CompoundingCard(StrEnum):
     TRANSFER = "transfer"
     SUMMARY = "summary"
     FOUNDATIONS = "foundations"
+
+
+@unique
+class CompoundingFinding(StrEnum):
+    """Enums representing the headline figures and findings of the service-compounding overview.
+
+    Attributes:
+        PROVIDERS (str): The number of providers analysed (a tile).
+        EVENTS (str): The number of entries fitted (a tile).
+        HAZARDS (str): The number of foundation hazards fitted (a tile).
+        PLACEBO (str): The number of placebo tests (a tile).
+        VERDICT (str): What the models say about a provider (one finding per provider).
+        CAVEATS (str): The caveats limiting the conclusions.
+    """
+
+    PROVIDERS = "providers"
+    EVENTS = "events"
+    HAZARDS = "hazards"
+    PLACEBO = "placebo"
+    VERDICT = "verdict"
+    CAVEATS = "caveats"

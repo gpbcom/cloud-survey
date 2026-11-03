@@ -107,12 +107,16 @@ class ChartAssembler:
             as_of=raw.as_of,
         )
 
-    def _assemble_facets(self, axes: ChartAxes, raw: TrendResult) -> TrendResult:
+    def _assemble_facets(
+        self, axes: ChartAxes, raw: TrendResult, kept_weights: Optional[Dict[str, float]] = None
+    ) -> TrendResult:
         """Turn raw series into the series of a faceted chart: each facet assembled on its own.
 
         Args:
             axes (ChartAxes): The chart axes (valid), with a facet grouping.
             raw (TrendResult): The raw series of every facet, tagged with their facet.
+            kept_weights (Optional[Dict[str, float]]): The weight of each series key keeping the largest series, their
+                weight over every facet when `None`.
 
         Returns:
             TrendResult: The drawn series of every facet, tagged with their facet, the largest facet first.
@@ -131,6 +135,8 @@ class ChartAssembler:
             for identity, weight in self.transformer.weights(group).items():
                 key_weights[identity[0]] = key_weights.get(identity[0], 0.0) + weight
                 facet_weights[facet] = facet_weights.get(facet, 0.0) + weight
+        if kept_weights is not None:
+            key_weights = kept_weights
         series: List[MetricSeries] = []
         notes: List[ChartNote] = []
         totals: List[int] = []
@@ -157,12 +163,16 @@ class ChartAssembler:
     # Publicly Exposed Methods #
     ############################
 
-    def assemble(self, axes: ChartAxes, raw: TrendResult) -> TrendResult:
+    def assemble(
+        self, axes: ChartAxes, raw: TrendResult, key_weights: Optional[Dict[str, float]] = None
+    ) -> TrendResult:
         """Turn raw series into the series a chart draws.
 
         Args:
             axes (ChartAxes): The chart axes (valid).
             raw (TrendResult): The raw series, their methodology breaks and caveats.
+            key_weights (Optional[Dict[str, float]]): The weight of each series key keeping the largest series (e.g.
+                the series kept for the first metric of a chart drawing several), their own weight when `None`.
 
         Returns:
             TrendResult: The drawn series, the largest first, with the number of series before the selection and the
@@ -170,5 +180,5 @@ class ChartAssembler:
                 chart.
         """
         if axes.facet_by is not None:
-            return self._assemble_facets(axes, raw)
-        return self._assemble_series(axes, raw)
+            return self._assemble_facets(axes, raw, key_weights)
+        return self._assemble_series(axes, raw, key_weights)

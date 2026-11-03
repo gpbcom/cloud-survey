@@ -137,6 +137,7 @@ class TencentMarketplaceCrawler(BaseMarketplaceCrawler):
             Request: The request of the stealth browser, waiting for the network to be idle. The next product list
                 pages and the home page may hold no new software.
         """
+        self.logger.debug("Building the browser request of %s (source %s, page %s).", url, source, page)
         meta: Dict[str, JsonValue] = {self.SOURCE: source}
         if page is not None:
             meta[self.PAGE] = page

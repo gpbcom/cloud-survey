@@ -100,6 +100,7 @@ class ArubaCloudMarketplaceCrawler(BaseMarketplaceCrawler):
             if text and text != category and not self.AVAILABILITY.match(text):
                 description = text
                 break
+        self.logger.debug("The card is in the category %r, with %s description.", category, "a" if description else "no")
         return category, description
 
     ############################

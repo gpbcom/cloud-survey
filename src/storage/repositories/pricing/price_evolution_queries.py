@@ -13,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 # First Party Imports.
+from models.cloud.enums import PriceModel
 from storage.engine.database import Database
 from storage.exception import StorageReadError
 from storage.internals.statements.sql_parameters import SqlParameters
@@ -49,8 +50,9 @@ class PriceEvolutionQueries:
         SERIAL (ClassVar[str]): The statement keeping a query on one worker (within the resource caps).
         PROVIDERS (ClassVar[str]): The SQL condition keeping the products (`p`) of `:providers` (every provider when
             empty).
-        CURRENT (ClassVar[str]): The SQL condition of a price (`sp`) read: above zero, not free, on demand when
-            asked.
+        PRICED_MODELS (ClassVar[str]): The SQL array of the charged price models (neither free nor unpriced).
+        CURRENT (ClassVar[str]): The SQL condition of a price (`sp`) read: above zero, of a charged model, on demand
+            when asked.
         UNIT_FILTER (ClassVar[str]): `CURRENT`, in the units `:units` (those converted to the unit compared).
         ITEM_FILTER (ClassVar[str]): `UNIT_FILTER`, in the regions `:regions` (every region when empty).
         PRICED (ClassVar[str]): The SQL condition of a product (`p`) with a price above zero: linked by a service, or
@@ -98,6 +100,8 @@ class PriceEvolutionQueries:
           the excluded ones left out.
         - `PRICED` probes each price link with `LIMIT 1`: as a plain `EXISTS` join, PostgreSQL hashes the whole join
           of the links with their current prices (millions of rows for EC2) and the categories query timed out.
+        - `CURRENT` names the models read as an array, so `ix_service_prices_link` (which ends by model and unit)
+          skips the reserved and free prices of a link instead of reading them from the table (EC2: 89% of them).
         - Every statement is a class attribute: the methods only bind their parameters.
         - It only reads: it is not a repository of its own.
     """
@@ -107,8 +111,15 @@ class PriceEvolutionQueries:
     PROVIDERS: ClassVar[str] = (
         "(cardinality(CAST(:providers AS text[])) = 0 OR p.provider = ANY(CAST(:providers AS text[])))"
     )
+    PRICED_MODELS: ClassVar[str] = "ARRAY['{}']".format(
+        "', '".join(
+            (PriceModel.ON_DEMAND, PriceModel.SPOT, PriceModel.RESERVED, PriceModel.SAVINGS_PLAN, PriceModel.COMMITMENT)
+        )
+    )
     CURRENT: ClassVar[str] = (
-        "sp.price > 0 AND sp.model <> 'free' AND (NOT CAST(:on_demand AS boolean) OR sp.model = 'on-demand')"
+        "sp.price > 0 AND sp.model = ANY(CASE WHEN CAST(:on_demand AS boolean) THEN ARRAY['on-demand'] ELSE "
+        + PRICED_MODELS
+        + " END)"
     )
     UNIT_FILTER: ClassVar[str] = CURRENT + " AND sp.unit = ANY(CAST(:units AS text[]))"
     ITEM_FILTER: ClassVar[str] = (

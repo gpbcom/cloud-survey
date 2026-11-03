@@ -316,6 +316,7 @@ class CloudRuCrawler(BaseCloudCrawler):
         price = self._decimal(row.get(CloudRuTariffColumn.PRICE_WITHOUT_VAT))
         with_vat = self._decimal(row.get(CloudRuTariffColumn.PRICE_WITH_VAT))
         if not name or (price is None and with_vat is None):
+            self.logger.debug("The tariff row %r has no name or price, skipping it.", name)
             return None
         unit_raw, period_raw = row.get(CloudRuTariffColumn.UNIT, ""), row.get(CloudRuTariffColumn.PERIOD, "")
         unit, factor = (

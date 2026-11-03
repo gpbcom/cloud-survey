@@ -560,6 +560,7 @@ class BaseCloudCrawler(Spider):
             crawl stats, and the log file if any, are kept)
             and the records are propagated to the application handlers.
         """
+        self.logger.debug("Routing the logs of %s to the application handlers.", self.name)
         for handler in list(self.logger.handlers):
             if type(handler) is logging.StreamHandler:
                 self.logger.removeHandler(handler)
@@ -936,6 +937,7 @@ class BaseCloudCrawler(Spider):
             carried = {column: (text, left - 1) for column, (text, left) in carried.items() if left > 1}
             if any(cells):
                 rows.append(cells)
+        self.logger.debug("Read %d non-empty rows from the table.", len(rows))
         return rows
 
     def _price_tables(self, response: Response, selector: str = "table") -> List[Tuple[str, List[List[str]]]]:
@@ -1039,6 +1041,7 @@ class BaseCloudCrawler(Spider):
             for pattern, currency in self.CONTEXT_CURRENCIES:
                 if pattern.search(text):
                     return currency
+        self.logger.debug("No currency is named around the table.")
         return None
 
     def _cell_money(self, cell: str, currency: Optional[str]) -> Optional[Tuple[Decimal, str]]:
@@ -1897,6 +1900,7 @@ class BaseCloudCrawler(Spider):
             content = self._clean_text(tag.attrib.get(HtmlAttribute.CONTENT))
             if key and content and key not in contents:
                 contents[key] = content
+        self.logger.debug("Read %d meta tags from %s.", len(contents), response.url)
         return next((contents[name.casefold()] for name in names if name.casefold() in contents), None)
 
     def _page_title(self, title: str) -> str:
@@ -1922,6 +1926,7 @@ class BaseCloudCrawler(Spider):
         title = self._meta_content(response, PageMetaName.OG_TITLE)
         if title is None and (heading := response.css("h1").first) is not None:
             title = heading.get_all_text(separator=" ", strip=True)
+        self.logger.debug("The page %s is named %s.", response.url, "by its title" if title else "nowhere")
         return self._page_title(title) if title else None
 
     def _page_description(self, response: Response) -> Optional[str]:
@@ -1980,6 +1985,7 @@ class BaseCloudCrawler(Spider):
         """
         categories = response.meta.get(self.PRODUCT_CATEGORIES)
         if not isinstance(categories, list):
+            self.logger.debug("The request of %s carries no product categories.", response.url)
             return []
         return [str(category) for category in categories if category]
 

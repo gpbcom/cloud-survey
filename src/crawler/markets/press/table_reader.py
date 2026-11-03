@@ -121,6 +121,7 @@ class PressTableReader:
             None,
         )
         if start is None or rows[start][0].strip().lower() not in self.COMPANY_HEADERS:
+            self.logger.debug("The table has no company share header, skipping it.")
             return None
         columns = []
         for index, header in enumerate(rows[start]):
@@ -128,6 +129,7 @@ class PressTableReader:
             if period is not None:
                 columns.append((index, period))
         if not columns:
+            self.logger.warning("The share table %r has no readable period column, skipping it.", caption)
             return None
         shares: List[TableShare] = []
         for row in rows[start + 1 :]:
@@ -138,6 +140,7 @@ class PressTableReader:
                 value = self._share(row[index]) if index < len(row) else None
                 if value is not None and value <= 100:
                     shares.append((label, day, granularity, value))
+        self.logger.debug("Read %d shares over %d periods from the table %r.", len(shares), len(columns), caption)
         return caption, shares
 
     ############################

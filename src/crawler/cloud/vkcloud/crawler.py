@@ -315,6 +315,7 @@ class VKCloudCrawler(BaseCloudCrawler):
             role = next((column for column in self.COLUMNS if text.startswith(column.value)), None)
             if role is not None:
                 columns[index] = role
+        self.logger.debug("Recognised %d price columns in the header.", len(columns))
         return columns
 
     def _amounts(self, text: str) -> List[Decimal]:
@@ -362,6 +363,7 @@ class VKCloudCrawler(BaseCloudCrawler):
         }
         if period is None:
             if not any(self.ON_REQUEST in cell for cell in row[1:]):
+                self.logger.debug("The price row %r has no price and is not on request, skipping it.", name)
                 return None
             fields.update(
                 {"unit": PriceUnit.OTHER, "unit_raw": "quote", "model": PriceModel.QUOTE, "reason": self.QUOTE_REASON}

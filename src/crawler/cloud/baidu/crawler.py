@@ -331,6 +331,7 @@ class BaiduAICloudCrawler(BaseCloudCrawler):
                     spec, kind = flavor.get(BaiduPriceField.SPEC), flavor.get(BaiduPriceField.PRODUCT_TYPE)
                     if isinstance(spec, str) and spec and isinstance(kind, str):
                         flavors.setdefault((spec, kind), flavor)
+        self.logger.debug("Read %d distinct flavors from the price result.", len(flavors))
         return list(flavors.values())
 
     def _instance(self, flavor: Dict[str, JsonValue], kind: str) -> Dict[str, JsonValue]:
@@ -366,6 +367,7 @@ class BaiduAICloudCrawler(BaseCloudCrawler):
         Yields:
             Request: The POST price calls.
         """
+        self.logger.debug("Planning the price calls of the flavor %s in %s.", flavor.get(BaiduPriceField.SPEC), region)
         kind = str(flavor.get(BaiduPriceField.PRODUCT_TYPE))
         lengths = [months for months, _ in self.PREPAY_TERMS] if kind == BaiduProductType.PREPAY else [1]
         for months in lengths:
@@ -395,6 +397,7 @@ class BaiduAICloudCrawler(BaseCloudCrawler):
         flavor, region, months = meta.get(self.FLAVOR_META), meta.get(self.REGION_META), meta.get(self.MONTHS_META)
         amount = paid.get(BaiduPriceField.PRICE) if isinstance(paid, dict) else None
         if not isinstance(paid, dict) or not isinstance(flavor, dict) or not isinstance(amount, (int, float)):
+            self.logger.warning("The Baidu price answer for %s in %s carries no usable price, skipping it.", flavor.get(BaiduPriceField.SPEC) if isinstance(flavor, dict) else None, region)
             return None
         price = Decimal(str(amount))
         listed = paid.get(BaiduPriceField.CATALOG_PRICE)

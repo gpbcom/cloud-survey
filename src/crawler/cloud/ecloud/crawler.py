@@ -297,6 +297,7 @@ class ChinaMobileCloudCrawler(BaseCloudCrawler):
         Raises:
             CatalogueFormatError: If the response is not a JSON object, or has no product menu nodes.
         """
+        self.logger.debug("Reading the menu products of %s.", response.url)
         for name, description, url, _, categories in self._menu_entries(response):
             if description is not None and (
                 product := self._build_product(name, description, url, categories=categories)
@@ -397,11 +398,14 @@ class ChinaMobileCloudCrawler(BaseCloudCrawler):
                 or if the menu has no product nodes.
         """
         if self.TEMPLATE_PRODUCT in response.meta:
+            self.logger.debug("Reading the template product page %s.", response.url)
             product = self._template_product(response)
             if product is not None and (template_item := self._stream(product)) is not None:
                 yield template_item
+            self.logger.debug("Done with the template product page %s (product %s).", response.url, "found" if product is not None else "missing")
             return
         async for item in super().parse(response):
             yield item
+        self.logger.debug("Requesting the template products linked from %s.", response.url)
         for request in self._template_requests(response):
             yield request

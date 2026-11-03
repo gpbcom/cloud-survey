@@ -57,6 +57,7 @@ class PriceIndicators:
                 latest[value.provider] = (value.month, [value])
             elif value.month == found[0]:
                 found[1].append(value)
+        self.logger.debug("%d monthly values reduced to the latest month of %d providers.", len(values), len(latest))
         return latest
 
     ############################
@@ -126,4 +127,7 @@ class PriceIndicators:
                     egress=median(egresses) if egresses else None,
                 )
             )
+        if not rows:
+            self.logger.warning("No provider measured: no bloc pooled.")
+        self.logger.debug("Price indicators of %d blocs pooled from %d providers.", len(rows), len(providers))
         return rows

@@ -13,7 +13,7 @@ from models.trends.enums import ChartMetric, MetricUnit, ValueTransform
 from models.trends.metric_point import MetricPoint
 from models.trends.metric_series import MetricSeries
 
-SeriesIdentity = Tuple[str, Optional[MarketRegion], Optional[MarketSegment]]
+SeriesIdentity = Tuple[str, Optional[MarketRegion], Optional[MarketSegment], Optional[str], bool]
 BucketValues = Dict[float, Tuple[float, Optional[str]]]
 
 
@@ -61,9 +61,10 @@ class SeriesTransformer:
             series (MetricSeries): The series.
 
         Returns:
-            SeriesIdentity: Its key, region and segment.
+            SeriesIdentity: Its key, region, segment, currency and whether it holds estimates (a company reporting in
+                two currencies, or its estimates, make lines of their own).
         """
-        return series.key, series.region, series.segment
+        return series.key, series.region, series.segment, series.currency, series.estimate
 
     def _x(self, value: float) -> float:
         """Round an x value so that equal values compare equal.
@@ -89,6 +90,10 @@ class SeriesTransformer:
         for one in series:
             for point in one.points:
                 totals[self._x(point.x)] = totals.get(self._x(point.x), 0.0) + point.y
+        empty = sum(1 for total in totals.values() if not total)
+        if empty:
+            self.logger.warning("%d x values have a total of 0: their shares are set to 0.", empty)
+        self.logger.debug("Shares of total computed over %d series and %d x values.", len(series), len(totals))
         return [
             one.model_copy(
                 update={
@@ -116,11 +121,13 @@ class SeriesTransformer:
         for one in series:
             start = next((index for index, point in enumerate(one.points) if point.y != 0), None)
             if start is None:
+                self.logger.warning("Series %r has no non-zero value: it cannot be indexed and is emptied.", one.key)
                 indexed.append(one.model_copy(update={"points": []}))
                 continue
             base = one.points[start].y
             points = [point.model_copy(update={"y": point.y / base * 100}) for point in one.points[start:]]
             indexed.append(one.model_copy(update={"points": points}))
+        self.logger.debug("%d series indexed to 100.", len(indexed))
         return indexed
 
     def _year_on_year(self, series: List[MetricSeries]) -> List[MetricSeries]:
@@ -143,7 +150,14 @@ class SeriesTransformer:
                 ]
                 if before:
                     points.append(point.model_copy(update={"y": (point.y / before[-1].y - 1) * 100}))
+            if one.points and not points:
+                self.logger.warning("Series %r has no value a year apart: no year-on-year change.", one.key)
             changed.append(one.model_copy(update={"points": points}))
+        self.logger.debug(
+            "Year-on-year changes: %d of %d points kept.",
+            sum(len(one.points) for one in changed),
+            sum(len(one.points) for one in series),
+        )
         return changed
 
     def _rank(self, series: List[MetricSeries]) -> List[MetricSeries]:
@@ -159,6 +173,7 @@ class SeriesTransformer:
         for one in series:
             for point in one.points:
                 values.setdefault(self._x(point.x), []).append(point.y)
+        self.logger.debug("Ranks computed over %d series and %d x values.", len(series), len(values))
         return [
             one.model_copy(
                 update={
@@ -201,9 +216,10 @@ class SeriesTransformer:
             grain (Optional[ChartMetric]): The calendar bucket, `None` to pair the exact x values.
 
         Returns:
-            Dict[SeriesIdentity, Tuple[MetricSeries, BucketValues]]: Each series and its bucket values.
+            Dict[SeriesIdentity, Tuple[MetricSeries, BucketValues]]: Each series and its bucket values, by key, region
+                and segment (two metrics pair whatever their currency).
         """
-        return {self._identity(one): (one, self._buckets(one, grain)) for one in series}
+        return {(one.key, one.region, one.segment, None, False): (one, self._buckets(one, grain)) for one in series}
 
     def _identities(self, *indexes: Dict[SeriesIdentity, Tuple[MetricSeries, BucketValues]]) -> List[SeriesIdentity]:
         """Get the identities of the paired series: every keyed series, the market-wide ones applying to every key.
@@ -231,7 +247,7 @@ class SeriesTransformer:
         Returns:
             Optional[Tuple[MetricSeries, BucketValues]]: The series and its bucket values, `None` when unknown.
         """
-        return index.get(identity) or index.get(("", identity[1], identity[2]))
+        return index.get(identity) or index.get(("", identity[1], identity[2], identity[3], identity[4]))
 
     ############################
     # Publicly Exposed Methods #
@@ -284,11 +300,14 @@ class SeriesTransformer:
             List[MetricSeries]: The series, ending at `until` at least.
         """
         extended: List[MetricSeries] = []
+        carried = 0
         for one in series:
             if one.points and one.points[-1].x < until:
                 last = one.points[-1].model_copy(update={"x": until, "label": None})
                 one = one.model_copy(update={"points": [*one.points, last]})
+                carried += 1
             extended.append(one)
+        self.logger.debug("%d of %d series carried forward to x %s.", carried, len(series), until)
         return extended
 
     def combine(self, series: List[MetricSeries], keys: Dict[str, str], metric: ChartMetric) -> List[MetricSeries]:
@@ -308,6 +327,7 @@ class SeriesTransformer:
             for point in one.points:
                 sums = totals.setdefault(group, {})
                 sums[self._x(point.x)] = sums.get(self._x(point.x), 0.0) + point.y
+        self.logger.debug("%d series summed into %d groups.", len(series), len(totals))
         return [
             MetricSeries(key=group, points=[MetricPoint(x=x, y=value) for x, value in sorted(sums.items())])
             for group, sums in totals.items()
@@ -492,6 +512,7 @@ class SeriesTransformer:
             last = observed[-1] if observed else None
             weight = 0.0 if last is None else (last.size if last.size is not None else last.y)
             weights[self._identity(one)] = weight
+        self.logger.debug("%d series weighed by their latest observed value.", len(weights))
         return weights
 
     def top(
@@ -532,4 +553,7 @@ class SeriesTransformer:
                         projected.add(self._x(point.x))
             points = [MetricPoint(x=x, y=value, projected=x in projected) for x, value in sorted(sums.items())]
             result.append(MetricSeries(key=self.OTHERS_KEY, points=points))
+        elif rest:
+            self.logger.debug("%d smaller series dropped.", len(rest))
+        self.logger.debug("%d of %d keyed series kept (limit %s, merged %s).", len(kept), len(keyed), count, merge)
         return result

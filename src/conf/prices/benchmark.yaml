@@ -1,0 +1,223 @@
+# The outside price sources the stored prices are benchmarked against (`uv run benchmark-prices`), from
+# docs/analysis/project-contribution.md section 4.5. Read by BenchmarkLoader. Every source is read politely (one
+# request at a time, `delay_ms` apart) and cached for the day under `cache_dir`, so a second run reads nothing.
+#
+# A stored price is "same" within `same_pct` of the outside one (rounding, exchange rate), "close" within
+# `close_pct`, "far" beyond. The sources with `key_env` run only when that environment variable holds an API key.
+
+same_pct: 0.5
+close_pct: 5
+outliers: 10
+delay_ms: 1000
+timeout_s: 300
+# A busy source (HTTP 429 or 503) is asked again after retry_s seconds, doubled each time, up to `retries` times.
+retries: 4
+retry_s: 10
+cache_dir: output/benchmark/cache
+output_dir: output/benchmark
+user_agent: poc-crawler/0.1.0 (cloud price benchmark)
+
+sources:
+  azure-retail:
+    kind: official
+    title: Azure Retail Prices API
+    urls:
+      prices: https://prices.azure.com/api/retail/prices
+    providers:
+      azure: microsoft-azure
+    licence: public API, no key
+    # The API throttles after a few dozen requests a minute: a sample of 60 keeps the run polite.
+    sample: 60
+    # Spot and low-priority meters are priced as consumption too: they are not the on-demand price.
+    exclude: "(?i)\\b(spot|low priority)\\b|windows"
+  aws-price-list:
+    kind: official
+    title: AWS Price List bulk files
+    urls:
+      region: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/{region}/index.csv
+    providers:
+      aws: amazon-web-services
+    licence: public files, AWS terms
+    regions: [us-east-1, eu-west-3]
+    require:
+      TermType: OnDemand
+      Unit: Hrs
+      Tenancy: Shared
+      Operating System: Linux
+      Pre Installed S/W: NA
+      CapacityStatus: Used
+      operation: RunInstances
+  google-billing:
+    kind: official
+    title: Google Cloud Billing Catalog API (Compute Engine)
+    urls:
+      skus: https://cloudbilling.googleapis.com/v1/services/6F81-5844-456A/skus
+    providers:
+      gcp: google-cloud-platform
+    licence: public API, API key
+    key_env: GOOGLE_BILLING_API_KEY
+    regions: [us-central1, europe-west1, europe-west3, asia-southeast1]
+  vantage:
+    kind: third-party
+    title: Vantage instances (ec2instances.info)
+    urls:
+      azure: https://instances.vantage.sh/azure/instances.json
+      gcp: https://instances.vantage.sh/gcp/instances.json
+    providers:
+      azure: microsoft-azure
+      gcp: google-cloud-platform
+    licence: free, unofficial scrape (code MIT)
+    regions: [eastus, westeurope, germanywestcentral, southeastasia, us-central1, europe-west1, europe-west3, asia-southeast1]
+    notes:
+      - Its AWS list is 320 MB of JSON, over the memory cap of the runs. AWS is benchmarked against its official files.
+  infracost:
+    kind: third-party
+    title: Infracost Cloud Pricing API
+    urls:
+      graphql: https://pricing.api.infracost.io/graphql
+    providers:
+      aws: amazon-web-services
+    licence: free API key (`infracost register`)
+    key_env: INFRACOST_API_KEY
+    sample: 60
+    query: >-
+      { products(filter: {vendorName: "aws", service: "AmazonEC2", productFamily: "Compute Instance",
+      region: "{region}", attributeFilters: [{key: "instanceType", value: "{item}"},
+      {key: "operatingSystem", value: "Linux"}, {key: "tenancy", value: "Shared"},
+      {key: "capacitystatus", value: "Used"}, {key: "preInstalledSw", value: "NA"}]})
+      { prices(filter: {purchaseOption: "on_demand"}) { USD } } }
+  eu-price-index:
+    kind: open-dataset
+    title: EU Cloud Price Index
+    urls:
+      index: https://raw.githubusercontent.com/moveinfra/eu-cloud-prices/main/data/eu-cloud-prices.json
+    providers:
+      aws: amazon-web-services
+      azure: microsoft-azure
+      gcp: google-cloud-platform
+      scaleway: scaleway
+      ovhcloud: ovh-cloud
+    # OVHcloud prices its instances the same in every EU region: the stored price is that of the global plan.
+    region_overrides:
+      ovh-cloud: global
+    licence: CC BY 4.0
+    credit: EU Cloud Price Index by MoveInfra (CC BY 4.0)
+    hours_per_month: 730
+    # The GPU machines: the index prices them with their GPUs, the stored components without.
+    exclude: "^(a[0-9]+|g[0-9]+|ct[0-9]+)-"
+    notes:
+      - The Google N1 gaps (about +43 %) match Google's 30 % sustained-use discount for a full month, which the index's Google prices (taken from Cyclenerd's calculator) seem to include despite its method.
+      - The index takes Azure's own euro price list, the stored Azure prices are in US dollars converted at the ECB rate, so their gap is Azure's exchange-rate margin.
+      - Hetzner and UpCloud are in the index but not crawled by the project.
+      - One month so far (the index started on 2026-10-28), one region per provider.
+  storage-series:
+    kind: open-dataset
+    title: Cloud Providers Pricing Over Time (datahub)
+    urls:
+      csv: https://datahub.io/technology/cloud-providers-pricing/_r/-/data/storage_pricing.csv
+    licence: ODC-PDDL (public domain)
+    credit: Cloud Providers Pricing Over Time, datahub.io (ODC-PDDL)
+  literature:
+    kind: literature
+    title: Hedonic price indexes of the academic studies
+    urls:
+      references: docs/analysis/market-models/references.md
+    licence: papers
+  # The official sources over time: the past versions of the AWS EC2 price list against the stored history on the
+  # same day (every `step_months` from `since`), and the effective start date of each Azure Retail price against the
+  # first day the stored history has that price.
+  aws-versions:
+    kind: official
+    title: AWS Price List versions (EC2)
+    urls:
+      index: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/index.json
+      region: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/{version}/{region}/index.csv
+    providers:
+      aws: amazon-web-services
+    licence: public files, AWS terms
+    regions: [us-east-1]
+    since: 2016-02-15
+    step_months: 12
+    require:
+      TermType: OnDemand
+      Unit: Hrs
+      Tenancy: Shared
+      Operating System: Linux
+      Pre Installed S/W: NA
+      CapacityStatus: Used
+      operation: RunInstances
+  azure-effective-dates:
+    kind: official
+    title: Azure Retail Prices API (effective dates)
+    urls:
+      prices: https://prices.azure.com/api/retail/prices
+    providers:
+      azure: microsoft-azure
+    licence: public API, no key
+    sample: 60
+    exclude: "(?i)\\b(spot|low priority)\\b|windows"
+
+# The stored current prices the sources are matched with: on-demand hourly prices of an instance, of the systems
+# listed (any when empty), with the attributes given, without those listed under `absent` (or `NA`), and whose
+# label (the attributes of `label_keys` joined) does not match `exclude`.
+stored:
+  amazon-web-services:
+    os: [Linux]
+    attributes:
+      operation: RunInstances
+      Tenancy: Shared
+    absent: [Pre Installed S/W]
+  microsoft-azure:
+    os: [linux]
+    label_keys: [skuName, meterName]
+    exclude: "(?i)\\b(spot|low priority)\\b"
+  scaleway: {}
+  ovh-cloud:
+    os: [linux]
+  google-cloud-platform: {}
+
+# The datahub series (`<provider>/<service>` of its CSV) and the stored prices of the same item: the first tier of
+# the standard class, live, from the official archive and from the archived pages. `pattern` matches the label of a
+# price (its usage type, description, product, meter, row and column texts joined by " | ").
+storage_series:
+  - key: aws/s3-standard
+    title: Amazon S3 Standard, first tier
+    provider: amazon-web-services
+    services: [AmazonS3, Amazon Simple Storage Service, aws.amazon.com/s3/pricing/]
+    regions: [us-east-1, global]
+    units: [gib-month, gib]
+    pattern: "^(TimedStorage-ByteHrs \\| .*per GB - first|First [0-9]+ TB / month of Storage Used \\| Storage \\(Designed)"
+  - key: gcp/cloud-storage
+    title: Google Cloud Storage Standard, US multi-region
+    provider: google-cloud-platform
+    services: [Cloud Storage, cloud.google.com/storage/pricing]
+    regions: [us, global]
+    units: [gib-month, gib]
+    pattern: "^(Standard Storage US Multi-region$|Standard Storage \\(GB/Month\\)|Multi-Regional Storage)"
+  - key: azure/blob-storage
+    title: Azure Blob Storage, hot LRS, first tier
+    provider: microsoft-azure
+    services: [Storage, azure.microsoft.com/en-us/pricing/details/storage/blobs/]
+    regions: [eastus, global]
+    units: [gib-month, gib]
+    pattern: "^(Blob Storage \\| Hot LRS Data Stored$|First (1|\\{0:N0\\}) TB / Month \\| LRS$)"
+
+# The yearly price changes the studies of section 3 measured, compared with the like-for-like line of the same
+# service over the years both cover.
+literature:
+  - reference: "[193]"
+    title: Hedonic pricing of AWS, 2008–2017
+    link: market-models/references.md#r193
+    provider: amazon-web-services
+    product: Amazon EC2
+    start_year: 2008
+    end_year: 2017
+    annual_change_pct: -20
+
+# The sources of section 4.5 a script cannot benchmark, and why.
+not_automatable:
+  CloudPrice: its VM price API needs a paid key (from 9.95 USD a month), exports 100 USD a month per cloud.
+  OpenComputePrices: the GitHub repository answers 404 (checked on 2026-11-03).
+  AWS Spot Price History: spot prices only, which the crawler does not collect.
+  Cloud Pricing Trends: a blog without a table or a download, prices only in its text.
+  Academic hedonic indexes [192] [194] [195] [196]: no yearly figure comparable with a price line is quoted.

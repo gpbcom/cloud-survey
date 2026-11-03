@@ -21,6 +21,8 @@ class EcosystemHelp(BaseModel):
         columns (List[HelpEntry]): The columns of the tables (`EcosystemColumn`).
         cards (List[HelpEntry]): The cards (`EcosystemCard`).
         precedence (List[HelpEntry]): The precedence classes (`Precedence`), also columns of the precedence table.
+        overview (List[HelpEntry]): The headline figures and findings of the overview (`EcosystemFinding`): the title
+            is the caption of a figure, the text the template of its sentence.
 
     Notes:
         The file is the `ecosystems` block of `conf/help.yaml`. A test checks that every enum value is explained.
@@ -34,8 +36,9 @@ class EcosystemHelp(BaseModel):
     columns: List[HelpEntry] = Field(default_factory=list, description="The columns of the tables.")
     cards: List[HelpEntry] = Field(default_factory=list, description="The cards.")
     precedence: List[HelpEntry] = Field(default_factory=list, description="The precedence classes.")
+    overview: List[HelpEntry] = Field(default_factory=list, description="The figures and findings of the overview.")
 
-    @field_validator("controls", "columns", "cards", "precedence", mode="before")
+    @field_validator("controls", "columns", "cards", "precedence", "overview", mode="before")
     def validate_entries(cls, value: JsonValue, info: ValidationInfo) -> JsonValue:
         """Validate raw entries: a list, each key once.
 

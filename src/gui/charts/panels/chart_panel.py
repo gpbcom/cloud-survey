@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from logging import Logger, getLogger
-from typing import ClassVar, Dict, FrozenSet, List, Optional, Tuple
+from typing import ClassVar, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
 from PyQt6.QtCore import QPoint, Qt, pyqtSignal
@@ -29,6 +29,7 @@ from gui.charts.common.chart_labels import ChartLabels
 from gui.charts.panels.styling.chart_titles import ChartTitles
 from gui.charts.panels.styling.series_styler import SeriesStyler
 from gui.charts.picker.axis_picker import AxisPicker
+from gui.charts.picker.options.company_options import CompanyChoice
 from gui.charts.plots.facets.facet_grid import Facet, FacetGrid
 from gui.charts.plots.matrix.heatmap_chart import HeatmapChart
 from gui.charts.plots.matrix.mix_bar_chart import MixBarChart
@@ -52,6 +53,7 @@ class ChartPanel(QWidget):
         axes_changed (pyqtSignal): Emitted with the new `ChartAxes` when the user (or a ready-made chart) changes them.
         heading_changed (pyqtSignal): Emitted with the new title and subtitle of the chart.
         retry_requested (pyqtSignal): Emitted when the user asks to read the data again after an error.
+        result_shown (pyqtSignal): Emitted with the axes and the `TrendResult` of the series drawn.
         theme (Theme): The application theme.
         scope (ChartScope): Where the chart is shown.
         key (str): The chart key, remembering its axes.
@@ -63,6 +65,8 @@ class ChartPanel(QWidget):
         styler (SeriesStyler): The styler of the series.
         exporter (ChartExporter): The exporter of the pictures and data.
         default_preset (ChartPreset): The ready-made chart the reset shows.
+        former (List[Tuple[str, ChartAxes]]): The title and axes of the charts this one replaces (e.g. the saved
+            charts of the former tabs of a merged card), offered among the ready-made charts.
         available (Optional[FrozenSet[DatasetKind]]): The stored datasets, `None` when unknown.
         picker (AxisPicker): The pickers.
         charts (Dict[ChartKind, MetricChart]): The chart of each kind of the scope.
@@ -85,6 +89,8 @@ class ChartPanel(QWidget):
         - The chart is as tall as its legend or rows need, the page scrolling rather than the chart. Widened (the
           choice is remembered per chart), it is at least `WIDE_FACTOR` times as wide as the view (and as wide as its
           names need), and scrolls sideways. The small charts of a split chart grow and scroll sideways the same way.
+        - An analysis chart compares the datasets: it offers the ready-made charts of the catalogues and marketplaces
+          too, translated to its scope (`ChartPresets.in_analysis`).
     """
 
     WIDE_FACTOR: ClassVar[float] = 1.5
@@ -92,6 +98,7 @@ class ChartPanel(QWidget):
     axes_changed = pyqtSignal(object)
     heading_changed = pyqtSignal(str, str)
     retry_requested = pyqtSignal()
+    result_shown = pyqtSignal(object, object)
 
     def __init__(
         self,
@@ -101,8 +108,11 @@ class ChartPanel(QWidget):
         store: ChartStateStore,
         default_preset: Optional[ChartPreset] = None,
         logger: Optional[Logger] = None,
+        former: Optional[List[Tuple[str, ChartAxes]]] = None,
+        initial: Optional[ChartAxes] = None,
+        companies: Optional[Sequence[CompanyChoice]] = None,
     ) -> None:
-        """Build the panel, showing the saved axes or the default ready-made chart.
+        """Build the panel, showing the saved axes, the initial ones or the default ready-made chart.
 
         Args:
             theme (Theme): The application theme.
@@ -111,6 +121,12 @@ class ChartPanel(QWidget):
             store (ChartStateStore): The store of the chart states.
             default_preset (Optional[ChartPreset]): The ready-made chart shown first, the scope default otherwise.
             logger (Optional[Logger]): The panel logger.
+            former (Optional[List[Tuple[str, ChartAxes]]]): The title and axes of the charts this one replaces,
+                offered among the ready-made charts.
+            initial (Optional[ChartAxes]): The axes shown first when none are saved, the default ready-made chart
+                otherwise.
+            companies (Optional[Sequence[CompanyChoice]]): The key, name and region of every company offered to the
+                company metrics, `None` for a chart without company metric.
         """
         super().__init__()
         self.logger = logger if logger else getLogger(__name__)
@@ -122,9 +138,10 @@ class ChartPanel(QWidget):
         self.styler = SeriesStyler(self.labels, self.logger)
         self.exporter = ChartExporter(self.logger)
         self.default_preset = default_preset or self.presets.DEFAULTS[scope]
+        self.former = list(former or [])
         self.available: Optional[FrozenSet[DatasetKind]] = None
         self.error = ""
-        self.picker = AxisPicker(self.labels, scope, self.logger)
+        self.picker = AxisPicker(self.labels, scope, self.logger, companies)
         self.charts: Dict[ChartKind, MetricChart] = {}
         self.stack = QStackedWidget()
         for kind in self.rules.kinds(scope):
@@ -155,7 +172,7 @@ class ChartPanel(QWidget):
         layout.addWidget(self.picker)
         layout.addWidget(self.chart_area, 1)
         layout.addWidget(self.footnote)
-        self.picker.set_axes(self.store.axes(key) or self.presets.axes(self.default_preset))
+        self.picker.set_axes(self.store.axes(key) or initial or self.presets.axes(self.default_preset))
         self.stack.setCurrentWidget(self._shown())
         self.picker.axes_changed.connect(self._on_axes)
         self.wide_button.toggled.connect(self.set_wide)
@@ -265,15 +282,30 @@ class ChartPanel(QWidget):
         self.heading_changed.emit(self.titles.title(axes), self.titles.subtitle(axes))
         self.axes_changed.emit(axes)
 
+    def _show_axes(self, axes: ChartAxes) -> None:
+        """Show axes chosen in the header tools (a ready-made or former chart).
+
+        Args:
+            axes (ChartAxes): The axes.
+        """
+        self.picker.set_axes(axes)
+        self._on_axes(self.picker.axes())
+
     def _apply(self, preset: ChartPreset) -> None:
-        """Show a ready-made chart.
+        """Show a ready-made chart, translated to an analysis chart when needed.
 
         Args:
             preset (ChartPreset): The ready-made chart.
         """
+        axes = self.presets.axes(preset)
+        if self.scope is ChartScope.ANALYSIS:
+            translated = self.presets.in_analysis(axes)
+            if translated is None:
+                self.logger.error("The ready-made chart %s cannot be drawn in %s.", preset.value, self.key)
+                return
+            axes = translated
         self.logger.info("Ready-made chart %s shown in %s.", preset.value, self.key)
-        self.picker.set_axes(self.presets.axes(preset))
-        self._on_axes(self.picker.axes())
+        self._show_axes(axes)
 
     def _zoomed_charts(self) -> List[MetricChart]:
         """Get the charts the zoom buttons act on.
@@ -338,7 +370,9 @@ class ChartPanel(QWidget):
         """
         views = QMenu(self)
         views.setToolTipsVisible(True)
-        chosen = self.presets.for_scope(self.scope)
+        chosen = (
+            self.presets.for_analysis() if self.scope is ChartScope.ANALYSIS else self.presets.for_scope(self.scope)
+        )
         self.logger.debug("Building the tools of the chart %s with %d ready-made charts.", self.key, len(chosen))
         if not chosen:
             self.logger.warning("No ready-made chart for the %s scope of the chart %s.", self.scope.value, self.key)
@@ -350,6 +384,14 @@ class ChartPanel(QWidget):
                 action = views.addAction(self.labels.PRESET_LABELS[preset])
                 if action is not None:
                     action.triggered.connect(lambda checked, picked=preset: self._apply(picked))
+        if self.former:
+            views.addSection("Your former charts")
+            self.logger.debug("%d former charts offered in %s.", len(self.former), self.key)
+        for title, former_axes in self.former:
+            former_action = views.addAction(title)
+            if former_action is not None:
+                former_action.setToolTip("Show this chart as it was saved in its former tab")
+                former_action.triggered.connect(lambda checked, shown=former_axes: self._show_axes(shown))
         self.views_button.setObjectName("chartTool")
         self.views_button.setText("Views ▾")
         self.views_button.setToolTip("Ready-made charts: competitive analysis, forecast and geopolitics")
@@ -415,7 +457,12 @@ class ChartPanel(QWidget):
         Returns:
             str: What to crawl first, or that nothing matches the axes and filters.
         """
-        metrics = [axes.y, axes.x] + ([axes.size] if axes.size else [])
+        metrics = [axes.y, *axes.extra_y, axes.x] + ([axes.size] if axes.size else [])
+        companies = [metric for metric in metrics if metric.indicator is not None]
+        if companies and len(companies) == len(metrics) - 1:
+            names = ", ".join(self.labels.metric_label(metric, axes.scope).lower() for metric in companies)
+            self.logger.warning("Chart %s has no data: no %s stored for its companies.", self.key, names)
+            return f"No {names} stored for the companies picked (crawl the companies sources, Companies menu)."
         datasets: List[DatasetKind] = []
         if axes.chart.is_matrix:
             datasets = [DatasetKind.MARKETPLACE]
@@ -549,6 +596,7 @@ class ChartPanel(QWidget):
         self.footnote.setText(self.titles.footnote(result.notes))
         self.footnote.setVisible(bool(result.notes))
         self.heading_changed.emit(self.titles.title(axes), self.titles.subtitle(axes, result=result))
+        self.result_shown.emit(axes, result)
 
     def show_matrix(self, axes: ChartAxes, matrix: MetricMatrix) -> None:
         """Draw the cells of a matrix chart.
