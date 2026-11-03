@@ -224,6 +224,18 @@ class TestCrossSection:
         assert {DriverWarningKind.FEW_PROVIDERS, DriverWarningKind.REGRESSION_SKIPPED} <= kinds
         assert any("Only 3 providers" in warning.message for warning in result.warnings)
 
+    def test_four_providers_regress_the_strongest_criterion_only(self, catalog: MetricCatalog) -> None:
+        query = DriverQuery(target=TARGET, criteria=[NOISE, DRIVER], bootstrap=0)
+
+        result = DriverAnalysis(catalog).run(query, cross_section(seed=4, providers=4))
+
+        assert result.r2 is not None, "a reduced fit instead of no regression"
+        assert [coefficient.criterion for coefficient in result.coefficients] == [DRIVER]
+        reduced = [warning for warning in result.warnings if warning.kind is DriverWarningKind.REDUCED_REGRESSION]
+        assert len(reduced) == 1
+        assert reduced[0].subjects == [NOISE]
+        assert "Left out of the regression" in reduced[0].message
+
     def test_a_missing_criterion_is_reported(self, catalog: MetricCatalog) -> None:
         query = DriverQuery(target=TARGET, criteria=[DRIVER, ProviderMetric.REGIONS], bootstrap=0)
 

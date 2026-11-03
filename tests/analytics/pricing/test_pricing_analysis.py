@@ -17,7 +17,7 @@ from models.pricing.data.change_month import ChangeMonth
 from models.pricing.data.coverage_count import CoverageCount
 from models.pricing.data.monthly_value import MonthlyValue
 from models.pricing.data.pricing_data import PricingData
-from models.pricing.enums import LeftOutReason, PricingCard, PricingColumn, PricingControl
+from models.pricing.enums import LeftOutReason, PricingCard, PricingColumn, PricingControl, PricingFinding
 
 AWS, AZURE, OVH = CloudProvider.AWS, CloudProvider.AZURE, CloudProvider.OVH
 
@@ -151,6 +151,7 @@ def test_the_shipped_configuration_loads() -> None:
         ("columns", list(PricingColumn)),
         ("cards", list(PricingCard)),
         ("reasons", list(LeftOutReason)),
+        ("overview", list(PricingFinding)),
     ],
 )
 def test_every_control_column_and_card_is_explained(group: str, values: List[str]) -> None:

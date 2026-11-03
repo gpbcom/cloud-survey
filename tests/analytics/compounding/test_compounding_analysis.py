@@ -25,6 +25,7 @@ from models.compounding.enums import (
     CompoundingCard,
     CompoundingColumn,
     CompoundingControl,
+    CompoundingFinding,
     CompoundingWarningKind,
     CurveKind,
     FoundationSource,
@@ -74,6 +75,7 @@ def test_an_invalid_configuration_is_reported(tmp_path) -> None:
         ("verdicts", list(Verdict)),
         ("curves", list(CurveKind)),
         ("cards", list(CompoundingCard)),
+        ("overview", list(CompoundingFinding)),
         ("choices", [*Specification, *FoundationSource]),
     ],
 )

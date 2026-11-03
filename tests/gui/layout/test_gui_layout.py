@@ -158,7 +158,7 @@ def series(key: str, count: int) -> MetricSeries:
 
 
 class TestWidenedCharts:
-    def test_the_chart_is_as_tall_as_its_legend(self, qtbot: QtBot) -> None:
+    def test_a_long_legend_fills_columns_rather_than_heightening_the_chart(self, qtbot: QtBot) -> None:
         chart = MetricLineChart(Theme())
         qtbot.addWidget(chart)
         lines = [
@@ -167,7 +167,9 @@ class TestWidenedCharts:
 
         chart.set_lines(ChartAxes(scope=ChartScope.CATALOGUE), lines)
 
-        assert chart.minimumHeight() >= 30 * 20
+        assert MetricLineChart.FIT_HEIGHT < 30 * 20, "the legend would not fit one column"
+        assert chart.minimumHeight() == MetricLineChart.FIT_HEIGHT, "the chart is seen whole"
+        assert chart._legend_columns() > 1, "every entry is kept, in more columns"
         assert chart.minimumWidth() == 0
 
     def test_a_widened_chart_shows_its_legend_in_full(self, qtbot: QtBot) -> None:
@@ -201,7 +203,9 @@ class TestWidenedCharts:
         chart.set_wide(True)
 
         assert chart.minimumWidth() == fitted >= 30 * HeatmapChart.VALUE_WIDTH
-        assert chart.minimumHeight() >= 25 * HeatmapChart.ROW_HEIGHT
+        frame = HeatmapChart.HEADER_HEIGHT + HeatmapChart.SCALE_HEIGHT + 8
+        assert chart.minimumHeight() == HeatmapChart.FIT_HEIGHT, "the heatmap is seen whole"
+        assert (chart.minimumHeight() - frame) / 25 >= HeatmapChart.MIN_ROW_HEIGHT, "every row is kept, shrunk"
 
     def test_the_widen_tool_is_remembered_per_chart(self, qtbot: QtBot) -> None:
         store = ChartStateStore()

@@ -17,7 +17,7 @@ from crawler.cloud.base import PriceItem
 from crawler.cloud.ovh.crawler import OVHcloudCrawler
 from models.archive.config.archive_config import ArchiveConfig
 from models.archive.config.archive_target import ArchiveTarget
-from models.cloud.enums import CloudProvider, PriceSourceKind
+from models.cloud.enums import CloudProvider, PriceFactKind, PriceSourceKind
 from models.cloud.prices.facts.service_price import ServicePrice
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "prices"
@@ -91,11 +91,14 @@ async def test_a_paginated_capture_is_replayed_whole_with_the_live_keys(azure: A
     ]
 
     (follow,) = requests(first)
-    assert prices(first) == []
+    assert prices(first)
+    assert azure.price_reads.get(first_url) is None
     assert follow.url == CAPTURE.format(timestamp="20240301000000", url=NEXT)
     assert follow.priority > azure.PRIMARY_PRIORITY
     follow_url = CAPTURE.format(timestamp="20240310000000", url=NEXT)
-    found = prices([item async for item in azure._read_follow_up(answer(follow_url, page_two, dict(follow.meta)))])
+    found = prices(first) + prices(
+        [item async for item in azure._read_follow_up(answer(follow_url, page_two, dict(follow.meta)))]
+    )
 
     expected = await live_keys(
         azure_live(),
@@ -127,7 +130,9 @@ async def test_a_page_captured_too_far_from_its_capture_leaves_it_incomplete(azu
     (follow,) = requests(first)
 
     late = CAPTURE.format(timestamp="20240901000000", url=NEXT)
-    found = prices([item async for item in azure._read_follow_up(answer(late, b"{}", dict(follow.meta)))])
+    found = prices(first) + prices(
+        [item async for item in azure._read_follow_up(answer(late, b"{}", dict(follow.meta)))]
+    )
 
     assert found
     assert azure.complete == 0
@@ -222,3 +227,92 @@ async def test_without_live_crawler_nothing_is_replayed() -> None:
 
     assert prices(items) == []
     assert crawler.price_reads[url].rows == 0
+
+
+@pytest.mark.parametrize(
+    ("url", "first"),
+    [
+        ("prices.azure.com/api/retail/prices", True),
+        ("prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24skip=0", True),
+        ("prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24skip=219000", False),
+        ("api.example.com/prices?page=1", True),
+        ("api.example.com/prices?page=2", False),
+    ],
+)
+async def test_only_the_first_page_of_a_paged_source_starts_a_replay(
+    azure: ArchivedSourceCrawler, url: str, first: bool
+) -> None:
+    config = azure.config.model_copy(update={"source_page_starts": {"$skip": ["0"], "page": ["0", "1"]}})
+    azure.config = config
+
+    assert azure._first_page(url) is first
+
+
+async def test_the_pages_of_a_capture_are_followed_by_waves_and_a_missing_wave_ends_it(
+    azure: ArchivedSourceCrawler,
+) -> None:
+    azure.config = azure.config.model_copy(update={"source_follow_wave": 3})
+    first_url = CAPTURE.format(timestamp="20240301000000", url=SOURCE)
+    page_one = (FIXTURES / "azure-prices-page-1.json").read_bytes()
+    first = [
+        item
+        async for item in azure._read_capture(
+            answer(first_url, page_one, capture_meta("20240301000000", SOURCE, SOURCE.removeprefix("https://")))
+        )
+    ]
+    (follow,) = requests(first)
+    queued = [follow.copy() for _ in range(5)]
+    for index, request in enumerate(queued):
+        request.url = CAPTURE.format(timestamp="20240301000000", url=f"{NEXT}&n={index}")
+    azure.chain_queue[first_url] = queued
+
+    page_two = (FIXTURES / "azure-prices-page-2.json").read_bytes()
+    found = [
+        item
+        async for item in azure._read_follow_up(
+            answer(CAPTURE.format(timestamp="20240310000000", url=NEXT), page_two, dict(follow.meta))
+        )
+    ]
+    wave = [request for request in requests(found) if "&n=" in request.url]
+    assert len(wave) == 3
+    assert len(azure.chain_queue[first_url]) == 2
+    assert prices(found)
+
+    for request in wave:
+        _ = [item async for item in azure._read_follow_up(answer(request.url, b"", dict(request.meta), status=404))]
+
+    assert first_url not in azure.chain_roots
+    assert azure.complete == 0
+    assert azure.price_reads[first_url].rows == len(prices(first)) + len(prices(found))
+
+
+async def test_a_capture_settles_once_ended_and_its_last_callback_returns(azure: ArchivedSourceCrawler) -> None:
+    first_url = CAPTURE.format(timestamp="20240301000000", url=SOURCE)
+    snapshot = (SOURCE.removeprefix("https://"), "2024-03-01")
+    azure.pending_captures[snapshot] = 1
+    page_one = (FIXTURES / "azure-prices-page-1.json").read_bytes()
+    first = [
+        item
+        async for item in azure._read_capture(
+            answer(first_url, page_one, capture_meta("20240301000000", SOURCE, snapshot[0]))
+        )
+    ]
+    (follow,) = requests(first)
+    settled = {
+        azure.PRICE_KIND_KEY: PriceFactKind.SETTLED.value,
+        azure.SETTLED_SERVICE_KEY: snapshot[0],
+        azure.SETTLED_DAY_KEY: snapshot[1],
+    }
+    assert settled not in first
+
+    azure.chain_active[first_url] += 1
+    page_two = (FIXTURES / "azure-prices-page-2.json").read_bytes()
+    follow_url = CAPTURE.format(timestamp="20240310000000", url=NEXT)
+    last = [item async for item in azure._read_follow_up(answer(follow_url, page_two, dict(follow.meta)))]
+
+    assert prices(last)
+    assert settled not in last
+    assert first_url not in azure.chain_roots
+    assert azure._left(first_url) == [settled]
+    assert azure.snapshot_sources[snapshot] == [first_url]
+    assert azure.chain_active == {}

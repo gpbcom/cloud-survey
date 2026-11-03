@@ -16,7 +16,7 @@ from crawler.cloud.base import PriceItem
 from models.archive.config.archive_config import ArchiveConfig
 from models.archive.config.archive_target import ArchiveTarget
 from models.archive.survey.offer_version import OfferVersion
-from models.cloud.enums import CloudProvider, PriceSourceKind
+from models.cloud.enums import CloudProvider, PriceFactKind, PriceSourceKind
 from models.cloud.prices.facts.service_price import ServicePrice
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "prices"
@@ -285,3 +285,33 @@ def test_the_tracking_parameters_of_a_page_are_left_out_of_its_key(
     wayback: WaybackPriceCrawler, url: str, key: str
 ) -> None:
     assert wayback._page_key(url) == key
+
+
+async def test_a_snapshot_settles_after_the_prices_of_its_last_capture() -> None:
+    crawler = WaybackPriceCrawler(
+        CloudProvider.CIVO, [ArchiveTarget(url="www.civo.com/pricing")], ArchiveConfig(wayback_step_months=0)
+    )
+    (index,) = [request async for request in crawler.start_requests()]
+    rows = [["20190501000000", "https://www.civo.com/pricing"]]
+    (capture,) = [
+        item
+        async for item in crawler.parse(answer(index.url, cdx(rows), dict(index.meta)))
+        if isinstance(item, Request)
+    ]
+    snapshot = ("www.civo.com/pricing", "2019-05-01")
+    crawler.pending_captures[snapshot] += 1
+    settled = {
+        crawler.PRICE_KIND_KEY: PriceFactKind.SETTLED.value,
+        crawler.SETTLED_SERVICE_KEY: snapshot[0],
+        crawler.SETTLED_DAY_KEY: snapshot[1],
+    }
+
+    first = [item async for item in crawler._read_capture(answer(capture.url, PAGE, dict(capture.meta)))]
+    second = [item async for item in crawler._read_capture(answer(capture.url, PAGE, dict(capture.meta)))]
+
+    assert prices(first)
+    assert settled not in first
+    assert prices(second)
+    assert second[-1] == settled
+    assert crawler.pending_captures == {}
+    assert crawler.snapshot_sources[snapshot] == [capture.url, capture.url]

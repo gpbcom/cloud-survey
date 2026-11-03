@@ -18,7 +18,7 @@ from models.cloud.enums import CloudProvider, DateSource
 from models.niches.config.niche_config import NicheConfig
 from models.niches.data.niche_data import NicheData
 from models.niches.data.niche_product import NicheProduct
-from models.niches.enums import NicheCard, NicheColumn, NicheControl
+from models.niches.enums import NicheCard, NicheColumn, NicheControl, NicheFinding
 from models.niches.niche_query import NicheQuery
 
 
@@ -160,7 +160,12 @@ def test_an_invalid_configuration_is_reported(tmp_path) -> None:
 
 @pytest.mark.parametrize(
     ("group", "values"),
-    [("controls", list(NicheControl)), ("columns", list(NicheColumn)), ("cards", list(NicheCard))],
+    [
+        ("controls", list(NicheControl)),
+        ("columns", list(NicheColumn)),
+        ("cards", list(NicheCard)),
+        ("overview", list(NicheFinding)),
+    ],
 )
 def test_every_control_column_and_card_is_explained(group: str, values: List[str]) -> None:
     help_texts = NicheHelpLoader().load()

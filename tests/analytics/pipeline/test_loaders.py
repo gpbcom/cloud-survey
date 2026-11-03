@@ -70,6 +70,47 @@ async def test_a_time_chart_counts_the_items_and_reaches_today(seeded: Storage) 
     assert us.points[-1].y == 3
 
 
+async def test_a_line_chart_draws_several_metrics_of_several_datasets(seeded: Storage) -> None:
+    axes = ChartAxes(
+        scope=ChartScope.ANALYSIS,
+        x=ChartMetric.QUARTER,
+        y=ChartMetric.CATALOGUE_SIZE,
+        extra_y=(ChartMetric.SOFTWARE_ADDED, ChartMetric.SHARE),
+        series_by=SeriesGrouping.PROVIDER,
+    )
+
+    result = await TrendLoader("synergy").load(seeded, axes, ItemQuery())
+
+    by_metric = {one.metric: one for one in result.series if one.key == CloudProvider.AWS.value}
+    assert set(by_metric) == {ChartMetric.CATALOGUE_SIZE, ChartMetric.SOFTWARE_ADDED, ChartMetric.SHARE}
+    assert {one.key for one in result.series if one.metric is ChartMetric.SHARE} == {
+        CloudProvider.AWS.value,
+        CloudProvider.AZURE.value,
+    }, "every series without a top"
+    assert by_metric[ChartMetric.CATALOGUE_SIZE].points[0].y == 3
+    added = by_metric[ChartMetric.SOFTWARE_ADDED].points
+    assert [point.y for point in added if point.x == Q2_2025] == [2]
+    assert by_metric[ChartMetric.SHARE].points[0].y == 30
+    assert ChartNote.PLAYER_PROVIDERS in result.notes
+    assert result.total_count == 1
+    top = await TrendLoader("synergy").load(seeded, axes.model_copy(update={"top": 1}), ItemQuery())
+    assert {one.key for one in top.series} == {CloudProvider.AWS.value}, "the series of the first metric for all"
+
+
+async def test_the_analysis_items_split_by_domain(seeded: Storage) -> None:
+    axes = ChartAxes(
+        scope=ChartScope.ANALYSIS,
+        x=ChartMetric.QUARTER,
+        y=ChartMetric.MARKETPLACE_SIZE,
+        series_by=SeriesGrouping.DOMAIN,
+    )
+
+    result = await TrendLoader("synergy").load(seeded, axes, ItemQuery())
+
+    assert result.series
+    assert sum(one.points[-1].y for one in result.series) == 2
+
+
 async def test_a_crawl_date_chart_without_crawls_is_empty(seeded: Storage) -> None:
     axes = ChartAxes(scope=ChartScope.MARKETPLACE, x=ChartMetric.CRAWL_DATE, y=ChartMetric.ADDED)
 

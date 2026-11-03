@@ -151,3 +151,21 @@ async def test_a_reset_reads_the_keys_again(storage: Storage, prices: Dict[str, 
     assert written == 3, "the two page prices and the current API price"
     assert (stored["wb/d2s"], stored["az/d2s"], stored["wb/total"]) == (KEY, KEY, "")
     assert stored["sw/page"] is None, "the other providers are left alone"
+
+
+async def analyzed(storage: Storage) -> int:
+    async with storage.database.connect() as connection:
+        statement = text("SELECT analyze_count FROM pg_stat_user_tables WHERE relname = 'service_prices'")
+        return int((await connection.execute(statement)).scalar_one())
+
+
+async def test_the_statistics_are_refreshed_only_after_many_rows(storage: Storage, prices: Dict[str, int]) -> None:
+    fill = ComparisonFill(storage)
+    before = await analyzed(storage)
+
+    await fill.fill()
+    after_small = await analyzed(storage)
+    await fill.fill(changed=ComparisonFill.ANALYZE_AFTER)
+
+    assert after_small == before, "a few keys leave the statistics to autovacuum"
+    assert await analyzed(storage) == before + 1, "a backfill's many rows refresh them at once"

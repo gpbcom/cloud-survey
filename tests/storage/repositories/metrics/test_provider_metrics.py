@@ -68,21 +68,40 @@ class TestDeriver:
 
         values = by_key(await storage.metric_deriver.derive(NOW))
 
-        assert values[(AWS, "2026Q4", ProviderMetric.PRODUCTS)] == 3
         assert values[(AWS, "2026Q4", ProviderMetric.DOMAINS)] == 3
         assert values[(AWS, "2026Q4", ProviderMetric.CATEGORIES)] == 3
         assert values[(AWS, "2026Q4", ProviderMetric.AI_SHARE)] == pytest.approx(1 / 3)
         assert values[(AWS, "2026Q4", ProviderMetric.COMPUTE_SHARE)] == pytest.approx(1 / 3)
         assert values[(AWS, "2026Q4", ProviderMetric.DATA_SHARE)] == pytest.approx(1 / 3)
         assert values[(AWS, "2026Q4", ProviderMetric.DEVELOPER_SHARE)] == pytest.approx(2 / 3)
-        assert values[(OVH, "2026Q4", ProviderMetric.PRODUCTS)] == 1
-        assert values[(AWS, "2025Q1", ProviderMetric.LAUNCHES)] == 2
-        assert values[(AWS, "2026Q3", ProviderMetric.DELETIONS)] == 1
-        assert values[(AZURE, "2026Q4", ProviderMetric.MARKETPLACE_SIZE)] == 3
-        assert values[(AZURE, "2026Q4", ProviderMetric.PUBLISHERS)] == 2
+        assert values[(OVH, "2026Q4", ProviderMetric.DOMAINS)] == 1
         assert values[(AZURE, "2026Q4", ProviderMetric.AI_MODEL_SHARE)] == pytest.approx(1 / 3)
         assert values[(AZURE, "2026Q4", ProviderMetric.SAAS_SHARE)] == pytest.approx(2 / 3)
         assert not any(metric is ProviderMetric.PARITY for _, _, metric in values)
+        charted = {
+            ProviderMetric.PRODUCTS,
+            ProviderMetric.LAUNCHES,
+            ProviderMetric.DELETIONS,
+            ProviderMetric.MARKETPLACE_SIZE,
+            ProviderMetric.PUBLISHERS,
+            ProviderMetric.NEW_LISTINGS,
+        }
+        assert not charted & {metric for _, _, metric in values}, "the trend charts' pipeline measures them"
+
+    async def test_the_breadth_and_mix_are_rebuilt_for_every_quarter(self, storage: Storage) -> None:
+        await seed(storage)
+        await execute(storage, "UPDATE products SET added_at = '2026-01-05' WHERE name = 'RDS'")
+        await execute(storage, "UPDATE products SET added_at = '2024-06-01' WHERE name = 'Old'")
+
+        values = by_key(await storage.metric_deriver.derive(NOW))
+
+        assert values[(AWS, "2024Q2", ProviderMetric.DOMAINS)] == 0, "only the undomained Old is listed"
+        assert values[(AWS, "2025Q1", ProviderMetric.DOMAINS)] == 2
+        assert values[(AWS, "2025Q1", ProviderMetric.AI_SHARE)] == pytest.approx(1 / 3)
+        assert values[(AWS, "2026Q1", ProviderMetric.DATA_SHARE)] == pytest.approx(1 / 4)
+        assert values[(AWS, "2026Q3", ProviderMetric.DATA_SHARE)] == pytest.approx(1 / 3), "Old deleted in August"
+        assert (AWS, "2024Q1", ProviderMetric.DOMAINS) not in values, "nothing listed yet"
+        assert values[(AZURE, "2026Q4", ProviderMetric.AI_MODEL_SHARE)] == pytest.approx(1 / 3)
 
     async def test_the_parity_counts_the_services_matched_with_a_leader(self, storage: Storage) -> None:
         await seed(storage)
@@ -103,7 +122,7 @@ class TestDeriver:
         assert values[(OVH, "2026Q4", ProviderMetric.PARITY)] == 1
         assert values[(AWS, "2026Q4", ProviderMetric.PARITY)] == 0
 
-    async def test_the_market_shares_revenues_and_mentions_are_read(self, storage: Storage) -> None:
+    async def test_only_the_mentions_are_read_from_the_market_statistics(self, storage: Storage) -> None:
         reports = [
             build_report(
                 "2026Q2",
@@ -120,30 +139,11 @@ class TestDeriver:
         values = await storage.metric_deriver.derive(NOW)
         keyed = by_key(values)
 
-        assert keyed[(AWS, "2026Q2", ProviderMetric.MARKET_SHARE)] == 30
-        assert keyed[(AWS, "2026Q2", ProviderMetric.REVENUE)] == pytest.approx(30)
-        assert keyed[(AZURE, "2026Q2", ProviderMetric.REVENUE)] == pytest.approx(22)
         assert keyed[(CloudProvider.ORACLE, "2026Q2", ProviderMetric.MENTIONS)] == 1
         assert not any(period == "2025" for _, period, _ in keyed)
-        assert {value.source for value in values if value.metric is ProviderMetric.MARKET_SHARE} == {
-            MetricSource.SYNERGY
-        }
-
-    async def test_the_other_players_shares_and_revenues_are_read(self, storage: Storage) -> None:
-        report = build_report(
-            "2014Q3",
-            [(MarketPlayer.AMAZON, 27.0), (MarketPlayer.IBM, 7.0), (MarketPlayer.ALIBABA, 2.0)],
-            market_size_bn=4.0,
-        )
-        await storage.statistics.replace(
-            "synergy", MarketStatistics(source="Synergy Research Group", crawled_at=CRAWLED_AT, reports=[report])
-        )
-
-        keyed = by_key(await storage.metric_deriver.derive(NOW))
-
-        assert keyed[(CloudProvider.IBM, "2014Q3", ProviderMetric.MARKET_SHARE)] == 7
-        assert keyed[(CloudProvider.IBM, "2014Q3", ProviderMetric.REVENUE)] == pytest.approx(0.28)
-        assert keyed[(CloudProvider.ALIBABA, "2014Q3", ProviderMetric.REVENUE)] == pytest.approx(0.08)
+        assert {value.source for value in values if value.metric is ProviderMetric.MENTIONS} == {MetricSource.SYNERGY}
+        shares = {ProviderMetric.MARKET_SHARE, ProviderMetric.REVENUE}
+        assert not shares & {metric for _, _, metric in keyed}, "the trend charts' pipeline measures them"
 
 
 class TestRepository:
@@ -157,9 +157,13 @@ class TestRepository:
         assert await storage.refresh_metrics(NOW) > 0
         assert await storage.refresh_metrics(NOW) > 0
 
-        products = await storage.metrics.list([ProviderMetric.PRODUCTS], [AWS])
-        assert [(value.period, value.value) for value in products] == [("2026Q4", 3.0)]
-        assert await storage.metrics.list([ProviderMetric.CLOUD_REVENUE]) == []
+        domains = [(value.period, value.value) for value in await storage.metrics.list([ProviderMetric.DOMAINS], [AWS])]
+        assert domains[0] == ("2025Q1", 2.0), "the history from the first dated product"
+        assert domains[-1] == ("2026Q4", 3.0)
+        assert len(domains) == len(set(domains)), "a refresh replaces the history, it never piles it up"
+        stored = await storage.metrics.list([ProviderMetric.CLOUD_REVENUE])
+        assert (OVH, "2025Q4") not in {(value.provider, value.period) for value in stored}, "replaced by the file"
+        assert len(stored) == len(ManualMetricLoader().load()), "exactly the values of manual-metrics.yaml"
 
     async def test_rows_of_an_unknown_metric_or_source_are_skipped(
         self, storage: Storage, caplog: pytest.LogCaptureFixture

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, Tuple
 from unittest.mock import MagicMock
 
 import pytest
 from PyQt6.QtWidgets import QScrollArea, QWidget
 from pytestqt.qtbot import QtBot
 
+from analytics.series.chart_presets import ChartPresets
 from conftest import build_product, seed_catalogue, seed_marketplace
 from crawler.runner import CatalogueRunner
 from gui.analysis.analysis_view import AnalysisView
@@ -17,9 +18,14 @@ from gui.theme import Theme
 from gui.window.main_window import MainWindow
 from models.cloud.enums import CloudProvider, Country, SoftwareCategory
 from models.cloud.software.marketplace_software import MarketplaceSoftware
+from models.companies.enums import CompanyIndicator
 from models.configuration.storage.storage_settings import StorageSettings
 from models.storage.enums import DatasetKind
-from models.trends.enums import ChartKind, ChartPreset, SeriesGrouping
+from models.trends.chart_axes import ChartAxes
+from models.trends.enums import ChartKind, ChartMetric, ChartPreset, ChartScope, SeriesGrouping, ValueTransform
+from models.trends.metric_point import MetricPoint
+from models.trends.metric_series import MetricSeries
+from models.trends.trend_result import TrendResult
 from storage.storage import Storage
 
 
@@ -33,7 +39,7 @@ def scrolled(widget: QWidget) -> bool:
 
 
 class TestAnalysisView:
-    def test_one_card_holds_every_former_card(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
+    def test_one_card_holds_one_chart_the_leaders_and_the_prices(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
         view = AnalysisView(Theme(), offline_loop)
         qtbot.addWidget(view)
         card = view.evolution
@@ -41,14 +47,27 @@ class TestAnalysisView:
 
         assert view.evolution_section.key == "analysis/evolution"
         assert view.evolution_section.title() == "Cloud Provider general trends"
-        assert card.keys() == [*chart_keys, "analysis/leaders", "analysis/prices"]
-        assert card.titles() == [*(panel.heading()[0] for panel in view.panels), "Leaders", "Prices"]
-        assert [panel.axes().preset for panel in view.panels] == [preset for _, _, preset in AnalysisView.CHARTS]
-        assert view.panels[-2].axes().facet_by is SeriesGrouping.PROVIDER, "the domain trends of each provider"
-        assert view.panels[-1].axes().columns is SeriesGrouping.AUDIENCE, "the audience mix of each provider"
-        assert view.panels[0].axes().chart is ChartKind.BUBBLE
+        assert chart_keys == ["analysis/trends"]
+        assert card.keys() == ["analysis/trends", "analysis/leaders", "analysis/prices"]
+        assert card.titles() == [view.panels[0].heading()[0], "Leaders", "Prices"]
+        trends = card.body_of("analysis/trends")
+        assert trends is view.trends
+        assert trends.isAncestorOf(view.panels[0]), "the chart"
+        assert trends.isAncestorOf(view.financials.note), "the explanation of the company indicators under it"
+        assert trends.isAncestorOf(view.financials.table), "the latest company figures under it"
+        assert view.financials.figures_body.isHidden(), "no company metric drawn"
+        assert view.panels[0].picker.company_box is not None, "the companies, period and currency of the financials"
+        assert not any(section.key.startswith("analysis/financials") for section in view.sections.sections)
+        axes = view.panels[0].axes()
+        assert axes.preset is ChartPreset.PROVIDER_GROWTH
+        assert axes.chart is ChartKind.LINE
+        assert [axes.y, *axes.extra_y] == [
+            ChartMetric.CATALOGUE_SIZE,
+            ChartMetric.MARKETPLACE_SIZE,
+            ChartMetric.PUBLISHERS,
+        ], "several curves on one chart"
         for key, panel in zip(chart_keys, view.panels, strict=True):
-            assert card.body_of(key) is panel, "the same configurable chart, its saved axes kept"
+            assert card.body_of(key).isAncestorOf(panel), "the same configurable chart, its saved axes kept"
             assert card.tools_of(key) is panel.tools
         leaders = card.body_of("analysis/leaders")
         assert leaders.isAncestorOf(view.history.chart), "the leaders timeline"
@@ -74,6 +93,51 @@ class TestAnalysisView:
         again = AnalysisView(Theme(), offline_loop, store=store)
         qtbot.addWidget(again)
         assert again.evolution.current_key() == "analysis/leaders"
+
+    def test_the_card_is_as_tall_as_the_view_shown(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
+        view = AnalysisView(Theme(), offline_loop, store=ChartStateStore())
+        qtbot.addWidget(view)
+        card = view.evolution
+        leaders = card.body_of("analysis/leaders").minimumSizeHint().height()
+
+        card.select("analysis/trends")
+        trends = card.views.minimumSizeHint().height()
+        card.select("analysis/leaders")
+
+        assert trends < leaders, "the tall leaders view no longer stretches the chart"
+        assert trends <= view.panels[0].chart().FIT_HEIGHT + 200
+        assert card.views.minimumSizeHint().height() >= leaders
+
+    def test_the_company_financials_are_drawn_by_the_chart(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
+        view = AnalysisView(Theme(), offline_loop, store=ChartStateStore())
+        qtbot.addWidget(view)
+        panel = view.panels[0]
+        shown: List[Tuple[List[str], List[CompanyIndicator]]] = []
+        view.financials.show_figures = lambda companies, indicators: shown.append(  # type: ignore[method-assign]
+            (list(companies), list(indicators))
+        )
+
+        panel.apply_preset(ChartPreset.COMPANY_FINANCIALS)
+        panel.show_result(
+            panel.axes(),
+            TrendResult(series=[MetricSeries(key="ibm", points=[MetricPoint(x=24300, y=1e9)])], total_count=1),
+        )
+
+        assert not view.financials.figures_body.isHidden(), "the latest figures under the chart"
+        assert shown == [(["ibm"], [CompanyIndicator.NET_INCOME])], "the companies of the lines drawn"
+        panel.apply_preset(ChartPreset.PROVIDER_GROWTH)
+        assert view.financials.figures_body.isHidden()
+        per_provider = (
+            ChartPresets()
+            .axes(ChartPreset.PROVIDER_GROWTH)
+            .model_copy(update={"preset": None, "extra_y": (ChartMetric.COMPANY_REVENUE,)})
+        )
+        panel.picker.set_axes(per_provider)
+        panel.show_result(
+            panel.picker.axes(),
+            TrendResult(series=[MetricSeries(key="amazon-web-services", points=[MetricPoint(x=24300, y=1.0)])]),
+        )
+        assert shown[-1] == (["amazon"], [CompanyIndicator.REVENUE]), "the parent company of each provider drawn"
 
     def test_a_chart_renamed_renames_its_view(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
         view = AnalysisView(Theme(), offline_loop)
@@ -110,8 +174,60 @@ class TestAnalysisView:
         view.refresh()
 
         assert all(controller.timer.isActive() for controller in view.controllers)
-        assert view.panels[1].available == frozenset({DatasetKind.CATALOGUE})
-        assert view.panels[0].axes().preset is ChartPreset.SHARE_VS_LISTINGS
+        assert view.panels[0].available == frozenset({DatasetKind.CATALOGUE})
+        assert view.panels[0].axes().preset is ChartPreset.PROVIDER_GROWTH
+
+    def test_the_merged_chart_draws_every_former_chart(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
+        view = AnalysisView(Theme(), offline_loop)
+        qtbot.addWidget(view)
+        panel = view.panels[0]
+
+        panel.apply_preset(ChartPreset.DOMAIN_TRENDS_BY_PROVIDER)
+        domains = panel.axes()
+        panel.apply_preset(ChartPreset.AUDIENCE_MIX_BY_PROVIDER)
+        audience = panel.axes()
+        panel.apply_preset(ChartPreset.SHARE_VS_LISTINGS)
+
+        assert (domains.scope, domains.y, domains.series_by) == (
+            ChartScope.ANALYSIS,
+            ChartMetric.MARKETPLACE_SIZE,
+            SeriesGrouping.DOMAIN,
+        )
+        assert domains.facet_by is SeriesGrouping.PROVIDER, "the domain trends of each provider"
+        assert (audience.chart, audience.columns) == (ChartKind.MIX, SeriesGrouping.AUDIENCE)
+        assert panel.axes().chart is ChartKind.BUBBLE
+
+    def test_the_saved_former_charts_stay_one_click_away(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
+        store = ChartStateStore()
+        catalogue = ChartAxes(scope=ChartScope.ANALYSIS, y=ChartMetric.CATALOGUE_SIZE)
+        store.set_axes("analysis/rank", catalogue)
+        store.set_axes(
+            "analysis/blocs",
+            ChartAxes(scope=ChartScope.ANALYSIS, y=ChartMetric.PUBLISHERS, transform=ValueTransform.RANK),
+        )
+        store.set_axes("analysis/domain-trends", ChartAxes(scope=ChartScope.MARKETPLACE, y=ChartMetric.ADDED))
+        store.set_axes("analysis/audience", ChartAxes(scope=ChartScope.ANALYSIS, y=ChartMetric.SHARE))
+        view = AnalysisView(Theme(), offline_loop, store=store)
+        qtbot.addWidget(view)
+        panel = view.panels[0]
+        views = panel.views_button.menu()
+        assert views is not None
+        titles = [action.text() for action in views.actions()]
+
+        start = titles.index("Your former charts")
+        assert titles[start + 1 :] == [
+            "Catalogue size by provider",
+            "Publishers by provider",
+            "Added software by provider",
+            "Market share by provider",
+        ]
+        merged = panel.axes()
+        assert merged.y is ChartMetric.CATALOGUE_SIZE
+        assert merged.extra_y == (ChartMetric.PUBLISHERS, ChartMetric.SOFTWARE_ADDED, ChartMetric.SHARE), (
+            "the counts and the shares of every former line chart on one chart, two value axes"
+        )
+        next(action for action in views.actions() if action.text() == "Publishers by provider").trigger()
+        assert panel.axes().transform is ValueTransform.RANK
 
 
 @pytest.mark.db
@@ -146,10 +262,11 @@ class TestChartsInTheWindow:
             for section in sections
             if not section.key.endswith("/table") and not section.key.startswith("correspondence/")
         ]
-        assert len(charts) == 48, "the 7 market cards make one"
+        assert len(charts) == 16, (
+            "one card per analysis: the 7 market cards, the drivers, compounding, niches, ecosystems and prices"
+        )
         assert all(scrolled(section) for section in charts)
         assert sorted(section.key for section in sections if section not in charts) == [
-            "analysis/drivers/table",
             "catalogue/table",
             "correspondence/controls",
             "correspondence/details/concept",

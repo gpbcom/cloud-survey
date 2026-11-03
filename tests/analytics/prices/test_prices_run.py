@@ -34,6 +34,7 @@ class FakePriceCrawler:
         self.amount = amount
         self.price_reads: Dict[str, PriceSource] = {}
         self.price_failures: Set[str] = set()
+        self.price_gone: Set[str] = set()
         self.provider = CloudProvider.SCALEWAY
 
     def use_prices(

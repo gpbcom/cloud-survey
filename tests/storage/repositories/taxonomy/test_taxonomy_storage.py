@@ -273,6 +273,22 @@ class TestPinnedAndLlm:
         await crawl(storage, [software("Zorblax", description="Zorblax again")], day=2)
         assert (await by_name(storage))["Zorblax"].service_categories == ["other"]
 
+    async def test_an_item_filed_under_a_domain_only_goes_to_the_language_model(self, storage: Storage) -> None:
+        await storage.seeder.seed()
+        await crawl(storage, [software("Zorblax", ("Аналитика",))])
+        item = (await by_name(storage))["Zorblax"]
+        assert (item.service_categories, item.service_domains) == ([], ["data-analytics"])
+
+        (stored,) = await storage.marketplaces.unclassified_batch(10)
+        categories = {stored.id: (["business-intelligence"], ["data-analytics"])}
+        assert await storage.marketplaces.apply_llm_categories(categories) == 1
+        await crawl(storage, [software("Zorblax", ("Аналитика",))], day=1)
+        await storage.marketplaces.recategorize(PROVIDER)
+
+        item = (await by_name(storage))["Zorblax"]
+        assert (item.service_categories, item.categories_source) == (["business-intelligence"], CategorySource.LLM)
+        assert await storage.marketplaces.unclassified_batch(10) == []
+
 
 class TestQueries:
     async def test_the_items_are_filtered_and_counted_by_taxonomy_node(self, storage: Storage) -> None:

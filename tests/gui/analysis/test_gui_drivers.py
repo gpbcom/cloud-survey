@@ -19,10 +19,12 @@ from gui.analysis.drivers.charts.driver_scatter_grid import DriverScatterGrid
 from gui.analysis.drivers.controls.driver_controls import DriverControls
 from gui.analysis.drivers.drivers_panel import DriversPanel
 from gui.analysis.drivers.notes.help_chip import HelpChip
+from gui.charts.sections.chart_state_store import ChartStateStore
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider
 from models.drivers.enums import (
+    DriverCard,
     DriverRole,
     DriverScope,
     DriverWarningKind,
@@ -73,30 +75,50 @@ class TestDriverControls:
         controls = DriverControls(catalog)
         qtbot.addWidget(controls)
 
-        built = controls.query()
+        queries = controls.queries()
 
-        assert built is not None
+        assert len(queries) == 1
+        built = queries[0]
         assert built.target is catalog.targets()[0].metric
         assert set(built.criteria) <= set(DriverControls.DEFAULT_CRITERIA)
         assert built.target not in built.criteria
         assert built.scope is DriverScope.CROSS_SECTION
         assert built.lag == 0
         assert not controls.lag_box.isEnabled()
-        assert controls.criteria_button.text() == f"Criteria ({len(built.criteria)}) ▾"
+        others = len(controls.criteria) - DriverControls.SHOWN_NAMES
+        assert controls.criteria_button.text().startswith(f"Criteria: {catalog.label(controls.criteria[0])}, ")
+        assert controls.criteria_button.text().endswith(f" +{others} ▾")
+        assert controls.targets_button.text() == f"Targets: {catalog.label(built.target)} ▾"
 
-    def test_the_target_is_never_a_criterion(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+    def test_a_target_is_left_out_of_its_own_run_only(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
         controls = DriverControls(catalog)
         qtbot.addWidget(controls)
 
-        controls.target_box.setCurrentIndex(controls.target_box.findData(ProviderMetric.PRODUCTS.value))
+        controls.set_targets([ProviderMetric.PRODUCTS, ProviderMetric.REVENUE])
+        controls.set_checked([ProviderMetric.PRODUCTS, ProviderMetric.CAPEX], [ProviderMetric.PRODUCTS])
 
-        built = controls.query()
-        assert built is not None
-        assert ProviderMetric.PRODUCTS not in built.criteria
-        disabled = [
-            str(action.data()) for action in controls._actions(controls.criteria_button) if not action.isEnabled()
-        ]
-        assert disabled == [ProviderMetric.PRODUCTS.value]
+        products, revenue = controls.queries()
+        assert (products.target, products.criteria, products.controls) == (
+            ProviderMetric.PRODUCTS,
+            [ProviderMetric.CAPEX],
+            [],
+        )
+        assert (revenue.target, revenue.criteria, revenue.controls) == (
+            ProviderMetric.REVENUE,
+            [ProviderMetric.PRODUCTS, ProviderMetric.CAPEX],
+            [ProviderMetric.PRODUCTS],
+        )
+        assert controls.targets_button.text() == "Targets: Catalogue size, Revenue (share × market) ▾"
+
+    def test_a_target_whose_only_criterion_is_itself_has_no_run(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+        controls = DriverControls(catalog)
+        qtbot.addWidget(controls)
+
+        controls.set_targets([ProviderMetric.PRODUCTS])
+        controls.set_checked([ProviderMetric.PRODUCTS])
+
+        assert controls.queries() == []
+        assert not controls.run_button.isEnabled()
 
     def test_a_panel_takes_the_lag_and_the_controls(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
         controls = DriverControls(catalog)
@@ -105,9 +127,8 @@ class TestDriverControls:
         controls.lag_box.setValue(3)
         controls.set_checked([ProviderMetric.CAPEX], [ProviderMetric.PRODUCTS])
 
-        built = controls.query()
+        built = controls.queries()[0]
 
-        assert built is not None
         assert built.scope is DriverScope.PANEL
         assert built.lag == 3
         assert built.criteria == [ProviderMetric.CAPEX]
@@ -119,19 +140,21 @@ class TestDriverControls:
 
         controls.set_checked([])
 
-        assert controls.query() is None
+        assert controls.queries() == []
         assert not controls.run_button.isEnabled()
 
-    def test_the_criteria_are_capped(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+    def test_the_criteria_and_the_controls_are_capped(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
         controls = DriverControls(catalog)
         qtbot.addWidget(controls)
-        actions = controls._actions(controls.controls_button)
+        metrics = [definition.metric for definition in catalog.definitions]
 
-        for action in actions[:6]:
-            action.setChecked(True)
-            controls._on_control(action)
+        controls.apply(DriverRole.CONTROL, metrics[:6])
+        controls.apply(DriverRole.CRITERION, metrics[:30])
+        controls.apply(DriverRole.TARGET, [definition.metric for definition in catalog.targets()])
 
-        assert len(controls._checked(controls.controls_button)) == DriverControls.MAX_CONTROLS
+        assert controls.controls == metrics[: DriverControls.MAX_CONTROLS]
+        assert len(controls.criteria) == DriverControls.MAX_CRITERIA
+        assert len(controls.targets) == len(catalog.targets()), "the targets have no limit: one run each"
 
 
 class TestDriversPanel:
@@ -140,7 +163,8 @@ class TestDriversPanel:
         panel = DriversPanel(Theme(), loop, catalog)
         qtbot.addWidget(panel)
         panel.controls.set_checked([ProviderMetric.REGIONS, ProviderMetric.CAPEX])
-        panel.controls.target_box.setCurrentIndex(panel.controls.target_box.findData(ProviderMetric.REVENUE.value))
+        panel.controls.set_targets([ProviderMetric.REVENUE])
+        panel.bridge.refresh = AsyncMock(return_value=0)  # type: ignore[method-assign]
 
         panel.controls.run_button.click()
 
@@ -150,11 +174,13 @@ class TestDriversPanel:
         storage = MagicMock()
         storage.refresh_metrics = AsyncMock(return_value=90)
         storage.metrics.list = AsyncMock(return_value=planted())
-        outcome = asyncio.run(job(storage))
+        outcomes = asyncio.run(job(storage))
         storage.refresh_metrics.assert_awaited_once()
-        on_done(outcome)
+        panel.bridge.refresh.assert_awaited_once()
+        on_done(outcomes)
 
-        result, _ = outcome
+        result, _ = outcomes[0]
+        assert panel.target_tabs.isHidden(), "a single target needs no tab"
         assert not panel.stale
         assert result.coefficients[0].criterion is ProviderMetric.CAPEX
         assert next(bar[0] for bar in panel.importance_chart.bars) == "Capital expenditure"
@@ -171,7 +197,7 @@ class TestDriversPanel:
         qtbot.addWidget(panel)
         analysis = DriverAnalysis(catalog)
         values = planted()
-        panel._on_outcome(0, (analysis.run(query(), values), analysis.panel.build(query(), values)))
+        panel._on_outcome(0, [(analysis.run(query(), values), analysis.panel.build(query(), values))])
         capex = {value.provider: value.value for value in values if value.metric is ProviderMetric.CAPEX}
         assert panel.scale_button.isChecked()
         logged = {provider: x for provider, _, x, _ in panel.scatters.charts[0].points}
@@ -205,7 +231,7 @@ class TestDriversPanel:
         )
         panel.generation = 2
 
-        panel._on_outcome(1, outcome)
+        panel._on_outcome(1, [outcome])
 
         assert panel.outcome is None
         assert panel.table.rowCount() == 0
@@ -215,8 +241,9 @@ class TestDriversPanel:
         qtbot.addWidget(panel)
         few = [value for value in planted() if value.provider in PROVIDERS[:3]]
         analysis = DriverAnalysis(catalog)
+        panel.measures = few
 
-        panel._on_outcome(0, (analysis.run(query(), few), analysis.panel.build(query(), few)))
+        panel._on_outcome(0, [(analysis.run(query(), few), analysis.panel.build(query(), few))])
 
         assert not panel.caveats.isHidden()
         kinds = [warning.kind for warning in panel.caveats.warnings]
@@ -226,13 +253,27 @@ class TestDriversPanel:
         assert panel.caveats.caption.text() == f"Caveats ({len(kinds)})"
         assert panel.importance_chart.bars == []
         assert "No regression" in panel.summary.text()
+        assert "3 observations cannot fit even one criterion" in panel.importance_chart.message, "the real reason"
+        assert panel.coefficient_chart.message == panel.importance_chart.message
+
+    def test_a_target_without_any_measure_says_so(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+        panel = DriversPanel(Theme(), MagicMock(), catalog)
+        qtbot.addWidget(panel)
+        values = [value for value in planted() if value.metric is not ProviderMetric.REVENUE]
+        analysis = DriverAnalysis(catalog)
+        panel.measures = values
+
+        panel._on_outcome(0, [(analysis.run(query(), values), analysis.panel.build(query(), values))])
+
+        assert f"Nothing is stored for {catalog.label(ProviderMetric.REVENUE)} yet" in panel.importance_chart.message
+        assert "manual-metrics.yaml" in panel.summary.text()
 
     def test_the_observations_are_exported(self, qtbot: QtBot, catalog: MetricCatalog, tmp_path: Path) -> None:
         panel = DriversPanel(Theme(), MagicMock(), catalog)
         qtbot.addWidget(panel)
         assert panel.export(tmp_path / "none.csv") is None
         analysis = DriverAnalysis(catalog)
-        panel._on_outcome(0, (analysis.run(query(), planted()), analysis.panel.build(query(), planted())))
+        panel._on_outcome(0, [(analysis.run(query(), planted()), analysis.panel.build(query(), planted()))])
 
         written = panel.export(tmp_path / "drivers.csv")
 
@@ -261,28 +302,32 @@ class TestDriversPanel:
 
 
 class TestAnalysisViewDrivers:
-    def test_the_driver_charts_can_be_widened(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
-        view = AnalysisView(Theme(), offline_loop)
+    def test_one_card_holds_the_controls_and_every_view(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
+        view = AnalysisView(Theme(), offline_loop, store=ChartStateStore())
         qtbot.addWidget(view)
+        card = view.drivers_card
 
-        keys = [section.key for section in view.driver_sections]
-
-        assert keys == [
-            "analysis/drivers/table",
-            "analysis/drivers-correlations",
-            "analysis/drivers-importance",
-            "analysis/drivers-scatter",
-            "analysis/drivers-metrics",
-        ]
-        assert view.driver_sections[0].widen_button is None
-        window = view.driver_sections[1].open_window()
+        assert view.drivers_section.key == "analysis/drivers"
+        assert view.drivers_section.title() == "Rise drivers"
+        assert card.controls is view.drivers
+        assert card.view_keys() == [view.value for view in DriverCard]
+        assert card.body_of(DriverCard.CORRELATIONS.value) is view.drivers.correlation_chart
+        assert card.body_of(DriverCard.METRICS.value) is view.drivers.metrics_table
+        assert card.body_of(DriverCard.RESULTS.value).isAncestorOf(view.drivers.table), "every figure kept"
+        assert card.body_of(DriverCard.OVERVIEW.value).isAncestorOf(view.drivers.caveats), "the warnings"
+        assert not any(section.key.startswith("analysis/drivers-") for section in view.sections.sections)
+        card.select(DriverCard.SCATTER.value)
+        assert card.views.tools.currentWidget() is view.drivers.scale_button
+        window = view.drivers_section.open_window()
         assert window is not None
-        assert view.drivers.correlation_chart.window() is window
+        assert view.drivers.correlation_chart.window() is window, "the whole card widens"
         window.close_button.click()
         assert view.drivers.correlation_chart.window() is not window
         view.refresh()
         assert view.drivers.stale
-        assert view.driver_sections[3].tools is view.drivers.scale_button
+        for key in card.view_keys():
+            card.select(key)
+            assert card.minimumSizeHint().height() <= 760, f"the {key} view fits on the screen"
 
 
 @pytest.mark.db
@@ -293,7 +338,7 @@ class TestDriversOnTheDatabase:
         await storage.metrics.upsert(planted(MetricSource.EDGAR))
         panel = DriversPanel(Theme(), gui_loop, catalog)
         qtbot.addWidget(panel)
-        panel.controls.target_box.setCurrentIndex(panel.controls.target_box.findData(ProviderMetric.REVENUE.value))
+        panel.controls.set_targets([ProviderMetric.REVENUE])
         panel.controls.set_checked([ProviderMetric.REGIONS, ProviderMetric.CAPEX])
 
         panel.run()
@@ -310,7 +355,7 @@ class TestRoleLegend:
     def test_the_legend_follows_the_pickers(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
         panel = DriversPanel(Theme(), MagicMock(), catalog)
         qtbot.addWidget(panel)
-        panel.controls.target_box.setCurrentIndex(panel.controls.target_box.findData(ProviderMetric.REVENUE.value))
+        panel.controls.set_targets([ProviderMetric.REVENUE])
 
         panel.controls.set_checked(
             [ProviderMetric.REGIONS, ProviderMetric.CAPEX, ProviderMetric.AGE], [ProviderMetric.PRODUCTS]
@@ -382,7 +427,7 @@ class TestWarningBoard:
             bootstrap=0,
         )
         analysis = DriverAnalysis(catalog)
-        panel._on_outcome(0, (analysis.run(three, values), analysis.panel.build(three, values)))
+        panel._on_outcome(0, [(analysis.run(three, values), analysis.panel.build(three, values))])
         index = next(
             position
             for position, warning in enumerate(panel.caveats.warnings)
@@ -464,7 +509,7 @@ class TestColumnGuide:
         panel = DriversPanel(Theme(), MagicMock(), catalog)
         qtbot.addWidget(panel)
         analysis = DriverAnalysis(catalog)
-        panel._on_outcome(0, (analysis.run(query(), planted()), analysis.panel.build(query(), planted())))
+        panel._on_outcome(0, [(analysis.run(query(), planted()), analysis.panel.build(query(), planted()))])
         panel.show()
         entry = panel.guide.entries[5]
 
@@ -499,7 +544,7 @@ class TestScatterGrid:
             bootstrap=0,
         )
 
-        panel._on_outcome(0, (analysis.run(three, planted()), analysis.panel.build(three, planted())))
+        panel._on_outcome(0, [(analysis.run(three, planted()), analysis.panel.build(three, planted()))])
 
         charts = panel.scatters.charts
         assert [chart.x_label for chart in charts] == [
@@ -529,24 +574,43 @@ class TestScatterGrid:
         grid.resize(1900, 600)
 
         assert narrow == 2
-        assert grid.columns == 4
+        assert grid.columns == 5
         layout = grid.grid
-        assert layout.getItemPosition(layout.indexOf(grid.charts[4])) == (1, 0, 1, 1)
+        assert layout.getItemPosition(layout.indexOf(grid.charts[4])) == (0, 4, 1, 1)
+        assert all(chart.minimumHeight() == DriverScatterGrid.CHART_HEIGHT for chart in grid.charts), "one row fits"
         grid.set_panels([], "target", QColor("blue"), QColor("red"), "Nothing to plot.")
         assert grid.charts == []
         assert grid.message.text() == "Nothing to plot."
+
+    def test_a_run_draws_the_coefficients_and_the_overview(
+        self, qtbot: QtBot, offline_loop: StorageLoop, catalog: MetricCatalog
+    ) -> None:
+        view = AnalysisView(Theme(), offline_loop, store=ChartStateStore())
+        qtbot.addWidget(view)
+        analysis = DriverAnalysis(catalog)
+        result = analysis.run(query(), planted())
+
+        view.drivers._on_outcome(0, [(result, analysis.panel.build(query(), planted()))])
+
+        assert len(view.drivers.coefficient_chart.rows) == len(result.coefficients)
+        assert view.drivers.overview.tiles, "the observations, providers and fits"
+        texts = view.drivers.overview.texts()
+        assert texts, "the findings"
+        assert set(view.drivers.overview.links) <= {card.value for card in DriverCard} | {""}
+        view.drivers.overview.view_requested.emit(DriverCard.COEFFICIENTS.value)
+        assert view.drivers_card.current_key() == DriverCard.COEFFICIENTS.value
 
     def test_the_charts_widen_together(self, qtbot: QtBot, offline_loop: StorageLoop, catalog: MetricCatalog) -> None:
         view = AnalysisView(Theme(), offline_loop)
         qtbot.addWidget(view)
         analysis = DriverAnalysis(catalog)
-        view.drivers._on_outcome(0, (analysis.run(query(), planted()), analysis.panel.build(query(), planted())))
-        section = view.driver_sections[3]
+        view.drivers._on_outcome(0, [(analysis.run(query(), planted()), analysis.panel.build(query(), planted()))])
+        section = view.drivers_section
 
         window = section.open_window()
 
         assert window is not None
-        assert section.body is view.drivers.scatters
+        assert section.body is view.drivers_card
         assert view.drivers.scatters.window() is window
         assert all(chart.window() is window for chart in view.drivers.scatters.charts)
         window.close_button.click()
@@ -560,32 +624,32 @@ class TestDriverTooltips:
         panel = DriversPanel(Theme(), MagicMock(), catalog)
         qtbot.addWidget(panel)
         controls = panel.controls
-        menus = [controls.criteria_button.menu(), controls.controls_button.menu()]
-        actions = [action for menu in menus if menu is not None for action in menu.actions() if action.isCheckable()]
-
-        targets = [
-            str(controls.target_box.itemData(index, Qt.ItemDataRole.ToolTipRole))
-            for index in range(controls.target_box.count())
-        ]
+        roles = (DriverRole.TARGET, DriverRole.CRITERION, DriverRole.CONTROL)
+        pickers = {role: controls.picker(role) for role in roles}
+        for dialog in pickers.values():
+            qtbot.addWidget(dialog)
+        tips = {
+            role: {metric: item.toolTip(0) for metric, item in dialog.tree.items.items()}
+            for role, dialog in pickers.items()
+        }
         scopes = [
             str(controls.scope_box.itemData(index, Qt.ItemDataRole.ToolTipRole))
             for index in range(controls.scope_box.count())
         ]
 
-        assert all(menu is not None and menu.toolTipsVisible() for menu in menus)
-        assert len(actions) == 2 * len(catalog.definitions)
-        assert all("Transformed:" in action.toolTip() and "Source:" in action.toolTip() for action in actions)
-        assert all("Transformed:" in tip for tip in targets)
+        assert len(tips[DriverRole.TARGET]) == len(catalog.targets())
+        assert len(tips[DriverRole.CRITERION]) == len(tips[DriverRole.CONTROL]) == len(catalog.definitions)
+        everything = [tip for role_tips in tips.values() for tip in role_tips.values()]
+        assert all("Transformed:" in tip and "Source:" in tip and "How to read it:" in tip for tip in everything)
         assert all(tip.startswith("<qt>") and len(tip) > 60 for tip in scopes)
         assert "quarters the criteria lead" in controls.lag_box.toolTip()
-        context = next(action for action in actions if action.data() == ProviderMetric.CONTEXT_DRAM_HHI.value).toolTip()
-        assert "Criteria common to every provider" in context
+        assert "Criteria common to every provider" in tips[DriverRole.CRITERION][ProviderMetric.CONTEXT_DRAM_HHI]
 
     def test_the_run_tooltip_says_what_will_be_computed(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
         panel = DriversPanel(Theme(), MagicMock(), catalog)
         qtbot.addWidget(panel)
         controls = panel.controls
-        controls.target_box.setCurrentIndex(controls.target_box.findData(ProviderMetric.STOCK_VALUE.value))
+        controls.set_targets([ProviderMetric.STOCK_VALUE])
         controls.set_checked([ProviderMetric.USAGE_SEARCH, ProviderMetric.HOME_FX_CHANGE], [ProviderMetric.AGE])
 
         latest = controls.run_button.toolTip()
@@ -622,9 +686,71 @@ class TestDriverTooltips:
         )
         on_done(asyncio.run(job(storage)))
 
-        menu = panel.controls.criteria_button.menu()
-        assert menu is not None
-        usage = next(action for action in menu.actions() if action.data() == ProviderMetric.USAGE_SEARCH.value)
-        assert "Stored:</b> 6 providers, 2009Q1 to 2026Q4, 420 measures (statcounter)" in usage.toolTip()
-        age = next(action for action in menu.actions() if action.data() == ProviderMetric.AGE.value)
-        assert "nothing yet" in age.toolTip()
+        dialog = panel.controls.picker(DriverRole.CRITERION)
+        qtbot.addWidget(dialog)
+        usage = dialog.tree.items[ProviderMetric.USAGE_SEARCH]
+        assert "Stored:</b> 6 providers, 2009Q1 to 2026Q4, 420 measures (statcounter)" in usage.toolTip(0)
+        assert usage.text(1) == "6 prov. · 2009Q1 to 2026Q4"
+        age = dialog.tree.items[ProviderMetric.AGE]
+        assert "nothing yet" in age.toolTip(0)
+        assert age.text(1) == "not stored yet"
+
+
+class TestSeveralTargets:
+    def test_each_target_gets_a_run_a_tab_and_a_column_of_the_comparison(
+        self, qtbot: QtBot, catalog: MetricCatalog
+    ) -> None:
+        loop = MagicMock()
+        panel = DriversPanel(Theme(), loop, catalog)
+        qtbot.addWidget(panel)
+        values = planted()
+        values += [
+            ProviderMetricValue(
+                provider=value.provider, period=value.period, metric=ProviderMetric.PRODUCTS, value=3 * value.value + 1
+            )
+            for value in planted()
+            if value.metric is ProviderMetric.REGIONS
+        ]
+        panel.controls.set_targets([ProviderMetric.REVENUE, ProviderMetric.PRODUCTS])
+        panel.controls.set_checked([ProviderMetric.REGIONS, ProviderMetric.CAPEX])
+        panel.bridge.refresh = AsyncMock(return_value=0)  # type: ignore[method-assign]
+        requested: List[str] = []
+        panel.comparison.view_requested.connect(requested.append)
+
+        panel.run()
+        job, on_done, _ = loop.submit.call_args.args
+        storage = MagicMock()
+        storage.refresh_metrics = AsyncMock(return_value=0)
+        storage.metrics.list = AsyncMock(return_value=values)
+        outcomes = asyncio.run(job(storage))
+        on_done(outcomes)
+
+        assert [result.query.target for result, _ in outcomes] == [ProviderMetric.REVENUE, ProviderMetric.PRODUCTS]
+        storage.metrics.list.assert_awaited_once()
+        assert not panel.target_tabs.isHidden()
+        assert [panel.target_tabs.tabText(index) for index in range(panel.target_tabs.count())] == [
+            catalog.label(ProviderMetric.REVENUE),
+            catalog.label(ProviderMetric.PRODUCTS),
+        ]
+        table = panel.comparison.table
+        assert (table.rowCount(), table.columnCount()) == (2, 2)
+        regions_products = table.item(0, 1)
+        assert regions_products is not None
+        assert regions_products.text().startswith("+1.00")
+        assert regions_products.text().endswith("**")
+        assert panel.outcome is outcomes[0]
+
+        assert catalog.label(ProviderMetric.REGIONS) in panel.comparison.criterion_card.toPlainText(), "first cell"
+        header = table.verticalHeaderItem(0)
+        assert header is not None
+        assert "How to read it:" in header.toolTip()
+        table.setCurrentCell(0, 1)
+        assert catalog.label(ProviderMetric.PRODUCTS) in panel.comparison.target_card.toPlainText()
+        assert panel.target_tabs.currentIndex() == 0, "a click only defines"
+
+        table.cellDoubleClicked.emit(0, 1)
+
+        assert panel.target_tabs.currentIndex() == 1
+        assert panel.outcome is outcomes[1]
+        assert requested == [DriverCard.RESULTS.value]
+        assert panel.summary.text().startswith(catalog.label(ProviderMetric.PRODUCTS))

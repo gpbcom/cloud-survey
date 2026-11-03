@@ -8,6 +8,7 @@ from pytestqt.qtbot import QtBot
 from analytics.niches.niche_analysis import NicheAnalysis
 from gui.analysis.analysis_view import AnalysisView
 from gui.analysis.niches.niches_panel import NichesPanel
+from gui.charts.sections.chart_state_store import ChartStateStore
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider
@@ -47,8 +48,14 @@ class TestNichesPanel:
         assert panel.config is not None
         assert panel.config.pairs
 
-    def test_every_card_has_a_body(self, panel: NichesPanel) -> None:
-        assert [card for card, _, _ in panel.cards()] == list(NicheCard)
+    def test_every_card_is_a_view_after_the_overview(self, panel: NichesPanel) -> None:
+        views = panel.result_views()
+
+        assert [key for key, _, _, _, _ in views] == ["overview", *[card.value for card in NicheCard]]
+        assert views[0][2] is panel.overview
+        assert all(body is panel.views[NicheCard(key)] for key, _, body, _, _ in views[1:])
+        assert dict((key, tools) for key, _, _, tools, _ in views)[NicheCard.OVERLAP.value] is panel.year_tools
+        assert panel.views[NicheCard.CONTROLS].table is panel.coverage_table, "every table kept"
 
     def test_an_analysis_fills_the_tables_and_the_year_picker(self, panel: NichesPanel) -> None:
         panel.generation = 1
@@ -59,6 +66,20 @@ class TestNichesPanel:
         assert panel.market_table.rowCount() == 2
         assert panel.overlap_table.rowCount() == 2
         assert panel.coverage_table.rowCount() == 2
+
+    def test_an_analysis_draws_the_charts_and_the_overview(self, panel: NichesPanel) -> None:
+        panel.generation = 1
+
+        panel._on_outcome(1, planted_report(panel))
+
+        assert len(panel.coverage_chart.bars) == 2
+        assert panel.market_chart.values, "the median, P10 and P90 lines"
+        assert len(panel.overlap_chart.rows) == 2
+        assert panel.overlap_chart.cell_text(0, 0) == "1.00"
+        panel.year.setCurrentIndex(0)
+        assert "2020" in panel.overlap_chart.scale_title, "the matrix follows the year picked"
+        assert panel.overview.texts(), "the findings"
+        assert set(panel.overview.links) <= {card.value for card in NicheCard}
 
     def test_a_late_answer_is_dropped(self, panel: NichesPanel) -> None:
         panel.generation = 2
@@ -75,10 +96,17 @@ class TestNichesPanel:
 
 
 class TestAnalysisViewNiches:
-    def test_every_card_has_a_section(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
-        view = AnalysisView(Theme(), offline_loop)
+    def test_one_card_holds_the_controls_and_every_view(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
+        view = AnalysisView(Theme(), offline_loop, store=ChartStateStore())
         qtbot.addWidget(view)
+        card = view.niches_card
 
-        keys = [section.key for section in view.niche_sections]
-
-        assert keys == [f"analysis/niches-{card.value}" for card in NicheCard]
+        assert view.niches_section.key == "analysis/niches"
+        assert card.controls is view.niches
+        assert card.view_keys() == ["overview", *[c.value for c in NicheCard]]
+        assert not any(section.key.startswith("analysis/niches-") for section in view.sections.sections)
+        card.select(NicheCard.OVERLAP.value)
+        assert view.niches_section.tools is not None
+        for key in card.view_keys():
+            card.select(key)
+            assert card.minimumSizeHint().height() <= 760, f"the {key} view fits on the screen"

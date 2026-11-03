@@ -13,6 +13,7 @@ from pytestqt.qtbot import QtBot
 
 from analytics.companies.companies_run import CompaniesRun
 from analytics.markets.markets_collector import MarketsCollector
+from analytics.metrics.trends.trend_metric_bridge import TrendMetricBridge
 from crawler.enums import CrawlSource
 from crawler.exception import CrawlerError, EmptyCrawlError
 from crawler.factory import CrawlerFactory
@@ -29,7 +30,7 @@ from models.markets.enums import MarketFeed
 from models.markets.markets_catalog import MarketsCatalog
 from models.storage.crawl_summary import CrawlSummary
 from models.storage.enums import CrawlStatus, DatasetKind
-from storage.exception import StorageWriteError
+from storage.exception import StorageReadError, StorageWriteError
 from storage.repositories.curated.catalog_provider import CatalogProvider
 from storage.storage import Storage
 
@@ -112,6 +113,29 @@ def test_single_provider_crawl(qtbot: QtBot) -> None:
 
     assert list(signals.all_signals_and_args[0].args) == ["2 scaleway products written (2 added, 0 updated, 0 deleted)"]
     assert worker.counts == {CloudProvider.SCALEWAY: 2}
+
+
+def test_a_catalogue_crawl_computes_the_provider_metrics_again(qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = FakeRunner({CloudProvider.SCALEWAY: ["Instances"]})
+    runner.storage.refresh_metrics = AsyncMock(return_value=4)  # type: ignore[method-assign]
+    monkeypatch.setattr(TrendMetricBridge, "refresh", AsyncMock(return_value=6))
+    worker = CrawlWorker(runner, CloudProvider.SCALEWAY)
+
+    with qtbot.waitSignal(worker.succeeded) as signal:
+        worker.run()
+
+    assert signal.args == ["1 scaleway products written (1 added, 0 updated, 0 deleted)"]
+    runner.storage.refresh_metrics.assert_awaited_once()  # type: ignore[attr-defined]
+    TrendMetricBridge.refresh.assert_awaited_once()  # type: ignore[attr-defined]
+
+
+def test_a_failed_metrics_refresh_does_not_fail_the_crawl(qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = FakeRunner({CloudProvider.SCALEWAY: ["Instances"]})
+    runner.storage.refresh_metrics = AsyncMock(side_effect=StorageReadError("provider metrics", "gone"))  # type: ignore[method-assign]
+    worker = CrawlWorker(runner, CloudProvider.SCALEWAY)
+
+    with qtbot.waitSignal(worker.succeeded), qtbot.assertNotEmitted(worker.failed):
+        worker.run()
 
 
 def test_progress_is_emitted(qtbot: QtBot) -> None:
@@ -323,6 +347,7 @@ def history_runner(
     runner.run_statistics = AsyncMock(return_value=summary(DatasetKind.STATISTICS, "synergy", 12))  # type: ignore[method-assign]
     runner.storage.refresh_metrics = AsyncMock(return_value=9)  # type: ignore[method-assign]
     monkeypatch.setattr(MarketsCollector, "write_stored_shares", AsyncMock(return_value=7))
+    monkeypatch.setattr(TrendMetricBridge, "refresh", AsyncMock(return_value=3))
     return runner
 
 
@@ -333,8 +358,9 @@ def test_market_history_crawl_derives_the_shares_and_metrics(qtbot: QtBot, monke
     with qtbot.waitSignal(worker.succeeded) as signal:
         worker.run()
 
-    assert signal.args == ["12 market reports written, 7 market shares and 9 provider metrics derived"]
+    assert signal.args == ["12 market reports written, 7 market shares and 12 provider metrics derived"]
     runner.storage.refresh_metrics.assert_awaited_once()  # type: ignore[attr-defined]
+    TrendMetricBridge.refresh.assert_awaited_once()  # type: ignore[attr-defined]
 
 
 def test_market_history_without_new_report_derives_from_the_stored_one(
@@ -347,7 +373,7 @@ def test_market_history_without_new_report_derives_from_the_stored_one(
     with qtbot.waitSignal(worker.succeeded) as signal:
         worker.run()
 
-    assert signal.args == ["no new market report, 7 market shares and 9 provider metrics derived"]
+    assert signal.args == ["no new market report, 7 market shares and 12 provider metrics derived"]
 
 
 def test_statistics_crawl_without_report_fails(qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -373,7 +399,7 @@ def test_compounding_crawl_runs_the_catalogues_then_the_history(
         worker.run()
 
     assert signal.args == [
-        "2 catalogues updated, 12 market reports written, 7 market shares and 9 provider metrics derived"
+        "2 catalogues updated, 12 market reports written, 7 market shares and 12 provider metrics derived"
     ]
     assert worker.counts == {CloudProvider.AWS: 1, CloudProvider.SCALEWAY: 1}
     assert "Background crawl of amazon-web-services, scaleway (catalogue, market history) started." in caplog.messages

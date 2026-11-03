@@ -18,6 +18,7 @@ from models.trends.enums import (
     ChartPreset,
     ChartScope,
     MatrixCell,
+    MetricUnit,
     OptionBlock,
     SeriesGrouping,
     ValueTransform,
@@ -211,3 +212,142 @@ class TestAudienceRules:
 
         assert AxisRules().is_valid(axes)
         assert SeriesGrouping.AUDIENCE in (axes.series_by, axes.columns)
+
+
+class TestSeveralMetrics:
+    def test_only_a_line_chart_draws_other_metrics(self) -> None:
+        rules = AxisRules()
+        line = ChartAxes(scope=ChartScope.ANALYSIS, y=ChartMetric.CATALOGUE_SIZE, extra_y=(ChartMetric.PUBLISHERS,))
+
+        assert rules.repair(line) == line
+        assert rules.repair(line.model_copy(update={"chart": ChartKind.AREA})).extra_y == ()
+        blocks = dict(rules.extra_options(line.model_copy(update={"chart": ChartKind.AREA})))
+        assert set(blocks.values()) == {OptionBlock.NEEDS_LINE_CHART}
+
+    def test_a_chart_has_four_value_axes(self) -> None:
+        rules = AxisRules()
+        axes = ChartAxes(
+            scope=ChartScope.ANALYSIS,
+            y=ChartMetric.CATALOGUE_SIZE,
+            extra_y=(
+                ChartMetric.SHARE,
+                ChartMetric.REVENUE,
+                ChartMetric.COMPANY_ALTMAN_Z,
+                ChartMetric.COMPANY_DEBT_TO_EQUITY,
+                ChartMetric.PUBLISHERS,
+            ),
+        )
+
+        repaired = rules.repair(axes)
+
+        assert repaired.extra_y == (
+            ChartMetric.SHARE,
+            ChartMetric.REVENUE,
+            ChartMetric.COMPANY_ALTMAN_Z,
+            ChartMetric.PUBLISHERS,
+        ), "the debt to equity would be a fifth unit"
+        assert rules.units(repaired) == [MetricUnit.COUNT, MetricUnit.PERCENT, MetricUnit.BILLIONS, MetricUnit.SCORE]
+        assert dict(rules.extra_options(repaired))[ChartMetric.COMPANY_DEBT_TO_EQUITY] is OptionBlock.TOO_MANY_UNITS
+        indexed = rules.repair(axes.model_copy(update={"transform": ValueTransform.INDEXED}))
+        assert indexed.extra_y == axes.extra_y, "one unit once indexed"
+
+    def test_the_other_metrics_give_way_to_the_other_options(self) -> None:
+        rules = AxisRules()
+        axes = ChartAxes(
+            scope=ChartScope.ANALYSIS,
+            y=ChartMetric.CATALOGUE_SIZE,
+            extra_y=(ChartMetric.PUBLISHERS, ChartMetric.CATALOGUE_SIZE, ChartMetric.PUBLISHERS),
+            transform=ValueTransform.SHARE_OF_TOTAL,
+        )
+
+        repaired = rules.repair(axes)
+
+        assert repaired.transform is ValueTransform.SHARE_OF_TOTAL
+        assert repaired.extra_y == (), "the publishers cannot be shares of a total, nor repeat y"
+        assert rules.repair(axes.model_copy(update={"transform": ValueTransform.RAW})).extra_y == (
+            ChartMetric.PUBLISHERS,
+        )
+
+    def test_the_analysis_items_split_by_their_groupings(self) -> None:
+        rules = AxisRules()
+        products = ChartAxes(scope=ChartScope.ANALYSIS, y=ChartMetric.PRODUCTS_ADDED)
+        software = products.model_copy(update={"y": ChartMetric.SOFTWARE_ADDED})
+
+        assert dict(rules.groupings(products))[SeriesGrouping.DOMAIN] is None
+        assert dict(rules.groupings(products))[SeriesGrouping.DELIVERY] is OptionBlock.NOT_PER_GROUPING
+        assert dict(rules.groupings(software))[SeriesGrouping.DELIVERY] is None
+        share = products.model_copy(update={"y": ChartMetric.SHARE})
+        assert dict(rules.groupings(share))[SeriesGrouping.AUDIENCE] is OptionBlock.NOT_PER_GROUPING
+        updated = products.model_copy(update={"y": ChartMetric.SOFTWARE_UPDATED})
+        assert dict(rules.groupings(updated))[SeriesGrouping.CATEGORY] is OptionBlock.NOT_PER_GROUPING
+        assert ChartKind.MIX in rules.kinds(ChartScope.ANALYSIS)
+
+
+class TestAnalysisPresets:
+    @pytest.mark.parametrize(
+        "preset",
+        [preset for preset, axes in ChartPresets.PRESETS.items() if axes.scope.dataset is DatasetKind.MARKETPLACE]
+        + [preset for preset, axes in ChartPresets.PRESETS.items() if axes.scope is ChartScope.CATALOGUE],
+    )
+    def test_the_item_charts_translate_to_the_analysis_scope(self, preset: ChartPreset) -> None:
+        presets = ChartPresets()
+        axes = presets.axes(preset)
+
+        translated = presets.in_analysis(axes)
+
+        if preset is ChartPreset.CATALOGUE_DOMAINS_BY_PROVIDER:
+            assert translated is None, "the analysis matrices count the marketplace software"
+            return
+        assert translated is not None
+        assert translated.scope is ChartScope.ANALYSIS
+        assert (translated.chart, translated.series_by, translated.facet_by, translated.transform) == (
+            axes.chart,
+            axes.series_by,
+            axes.facet_by,
+            axes.transform,
+        )
+        assert translated.y.source is axes.scope.dataset or translated.y.source is not None
+        assert preset in presets.for_analysis()
+
+    def test_the_item_metrics_are_bound_to_their_dataset(self) -> None:
+        presets = ChartPresets()
+        added = ChartAxes(scope=ChartScope.MARKETPLACE, y=ChartMetric.ADDED, series_by=SeriesGrouping.DELIVERY)
+
+        translated = presets.in_analysis(added)
+
+        assert translated is not None
+        assert (translated.y, translated.series_by) == (ChartMetric.SOFTWARE_ADDED, SeriesGrouping.DELIVERY)
+        assert presets.in_analysis(presets.axes(ChartPreset.SHARE_RACE)) is None
+        assert ChartPreset.SHARE_RACE not in presets.for_analysis()
+
+
+class TestCompanyMetrics:
+    def test_the_company_metrics_are_drawn_per_company_or_per_provider(self) -> None:
+        rules = AxisRules()
+        axes = ChartPresets().axes(ChartPreset.COMPANY_FINANCIALS)
+
+        groupings = dict(rules.groupings(axes))
+
+        assert axes.series_by is SeriesGrouping.COMPANY
+        assert groupings[SeriesGrouping.COMPANY] is None
+        assert groupings[SeriesGrouping.PROVIDER] is None
+        assert groupings[SeriesGrouping.BLOC] is OptionBlock.NOT_PER_GROUPING
+        assert groupings[SeriesGrouping.DOMAIN] is OptionBlock.NOT_PER_GROUPING
+        provider_metrics = axes.model_copy(update={"y": ChartMetric.SOFTWARE_ADDED})
+        assert dict(rules.groupings(provider_metrics))[SeriesGrouping.COMPANY] is None, "under the parent company"
+        assert set(rules.COMPANY_METRICS) <= set(rules.Y_METRICS[ChartScope.ANALYSIS])
+
+    def test_the_company_metrics_need_a_time_axis(self) -> None:
+        rules = AxisRules()
+        axes = ChartPresets().axes(ChartPreset.COMPANY_FINANCIALS)
+
+        x_blocks = dict(rules.x_options(axes))
+        numeric = axes.model_copy(update={"x": ChartMetric.SHARE, "y": ChartMetric.CATALOGUE_SIZE})
+
+        assert x_blocks[ChartMetric.QUARTER] is None
+        assert x_blocks[ChartMetric.SHARE] is OptionBlock.NEEDS_TIME_AXIS
+        assert x_blocks[ChartMetric.CRAWL_DATE] is OptionBlock.NOT_FROM_CRAWLS
+        assert dict(rules.y_options(numeric))[ChartMetric.COMPANY_REVENUE] is OptionBlock.NEEDS_TIME_AXIS
+        assert dict(rules.extra_options(numeric))[ChartMetric.COMPANY_REVENUE] is OptionBlock.NEEDS_TIME_AXIS
+        assert rules.repair(axes.model_copy(update={"chart": ChartKind.AREA})).y is not ChartMetric.COMPANY_NET_INCOME
+        assert all(metric.indicator is None for metric, _ in rules.size_options(numeric))

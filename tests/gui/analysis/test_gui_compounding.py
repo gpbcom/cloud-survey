@@ -12,6 +12,7 @@ from pytestqt.qtbot import QtBot
 from analytics.compounding.compounding_analysis import CompoundingAnalysis
 from gui.analysis.analysis_view import AnalysisView
 from gui.analysis.compounding.compounding_panel import CompoundingPanel
+from gui.charts.sections.chart_state_store import ChartStateStore
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider
@@ -151,14 +152,37 @@ class TestCompoundingPanel:
 
 
 class TestAnalysisViewCompounding:
-    def test_every_card_has_a_section(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
-        view = AnalysisView(Theme(), offline_loop)
+    def test_one_card_holds_the_controls_and_every_view(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
+        view = AnalysisView(Theme(), offline_loop, store=ChartStateStore())
         qtbot.addWidget(view)
+        card = view.compounding_card
 
-        keys = [section.key for section in view.compounding_sections]
-
-        assert keys == [f"analysis/compounding-{card.value}" for card in CompoundingCard]
-        assert view.compounding_sections[0].widen_button is None
-        window = view.compounding_sections[4].open_window()
+        assert view.compounding_section.key == "analysis/compounding"
+        assert card.controls is view.compounding
+        assert card.view_keys() == ["overview", *[c.value for c in CompoundingCard]]
+        assert card.body_of(CompoundingCard.HEAPS.value) is view.compounding.results.heaps_body
+        assert card.body_of(CompoundingCard.SUMMARY.value).isAncestorOf(view.compounding.results.summary_table)
+        assert card.body_of(CompoundingCard.CONTROLS.value).isAncestorOf(view.compounding.coverage_table)
+        assert not any(section.key.startswith("analysis/compounding-") for section in view.sections.sections)
+        window = view.compounding_section.open_window()
         assert window is not None
         window.close_button.click()
+        for key in card.view_keys():
+            card.select(key)
+            assert card.minimumSizeHint().height() <= 760, f"the {key} view fits on the screen"
+
+    def test_a_run_draws_the_coverage_the_summary_and_the_overview(
+        self, qtbot: QtBot, offline_loop: StorageLoop
+    ) -> None:
+        view = AnalysisView(Theme(), offline_loop, store=ChartStateStore())
+        qtbot.addWidget(view)
+        panel = view.compounding
+        report = planted_report(panel)
+
+        panel._on_outcome(0, report)
+
+        assert len(panel.coverage_chart.bars) == len(report.coverage)
+        assert len(panel.summary_chart.rows) == len(report.summary)
+        assert panel.summary_chart.columns, "one column per estimate"
+        assert len(panel.overview.texts()) >= len(report.summary), "a verdict per provider"
+        assert set(panel.overview.links) <= {card.value for card in CompoundingCard}

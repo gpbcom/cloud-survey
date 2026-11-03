@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import runpy
 from collections.abc import AsyncIterator
@@ -11,12 +12,14 @@ import pytest
 from pydantic import JsonValue
 
 import main as main_module
+from crawler.enums import CrawlSource
 from crawler.exception import CrawlerError
 from models.cloud.enums import CloudProvider
 from models.cloud.launch.launch_catalog import LaunchCatalog
 from models.cloud.products.catalogue import CloudCatalogue
 from models.companies.enums import CompanyFeed
 from models.drivers.enums import MetricSource
+from storage.exception import StorageReadError
 from storage.storage import Storage
 
 MAIN_PATH = Path(main_module.__file__)
@@ -96,7 +99,12 @@ def factory(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
 
 
 def last_message(caplog: pytest.LogCaptureFixture) -> logging.LogRecord:
-    return [record for record in caplog.records if record.name == "main"][-1]
+    """The last record of the program logger, the provider metrics computed again after the crawl left out."""
+    return [
+        record
+        for record in caplog.records
+        if record.name == "main" and "again after the crawl" not in record.getMessage()
+    ][-1]
 
 
 @pytest.mark.parametrize("source", [None, "marketplace", "both"])
@@ -192,6 +200,9 @@ async def test_writes_the_target_catalogue(
         .startswith("The scaleway catalogue has been written (crawl 1: 1 products")
     )
     factory.get_marketplace.assert_not_called()
+    assert any(
+        "provider metrics computed again after the crawl" in record.getMessage() for record in caplog_info.records
+    )
 
 
 @pytest.mark.db
@@ -541,3 +552,27 @@ async def test_the_price_coverage_lists_the_products_without_price(
     assert messages[-1] == "Price coverage: 3 live products, 1 priced, 1 stated unpriced, 1 missing."
     runner.storage.prices.coverage.assert_awaited_once_with("civo")
     collector.return_value.curate.assert_awaited_once()
+
+
+@pytest.mark.parametrize(("source", "refreshed"), [("catalogue", True), ("markets", True), ("prices", False)])
+def test_the_crawls_feeding_the_metrics_compute_them_again(
+    monkeypatch: pytest.MonkeyPatch, source: str, refreshed: bool
+) -> None:
+    refresh = AsyncMock()
+    monkeypatch.setattr(main_module, "refresh_provider_metrics", refresh)
+    monkeypatch.setattr(main_module, "crawl_catalogues", AsyncMock())
+    monkeypatch.setattr(main_module, "collect_markets", AsyncMock())
+    monkeypatch.setattr(main_module, "collect_prices", AsyncMock())
+
+    asyncio.run(main_module.run_source(CrawlSource(source), "", MagicMock(), logging.getLogger("test")))
+
+    assert refresh.await_count == int(refreshed)
+
+
+def test_a_failed_metrics_refresh_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    storage = MagicMock()
+    storage.refresh_metrics = AsyncMock(side_effect=StorageReadError("provider metrics", "gone"))
+
+    asyncio.run(main_module.refresh_provider_metrics(storage, logging.getLogger("test")))
+
+    assert "cannot be computed again after the crawl" in caplog.text

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import List, Optional, Tuple
+from unittest.mock import MagicMock
 
 import pytest
 from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
@@ -16,7 +17,15 @@ from gui.charts.plots.series.positioning_chart import PositioningChart
 from gui.charts.plots.series.stacked_area_chart import StackedAreaChart
 from gui.theme import Theme
 from models.trends.chart_axes import ChartAxes
-from models.trends.enums import ChartKind, ChartMetric, ChartScope, MatrixCell, SeriesGrouping, ValueTransform
+from models.trends.enums import (
+    ChartKind,
+    ChartMetric,
+    ChartScope,
+    MatrixCell,
+    MetricUnit,
+    SeriesGrouping,
+    ValueTransform,
+)
 from models.trends.matrix.metric_matrix import MetricMatrix
 from models.trends.metric_point import MetricPoint
 from models.trends.metric_series import MetricSeries
@@ -152,6 +161,73 @@ class TestMetricLineChart:
         chart.grab()
 
         assert chart.legend.boxes[0][0].top() > chart.plot_area.bottom()
+
+
+class TestCompanyLines:
+    def test_four_units_draw_four_value_axes(self, qtbot: QtBot) -> None:
+        chart = MetricLineChart(Theme())
+        metrics = (ChartMetric.COMPANY_NET_MARGIN, ChartMetric.COMPANY_ALTMAN_Z, ChartMetric.COMPANY_DEBT_TO_EQUITY)
+        axes = ChartAxes(
+            scope=ChartScope.ANALYSIS,
+            x=ChartMetric.YEAR,
+            y=ChartMetric.COMPANY_NET_INCOME,
+            extra_y=metrics,
+            series_by=SeriesGrouping.COMPANY,
+        )
+        values = {
+            ChartMetric.COMPANY_NET_INCOME: (5e9, 9e9),
+            ChartMetric.COMPANY_NET_MARGIN: (10.0, 14.0),
+            ChartMetric.COMPANY_ALTMAN_Z: (2.0, 3.5),
+            ChartMetric.COMPANY_DEBT_TO_EQUITY: (0.4, 0.6),
+        }
+        lines: List[ChartLine] = [
+            (
+                MetricSeries(
+                    key="ibm",
+                    metric=metric,
+                    currency="USD" if metric is ChartMetric.COMPANY_NET_INCOME else None,
+                    points=[MetricPoint(x=24288, y=low), MetricPoint(x=24300, y=high)],
+                ),
+                f"IBM · {metric.value}",
+                QColor("#1f70c1"),
+                Qt.PenStyle.SolidLine,
+            )
+            for metric, (low, high) in values.items()
+        ]
+        chart.set_lines(axes, lines)
+        shown(chart, qtbot)
+
+        frame = chart._frame(chart.plot_area)[0]
+
+        assert chart._units() == [MetricUnit.MONEY, MetricUnit.PERCENT, MetricUnit.SCORE, MetricUnit.RATIO]
+        assert chart._left_margin() == 2 * chart.LEFT
+        assert chart._right_margin() == 2 * chart.LEFT
+        assert set(chart.side_axes) == {1, 2, 3}
+        assert frame.y_low <= 5e9
+        assert frame.y_high >= 9e9
+        assert chart.side_axes[2][0].y_high >= 3.5 > chart.side_axes[2][0].y_low
+        assert chart._frame_of(frame, lines[3]) is chart.side_axes[3][0]
+        assert chart._axis_title(MetricUnit.MONEY, None).endswith("(USD)")
+
+    def test_a_gap_breaks_the_line_and_dots_have_none(self, qtbot: QtBot) -> None:
+        chart = MetricLineChart(Theme())
+        axes = ChartAxes(scope=ChartScope.ANALYSIS, x=ChartMetric.YEAR, y=ChartMetric.COMPANY_NET_INCOME)
+        points = [MetricPoint(x=24216, y=1.0), MetricPoint(x=24228, y=2.0), MetricPoint(x=24252, y=3.0)]
+        broken = MetricSeries(key="ibm", gap=13.2, points=points)
+        dotted = MetricSeries(key="ibm", dots=True, estimate=True, points=points)
+        chart.set_lines(axes, [(broken, "IBM", QColor("#1f70c1"), Qt.PenStyle.SolidLine)])
+        shown(chart, qtbot)
+        frame = chart._frame(chart.plot_area)[0]
+
+        painter = MagicMock()
+        chart._paint_series(painter, frame, (broken, "IBM", QColor("#1f70c1"), Qt.PenStyle.SolidLine))
+        joined = painter.drawLine.call_count
+        painter.reset_mock()
+        chart._paint_series(painter, frame, (dotted, "IBM, estimates", QColor("#1f70c1"), Qt.PenStyle.SolidLine))
+
+        assert joined == 1, "the two-year gap is not bridged"
+        assert painter.drawLine.call_count == 0
+        assert painter.drawEllipse.call_count == 3, "every point a dot"
 
 
 class TestOtherCharts:

@@ -53,7 +53,7 @@ class PriceHistoryDocWriter:
         """
         parser = argparse.ArgumentParser(
             prog="render-price-history-doc",
-            description="Write the generated blocks of docs/technical/23-price-history.md from the archive survey.",
+            description="Write the generated blocks of docs/technical/22-price-sources.md from the archive survey.",
         )
         parser.add_argument("--output", type=Path, default=PRICE_HISTORY_DOC_PATH, help="The document to write.")
         parser.add_argument("--check", action="store_true", help="Only check that the document is up to date.")

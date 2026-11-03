@@ -16,7 +16,7 @@ from models.archive.enums import ArchiveName
 from models.archive.survey.archive_survey import ArchiveSurvey
 from models.archive.survey.archive_survey_row import ArchiveSurveyRow
 from models.archive.survey.offer_version import OfferVersion
-from models.cloud.enums import CloudProvider, PriceSourceKind, PriceUnit
+from models.cloud.enums import CloudProvider, PriceFactKind, PriceSourceKind, PriceUnit
 from models.cloud.prices.facts.service_price import ServicePrice
 
 FILE = "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/{offer}/{version}/{region}/index.csv"
@@ -176,3 +176,96 @@ def test_the_sources_read_are_those_captured_in_each_archive() -> None:
 
     assert [(target.url, target.kind.value) for target in wayback] == [("www.civo.com/pricing", "source")]
     assert [(target.url, target.kind.value) for target in common] == [("www.civo.com/pricing", "page")]
+
+
+async def test_many_small_snapshots_are_staged_before_the_target_ends() -> None:
+    target = ArchiveTarget(url="prices.azure.com/api/retail/prices", kind="source")
+    crawler = ArchivedSourceCrawler(CloudProvider.OVH, [target], ArchiveConfig(), None)
+    first, second = (
+        f"https://web.archive.org/web/{stamp}id_/https://{target.url}" for stamp in ("20200101", "20210101")
+    )
+    crawler.snapshots = {first: (target.url, "2020-01-01"), second: (target.url, "2021-01-01")}
+    items = [
+        crawler._price_item(source_price(key, url, day))
+        for key, url, day in (
+            ("a", first, date(2020, 1, 1)),
+            ("a", second, date(2021, 1, 1)),
+            ("b", first, date(2020, 1, 1)),
+        )
+    ]
+
+    async def stream() -> AsyncIterator[PriceItem]:
+        for item in items:
+            yield item
+
+    store = storage()
+    with patch.object(crawler, "stream", stream), patch.object(ArchiveBackfillRun, "PENDING_LIMIT", 2):
+        await ArchiveBackfillRun(store)._replay_target(CloudProvider.OVH, target, crawler, {})
+
+    staged = [(call.args[0], len(call.args[1])) for call in store.prices.stage.await_args_list]
+    assert [count for _, count in staged] == [1, 1, 1]
+    assert staged[0][0] == staged[2][0]
+    assert len(store.prices.backfill.await_args_list) == 2
+
+
+def settled(crawler: ArchivedSourceCrawler, service: str, day: str) -> PriceItem:
+    return {
+        crawler.PRICE_KIND_KEY: PriceFactKind.SETTLED.value,
+        crawler.SETTLED_SERVICE_KEY: service,
+        crawler.SETTLED_DAY_KEY: day,
+    }
+
+
+async def test_a_settled_snapshot_is_merged_and_recorded_before_the_target_ends() -> None:
+    target = ArchiveTarget(url="eu.api.ovh.com/1.0/order/catalog/public/cloud?ovhSubsidiary=FR", kind="source")
+    crawler = ArchivedSourceCrawler(CloudProvider.OVH, [target], ArchiveConfig(), None)
+    first, second = (
+        f"https://web.archive.org/web/{stamp}id_/https://{target.url}" for stamp in ("20200101", "20210101")
+    )
+    crawler.snapshots = {first: (target.url, "2020-01-01"), second: (target.url, "2021-01-01")}
+    crawler.whole = {(target.url, "2020-01-01"), (target.url, "2021-01-01")}
+    for url, stamp in ((first, "20200101"), (second, "20210101")):
+        crawler._record_price_source(url, 1, version=stamp)
+    crawler.snapshot_sources = {(target.url, "2020-01-01"): [first], (target.url, "2021-01-01"): [second]}
+    store = storage()
+
+    async def stream() -> AsyncIterator[PriceItem]:
+        yield crawler._price_item(source_price("a", second, date(2021, 1, 1)))
+        yield settled(crawler, target.url, "2021-01-01")
+        assert store.prices.backfill.await_count == 1
+        assert [source.source_key for source in store.price_sources.upsert.await_args.args[0]] == [second]
+        yield crawler._price_item(source_price("a", first, date(2020, 1, 1)))
+        yield settled(crawler, target.url, "2020-01-01")
+
+    done: Dict[str, int] = {}
+    with patch.object(crawler, "stream", stream):
+        result = await ArchiveBackfillRun(store)._replay_target(CloudProvider.OVH, target, crawler, done)
+
+    calls = store.prices.backfill.await_args_list
+    assert result == (0, 2)
+    assert [(call.args[2], call.kwargs["whole"], call.kwargs["until"]) for call in calls] == [
+        (datetime(2021, 1, 1, tzinfo=UTC), True, None),
+        (datetime(2020, 1, 1, tzinfo=UTC), True, datetime(2021, 1, 1, tzinfo=UTC)),
+    ]
+    assert done == {first: 1, second: 1}
+
+
+async def test_prices_after_their_snapshot_was_merged_end_no_other_price() -> None:
+    target = ArchiveTarget(url="eu.api.ovh.com/1.0/order/catalog/public/cloud?ovhSubsidiary=FR", kind="source")
+    crawler = ArchivedSourceCrawler(CloudProvider.OVH, [target], ArchiveConfig(), None)
+    url = f"https://web.archive.org/web/20200101id_/https://{target.url}"
+    crawler.snapshots = {url: (target.url, "2020-01-01")}
+    crawler.whole = {(target.url, "2020-01-01")}
+
+    async def stream() -> AsyncIterator[PriceItem]:
+        yield crawler._price_item(source_price("a", url, date(2020, 1, 1)))
+        yield settled(crawler, target.url, "2020-01-01")
+        yield crawler._price_item(source_price("b", url, date(2020, 1, 1)))
+
+    store = storage()
+    with patch.object(crawler, "stream", stream):
+        await ArchiveBackfillRun(store)._replay_target(CloudProvider.OVH, target, crawler, {})
+
+    calls = store.prices.backfill.await_args_list
+    assert [call.kwargs["whole"] for call in calls] == [True, False]
+    assert calls[0].args[0] != calls[1].args[0]

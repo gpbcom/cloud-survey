@@ -8,7 +8,9 @@ import pytest
 from analytics.drivers.catalog.driver_help_loader import DriverHelpLoader
 from analytics.drivers.exception import DriverHelpFileError
 from models.drivers.enums import (
+    DriverCard,
     DriverColumn,
+    DriverFinding,
     DriverRole,
     DriverScope,
     DriverWarningKind,
@@ -27,6 +29,8 @@ def test_every_role_and_warning_is_explained() -> None:
     assert all(help_.choice(scale.value) for scale in MetricScale), "every transform is explained"
     assert all(help_.choice(scope.value) for scope in DriverScope)
     assert [entry.column for entry in help_.value_columns] == list(MetricValueColumn)
+    assert [entry.key for entry in help_.cards] == list(DriverCard)
+    assert [entry.key for entry in help_.overview] == list(DriverFinding)
 
 
 def test_a_missing_explanation_is_logged(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:

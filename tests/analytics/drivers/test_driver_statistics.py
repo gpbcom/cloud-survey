@@ -12,9 +12,12 @@ from analytics.drivers.exception import InvalidQuarterError
 from analytics.drivers.matrix.cluster_resampler import ClusterResampler
 from analytics.drivers.matrix.quarter_calendar import QuarterCalendar
 from analytics.drivers.panel.fixed_effects_demeaner import FixedEffectsDemeaner
+from analytics.drivers.panel.panel_regression import PanelRegression
+from analytics.drivers.regression.driver_regression import DriverRegression
 from analytics.drivers.regression.ols_estimator import OlsEstimator
 from analytics.drivers.regression.shapley_decomposition import ShapleyDecomposition
 from models.cloud.enums import CloudProvider
+from models.drivers.enums import DriverWarningKind, ProviderMetric
 
 PROVIDERS: List[CloudProvider] = list(CloudProvider)
 
@@ -190,3 +193,38 @@ class TestFixedEffectsDemeaner:
 
     def test_groups_are_numbered_in_their_order(self) -> None:
         assert FixedEffectsDemeaner().codes(["b", "a", "b", "c"]).tolist() == [0, 1, 0, 2]
+
+
+class TestReducedRegression:
+    def test_too_few_observations_regress_the_strongest_criteria_only(self) -> None:
+        generator = numpy.random.default_rng(5)
+        strong = generator.normal(size=6)
+        x = numpy.column_stack([generator.normal(size=6), strong, generator.normal(size=6), generator.normal(size=6)])
+        y = 3.0 * strong + 0.1 * generator.normal(size=6)
+        criteria = [ProviderMetric.REGIONS, ProviderMetric.CAPEX, ProviderMetric.AGE, ProviderMetric.FACILITIES]
+
+        fit, coefficients, warnings = DriverRegression().regress(y, x, criteria, list(CloudProvider)[:6], 0, 1)
+
+        assert fit is not None, "6 observations fit 3 criteria: no skip"
+        assert len(coefficients) == 3
+        assert ProviderMetric.CAPEX in [coefficient.criterion for coefficient in coefficients]
+        reduced = [warning for warning in warnings if warning.kind is DriverWarningKind.REDUCED_REGRESSION]
+        assert len(reduced) == 1
+        assert len(reduced[0].subjects) == 1
+
+    def test_below_four_observations_the_regression_is_skipped(self) -> None:
+        x = numpy.array([[1.0], [2.0], [3.0]])
+
+        fit, _, warnings = DriverRegression().regress(
+            numpy.array([1.0, 2.0, 2.5]), x, [ProviderMetric.REGIONS], list(CloudProvider)[:3], 0, 1
+        )
+
+        assert fit is None
+        assert warnings[-1].kind is DriverWarningKind.REGRESSION_SKIPPED
+
+
+class TestPanelEffects:
+    def test_the_time_effects_are_years(self) -> None:
+        providers = [CloudProvider.AWS, CloudProvider.AWS, CloudProvider.AZURE, CloudProvider.AZURE]
+
+        assert PanelRegression().absorbed(providers, ["2024Q1", "2024Q3", "2024Q4", "2025Q2"]) == 2 + 2 - 2

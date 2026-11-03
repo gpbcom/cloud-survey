@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import pytest
 from PyQt6 import sip
+from PyQt6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
 from conftest import build_software, seed_marketplace
@@ -16,6 +17,7 @@ from gui.charts.sections.chart_state_store import ChartStateStore
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider, DateSource, SoftwareCategory
+from models.companies.enums import CompanyIndicator, FinancialGranularity
 from models.storage.enums import DatasetKind
 from models.storage.pages.item_query import ItemQuery
 from models.trends.chart_axes import ChartAxes
@@ -151,6 +153,169 @@ class TestChartPanel:
         panel.show_error("connection refused")
         assert panel.chart().message.startswith("The chart data could not be read: connection refused")
         assert panel.error == "connection refused"
+
+
+class TestSeveralMetrics:
+    @pytest.fixture
+    def analysis(self, qtbot: QtBot) -> ChartPanel:
+        widget = ChartPanel(Theme(), ChartScope.ANALYSIS, "analysis/trends", ChartStateStore())
+        qtbot.addWidget(widget)
+        widget.resize(1300, 520)
+        return widget
+
+    def test_the_y_list_ticks_several_metrics_of_a_line_chart(self, qtbot: QtBot, analysis: ChartPanel) -> None:
+        y_box = analysis.picker.y_box
+        assert y_box.values() == ["catalogue-size", "marketplace-size", "publishers"]
+        assert y_box.text() == "Catalogue size + 2 ▾"
+
+        for metric in (ChartMetric.SHARE, ChartMetric.REVENUE, ChartMetric.COMPANY_ALTMAN_Z):
+            with qtbot.waitSignal(analysis.axes_changed):
+                y_box.trigger(metric.value)
+        assert analysis.axes().extra_y[-3:] == (ChartMetric.SHARE, ChartMetric.REVENUE, ChartMetric.COMPANY_ALTMAN_Z)
+        ratio = y_box.actions_by_value[ChartMetric.COMPANY_DEBT_TO_EQUITY.value]
+        assert ratio.isEnabled()
+        assert ratio.toolTip() == "Replaces the other metrics: A chart has four value axes: this unit would be a fifth"
+
+        with qtbot.waitSignal(analysis.axes_changed):
+            y_box.trigger(ChartMetric.CATALOGUE_SIZE.value)
+        assert analysis.axes().y is ChartMetric.MARKETPLACE_SIZE, "the next metric ticked comes first"
+        with qtbot.waitSignal(analysis.axes_changed):
+            y_box.trigger(ChartMetric.COMPANY_DEBT_TO_EQUITY.value)
+        assert (analysis.axes().y, analysis.axes().extra_y) == (ChartMetric.COMPANY_DEBT_TO_EQUITY, ())
+        with qtbot.assertNotEmitted(analysis.axes_changed):
+            y_box.trigger(ChartMetric.COMPANY_DEBT_TO_EQUITY.value)
+        assert y_box.values() == ["company-debt-to-equity"], "the last metric cannot be unticked"
+
+    def test_the_other_charts_tick_one_metric(self, qtbot: QtBot, analysis: ChartPanel) -> None:
+        with qtbot.waitSignal(analysis.axes_changed):
+            analysis.picker.kind_bar.buttons["area"].click()
+
+        y_box = analysis.picker.y_box
+        assert analysis.axes().extra_y == ()
+        assert y_box.exclusive
+        with qtbot.waitSignal(analysis.axes_changed):
+            y_box.trigger(ChartMetric.MARKETPLACE_SIZE.value)
+        assert y_box.values() == ["marketplace-size"]
+
+    def test_many_curves_fit_the_chart_without_scrolling(self, analysis: ChartPanel) -> None:
+        providers = [provider.value for provider in CloudProvider][:32]
+        metrics = (ChartMetric.CATALOGUE_SIZE, ChartMetric.MARKETPLACE_SIZE, ChartMetric.PUBLISHERS)
+        result = TrendResult(
+            series=[
+                MetricSeries(key=key, metric=metric, points=[MetricPoint(x=24290, y=index + 1)])
+                for metric in metrics
+                for index, key in enumerate(providers)
+            ],
+            total_count=len(providers),
+        )
+
+        analysis.show_result(analysis.axes(), result)
+        chart = analysis.chart()
+        chart.resize(1400, chart.needed_height())
+        chart.grab()
+
+        entries = chart._legend_entries()
+        assert len(chart.lines) == 3 * len(providers)
+        assert len(entries) == len(providers) + 3, "each provider once, each metric once"
+        assert [label for label, _, _ in entries[-3:]] == ["Catalogue size", "Marketplace size", "Publishers"]
+        assert chart.needed_height() == chart.FIT_HEIGHT
+        assert analysis.chart_area.minimumHeight() <= chart.FIT_HEIGHT + 40
+        assert chart._legend_columns() == 2
+        assert len(chart.legend.boxes) == len(entries), "every entry painted"
+        aws = entries[0][0]
+        chart.hidden = {aws}
+        assert len(chart._visible()) == 3 * len(providers) - 3, "hiding a provider hides its three lines"
+        chart.hidden = {"Publishers"}
+        assert len(chart._visible()) == 2 * len(providers)
+
+    def test_two_units_draw_two_value_axes(self, analysis: ChartPanel) -> None:
+        axes = analysis.axes().model_copy(update={"extra_y": (ChartMetric.SHARE,), "preset": None})
+        analysis.picker.set_axes(axes)
+        result = TrendResult(
+            series=[
+                MetricSeries(
+                    key="amazon-web-services",
+                    metric=ChartMetric.CATALOGUE_SIZE,
+                    points=[MetricPoint(x=24290, y=200), MetricPoint(x=24293, y=240)],
+                ),
+                MetricSeries(
+                    key="amazon-web-services",
+                    metric=ChartMetric.SHARE,
+                    points=[MetricPoint(x=24290, y=30), MetricPoint(x=24293, y=31)],
+                ),
+            ],
+            total_count=1,
+        )
+
+        analysis.show_result(analysis.axes(), result)
+        chart = analysis.chart()
+        chart.grab()
+
+        assert [label for _, label, _, _ in chart.lines] == ["AWS · Catalogue size", "AWS · Market share"]
+        assert [style for _, _, _, style in chart.lines] == [Qt.PenStyle.SolidLine, Qt.PenStyle.DotLine]
+        assert chart._right_margin() == chart.LEFT
+        assert chart._left_margin() == chart.LEFT
+        assert set(chart.side_axes) == {1}
+        right, ticks, _ = chart.side_axes[1]
+        assert ticks
+        assert right.y_low <= 30 <= right.y_high < 200
+        assert analysis.heading()[0] == "Catalogue size and market share by provider"
+        assert "series,quarter,x,y,size,forecast,metric" in analysis._export_data()
+        tooltip = chart._tooltip(chart._frame(chart.plot_area)[0].map(24293, 240)) or ""
+        assert "AWS · Market share: 31%" in tooltip
+
+
+class TestCompanyMetricsInThePicker:
+    @pytest.fixture
+    def analysis(self, qtbot: QtBot) -> ChartPanel:
+        companies = [("ibm", "IBM", "North America"), ("sap", "SAP", "Europe"), ("amazon", "Amazon", "North America")]
+        widget = ChartPanel(Theme(), ChartScope.ANALYSIS, "analysis/trends", ChartStateStore(), companies=companies)
+        qtbot.addWidget(widget)
+        widget.resize(1500, 520)
+        widget.show()
+        return widget
+
+    def test_the_company_metrics_are_listed_by_family_with_their_explanation(self, analysis: ChartPanel) -> None:
+        y_box = analysis.picker.y_box
+        menu = y_box.menu_list
+        sections = [action.text() for action in menu.actions() if action.isSeparator() and action.text()]
+        net_income = y_box.actions_by_value[ChartMetric.COMPANY_NET_INCOME.value]
+
+        assert sections[0].startswith("Company financials: ")
+        assert len(sections) >= 8, "one section per family"
+        assert "net income" in net_income.toolTip().lower()
+        assert len([value for value in y_box.actions_by_value if value.startswith("company-")]) == len(CompanyIndicator)
+
+    def test_the_company_options_show_with_a_company_metric(self, qtbot: QtBot, analysis: ChartPanel) -> None:
+        options = analysis.picker.company_box
+        assert options is not None
+        assert options.isHidden(), "no company metric drawn"
+
+        analysis.apply_preset(ChartPreset.COMPANY_FINANCIALS)
+
+        assert not options.isHidden()
+        assert not options.companies_button.isHidden(), "picked for a chart per company"
+        assert options.companies() == ["amazon", "ibm"], "the default companies offered"
+        with qtbot.waitSignal(analysis.axes_changed) as blocker:
+            options.pick("sap")
+        assert blocker.args[0].companies == ("amazon", "ibm", "sap")
+        with qtbot.waitSignal(analysis.axes_changed) as blocker:
+            options.currency_box.setCurrentIndex(1)
+        assert blocker.args[0].in_usd
+        with qtbot.waitSignal(analysis.axes_changed) as blocker:
+            options.period_box.setCurrentIndex(options.period_box.findData(FinancialGranularity.QUARTER.value))
+        assert blocker.args[0].granularity is FinancialGranularity.QUARTER
+        with qtbot.waitSignal(analysis.axes_changed):
+            analysis.picker.by_box.setCurrentIndex(analysis.picker.by_box.findData(SeriesGrouping.PROVIDER.value))
+        assert options.companies_button.isHidden(), "a chart per provider draws each provider's parent"
+
+    def test_no_company_figure_says_what_to_crawl(self, analysis: ChartPanel) -> None:
+        analysis.apply_preset(ChartPreset.COMPANY_FINANCIALS)
+
+        analysis.show_result(analysis.axes(), TrendResult())
+
+        assert "Companies menu" in analysis.chart().message
+        assert "net income" in analysis.chart().message
 
 
 class TestStoredChartController:

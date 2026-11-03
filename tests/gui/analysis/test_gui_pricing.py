@@ -9,6 +9,7 @@ from pytestqt.qtbot import QtBot
 from analytics.pricing.pricing_analysis import PricingAnalysis
 from gui.analysis.analysis_view import AnalysisView
 from gui.analysis.pricing.pricing_panel import PricingPanel
+from gui.charts.sections.chart_state_store import ChartStateStore
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
 from models.archive.history.price_history import PriceHistory
@@ -44,8 +45,14 @@ class TestPricingPanel:
         assert panel.config is not None
         assert panel.config.egress
 
-    def test_every_card_has_a_body(self, panel: PricingPanel) -> None:
-        assert [card for card, _, _ in panel.cards()] == list(PricingCard)
+    def test_every_card_is_a_view_after_the_overview(self, panel: PricingPanel) -> None:
+        views = panel.result_views()
+
+        assert [key for key, _, _, _, _ in views] == ["overview", *[card.value for card in PricingCard]]
+        assert views[0][2] is panel.overview
+        assert all(body is panel.views[PricingCard(key)] for key, _, body, _, _ in views[1:])
+        assert all(title and subtitle for _, title, _, _, subtitle in views)
+        assert all(panel.views[card].table is panel.tables[card] for card in PricingCard), "every table kept"
 
     def test_an_analysis_fills_the_tables(self, panel: PricingPanel) -> None:
         panel.generation = 1
@@ -55,6 +62,20 @@ class TestPricingPanel:
         assert panel.tables[PricingCard.CONTROLS].rowCount() == 1
         assert panel.tables[PricingCard.INDEX].rowCount() == 2
         assert panel.tables[PricingCard.BLOCS].rowCount() == 1
+
+    def test_an_analysis_draws_the_charts_and_the_overview(self, panel: PricingPanel) -> None:
+        panel.generation = 1
+
+        panel._on_outcome(1, planted_report(panel))
+
+        assert [bar[0] for bar in panel.coverage_chart.bars] == ["Amazon Web Services"]
+        assert panel.coverage_chart.bars[0][1] == 80.0, "8 of 10 products priced"
+        assert [line.key for line in panel.index_chart.values] == [CloudProvider.AWS.value]
+        assert len(panel.index_chart.values[0].points) == 2
+        texts = panel.overview.texts()
+        assert any("Amazon Web Services" in text and "from 100" in text for text in texts), "the index moved the most"
+        assert set(panel.overview.links) <= {card.value for card in PricingCard}
+        assert panel.overview.tiles, "the headline figures"
 
     def test_a_late_answer_is_dropped(self, panel: PricingPanel) -> None:
         panel.generation = 2
@@ -71,10 +92,18 @@ class TestPricingPanel:
 
 
 class TestAnalysisViewPricing:
-    def test_every_card_has_a_section(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
-        view = AnalysisView(Theme(), offline_loop)
+    def test_one_card_holds_the_controls_and_every_view(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
+        view = AnalysisView(Theme(), offline_loop, store=ChartStateStore())
         qtbot.addWidget(view)
+        card = view.pricing_card
 
-        keys = [section.key for section in view.pricing_sections]
-
-        assert keys == [f"analysis/pricing-{card.value}" for card in PricingCard]
+        assert view.pricing_section.key == "analysis/pricing"
+        assert view.pricing_section.title() == "Price history"
+        assert card.controls is view.pricing
+        assert card.view_keys() == ["overview", *[c.value for c in PricingCard]]
+        assert not any(section.key.startswith("analysis/pricing-") for section in view.sections.sections)
+        view.pricing.overview.view_requested.emit(PricingCard.INDEX.value)
+        assert card.current_key() == PricingCard.INDEX.value, "a finding opens its view"
+        for key in card.view_keys():
+            card.select(key)
+            assert card.minimumSizeHint().height() <= 760, f"the {key} view fits on the screen"

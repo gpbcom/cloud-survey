@@ -5,11 +5,14 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Dict, List, Optional
 
+import yaml
+
 from analytics.prices.costing.usage_profile_seeder import UsageProfileSeeder
 from analytics.prices.costing.workload_coster import WorkloadCoster
 from analytics.prices.insights.free_tier_atlas import FreeTierAtlas
 from analytics.prices.insights.price_history import PriceHistory
 from analytics.prices.insights.unit_price_comparer import UnitPriceComparer
+from conf import PRICE_PROFILES_PATH
 from models.cloud.enums import CloudProvider, FreeOfferOrigin, PriceModel, PriceTerm
 from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
@@ -198,7 +201,8 @@ async def test_the_default_profiles_are_written_once(storage: Storage, tmp_path:
     assert await seeder.seed() == 1
     assert await seeder.seed() == 0
     assert [profile.name for profile in await storage.usage_profiles.list()] == ["Web"]
-    assert len(UsageProfileSeeder(storage).defaults()) == 5
+    shipped = yaml.safe_load(PRICE_PROFILES_PATH.read_text(encoding="utf-8"))[UsageProfileSeeder.PROFILES]
+    assert len(UsageProfileSeeder(storage).defaults()) == len(shipped), "every shipped profile is valid"
 
 
 async def test_a_concept_item_takes_the_prices_of_an_equivalent_unit(storage: Storage) -> None:

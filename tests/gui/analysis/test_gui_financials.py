@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 from unittest.mock import MagicMock
 
 from pytestqt.qtbot import QtBot
@@ -23,10 +23,9 @@ YEAR = FinancialGranularity.YEAR
 
 def panel(qtbot: QtBot) -> CompanyFinancialsPanel:
     built = CompanyFinancialsPanel(Theme(), MagicMock())
-    for body in (built.chart_body, built.table_body):
-        qtbot.addWidget(body)
-        body.resize(1200, 480)
-        body.show()
+    qtbot.addWidget(built.figures_body)
+    built.figures_body.resize(1200, 300)
+    built.figures_body.show()
     return built
 
 
@@ -52,85 +51,61 @@ def point(
     )
 
 
-def draw(built: CompanyFinancialsPanel, series: List[IndicatorValue], in_usd: bool = False) -> None:
-    built.generation = 1
-    query = (("ibm", "sap"), CompanyIndicator.NET_INCOME, YEAR, in_usd)
-    built._on_read(1, query, (series, series, {}))
-
-
 class TestCompanyFinancialsPanel:
-    def test_the_indicator_menu_lists_every_family_in_order(self, qtbot: QtBot) -> None:
-        built = panel(qtbot)
-        menu = built.controls.indicator_button.menu()
-        assert menu is not None
-
-        sections = [action.text() for action in menu.actions() if action.isSeparator()]
-        checkable = [str(action.data()) for action in menu.actions() if action.isCheckable()]
-
-        assert sections[:3] == ["Size and value", "Profit", "Liquidity"]
-        assert len(checkable) == len(CompanyIndicator)
-        assert built.controls.indicator() is CompanyIndicator.NET_INCOME
-        assert "Net income" in built.controls.indicator_button.text()
-
-    def test_a_line_per_company_and_currency_never_bridging_a_missing_year(self, qtbot: QtBot) -> None:
-        built = panel(qtbot)
-        series = [point("ibm", 2018, 8.7e9), point("ibm", 2019, 9.4e9), point("ibm", 2021, 5.7e9)]
-        series += [point("sap", 1998, 1.0e9, "DEM", 0.6e9), point("sap", 2002, 0.5e9, "EUR", 0.47e9)]
-
-        draw(built, series)
-
-        assert sorted(line.label for line in built.chart.values) == ["IBM", "SAP (DEM)", "SAP (EUR)"]
-        assert built.chart._gap_days() == 400
-        assert built.chart.unit == ""
-
-    def test_estimates_are_drawn_apart_dashed(self, qtbot: QtBot) -> None:
-        built = panel(qtbot)
-        series = [point("ibm", 2018, 8.7e9), point("ibm", 2019, 9.0e9, inputs="revenue [reported:estimate]")]
-
-        draw(built, series)
-        estimates = [line for line in built.chart.values if line.dashed]
-
-        assert len(built.chart.values) == 2
-        assert [len(line.points) for line in estimates] == [1]
-        assert estimates[0].label.endswith("estimates")
-
-    def test_the_us_dollar_switch_draws_the_converted_amounts(self, qtbot: QtBot) -> None:
+    def test_the_companies_are_offered_to_the_chart(self, qtbot: QtBot) -> None:
         built = panel(qtbot)
 
-        draw(built, [point("sap", 2002, 0.5e9, "EUR", 0.47e9), point("sap", 2003, 1.0e9, "EUR", 1.13e9)], True)
+        keys = {key for key, _, _ in built.choices}
 
-        assert [value for _, value in built.chart.values[0].points] == [0.47e9, 1.13e9]
-        assert built.chart.unit == "USD"
-
-    def test_a_late_answer_is_dropped(self, qtbot: QtBot) -> None:
-        built = panel(qtbot)
-        built.generation = 2
-
-        built._on_read(1, (("ibm",), CompanyIndicator.NET_INCOME, YEAR, False), ([point("ibm", 2018, 1.0)], [], {}))
-
-        assert built.chart.values == []
+        assert {"ibm", "microsoft", "amazon"} <= keys
+        assert all(region for _, _, region in built.choices)
+        assert built.message == ""
 
     def test_the_latest_values_name_their_basis_and_source(self, qtbot: QtBot) -> None:
         built = panel(qtbot)
         revenue = point("ibm", 1985, 50.0e9, inputs="reported:annual-report", indicator=CompanyIndicator.REVENUE)
+        estimate = point("ibm", 1986, 52.0e9, inputs="revenue [reported:estimate]", indicator=CompanyIndicator.REVENUE)
         documents: Dict[DocumentKey, Document] = {
             ("ibm", "revenue", date(1985, 12, 31)): (FinancialSource.REPORTED, "https://example.com/ibm-1985.pdf", None)
         }
         built.generation = 1
 
-        built._on_read(1, (("ibm",), CompanyIndicator.REVENUE, YEAR, False), ([revenue], [revenue], documents))
-        row = built.table.model_.rows[0]
+        built._on_read(1, ([revenue, estimate], documents))
+        rows = built.table.model_.rows
 
-        assert row[0] == "IBM"
-        assert row[3] == "50.00 bn"
-        assert row[6] == "researched"
+        assert rows[0][0] == "IBM"
+        assert rows[0][3] == "50.00 bn"
+        assert rows[0][6] == "researched"
+        assert rows[1][6] == "estimate"
         assert built.table.model_.source(0) == "https://example.com/ibm-1985.pdf"
 
-    def test_no_data_says_what_to_crawl(self, qtbot: QtBot) -> None:
+    def test_a_late_answer_is_dropped(self, qtbot: QtBot) -> None:
         built = panel(qtbot)
-        built.generation = 1
+        built.generation = 2
 
-        built._on_read(1, (("ibm",), CompanyIndicator.PIOTROSKI_F, YEAR, False), ([], [], {}))
+        built._on_read(1, ([point("ibm", 2018, 1.0)], {}))
 
-        assert "Companies menu" in built.chart.message
+        assert built.table.model_.rows == []
+
+    def test_the_figures_cover_the_families_of_the_indicators_drawn(self, qtbot: QtBot) -> None:
+        built = panel(qtbot)
+
+        members = built._members([CompanyIndicator.NET_INCOME, CompanyIndicator.ALTMAN_Z])
+        built.show_figures(["ibm"], [CompanyIndicator.NET_INCOME, CompanyIndicator.ALTMAN_Z])
+
+        assert CompanyIndicator.NET_MARGIN in members
+        assert CompanyIndicator.PIOTROSKI_F in members, "the scores family of the Altman Z"
         assert built._family(CompanyIndicator.PIOTROSKI_F) is IndicatorFamily.SCORES
+        assert built.loop.submit.called
+        note = built.note.text()
+        assert note.count("\n") == 1, "one explanation per indicator drawn"
+        assert "Net income" in note
+        assert "Altman" in note
+
+    def test_nothing_drawn_reads_nothing(self, qtbot: QtBot) -> None:
+        built = panel(qtbot)
+
+        built.show_figures([], [CompanyIndicator.NET_INCOME])
+
+        assert not built.loop.submit.called
+        assert built.table.model_.rows == []

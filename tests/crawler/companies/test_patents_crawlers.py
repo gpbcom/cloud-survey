@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Awaitable, Callable, Dict, List, Optional, Union
+from typing import Awaitable, Callable, Dict, List, Optional, Tuple, Union
 from unittest.mock import MagicMock
 from urllib.parse import unquote
 
@@ -26,10 +26,22 @@ SEARCH = "https://patents.google.com/xhr/query?url=x&exp="
 PAGE = "https://patents.google.com/patent/US10000000B2/en"
 
 
-def window(after: str, before: str, country: Optional[str] = None, status: str = "pending") -> PatentWindow:
+def window(
+    after: str, before: str, country: Optional[str] = None, status: str = "pending", expected: int = 0
+) -> PatentWindow:
     return PatentWindow(
-        company="nvidia", query="Nvidia Corp", after=after, before=before, country=country, expected=0, status=status
+        company="nvidia",
+        query="Nvidia Corp",
+        after=after,
+        before=before,
+        country=country,
+        expected=expected,
+        status=status,
     )
+
+
+def searched(requests: List[Request]) -> List[Tuple[str, str, str, JsonValue]]:
+    return [(item.meta["step"], item.meta["after"], item.meta["before"], item.meta["expected"]) for item in requests]
 
 
 def meta_of(item: PatentWindow, step: str, expected: int = 0) -> Dict[str, JsonValue]:
@@ -97,20 +109,133 @@ class TestWindowPlanning:
         financial_concepts: FinancialConcepts,
         markets_catalog: MarketsCatalog,
     ) -> None:
-        root = window("2000-01-01", "2000-01-11")
         known = [
-            window("2000-01-01", "2000-01-11", status="split"),
-            window("2000-01-01", "2000-01-06", status="complete"),
-            window("2023-06-01", "2023-06-11", status="complete"),
+            window("2000-01-01", "2000-01-11", status="split", expected=1000),
+            window("2000-01-01", "2000-01-06", status="complete", expected=400),
+            window("2001-01-01", "2001-01-11", status="incomplete", expected=950),
+            window("2023-06-01", "2023-06-11", status="complete", expected=30),
+        ]
+        crawler = splitter(companies_catalog, financial_concepts, markets_catalog, [], known)
+        roots = [
+            window("2000-01-01", "2000-01-11"),
+            window("2001-01-01", "2001-01-11"),
+            window("2023-06-01", "2023-06-11"),
+        ]
+
+        planned = crawler._plan([(root, None) for root in roots])
+
+        assert searched(planned) == [
+            ("export", "2000-01-06", "2000-01-11", 600),
+            ("count", "2023-06-01", "2023-06-11", 0),
+        ]
+        assert planned[1].priority == crawler.REFRESH_PRIORITY
+
+    def test_a_stored_split_tree_without_leaves_exports_at_once(
+        self,
+        companies_catalog: CompaniesCatalog,
+        financial_concepts: FinancialConcepts,
+        markets_catalog: MarketsCatalog,
+    ) -> None:
+        # The tree the runs of 2026-10-26 left for Amazon Technologies: split windows only, nothing ever exported.
+        known = [
+            window("1994-01-01", "2026-10-27", status="split", expected=31599),
+            window("1994-01-01", "2010-05-30", status="split", expected=7648),
+            window("2010-05-30", "2026-10-27", status="split", expected=26652),
+            window("2002-03-16", "2010-05-30", status="split", expected=7260),
         ]
         crawler = splitter(companies_catalog, financial_concepts, markets_catalog, [], known)
 
-        planned = crawler._plan([root, window("2023-06-01", "2023-06-11")])
+        planned = crawler._plan([(window("1994-01-01", "2026-10-27"), None)])
 
-        assert [(item.after, item.before) for item in planned] == [
-            (date(2000, 1, 6), date(2000, 1, 11)),
-            (date(2023, 6, 1), date(2023, 6, 11)),
+        assert searched(planned) == [
+            ("export", "1994-01-01", "2002-03-16", 388),
+            ("count", "2002-03-16", "2006-04-22", 0),
+            ("count", "2010-05-30", "2018-08-13", 0),
+            ("count", "2018-08-13", "2026-10-27", 0),
         ]
+        assert planned[0].priority == crawler.EXPORT_PRIORITY
+        assert planned[1].priority > planned[2].priority
+
+    async def test_a_counted_first_half_brings_its_second_half_by_difference(
+        self,
+        companies_catalog: CompaniesCatalog,
+        financial_concepts: FinancialConcepts,
+        markets_catalog: MarketsCatalog,
+        company_page: CompanyPage,
+        crawl_page: CrawlPage,
+    ) -> None:
+        known = [window("2000-01-01", "2000-01-11", status="split", expected=600)]
+        crawler = splitter(companies_catalog, financial_concepts, markets_catalog, [], known)
+        crawler.browser = False
+        (first,) = crawler._plan([(window("2000-01-01", "2000-01-11"), None)])
+        counted = company_page(SEARCH, "patents-count-small.json", dict(first.meta))
+
+        results = await crawl_page(crawler, counted)
+
+        settled = [result for result in results if isinstance(result, dict)]
+        assert [(fact["status"], fact["after"], fact["expected"]) for fact in settled] == [("pending", "2000-01-01", 2)]
+        assert searched([result for result in results if isinstance(result, Request)]) == [
+            ("export", "2000-01-01", "2000-01-06", 2),
+            ("export", "2000-01-06", "2000-01-11", 598),
+        ]
+
+    def test_a_recent_window_has_both_halves_counted(
+        self,
+        companies_catalog: CompaniesCatalog,
+        financial_concepts: FinancialConcepts,
+        markets_catalog: MarketsCatalog,
+    ) -> None:
+        known = [
+            window("2024-01-01", "2024-01-11", status="split", expected=1000),
+            window("2024-01-01", "2024-01-06", status="complete", expected=400),
+        ]
+        crawler = splitter(companies_catalog, financial_concepts, markets_catalog, [], known)
+
+        planned = crawler._plan([(window("2024-01-01", "2024-01-11"), None)])
+
+        assert searched(planned) == [("count", "2024-01-06", "2024-01-11", 0), ("count", "2024-01-01", "2024-01-06", 0)]
+        assert planned[1].priority == crawler.REFRESH_PRIORITY
+
+    def test_a_pending_window_is_exported_without_a_new_count(
+        self,
+        companies_catalog: CompaniesCatalog,
+        financial_concepts: FinancialConcepts,
+        markets_catalog: MarketsCatalog,
+    ) -> None:
+        known = [
+            window("2000-01-01", "2000-03-01", status="pending", expected=700),
+            window("2001-01-01", "2001-03-01", status="pending", expected=950),
+        ]
+        crawler = splitter(companies_catalog, financial_concepts, markets_catalog, [], known)
+        roots = [window("2000-01-01", "2000-03-01"), window("2001-01-01", "2001-03-01")]
+
+        planned = crawler._plan([(root, None) for root in roots])
+
+        assert searched(planned) == [
+            ("export", "2000-01-01", "2000-03-01", 700),
+            ("count", "2001-01-01", "2001-03-01", 0),
+        ]
+
+    def test_the_roots_keep_the_stored_tree_from_one_day_to_the_next(
+        self,
+        companies_catalog: CompaniesCatalog,
+        financial_concepts: FinancialConcepts,
+        markets_catalog: MarketsCatalog,
+    ) -> None:
+        stored = [window("1993-01-01", "2026-10-27", status="split", expected=20000)]
+        crawler = splitter(companies_catalog, financial_concepts, markets_catalog, [], stored)
+        fresh = splitter(companies_catalog, financial_concepts, markets_catalog, [])
+        days: List[List[Tuple[str, date, date]]] = []
+
+        for today in (date(2026, 11, 3), date(2026, 12, 30)):
+            crawler._today = MagicMock(return_value=today)  # type: ignore[method-assign]
+            fresh._today = MagicMock(return_value=today)  # type: ignore[method-assign]
+            days.append([(root.query, root.after, root.before) for root in fresh._roots()])
+            resumed = [(root.after, root.before) for root in crawler._roots() if root.query == "Nvidia Corp"]
+            assert resumed == [(date(1993, 1, 1), date(2026, 10, 27)), (date(2026, 10, 27), date(2027, 1, 1))]
+
+        assert days[0] == days[1]
+        assert days[0][0] == ("Nvidia Corp", date(1993, 1, 1), date(2027, 1, 1))
 
 
 class TestGooglePatentsCrawler:
@@ -152,13 +277,16 @@ class TestGooglePatentsCrawler:
 
         results = await crawl_page(crawler, company_page(SEARCH, "patents-count-small.json", meta_of(item, "count")))
 
-        (export,) = results
+        pending, export = results
+        assert isinstance(pending, dict)
+        assert (pending["status"], pending["expected"], pending["fetched"]) == ("pending", 2, 0)
         assert isinstance(export, Request)
         assert export.meta["step"] == "export"
+        assert export.priority == crawler.EXPORT_PRIORITY
         assert export.meta["expected"] == 2
         assert export.url.endswith("&exp=&download=true")
 
-    async def test_a_large_window_is_settled_split_and_its_halves_counted(
+    async def test_a_large_window_is_settled_split_and_its_first_half_counted(
         self, crawler: GooglePatentsCrawler, company_page: CompanyPage, crawl_page: CrawlPage
     ) -> None:
         item = window("2010-01-01", "2020-01-01")
@@ -168,6 +296,16 @@ class TestGooglePatentsCrawler:
         settled = [result for result in results if isinstance(result, dict)]
         halves = [result for result in results if isinstance(result, Request)]
         assert [(fact["status"], fact["expected"]) for fact in settled] == [("split", 2500)]
+        assert searched(halves) == [("count", "2010-01-01", "2015-01-01", 0)]
+
+    async def test_a_large_recent_window_has_both_halves_counted(
+        self, crawler: GooglePatentsCrawler, company_page: CompanyPage, crawl_page: CrawlPage
+    ) -> None:
+        item = window("2024-01-01", "2026-01-01")
+
+        results = await crawl_page(crawler, company_page(SEARCH, "patents-count-large.json", meta_of(item, "count")))
+
+        halves = [result for result in results if isinstance(result, Request)]
         assert [request.meta["step"] for request in halves] == ["count", "count"]
         assert halves[0].meta["before"] == halves[1].meta["after"]
 
@@ -197,7 +335,7 @@ class TestGooglePatentsCrawler:
         settled = [result for result in results if isinstance(result, dict) and result["kind"] == "patent-window"]
         halves = [result for result in results if isinstance(result, Request)]
         assert settled[0]["status"] == PatentWindowStatus.SPLIT.value
-        assert len(halves) == 2
+        assert searched(halves) == [("count", "2019-01-01", "2019-01-16", 0)]
 
     async def test_a_refusal_stops_the_crawl(self, crawler: GooglePatentsCrawler, company_page: CompanyPage) -> None:
         crawler.pause = MagicMock()  # type: ignore[method-assign]
@@ -238,7 +376,7 @@ class TestGooglePatentsInTheBrowser:
         opened = company_page("https://patents.google.com/?assignee=x", "patent-page.html", meta_of(item, "count"))
         opened.captured_xhr = [company_page(SEARCH, "patents-count-small.json", {})]
 
-        (export,) = await crawl_page(crawler, opened)
+        (export,) = [result for result in await crawl_page(crawler, opened) if isinstance(result, Request)]
 
         assert isinstance(export, Request)
         assert export.meta["step"] == "export"

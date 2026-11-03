@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from analytics.series.axis_rules import AxisRules
 from analytics.series.chart_presets import ChartPresets
 from models.cloud.enums import CloudProvider, Country, GeoBloc, MarketPlayer
+from models.storage.enums import DatasetKind
 from models.trends.chart_axes import ChartAxes
 from models.trends.enums import (
     ChartKind,
@@ -125,7 +126,7 @@ class TestChartModels:
 
     def test_series_currency_is_checked(self) -> None:
         with pytest.raises(ValidationError):
-            MetricSeries(key="aws", currency="GBP")
+            MetricSeries(key="aws", currency="usd")
 
     @pytest.mark.parametrize("preset", list(ChartPreset))
     def test_every_preset_is_valid(self, preset: ChartPreset) -> None:
@@ -140,3 +141,38 @@ class TestChartModels:
 
         assert presets.default(scope).scope is scope
         assert presets.DEFAULTS[scope] in presets.for_scope(scope)
+
+
+class TestSeveralMetricsModels:
+    def test_axes_saved_before_keep_one_metric(self) -> None:
+        axes = ChartAxes.model_validate_json('{"scope": "analysis", "y": "publishers"}')
+
+        assert axes.extra_y == ()
+        several = axes.model_copy(update={"extra_y": (ChartMetric.SHARE,)})
+        assert ChartAxes.model_validate_json(several.model_dump_json()) == several
+        companies = axes.model_copy(update={"companies": ("ibm",), "in_usd": True})
+        assert ChartAxes.model_validate_json(companies.model_dump_json()) == companies
+        assert axes.granularity.value == "year"
+
+    @pytest.mark.parametrize(
+        ("metric", "counted", "source"),
+        [
+            (ChartMetric.CATALOGUE_SIZE, ChartMetric.LISTED, DatasetKind.CATALOGUE),
+            (ChartMetric.MARKETPLACE_SIZE, ChartMetric.LISTED, DatasetKind.MARKETPLACE),
+            (ChartMetric.PRODUCTS_ADDED, ChartMetric.ADDED, DatasetKind.CATALOGUE),
+            (ChartMetric.PRODUCTS_UPDATED, ChartMetric.UPDATED, DatasetKind.CATALOGUE),
+            (ChartMetric.SOFTWARE_DELETED, ChartMetric.DELETED, DatasetKind.MARKETPLACE),
+            (ChartMetric.PUBLISHERS, ChartMetric.PUBLISHERS, DatasetKind.MARKETPLACE),
+            (ChartMetric.ADDED, ChartMetric.ADDED, None),
+        ],
+    )
+    def test_the_dataset_metrics_count_their_item_metric(
+        self, metric: ChartMetric, counted: ChartMetric, source: Optional[DatasetKind]
+    ) -> None:
+        assert metric.counted is counted
+        assert metric.source is source
+        assert metric.stock is counted.stock
+        assert metric.additive is counted.additive or metric is ChartMetric.PUBLISHERS
+        assert metric.from_crawls is (
+            counted in (ChartMetric.ADDED, ChartMetric.DELETED, ChartMetric.UPDATED, ChartMetric.LISTED)
+        )

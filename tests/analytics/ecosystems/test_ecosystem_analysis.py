@@ -21,7 +21,7 @@ from models.ecosystems.data.ecosystem_data import EcosystemData
 from models.ecosystems.data.marketplace_listing import MarketplaceListing
 from models.ecosystems.data.platform_product import PlatformProduct
 from models.ecosystems.ecosystem_query import EcosystemQuery
-from models.ecosystems.enums import EcosystemCard, EcosystemColumn, EcosystemControl, Precedence
+from models.ecosystems.enums import EcosystemCard, EcosystemColumn, EcosystemControl, EcosystemFinding, Precedence
 
 AWS, AZURE, GCP = CloudProvider.AWS, CloudProvider.AZURE, CloudProvider.GCP
 
@@ -254,6 +254,7 @@ def test_an_invalid_configuration_is_reported(tmp_path: Path) -> None:
         ("columns", list(EcosystemColumn)),
         ("cards", list(EcosystemCard)),
         ("precedence", list(Precedence)),
+        ("overview", list(EcosystemFinding)),
     ],
 )
 def test_every_control_column_card_and_precedence_is_explained(group: str, values: List[str]) -> None:
