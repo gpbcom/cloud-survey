@@ -1,0 +1,39 @@
+# What `CaictChinaCrawler` reads: the yearly shares of China's public IaaS market the CAICT publishes.
+#
+# The 2020 figures do not name the CAICT on their page: they are its market of 89.5 billion yuan (Alibaba 31.9, Tianyi
+# 11.9, Tencent 9.4, Huawei 8.7, China Mobile 6.4), per docs/analysis/sources/home-market-cloud-shares.md.
+figures:
+- url: https://www.caict.ac.cn/kxyj/qwfb/bps/202007/P020200803601700002710.pdf
+  quotes: ["图 5 2019 年中国公有云 IaaS 市场份额占比", "阿里云 36.7%", "天翼云 12.8%", "腾讯云 11. 4%"]
+  period: '2019'
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 36.7, china-telecom: 12.8, tencent: 11.4}
+  title: "云计算发展白皮书（2020年）"
+  published: 2020-08-03
+- url: https://x.qianzhan.com/xcharts/detail/24fb0fc651fbce12.html
+  quotes: ["2020年阿里云市场占比达到35.6%，天翼云、腾讯云、华为云、移动云分别占比达到13.3%、10.5%、9.7%、7.2%"]
+  period: '2020'
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 35.6, china-telecom: 13.3, tencent: 10.5, huawei: 9.7, china-mobile: 7.2}
+  title: "2020-2021年中国公有云IaaS市场份额情况"
+  published: 2022-11-18
+- url: https://zhuanlan.zhihu.com/p/649819744
+  browser: true
+  quotes: ["2021 年（第五：8.4%）", "2021 年（第四：10%）", "2021 年（第三：11.2%）"]
+  period: '2021'
+  region: china
+  segment: public-iaas
+  shares: {china-mobile: 8.4, huawei: 10, tencent: 11.2}
+  title: "《云计算白皮书2023》中国信通院"
+  published: 2023-08-14
+- url: https://zhuanlan.zhihu.com/p/649819744
+  browser: true
+  quotes: ["2022 年阿里云市场份额 25%", "天翼云 16.29%", "移动云 10.33%", "华为云 10.13%", "腾讯云 9.67%", "其他 22.15%"]
+  period: '2022'
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 25, china-telecom: 16.29, china-mobile: 10.33, huawei: 10.13, tencent: 9.67, others: 22.15}
+  title: "《云计算白皮书2023》中国信通院"
+  published: 2023-08-14

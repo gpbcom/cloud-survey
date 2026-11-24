@@ -1,0 +1,938 @@
+# What the chart crawler reads (`SynergyChartCrawler`): the shares Synergy Research Group only publishes in its charts,
+# and in the wordings of its older releases.
+#
+# charts: how to read each image. The pixels of the axes were measured on the image, so an image of another size is left
+#   out rather than misread. A revenue axis gives shares through `market_bn`, the market size of the quarter: from the
+#   market line below for the cloud infrastructure services, from the stated IaaS and PaaS revenues of the 2013 releases
+#   otherwise, the 2012 ones being these divided by the stated year-on-year growth (47%, 46% and 52%).
+#   `perimeter: true` marks the IaaS and PaaS perimeter of 2012 and 2013: these reports have `methodology_break` set.
+# stated: what a release says in words, kept only while the article still says it (`quote`).
+#
+# The two European charts draw the share of the European providers together, one with the years on its axis (`periods`).
+#
+# The bubble axes are fitted on the shares of the other players of the same chart, read on the trend lines.
+charts:
+- article: cloud-growth-rate-increased-again-q1-amazon-maintains-market-share-dominance
+  image: CIS_Q118.jpg
+  vintage: 2018Q1
+  kind: trend
+  size:
+  - 593
+  - 384
+  tolerance: 70
+  first: 2015Q4
+  last: 2018Q1
+  x_axis:
+  - - 0
+    - 59.0
+  - - 1
+    - 480.0
+  y_axis:
+  - - 30
+    - 89.1
+  - - 0
+    - 321.9
+  series:
+    amazon: '#25456e'
+    microsoft: '#738428'
+    ibm: '#cdba95'
+    google: '#bed6de'
+    alibaba: '#7f7f7f'
+- article: cloud-market-ends-2020-high-while-microsoft-continues-gain-ground-amazon
+  image: CIS_Q420.jpg
+  vintage: 2020Q4
+  kind: trend
+  size:
+  - 1127
+  - 743
+  tolerance: 60
+  first: 2017Q1
+  last: 2020Q4
+  x_axis:
+  - - 0
+    - 98.0
+  - - 1
+    - 1025.0
+  y_axis:
+  - - 40
+    - 100.1
+  - - 0
+    - 639.3
+  series:
+    amazon: '#fc9903'
+    microsoft: '#02b0f3'
+    google: '#02ae50'
+    alibaba: '#fc6603'
+    ibm: '#0071c2'
+- article: as-quarterly-cloud-spending-jumps-to-over-50b-microsoft-looms-larger-in-amazons-rear-mirror
+  image: CIS_Q421.jpg
+  vintage: 2021Q4
+  kind: trend
+  size:
+  - 1074
+  - 738
+  tolerance: 60
+  first: 2017Q4
+  last: 2021Q4
+  x_axis:
+  - - 0
+    - 88.0
+  - - 1
+    - 910.5
+  y_axis:
+  - - 35
+    - 109.4
+  - - 0
+    - 644.5
+  series:
+    amazon: '#fc9903'
+    microsoft: '#02b0f3'
+    google: '#02ae50'
+    alibaba: '#fc6603'
+    ibm: '#4b6bad'
+- article: q2-cloud-market-grows-by-29-despite-strong-currency-headwinds-amazon-increases-its-share
+  image: CIS_Q222.jpg
+  vintage: 2022Q2
+  kind: trend
+  size:
+  - 1222
+  - 739
+  tolerance: 60
+  first: 2017Q4
+  last: 2022Q2
+  x_axis:
+  - - 0
+    - 103.0
+  - - 1
+    - 1057.5
+  y_axis:
+  - - 35
+    - 109.3
+  - - 0
+    - 645.8
+  series:
+    amazon: '#fc9903'
+    microsoft: '#02b0f3'
+    google: '#02ae50'
+    alibaba: '#fc6603'
+    ibm: '#4b6bad'
+- article: cloud-spending-growth-rate-slows-but-q4-still-up-by-10-billion-from-2021-microsoft-gains-market-share
+  image: Q422_CIS.jpg
+  vintage: 2022Q4
+  kind: trend
+  size:
+  - 1182
+  - 766
+  tolerance: 60
+  first: 2017Q4
+  last: 2022Q4
+  x_axis:
+  - - 0
+    - 99.5
+  - - 1
+    - 1021.5
+  y_axis:
+  - - 35
+    - 113.2
+  - - 0
+    - 670.2
+  series:
+    amazon: '#fc9903'
+    microsoft: '#02b0f3'
+    google: '#02ae50'
+    alibaba: '#fc6603'
+    ibm: '#4b6bad'
+- article: quarterly-cloud-market-once-again-grows-by-10-billion-from-2022-meanwhile-little-change-at-the-top
+  image: Q223_CIS.jpg
+  vintage: 2023Q2
+  kind: trend
+  size:
+  - 1252
+  - 751
+  tolerance: 60
+  first: 2017Q4
+  last: 2023Q2
+  x_axis:
+  - - 0
+    - 106.0
+  - - 1
+    - 1083.5
+  y_axis:
+  - - 35
+    - 110.9
+  - - 0
+    - 656.3
+  series:
+    amazon: '#fc9903'
+    microsoft: '#02b0f3'
+    google: '#02ae50'
+    alibaba: '#fc6603'
+    ibm: '#4b6bad'
+- article: ai-helps-to-stabilize-quarterly-cloud-market-growth-rate-microsoft-market-share-nudges-up-again
+  image: CIS_Q323.jpg
+  vintage: 2023Q3
+  kind: trend
+  size:
+  - 1239
+  - 806
+  tolerance: 60
+  first: 2018Q4
+  last: 2023Q3
+  x_axis:
+  - - 0
+    - 105.0
+  - - 1
+    - 1072.0
+  y_axis:
+  - - 35
+    - 108.3
+  - - 0
+    - 709.2
+  series:
+    amazon: '#fc9903'
+    microsoft: '#02b0f3'
+    google: '#02ae50'
+    alibaba: '#fc6603'
+    ibm: '#4b6bad'
+- article: cloud-market-gets-its-mojo-back-q4-increase-in-cloud-spending-reaches-new-highs
+  image: CIS_Q423.jpg
+  vintage: 2023Q4
+  kind: trend
+  size:
+  - 1238
+  - 884
+  tolerance: 60
+  first: 2018Q4
+  last: 2023Q4
+  x_axis:
+  - - 0
+    - 104.0
+  - - 1
+    - 1069.5
+  y_axis:
+  - - 35
+    - 96.3
+  - - 0
+    - 781.2
+  series:
+    amazon: '#fc9903'
+    microsoft: '#02b0f3'
+    google: '#02ae50'
+    alibaba: '#fc6603'
+    ibm: '#4b6bad'
+    oracle: '#fc0101'
+- article: cloud-market-growth-stays-strong-in-q2-while-amazon-google-and-oracle-nudge-higher
+  image: CIS_Q224.jpg
+  vintage: 2024Q2
+  kind: trend
+  size:
+  - 1310
+  - 884
+  tolerance: 60
+  first: 2018Q4
+  last: 2024Q2
+  x_axis:
+  - - 0
+    - 112.0
+  - - 1
+    - 1133.5
+  y_axis:
+  - - 35
+    - 96.7
+  - - 0
+    - 781.3
+  series:
+    amazon: '#fc9903'
+    microsoft: '#02b0f3'
+    google: '#02ae50'
+    alibaba: '#fc6603'
+    ibm: '#4b6bad'
+    oracle: '#fc0101'
+- article: cloud-market-share-trends-big-three-together-hold-63-while-oracle-and-the-neoclouds-inch-higher
+  image: CIS_shares.jpg
+  vintage: 2025Q3
+  kind: trend
+  size:
+  - 847
+  - 629
+  tolerance: 50
+  first: 2020Q4
+  last: 2025Q3
+  x_axis:
+  - - 0
+    - 71.0
+  - - 1
+    - 733.0
+  y_axis:
+  - - 35
+    - 56.8
+  - - 0
+    - 556.0
+  series:
+    amazon: '#fa9906'
+    microsoft: '#08ade8'
+    google: '#03ad51'
+    alibaba: '#fa6604'
+    oracle: '#fb0101'
+    ibm: '#031f58'
+- article: microsoft-pulling-ahead-pack-chasing-amazon
+  image: CIS_Q114.jpg
+  vintage: 2014Q1
+  kind: bars
+  size:
+  - 607
+  - 367
+  tolerance: 60
+  period: 2014Q1
+  x_axis:
+  - - 0
+    - 76
+  - - 25
+    - 459
+  series:
+    amazon: '#1f487c'
+    microsoft: '#1f487c'
+    ibm: '#1f487c'
+    google: '#1f487c'
+  rows:
+    amazon: 90
+    microsoft: 139
+    ibm: 188
+    google: 287
+- article: aws-market-share-reaches-five-year-high-despite-microsoft-growth-surge
+  image: CIS_Q414_final.jpg
+  vintage: 2014Q4
+  kind: bars
+  size:
+  - 603
+  - 371
+  tolerance: 60
+  period: 2014Q4
+  x_axis:
+  - - 0
+    - 81
+  - - 30
+    - 495
+  series:
+    amazon: '#1f487c'
+    microsoft: '#1f487c'
+    ibm: '#1f487c'
+    google: '#1f487c'
+  rows:
+    amazon: 91
+    microsoft: 141
+    ibm: 190
+    google: 240
+- article: aws-remains-dominant-despite-microsoft-and-google-growth-surges
+  image: CIS_Q415.jpg
+  vintage: 2015Q4
+  kind: bars
+  size:
+  - 603
+  - 371
+  tolerance: 60
+  period: 2015Q4
+  x_axis:
+  - - 0
+    - 82
+  - - 30
+    - 475
+  series:
+    amazon: '#1f487c'
+    microsoft: '#1f487c'
+    ibm: '#1f487c'
+    google: '#1f487c'
+  rows:
+    amazon: 91
+    microsoft: 141
+    ibm: 190
+    google: 240
+- article: amazon-leads-microsoft-ibm-google-chase-others-trail
+  image: CIS_Q216.jpg
+  vintage: 2016Q2
+  kind: bars
+  size:
+  - 604
+  - 370
+  tolerance: 60
+  period: 2016Q2
+  x_axis:
+  - - 0
+    - 81
+  - - 30
+    - 477
+  series:
+    amazon: '#1f487c'
+    microsoft: '#1f487c'
+    ibm: '#1f487c'
+    google: '#1f487c'
+  rows:
+    amazon: 90
+    microsoft: 139
+    ibm: 189
+    google: 239
+- article: leading-cloud-providers-continue-run-away-market
+  image: CIS_Q217.jpg
+  vintage: 2017Q2
+  kind: bars
+  size:
+  - 603
+  - 369
+  tolerance: 60
+  period: 2017Q2
+  x_axis:
+  - - 0
+    - 82
+  - - 30
+    - 442
+  series:
+    amazon: '#1f487c'
+    microsoft: '#1f487c'
+    ibm: '#1f487c'
+    google: '#1f487c'
+  rows:
+    amazon: 85
+    microsoft: 127
+    ibm: 168
+    google: 209
+- article: cloud-growth-rate-increases-amazon-microsoft-google-all-gain-market-share
+  image: CIS_Q417.jpg
+  vintage: 2017Q4
+  kind: bars
+  size:
+  - 606
+  - 389
+  tolerance: 60
+  period: 2017Q4
+  x_axis:
+  - - 0
+    - 82
+  - - 30
+    - 445
+  series:
+    amazon: '#1f487c'
+    microsoft: '#1f487c'
+    ibm: '#1f487c'
+    google: '#1f487c'
+    alibaba: '#1f487c'
+  rows:
+    amazon: 72
+    microsoft: 112
+    ibm: 152
+    google: 192
+    alibaba: 231
+- article: leading-cloud-providers-increase-their-market-share-again-third-quarter
+  image: CIS_Q318.jpg
+  vintage: 2018Q3
+  kind: bars
+  size:
+  - 603
+  - 386
+  tolerance: 60
+  period: 2018Q3
+  x_axis:
+  - - 0
+    - 82
+  - - 30
+    - 440
+  series:
+    amazon: '#1f487c'
+    microsoft: '#1f487c'
+    ibm: '#1f487c'
+    google: '#1f487c'
+    alibaba: '#1f487c'
+  rows:
+    amazon: 72
+    microsoft: 111
+    ibm: 151
+    google: 190
+    alibaba: 229
+- article: microsoft-and-ibm-chase-amazon-while-google-falls-pace
+  image: CIS_Q214.jpg
+  vintage: 2014Q2
+  kind: bars
+  size:
+  - 568
+  - 385
+  tolerance: 40
+  period: 2014Q2
+  market_bn: 3.56
+  perimeter: false
+  x_axis:
+  - - 0
+    - 71
+  - - 1000
+    - 523
+  series:
+    amazon: '#1f487c'
+    microsoft: '#d1ba8d'
+    ibm: '#cbe0e1'
+    google: '#8db4e3'
+  rows:
+    amazon: 57
+    microsoft: 112
+    ibm: 113
+    google: 112
+- article: microsoft-and-ibm-chase-amazon-while-google-falls-pace
+  image: CIS_Q214.jpg
+  vintage: 2014Q2
+  kind: bars
+  size:
+  - 568
+  - 385
+  tolerance: 40
+  period: 2013Q2
+  market_bn: 2.47
+  perimeter: false
+  x_axis:
+  - - 0
+    - 71
+  - - 1000
+    - 523
+  series:
+    amazon: '#1f487c'
+    microsoft: '#d1ba8d'
+    ibm: '#cbe0e1'
+    google: '#8db4e3'
+  rows:
+    amazon: 223
+    microsoft: 277
+    ibm: 277
+    google: 277
+- article: aws-still-bigger-its-four-main-competitors-combined-despite-surging-growth
+  image: CIS_Q115.jpg
+  vintage: 2015Q1
+  kind: bars
+  size:
+  - 586
+  - 378
+  tolerance: 40
+  period: 2015Q1
+  market_bn: 4.95
+  perimeter: false
+  x_axis:
+  - - 0
+    - 75
+  - - 1500
+    - 561
+  series:
+    amazon: '#1f487c'
+    microsoft: '#d1ba8d'
+    ibm: '#cbe0e1'
+    google: '#8db4e3'
+  rows:
+    amazon: 55
+    microsoft: 111
+    ibm: 111
+    google: 111
+- article: big-four-cloud-providers-are-leaving-rest-market-behind
+  image: CIS_Q215.jpg
+  vintage: 2015Q2
+  kind: bars
+  size:
+  - 585
+  - 375
+  tolerance: 40
+  period: 2015Q2
+  market_bn: 5.59
+  perimeter: false
+  x_axis:
+  - - 0
+    - 75
+  - - 3000
+    - 530
+  series:
+    microsoft: '#558dd6'
+    ibm: '#8db4e3'
+  rows:
+    microsoft: 52
+    ibm: 52
+- article: ibm-microsoft-and-google-still-playing-catch-amazon-iaaspaas-market
+  image: CIS_Q213.jpg
+  vintage: 2013Q2
+  kind: bars
+  size:
+  - 571
+  - 372
+  tolerance: 40
+  period: 2012Q2
+  market_bn: 1.531
+  perimeter: true
+  x_axis:
+  - - 0
+    - 84
+  - - 600
+    - 525
+  series:
+    amazon: '#1f487c'
+    microsoft: '#748525'
+    google: '#d1ba8d'
+    ibm: '#cbe0e1'
+  rows:
+    amazon: 214
+    microsoft: 268
+    google: 268
+    ibm: 268
+- article: ibm-microsoft-and-google-still-make-little-headway-q3-against-amazons-iaaspaas-dominance
+  image: IaaS_PaaS_Q313_release.jpg
+  vintage: 2013Q3
+  kind: bars
+  size:
+  - 571
+  - 371
+  tolerance: 40
+  period: 2013Q3
+  market_bn: 2.5
+  perimeter: true
+  x_axis:
+  - - 0
+    - 84
+  - - 700
+    - 532
+  series:
+    amazon: '#1f487c'
+    microsoft: '#d1ba8d'
+    ibm: '#cbe0e1'
+    google: '#8db4e3'
+  rows:
+    amazon: 50
+    microsoft: 105
+    ibm: 105
+    google: 105
+- article: ibm-microsoft-and-google-still-make-little-headway-q3-against-amazons-iaaspaas-dominance
+  image: IaaS_PaaS_Q313_release.jpg
+  vintage: 2013Q3
+  kind: bars
+  size:
+  - 571
+  - 371
+  tolerance: 40
+  period: 2012Q3
+  market_bn: 1.712
+  perimeter: true
+  x_axis:
+  - - 0
+    - 84
+  - - 700
+    - 532
+  series:
+    amazon: '#1f487c'
+    microsoft: '#d1ba8d'
+    ibm: '#cbe0e1'
+    google: '#8db4e3'
+  rows:
+    amazon: 213
+    microsoft: 268
+    ibm: 268
+    google: 268
+- article: amazon-continues-to-dominate-iaaspaas-despite-strong-push-from-microsoft-ibm
+  image: IaaS-PaaS_Q413.jpg
+  vintage: 2013Q4
+  kind: bars
+  size:
+  - 572
+  - 366
+  tolerance: 40
+  period: 2013Q4
+  market_bn: 3.0
+  perimeter: true
+  x_axis:
+  - - 0
+    - 72
+  - - 900
+    - 537
+  series:
+    amazon: '#1f487c'
+    microsoft: '#d1ba8d'
+    ibm: '#cbe0e1'
+    google: '#8db4e3'
+  rows:
+    amazon: 50
+    microsoft: 103
+    ibm: 103
+    google: 103
+- article: amazon-continues-to-dominate-iaaspaas-despite-strong-push-from-microsoft-ibm
+  image: IaaS-PaaS_Q413.jpg
+  vintage: 2013Q4
+  kind: bars
+  size:
+  - 572
+  - 366
+  tolerance: 40
+  period: 2012Q4
+  market_bn: 1.974
+  perimeter: true
+  x_axis:
+  - - 0
+    - 72
+  - - 900
+    - 537
+  series:
+    amazon: '#1f487c'
+    microsoft: '#d1ba8d'
+    ibm: '#cbe0e1'
+    google: '#8db4e3'
+  rows:
+    amazon: 210
+    microsoft: 263
+    ibm: 263
+    google: 263
+- article: amazon-cloud-growth-hardly-hampered-chasing-pack
+  image: CIS_Q117.jpg
+  vintage: 2017Q1
+  kind: bubbles
+  size:
+  - 495
+  - 382
+  tolerance: 45
+  period: 2017Q1
+  x_axis:
+  - - 0
+    - 43.1
+  - - 30
+    - 390.5
+  seeds:
+    oracle:
+    - 75
+    - 152
+- article: cloud-market-keeps-growing-over-40-amazon-still-increases-share
+  image: CIS_Q317.jpg
+  vintage: 2017Q3
+  kind: bubbles
+  size:
+  - 480
+  - 353
+  tolerance: 45
+  period: 2017Q3
+  x_axis:
+  - - 0
+    - 39.9
+  - - 30
+    - 372.0
+  seeds:
+    oracle:
+    - 71
+    - 175
+- article: chasing-pack-gain-market-share-q1-amazon-maintains-clear-lead
+  image: CIS_Q119.jpg
+  vintage: 2019Q1
+  kind: bubbles
+  size:
+  - 504
+  - 351
+  tolerance: 45
+  period: 2019Q1
+  x_axis:
+  - - 0
+    - 37.8
+  - - 30
+    - 397.7
+  seeds:
+    tencent:
+    - 61
+    - 105
+- article: incremental-growth-cloud-spending-hits-new-high-while-amazon-and-microsoft-maintain-clear-lead-reno-nv-february-4-2020
+  image: CIS_Q419.jpg
+  vintage: 2019Q4
+  kind: bubbles
+  size:
+  - 988
+  - 686
+  tolerance: 45
+  period: 2019Q4
+  x_axis:
+  - - 0
+    - 88.0
+  - - 30
+    - 783.7
+  seeds:
+    tencent:
+    - 132
+    - 175
+- article: cloud-boom-continues-quarterly-iaaspaas-revenues-exceed-2b
+  image: CIS_Q113.jpg
+  vintage: 2013Q1
+  kind: pie
+  size:
+  - 536
+  - 290
+  tolerance: 20
+  period: 2013Q1
+  center:
+  - 388
+  - 155
+  radius: 64
+  perimeter: true
+  series:
+    amazon: '#70309f'
+    microsoft: '#66731e'
+    ibm: '#aa8c05'
+    google: '#b9a47c'
+- article: quarterly-cloud-service-revenues-top-6b-growth-rate-increases
+  image: CIS_Q315.jpg
+  vintage: 2015Q3
+  kind: market-line
+  size:
+  - 556
+  - 363
+  tolerance: 70
+  first: 2013Q1
+  last: 2015Q3
+  x_axis:
+  - - 0
+    - 65.5
+  - - 1
+    - 465.5
+  y_axis:
+  - - 6
+    - 68.0
+  - - 0
+    - 302.0
+  market_color: '#21497c'
+- article: european-cloud-providers-continue-to-grow-but-still-lose-market-share
+  image: CIS_Eur_Q222.jpg
+  vintage: 2022Q2
+  kind: trend
+  region: europe
+  stroke: 34
+  size:
+  - 1093
+  - 777
+  tolerance: 120
+  first: 2017Q1
+  last: 2022Q2
+  x_axis:
+  - - 0
+    - 103.0
+  - - 1
+    - 968.0
+  y_axis:
+  - - 30
+    - 29.4
+  - - 0
+    - 672.0
+  series:
+    european-providers: '#ffc000'
+- article: european-cloud-providers-local-market-share-now-holds-steady-at-15
+  image: Euro_cloud_share.jpg
+  vintage: 2025Q2
+  kind: trend
+  region: europe
+  stroke: 34
+  size:
+  - 1042
+  - 793
+  tolerance: 120
+  periods:
+  - '2017'
+  - '2018'
+  - '2019'
+  - '2020'
+  - '2021'
+  - '2022'
+  - '2023'
+  - '2024'
+  - 2025H1
+  x_axis:
+  - - 0
+    - 130.0
+  - - 1
+    - 894.0
+  y_axis:
+  - - 30
+    - 97.0
+  - - 0
+    - 711.0
+  series:
+    european-providers: '#ffc000'
+stated:
+- article: amazon-salesforce-and-ibm-lead-cloud-infrastructure-service-segments
+  quote: with a 28% share in Q4
+  period: 2013Q4
+  shares:
+    amazon: 28
+- article: aws-market-share-reaches-five-year-high-despite-microsoft-growth-surge
+  quote: grab a 30% worldwide market share in the final quarter
+  period: 2014Q4
+  shares:
+    amazon: 30
+- article: aws-market-share-reaches-five-year-high-despite-microsoft-growth-surge
+  quote: For full-year 2014 AWS share of the worldwide market was 28%, followed by Microsoft (10%), IBM (7%), Google (5%)
+  period: '2014'
+  shares:
+    amazon: 28
+    microsoft: 10
+    ibm: 7
+    google: 5
+- article: big-four-cloud-providers-are-leaving-rest-market-behind
+  quote: with a 29% market share
+  period: 2015Q2
+  shares:
+    amazon: 29
+- article: quarterly-cloud-service-revenues-top-6b-growth-rate-increases
+  quote: with a market share in excess of 30%
+  period: 2015Q3
+  shares:
+    amazon: 30
+  approximate: true
+- article: aws-remains-dominant-despite-microsoft-and-google-growth-surges
+  quote: achieving a worldwide market share of over 31% in the quarter
+  period: 2015Q4
+  shares:
+    amazon: 31
+  approximate: true
+- article: aws-remains-dominant-despite-microsoft-and-google-growth-surges
+  quote: For full-year 2015 AWS share of the worldwide market was 31%, followed by Microsoft (9%), IBM (7%), Google (4%)
+  period: '2015'
+  shares:
+    amazon: 31
+    microsoft: 9
+    ibm: 7
+    google: 4
+- article: cloud-revenues-continue-grow-50-top-four-providers-tighten-grip-market
+  quote: relatively stable at around 8%
+  period: 2018Q2
+  shares:
+    ibm: 8
+  approximate: true
+- article: leading-cloud-providers-increase-their-market-share-again-third-quarter
+  quote: remained at comfortably over 7%
+  period: 2018Q3
+  shares:
+    ibm: 7
+  approximate: true
+- article: cloud-boom-continues-quarterly-iaaspaas-revenues-exceed-2b
+  quote: with a 27% market share
+  period: 2013Q1
+  segment: public-iaas-paas
+  shares:
+    amazon: 27
+  market_bn: 2.0
+- article: cloud-boom-continues-quarterly-iaaspaas-revenues-exceed-2b
+  quote: for the whole of 2012 was also 27%
+  period: '2012'
+  segment: public-iaas-paas
+  shares:
+    amazon: 27
+- article: ibm-microsoft-and-google-still-playing-catch-amazon-iaaspaas-market
+  quote: increased its overall market share to over 28%
+  period: 2013Q2
+  segment: public-iaas-paas
+  shares:
+    amazon: 28
+  market_bn: 2.25
+  approximate: true
+- article: ibm-microsoft-and-google-still-make-little-headway-q3-against-amazons-iaaspaas-dominance
+  quote: passed the $2.5 billion milestone
+  period: 2013Q3
+  segment: public-iaas-paas
+  market_bn: 2.5
+  approximate: true
+- article: amazon-continues-to-dominate-iaaspaas-despite-strong-push-from-microsoft-ibm
+  quote: increased its worldwide market share to over 30%
+  period: 2013Q4
+  segment: public-iaas-paas
+  shares:
+    amazon: 30
+  market_bn: 3.0
+  approximate: true

@@ -15,16 +15,20 @@ class ChoiceHelp(BaseModel):
     """What a scale or a scope of the driver analysis means, as its tooltip explains it.
 
     Attributes:
-        CHOICES (ClassVar[FrozenSet[str]]): The choices that can be explained: the scale and the scope values.
+        CHOICES (ClassVar[FrozenSet[str]]): The choices that can be explained: the scale and the scope values, and the
+            dynamic mode on each scope (`dynamic-panel`).
         choice (str): The choice, e.g. `count` or `panel`.
         summary (str): What it does to the figures.
 
     Notes:
-        A scale says how a criterion is transformed before the statistics, a scope which observations are compared.
+        A scale says how a criterion is transformed before the statistics, a scope which observations are compared, the
+        dynamic mode which observations each date of a curve compares.
     """
 
     CHOICES: ClassVar[FrozenSet[str]] = frozenset(
-        [scale.value for scale in MetricScale] + [scope.value for scope in DriverScope]
+        [scale.value for scale in MetricScale]
+        + [scope.value for scope in DriverScope]
+        + [f"dynamic-{scope.value}" for scope in DriverScope]
     )
 
     model_config = ConfigDict(frozen=True, extra="forbid")

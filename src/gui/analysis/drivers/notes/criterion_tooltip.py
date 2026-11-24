@@ -8,7 +8,8 @@ from typing import ClassVar, Dict, FrozenSet, List, Optional, Sequence
 # First Party Imports.
 from analytics.metrics.trends.trend_metric_bridge import TrendMetricBridge
 from gui.theme import Theme
-from models.drivers.enums import DriverRole, DriverScope, DriverWarningKind, MetricFamily, ProviderMetric
+from models.cloud.enums import CloudProvider
+from models.drivers.enums import DriverCard, DriverRole, DriverScope, DriverWarningKind, MetricFamily, ProviderMetric
 from models.drivers.help.driver_help import DriverHelp
 from models.drivers.metrics.metric_catalog import MetricCatalog
 from models.drivers.metrics.metric_coverage import MetricCoverage
@@ -130,6 +131,31 @@ class CriterionTooltip:
         if definition is not None and definition.family in self.COMPANY_FAMILIES:
             return "company"
         return "trends" if metric in self.TREND_METRICS else "quarterly"
+
+    def _reach(
+        self, providers: Optional[List[CloudProvider]], start: Optional[str], end: Optional[str], dynamic: bool
+    ) -> List[str]:
+        """Say which providers and quarters a run reads, and whether it follows the correlations over time.
+
+        Args:
+            providers (Optional[List[CloudProvider]]): The providers picked, `None` for all of them.
+            start (Optional[str]): The first quarter picked, `None` for the first one stored.
+            end (Optional[str]): The last quarter picked, `None` for the latest one stored.
+            dynamic (bool): Whether the dynamic mode is on.
+
+        Returns:
+            List[str]: The rich text paragraphs.
+        """
+        names = ", ".join(html.escape(self.theme.provider_label(provider)) for provider in providers or [])
+        self.logger.debug("Reach of a run: providers %s, %s to %s, dynamic %s.", names or "all", start, end, dynamic)
+        parts = [
+            f"<p><b>Providers:</b> {names or 'all of them'}.</p>",
+            f"<p><b>Time frame:</b> {start or 'first quarter stored'} to {end or 'latest quarter stored'}.</p>",
+        ]
+        if dynamic:
+            title = html.escape(self.help.title("cards", DriverCard.EVOLUTION.value))
+            parts.append(f"<p><b>Dynamic:</b> each correlation is also followed quarter by quarter ({title} tab).</p>")
+        return parts
 
     def _fact(self, name: str, value: str) -> str:
         """Write a row of the facts of the definition card.
@@ -294,6 +320,26 @@ class CriterionTooltip:
             self.logger.warning("The scope %s is not explained in the drivers help.", scope.value)
         return "<qt>" + self._title(scope.value) + f"<p>{html.escape(explained.summary if explained else '')}</p></qt>"
 
+    def dynamic(self, scope: DriverScope) -> str:
+        """Explain the dynamic mode on a scope.
+
+        Args:
+            scope (DriverScope): The scope picked.
+
+        Returns:
+            str: The rich text tooltip.
+        """
+        explained = self.help.choice(f"dynamic-{scope.value}")
+        if explained is None:
+            self.logger.warning("The dynamic mode on the %s scope is not explained in the drivers help.", scope.value)
+        card = DriverCard.EVOLUTION.value
+        return (
+            "<qt>"
+            + self._title(self.help.title("cards", card))
+            + f"<p>{html.escape(self.help.text('cards', card))}</p>"
+            + f"<p>{html.escape(explained.summary if explained else '')}</p></qt>"
+        )
+
     def role(self, role: DriverRole) -> str:
         """Explain a parameter by its role (the lag, the scope list).
 
@@ -341,6 +387,10 @@ class CriterionTooltip:
         lag: int,
         resamples: int,
         others: int = 0,
+        providers: Optional[List[CloudProvider]] = None,
+        start: Optional[str] = None,
+        end: Optional[str] = None,
+        dynamic: bool = False,
     ) -> str:
         """Say exactly what a run will compute with the parameters picked.
 
@@ -352,6 +402,10 @@ class CriterionTooltip:
             lag (int): The lag, in quarters (panel only).
             resamples (int): The bootstrap resamples of the intervals.
             others (int): The other targets picked, each analysed by a run of its own.
+            providers (Optional[List[CloudProvider]]): The providers picked, `None` for all of them, empty for none.
+            start (Optional[str]): The first quarter picked, `None` for the first one stored.
+            end (Optional[str]): The last quarter picked, `None` for the latest one stored.
+            dynamic (bool): Whether the dynamic mode is on.
 
         Returns:
             str: The rich text tooltip.
@@ -359,6 +413,9 @@ class CriterionTooltip:
         if target is None or not criteria:
             self.logger.debug("Run tooltip without a target or a criterion: it asks for them.")
             return "<qt>" + self._title("Run") + "<p>Pick a target and at least one criterion.</p></qt>"
+        if providers is not None and not providers:
+            self.logger.debug("Run tooltip without a provider: it asks for one.")
+            return "<qt>" + self._title("Run") + "<p>Pick at least one provider.</p></qt>"
         self.logger.debug(
             "Run tooltip of %s: %d criteria, %d controls, %s scope, %d resamples.",
             target.value,
@@ -379,6 +436,7 @@ class CriterionTooltip:
             f"<p><b>With {len(criteria)} criteria:</b> {names}.</p>",
             f"<p><b>Held constant:</b> {held}.</p>",
             f"<p><b>Observations:</b> {html.escape(explained_scope.summary if explained_scope else scope.value)}</p>",
+            *self._reach(providers, start, end, dynamic),
         ]
         if scope is DriverScope.PANEL:
             quarters = "quarter" if lag == 1 else "quarters"

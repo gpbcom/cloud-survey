@@ -64,6 +64,7 @@ class ReportMapper:
             growth_pct=report.growth_pct,
             shares=[share.model_dump(mode="json") for share in report.shares],
             mentions=[mention.model_dump(mode="json") for mention in report.mentions],
+            revenues=[revenue.model_dump(mode="json") for revenue in report.revenues],
             methodology_break=report.methodology_break,
             source_url=report.source_url,
             title=report.title,

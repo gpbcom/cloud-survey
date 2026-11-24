@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from pathlib import Path
-from typing import AsyncGenerator, ClassVar, Dict, Iterator, Optional, Tuple, Union
+from typing import AsyncGenerator, ClassVar, Dict, Iterator, Optional, Set, Tuple, Union
 
 # Third Party Imports.
 from pydantic import JsonValue
@@ -27,7 +27,10 @@ class BaseStatsCrawler(BaseCloudCrawler):
     Attributes:
         source (ClassVar[str]): The market research firm, e.g. `Synergy Research Group`.
         lazy_browser (ClassVar[bool]): The stealth browser is only started when a request uses it.
+        STREAM_EVERY_CHANGE (ClassVar[bool]): Whether a report is streamed again whenever it changes, for a crawler that
+            chooses between the figures itself, rather than when it is more complete than the one streamed before.
         reports (Dict[ReportKey, MarketReport]): The reports streamed so far, by period, region and segment.
+        failed_pages (Set[str]): The pages which could not be fetched in this crawl.
 
     Notes:
         The pages are read through an HTTP session (`<name>-http`, browser impersonation), the default session. Several
@@ -38,6 +41,7 @@ class BaseStatsCrawler(BaseCloudCrawler):
 
     source: ClassVar[str] = ""
     lazy_browser: ClassVar[bool] = True
+    STREAM_EVERY_CHANGE: ClassVar[bool] = False
 
     def __init__(self, crawldir: Optional[Union[str, Path]] = None, interval: float = 300.0) -> None:
         """Initialize the crawler.
@@ -48,6 +52,7 @@ class BaseStatsCrawler(BaseCloudCrawler):
         """
         super().__init__(crawldir=crawldir, interval=interval)
         self.reports: Dict[ReportKey, MarketReport] = {}
+        self.failed_pages: Set[str] = set()
 
     ############################
     # Internal Helpers Methods #
@@ -89,8 +94,13 @@ class BaseStatsCrawler(BaseCloudCrawler):
         """
         key = (report.period, report.region, report.segment)
         known = self.reports.get(key)
-        if known is not None and self._completeness(report) <= self._completeness(known):
-            self.logger.debug("Skipping the %s %s %s report of %s: not more complete.", *key, report.source_url)
+        unchanged = (
+            known == report
+            if self.STREAM_EVERY_CHANGE
+            else (known is not None and self._completeness(report) <= self._completeness(known))
+        )
+        if unchanged:
+            self.logger.debug("Skipping the %s %s %s report of %s: nothing new.", *key, report.source_url)
             return None
         self.reports[key] = report
         shares = ", ".join(f"{share.player} {share.share_pct:g}%" for share in report.shares) or "no share"
@@ -141,6 +151,17 @@ class BaseStatsCrawler(BaseCloudCrawler):
         if not resuming:
             self.logger.info("Cleared the %d market reports kept from a previous crawl.", len(self.reports))
             self.reports.clear()
+
+    async def on_error(self, request: Request, error: Exception) -> None:
+        """Remember a page which could not be fetched, so that a crawl does not take it for a page gone.
+
+        Args:
+            request (Request): The failed request.
+            error (Exception): The error.
+        """
+        await super().on_error(request, error)
+        self.failed_pages.add(request.url)
+        self.logger.warning("The %s page %s could not be fetched in this crawl.", self.name, request.url)
 
     async def on_close(self) -> None:
         """Log the crawl summary."""

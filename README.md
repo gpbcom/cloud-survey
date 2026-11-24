@@ -189,7 +189,8 @@ Machines and Google Compute Engine are the same service), matched by the languag
 
 ## Leaders of digital infrastructure
 
-The Analysis tab opens on who led each segment of computing and digital infrastructure since 1964: mainframes,
+The Analysis tab opens on the "Cloud Provider general trends" card, whose Leaders view shows who led each segment of
+computing and digital infrastructure since 1964: mainframes,
 minicomputers, PCs, x86, networking, browsers, search, smartphone OS, foundry, AI accelerators, cloud and frontier AI
 labs.
 - **Chart.** One swimlane per segment, a band per leader in its company colour. The notable events (regulation,
@@ -200,9 +201,12 @@ labs.
   chronology. Zoom the years by dragging, and widen the card.
 - **Chronology.** The card below prints every change of leader and every event by date. The same chronology is the
   guide [docs/analysis/leaders-chronology.md](docs/analysis/leaders-chronology.md).
-- **Data.** `src/conf/history/chronology.yaml`: segments, companies, reigns and events, each figure with the source
-  tag of [the dossier](docs/analysis/sources/computing-leaders-1964-2026.md). After editing it, run
-  `uv run render-chronology` to print the guide again (`--check` only checks it is up to date).
+- **Data.** The chronology is a curated catalogue (the `curated_records` table, bundled as
+  `data/curated/chronology.json`, see [docs/technical/21-curated-catalogues.md](docs/technical/21-curated-catalogues.md)):
+  segments, companies, reigns and events, each figure with the source tag of
+  [the dossier](docs/analysis/sources/computing-leaders-1964-2026.md). After exporting an edit
+  (`uv run curated export`), run `uv run render-chronology` to print the guide again (`--check` only checks it is up
+  to date).
 
 ## Market shares and stock values
 
@@ -213,13 +217,14 @@ The evolution behind the leaders: the market share of each company over time, wo
 
 - **Sources.** StatCounter Global Stats (monthly usage shares since 2009), the stored Synergy reports (cloud,
   quarterly), Google Finance (weekly closes over each listing's history), FRED (exchange rates since 1971) and the
-  World Bank (the weights of the EU-27 estimate). `src/conf/history/markets.yaml` lists the segments, areas, labels,
-  listings and the dossier's valuation points.
+  World Bank (the weights of the EU-27 estimate). The markets catalogue (`data/curated/markets.json`) lists the segments, areas,
+  labels, listings and the dossier's valuation points.
 - **Crawl.** `CRAWLER_SOURCE=markets` (`CRAWLER_TARGET=statcounter,google-finance,fred,worldbank`, `MARKETS_AREAS`,
   `MARKETS_LISTINGS`, `MARKETS_SINCE`). The crawlers only stream what the sources state, and `src/analytics/markets/`
   maps, converts, estimates and correlates.
-- **Cards.** "Market shares", "Stock values" and "Share vs stock" under the leaders in the Analysis tab. A click on a
-  leader band opens them on its segment and company, and the notable events picked mark both time charts.
+- **Cards.** "Market shares", "Stock values" and "Share vs stock" under the market and price evolution card in the
+  Analysis tab. A click on a leader band opens them on its segment and company, and the notable events picked mark
+  both time charts and the price chart.
 - **Rise drivers.** The stock values of the providers' listings feed `provider_metrics` as `stock-value` and
   `stock-return` (source `gfinance`).
 
@@ -228,9 +233,10 @@ The evolution behind the leaders: the market share of each company over time, wo
 Which criteria are predominant in the rise of a cloud provider: the method, the criteria gathered, those missing
 and where to find them, and the first findings are in [docs/analysis/rise-drivers.md](docs/analysis/rise-drivers.md).
 
-- **Measures.** `provider_metrics` holds one value per provider, quarter, metric and source. The `derived` and
-  `synergy` measures are computed from the stored datasets by `CRAWLER_SOURCE=metrics` (and before a run in the GUI
-  when a dataset was written). The values found by hand (annual reports, analyst press releases) go in
+- **Measures.** `provider_metrics` holds one value per provider, quarter, metric and source. The `derived`, `synergy`
+  and `trends` measures (the last ones are the figures of the trend charts) are computed from the stored datasets, with
+  their history, by `CRAWLER_SOURCE=metrics`, after every crawl feeding them, and before a run in the GUI when a dataset
+  was written. The values found by hand (annual reports, analyst press releases) go in
   `src/conf/metrics/manual-metrics.yaml`, with their source URL. The definitions (label, family, scale, sources,
   whether a metric can be a target) are in `src/conf/metrics/metrics.yaml`.
 - **Metrics crawlers.** `CRAWLER_SOURCE=metrics` also crawls public APIs, one crawler per source in
@@ -242,12 +248,14 @@ and where to find them, and the first findings are in [docs/analysis/rise-driver
   naming a contact (SEC asks for one), and optionally `GITHUB_TOKEN` (60 requests an hour without it) and
   `PEERINGDB_API_KEY` (anonymous queries are throttled). The `robots.txt` rules are obeyed. A source yielding nothing
   is skipped, and its stored values are kept.
-- **Analysis tab, "Rise drivers".** Pick a target, criteria (at most 16, about one per 10 providers is stable),
-  controls, the latest quarter or a panel of every quarter with a lag, then Run. The cards show the Spearman
-  correlations (95% bootstrap intervals, Benjamini-Hochberg significance, partial correlation), the share of the
-  explained variance of each criterion (Shapley split of the R², with intervals), the target against the
-  predominant criterion, a table of every figure (standardized β, p-values, leave-one-out R², Granger p in a panel)
-  and the warnings. "Export CSV" saves the observations.
+- **Analysis tab, "Rise drivers".** Pick targets, criteria (at most 16, about one per 10 providers is stable) and
+  controls in their dialogs, which define each metric and say how to read it. Optionally restrict the providers and the
+  time frame, pick the latest quarter or a panel of every quarter with a lag, then Run. The cards show the Spearman
+  correlations (95% bootstrap intervals, Benjamini-Hochberg significance, partial correlation), every target side by
+  side, the share of the explained variance of each criterion (Shapley split of the R², with intervals), the
+  coefficients, the target against each criterion, a table of every figure (standardized β, p-values, leave-one-out R²,
+  Granger p in a panel) and the warnings. "Export CSV" saves the observations. Ticking **Dynamic** also follows each
+  correlation quarter by quarter in the Evolution tab.
 
 ## History: added, updated and deleted dates
 
@@ -357,6 +365,16 @@ uv run migrate-db revision -m "Add x" --autogenerate   # write a new migration (
 uv run migrate-db check                # fail when the tables and the database schema differ
 ```
 
+The stored prices are benchmarked against the outside price sources (official APIs and price lists, Vantage, the EU
+Cloud Price Index, the datahub storage series, the studies' yearly changes) with:
+
+```bash
+uv run benchmark-prices                                  # every source, writes the CSV, the report and the summary
+uv run benchmark-prices --sources vantage,eu-price-index # some sources only
+GOOGLE_BILLING_API_KEY=... INFRACOST_API_KEY=... uv run benchmark-prices   # the keyed sources too
+uv run benchmark-prices --no-docs --no-cache             # the CSV only, every source downloaded again
+```
+
 ## Crawling
 
 ```bash
@@ -383,7 +401,7 @@ The merged file is `~/.cache/poc-crawler/ca-bundle.pem`. Without the merge, an o
 | `CRAWLER_TARGET` | a `CloudProvider` value from the table above, or `all` (not needed by `reclassify`, `statistics`, `translate`, `correspond` and `metrics`) |
 | `CRAWLER_LLM_CONFIG` | another language model settings file than `src/conf/llm.yaml` |
 | `CRAWLER_CONCURRENCY` | how many providers are crawled at the same time, 4 by default (each browser crawl opens its own window) |
-| `CRAWLER_SOURCE` | `catalogue` (default), `marketplace`, `both`, `statistics` (the Synergy market shares), `reclassify` (no crawl: the taxonomy seed is applied, the source labels are linked again with the current rules, then the stored marketplace software and catalogue products are categorized again, e.g. after editing `src/conf/classification.yaml`; about 5 minutes for 110,000 software, followed by `VACUUM (ANALYZE) software, products`), `import-json` (no crawl: the JSON files of the former file storage are imported, from `CRAWLER_IMPORT_DIR`, `output` by default, replacing the stored datasets when `CRAWLER_IMPORT_REPLACE=1`), `translate` (no crawl: the language model translates the pending labels, categorizes the unclassified items, then matches the equivalent services, see Language model), `correspond` (no crawl: the equivalent services only, see Service correspondences), or `metrics` (no crawl: the measures of the providers computed again from the stored datasets, and the manual ones read again, see Rise drivers) |
+| `CRAWLER_SOURCE` | `catalogue` (default), `marketplace`, `both`, `statistics` (the Synergy market shares, and those CRN reports and Synergy's charts draw, back to Q2 2012), `reclassify` (no crawl: the taxonomy seed is applied, the source labels are linked again with the current rules, then the stored marketplace software and catalogue products are categorized again, e.g. after editing `src/conf/classification.yaml`; about 5 minutes for 110,000 software, followed by `VACUUM (ANALYZE) software, products`), `import-json` (no crawl: the JSON files of the former file storage are imported, from `CRAWLER_IMPORT_DIR`, `output` by default, replacing the stored datasets when `CRAWLER_IMPORT_REPLACE=1`), `translate` (no crawl: the language model translates the pending labels, categorizes the unclassified items, then matches the equivalent services, see Language model), `correspond` (no crawl: the equivalent services only, see Service correspondences), or `metrics` (no crawl: the measures of the providers computed again from the stored datasets, and the manual ones read again, see Rise drivers) |
 
 Output:
 - everything goes to the PostgreSQL storage (see Storage);
@@ -499,7 +517,7 @@ It shows the following charts:
 - a configurable chart of the checked reports, first the market share race (see Charts below);
 - the market size per period, with the growth in the tooltip.
 
-"Refresh from Synergy" (or the crawl actions of the toolbar on this tab) crawls the statistics again.
+"Refresh the statistics" (or the crawl actions of the toolbar on this tab) crawls the statistics again.
 
 ### Charts
 

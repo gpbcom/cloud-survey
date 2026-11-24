@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import QLabel, QWidget
 from gui.analysis.drivers.notes.help_chip import HelpChip
 from gui.layout.flow_layout import FlowLayout
 from gui.theme import Theme
+from models.cloud.enums import CloudProvider
 from models.drivers.enums import DriverRole, DriverScope, ProviderMetric
 from models.drivers.help.driver_help import DriverHelp
 from models.drivers.metrics.metric_catalog import MetricCatalog
@@ -150,6 +151,10 @@ class RoleLegend(QWidget):
         controls: List[ProviderMetric],
         scope: DriverScope,
         lag: int,
+        providers: Optional[List[CloudProvider]] = None,
+        start: Optional[str] = None,
+        end: Optional[str] = None,
+        dynamic: bool = False,
     ) -> None:
         """Show the current value of each role.
 
@@ -160,6 +165,10 @@ class RoleLegend(QWidget):
             controls (List[ProviderMetric]): The controls picked.
             scope (DriverScope): The scope picked.
             lag (int): The lag picked.
+            providers (Optional[List[CloudProvider]]): The providers picked, `None` for all of them, empty for none.
+            start (Optional[str]): The first quarter picked, `None` for the first one stored.
+            end (Optional[str]): The last quarter picked, `None` for the latest one stored.
+            dynamic (bool): Whether the correlations are followed over time.
         """
         self.logger.debug(
             "Role legend shows %d targets, %d criteria, %d controls, %s scope, lag %d.",
@@ -172,14 +181,21 @@ class RoleLegend(QWidget):
         if not targets:
             self.logger.warning("Role legend without a target: its chip shows none.")
         panel = scope is DriverScope.PANEL
+        frame = f"{start or 'first'} to {end or 'latest'}"
         values: RoleValues = {
             DriverRole.TARGET: [catalog.label(metric) for metric in targets],
             DriverRole.CRITERION: [catalog.label(metric) for metric in criteria],
             DriverRole.CONTROL: [catalog.label(metric) for metric in controls],
             DriverRole.SCOPE: [self.SCOPE_NAMES[scope]],
             DriverRole.LAG: [f"{lag} quarter{'s' if lag != 1 else ''}"] if panel else [],
+            DriverRole.PROVIDERS: (
+                ["all"] if providers is None else [self.theme.provider_label(provider) for provider in providers]
+            ),
+            DriverRole.PERIOD: [frame, "quarter by quarter (dynamic)"] if dynamic else [frame],
         }
         counts = {DriverRole.CRITERION: len(criteria), DriverRole.CONTROL: len(controls)}
+        if providers is not None:
+            counts[DriverRole.PROVIDERS] = len(providers)
         if len(targets) > 1:
             counts[DriverRole.TARGET] = len(targets)
         for role, chip in self.chips.items():

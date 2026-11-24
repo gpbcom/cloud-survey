@@ -238,6 +238,7 @@ class TestDriversPanelMetrics:
         panel.controls.set_targets([ProviderMetric.REVENUE])
         panel.controls.set_checked([ProviderMetric.REGIONS, ProviderMetric.CAPEX])
         panel.bridge.refresh = AsyncMock(return_value=0)  # type: ignore[method-assign]
+        panel.home_markets.refresh = AsyncMock(return_value=0)  # type: ignore[method-assign]
 
         panel.run()
 

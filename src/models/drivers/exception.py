@@ -38,6 +38,25 @@ class InvalidPeriodError(DriverModelError):
         super().__init__(f"A period must be a quarter written YYYYQn, got {period!r}.")
 
 
+class InvalidTimeFrameError(DriverModelError):
+    """Raised when a time frame starts after its end.
+
+    Attributes:
+        start (str): The first quarter of the frame.
+        end (str): The last quarter of the frame.
+    """
+
+    def __init__(self, start: str, end: str) -> None:
+        """Initialize the error.
+
+        Args:
+            start (str): The first quarter of the frame.
+            end (str): The last quarter of the frame.
+        """
+        self.start, self.end = start, end
+        super().__init__(f"A time frame must start before its end, got {start} to {end}.")
+
+
 class TargetAmongCriteriaError(DriverModelError):
     """Raised when the target of a driver analysis is also one of its criteria.
 

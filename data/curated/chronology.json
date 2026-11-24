@@ -1,0 +1,2965 @@
+{
+ "records": [
+  {
+   "body": "2026-10",
+   "dataset": "chronology-as-of",
+   "key": "as-of",
+   "position": 0
+  },
+  {
+   "body": {
+    "description": "Share of US EDP-industry or general-purpose computer revenue, as defined in US v. IBM.",
+    "key": "mainframes",
+    "label": "Mainframes"
+   },
+   "dataset": "chronology-segments",
+   "key": "mainframes",
+   "position": 0
+  },
+  {
+   "body": {
+    "description": "Interactive computing sold by the hour on shared machines.",
+    "key": "time-sharing",
+    "label": "Time-sharing"
+   },
+   "dataset": "chronology-segments",
+   "key": "time-sharing",
+   "position": 1
+  },
+  {
+   "body": {
+    "description": "Departmental computers below mainframe price.",
+    "key": "minicomputers",
+    "label": "Minicomputers"
+   },
+   "dataset": "chronology-segments",
+   "key": "minicomputers",
+   "position": 2
+  },
+  {
+   "body": {
+    "description": "Technical workstations, then Unix and Linux servers.",
+    "key": "workstations",
+    "label": "Workstations & Unix"
+   },
+   "dataset": "chronology-segments",
+   "key": "workstations",
+   "position": 3
+  },
+  {
+   "body": {
+    "description": "Spreadsheets and office suites on personal computers.",
+    "key": "office-software",
+    "label": "PC office software"
+   },
+   "dataset": "chronology-segments",
+   "key": "office-software",
+   "position": 4
+  },
+  {
+   "body": {
+    "description": "Database software, from PC databases to relational servers.",
+    "key": "databases",
+    "label": "Databases"
+   },
+   "dataset": "chronology-segments",
+   "key": "databases",
+   "position": 5
+  },
+  {
+   "body": {
+    "description": "Personal computer unit shipments (IDC and Gartner definitions differ).",
+    "key": "pcs",
+    "label": "PCs"
+   },
+   "dataset": "chronology-segments",
+   "key": "pcs",
+   "position": 6
+  },
+  {
+   "body": {
+    "description": "x86 processor unit shipments, PC and server (Mercury Research).",
+    "key": "x86",
+    "label": "x86 CPUs"
+   },
+   "dataset": "chronology-segments",
+   "key": "x86",
+   "position": 7
+  },
+  {
+   "body": {
+    "description": "Local-area network software, then routers and switches.",
+    "key": "networking",
+    "label": "Networking"
+   },
+   "dataset": "chronology-segments",
+   "key": "networking",
+   "position": 8
+  },
+  {
+   "body": {
+    "description": "Share of browser usage.",
+    "key": "browsers",
+    "label": "Web browsers"
+   },
+   "dataset": "chronology-segments",
+   "key": "browsers",
+   "position": 9
+  },
+  {
+   "body": {
+    "description": "Share of search referrals (StatCounter page-view panel).",
+    "key": "search",
+    "label": "Web navigation & search"
+   },
+   "dataset": "chronology-segments",
+   "key": "search",
+   "position": 10
+  },
+  {
+   "body": {
+    "description": "Smartphone operating systems, sales to end users (Gartner).",
+    "key": "mobile",
+    "label": "Smartphone OS"
+   },
+   "dataset": "chronology-segments",
+   "key": "mobile",
+   "position": 11
+  },
+  {
+   "body": {
+    "description": "Foundry revenue, top ten (TrendForce).",
+    "key": "foundry",
+    "label": "Chip foundry"
+   },
+   "dataset": "chronology-segments",
+   "key": "foundry",
+   "position": 12
+  },
+  {
+   "body": {
+    "description": "Accelerated computing for graphics, then AI training and inference.",
+    "key": "accelerators",
+    "label": "GPUs & AI accelerators"
+   },
+   "dataset": "chronology-segments",
+   "key": "accelerators",
+   "position": 13
+  },
+  {
+   "body": {
+    "description": "Worldwide IaaS, PaaS and hosted private cloud revenue (Synergy Research).",
+    "key": "cloud",
+    "label": "Cloud infrastructure"
+   },
+   "dataset": "chronology-segments",
+   "key": "cloud",
+   "position": 14
+  },
+  {
+   "body": {
+    "description": "Leading frontier-model company, by post-money private valuation.",
+    "key": "ai-labs",
+    "label": "Frontier AI labs"
+   },
+   "dataset": "chronology-segments",
+   "key": "ai-labs",
+   "position": 15
+  },
+  {
+   "body": {
+    "color": "#4f8cff",
+    "country": "US",
+    "key": "ibm",
+    "label": "IBM",
+    "provider": "ibm-cloud"
+   },
+   "dataset": "chronology-companies",
+   "key": "ibm",
+   "position": 0
+  },
+  {
+   "body": {
+    "color": "#8d6e63",
+    "country": "US",
+    "key": "tymshare",
+    "label": "Tymshare",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "tymshare",
+   "position": 1
+  },
+  {
+   "body": {
+    "color": "#7e57c2",
+    "country": "US",
+    "key": "dec",
+    "label": "DEC",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "dec",
+   "position": 2
+  },
+  {
+   "body": {
+    "color": "#26a69a",
+    "country": "US",
+    "key": "apollo",
+    "label": "Apollo",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "apollo",
+   "position": 3
+  },
+  {
+   "body": {
+    "color": "#ffb300",
+    "country": "US",
+    "key": "sun",
+    "label": "Sun Microsystems",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "sun",
+   "position": 4
+  },
+  {
+   "body": {
+    "color": "#e53935",
+    "country": "US",
+    "key": "red-hat",
+    "label": "Red Hat",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "red-hat",
+   "position": 5
+  },
+  {
+   "body": {
+    "color": "#90a4ae",
+    "country": "US",
+    "key": "visicorp",
+    "label": "VisiCorp",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "visicorp",
+   "position": 6
+  },
+  {
+   "body": {
+    "color": "#fdd835",
+    "country": "US",
+    "key": "lotus",
+    "label": "Lotus",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "lotus",
+   "position": 7
+  },
+  {
+   "body": {
+    "color": "#00a2ed",
+    "country": "US",
+    "key": "microsoft",
+    "label": "Microsoft",
+    "provider": "microsoft-azure"
+   },
+   "dataset": "chronology-companies",
+   "key": "microsoft",
+   "position": 8
+  },
+  {
+   "body": {
+    "color": "#a1887f",
+    "country": "US",
+    "key": "ashton-tate",
+    "label": "Ashton-Tate",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "ashton-tate",
+   "position": 9
+  },
+  {
+   "body": {
+    "color": "#f2545b",
+    "country": "US",
+    "key": "oracle",
+    "label": "Oracle",
+    "provider": "oracle-cloud"
+   },
+   "dataset": "chronology-companies",
+   "key": "oracle",
+   "position": 10
+  },
+  {
+   "body": {
+    "color": "#bdbdbd",
+    "country": "US",
+    "key": "apple",
+    "label": "Apple",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "apple",
+   "position": 11
+  },
+  {
+   "body": {
+    "color": "#ef5350",
+    "country": "US",
+    "key": "compaq",
+    "label": "Compaq",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "compaq",
+   "position": 12
+  },
+  {
+   "body": {
+    "color": "#29b6f6",
+    "country": "US",
+    "key": "hp",
+    "label": "HP",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "hp",
+   "position": 13
+  },
+  {
+   "body": {
+    "color": "#e57373",
+    "country": "CN",
+    "key": "lenovo",
+    "label": "Lenovo",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "lenovo",
+   "position": 14
+  },
+  {
+   "body": {
+    "color": "#2196f3",
+    "country": "US",
+    "key": "intel",
+    "label": "Intel",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "intel",
+   "position": 15
+  },
+  {
+   "body": {
+    "color": "#ff7043",
+    "country": "US",
+    "key": "amd",
+    "label": "AMD",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "amd",
+   "position": 16
+  },
+  {
+   "body": {
+    "color": "#d32f2f",
+    "country": "US",
+    "key": "novell",
+    "label": "Novell",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "novell",
+   "position": 17
+  },
+  {
+   "body": {
+    "color": "#00bcd4",
+    "country": "US",
+    "key": "cisco",
+    "label": "Cisco",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "cisco",
+   "position": 18
+  },
+  {
+   "body": {
+    "color": "#00897b",
+    "country": "US",
+    "key": "netscape",
+    "label": "Netscape",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "netscape",
+   "position": 19
+  },
+  {
+   "body": {
+    "color": "#7b1fa2",
+    "country": "US",
+    "key": "yahoo",
+    "label": "Yahoo",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "yahoo",
+   "position": 20
+  },
+  {
+   "body": {
+    "color": "#34a853",
+    "country": "US",
+    "key": "google",
+    "label": "Google",
+    "provider": "google-cloud-platform"
+   },
+   "dataset": "chronology-companies",
+   "key": "google",
+   "position": 21
+  },
+  {
+   "body": {
+    "color": "#1565c0",
+    "country": "FI",
+    "key": "nokia",
+    "label": "Nokia (Symbian)",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "nokia",
+   "position": 22
+  },
+  {
+   "body": {
+    "color": "#c62828",
+    "country": "TW",
+    "key": "tsmc",
+    "label": "TSMC",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "tsmc",
+   "position": 23
+  },
+  {
+   "body": {
+    "color": "#76b900",
+    "country": "US",
+    "key": "nvidia",
+    "label": "Nvidia",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "nvidia",
+   "position": 24
+  },
+  {
+   "body": {
+    "color": "#ff9900",
+    "country": "US",
+    "key": "amazon",
+    "label": "Amazon (AWS)",
+    "provider": "amazon-web-services"
+   },
+   "dataset": "chronology-companies",
+   "key": "amazon",
+   "position": 25
+  },
+  {
+   "body": {
+    "color": "#10a37f",
+    "country": "US",
+    "key": "openai",
+    "label": "OpenAI",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "openai",
+   "position": 26
+  },
+  {
+   "body": {
+    "color": "#d97757",
+    "country": "US",
+    "key": "anthropic",
+    "label": "Anthropic",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "anthropic",
+   "position": 27
+  },
+  {
+   "body": {
+    "color": "#00a8e0",
+    "country": "US",
+    "key": "att",
+    "label": "AT&T",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "att",
+   "position": 28
+  },
+  {
+   "body": {
+    "color": "#78909c",
+    "country": "US",
+    "key": "unisys",
+    "label": "Unisys (Burroughs, Sperry)",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "unisys",
+   "position": 29
+  },
+  {
+   "body": {
+    "color": "#5c6bc0",
+    "country": "US",
+    "key": "mcdonnell-douglas",
+    "label": "McDonnell Douglas",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "mcdonnell-douglas",
+   "position": 30
+  },
+  {
+   "body": {
+    "color": "#8e24aa",
+    "country": "US",
+    "key": "borland",
+    "label": "Borland",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "borland",
+   "position": 31
+  },
+  {
+   "body": {
+    "color": "#6d4c41",
+    "country": "US",
+    "key": "wang",
+    "label": "Wang",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "wang",
+   "position": 32
+  },
+  {
+   "body": {
+    "color": "#9e9d24",
+    "country": "US",
+    "key": "commodore",
+    "label": "Commodore",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "commodore",
+   "position": 33
+  },
+  {
+   "body": {
+    "color": "#3949ab",
+    "country": "US",
+    "key": "wordperfect",
+    "label": "WordPerfect",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "wordperfect",
+   "position": 34
+  },
+  {
+   "body": {
+    "color": "#1e88e5",
+    "country": "US",
+    "key": "aol",
+    "label": "AOL",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "aol",
+   "position": 35
+  },
+  {
+   "body": {
+    "color": "#43a047",
+    "country": "US",
+    "key": "palm",
+    "label": "Palm",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "palm",
+   "position": 36
+  },
+  {
+   "body": {
+    "color": "#cd040b",
+    "country": "US",
+    "key": "verizon",
+    "label": "Verizon",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "verizon",
+   "position": 37
+  },
+  {
+   "body": {
+    "color": "#e53935",
+    "country": "CN",
+    "key": "huawei",
+    "label": "Huawei",
+    "provider": "huawei-cloud"
+   },
+   "dataset": "chronology-companies",
+   "key": "huawei",
+   "position": 38
+  },
+  {
+   "body": {
+    "color": "#ad1457",
+    "country": "CN",
+    "key": "smic",
+    "label": "SMIC",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "smic",
+   "position": 39
+  },
+  {
+   "body": {
+    "color": "#0091bd",
+    "country": "GB",
+    "key": "arm",
+    "label": "Arm",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "arm",
+   "position": 40
+  },
+  {
+   "body": {
+    "color": "#cc092f",
+    "country": "US",
+    "key": "broadcom",
+    "label": "Broadcom",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "broadcom",
+   "position": 41
+  },
+  {
+   "body": {
+    "color": "#717074",
+    "country": "US",
+    "key": "vmware",
+    "label": "VMware",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "vmware",
+   "position": 42
+  },
+  {
+   "body": {
+    "color": "#5e35b1",
+    "country": "US",
+    "key": "coreweave",
+    "label": "CoreWeave",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "coreweave",
+   "position": 43
+  },
+  {
+   "body": {
+    "color": "#1428a0",
+    "country": "KR",
+    "key": "samsung",
+    "label": "Samsung",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "samsung",
+   "note": "Companies the market shares and the stock values name, without a reign of their own.",
+   "position": 44
+  },
+  {
+   "body": {
+    "color": "#ff6900",
+    "country": "CN",
+    "key": "xiaomi",
+    "label": "Xiaomi",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "xiaomi",
+   "position": 45
+  },
+  {
+   "body": {
+    "color": "#2e7d32",
+    "country": "CN",
+    "key": "bbk",
+    "label": "BBK (Oppo, Vivo)",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "bbk",
+   "position": 46
+  },
+  {
+   "body": {
+    "color": "#5c6bc0",
+    "country": "US",
+    "key": "motorola",
+    "label": "Motorola",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "motorola",
+   "position": 47
+  },
+  {
+   "body": {
+    "color": "#455a64",
+    "country": "CA",
+    "key": "blackberry",
+    "label": "BlackBerry (RIM)",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "blackberry",
+   "position": 48
+  },
+  {
+   "body": {
+    "color": "#9575cd",
+    "country": "JP",
+    "key": "sony",
+    "label": "Sony",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "sony",
+   "position": 49
+  },
+  {
+   "body": {
+    "color": "#a50034",
+    "country": "KR",
+    "key": "lg",
+    "label": "LG",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "lg",
+   "position": 50
+  },
+  {
+   "body": {
+    "color": "#8bc34a",
+    "country": "TW",
+    "key": "htc",
+    "label": "HTC",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "htc",
+   "position": 51
+  },
+  {
+   "body": {
+    "color": "#ff7139",
+    "country": "US",
+    "key": "mozilla",
+    "label": "Mozilla",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "mozilla",
+   "position": 52
+  },
+  {
+   "body": {
+    "color": "#ff1b2d",
+    "country": "NO",
+    "key": "opera",
+    "label": "Opera",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "opera",
+   "position": 53
+  },
+  {
+   "body": {
+    "color": "#fc3f1d",
+    "country": "RU",
+    "key": "yandex",
+    "label": "Yandex",
+    "provider": "yandex-cloud"
+   },
+   "dataset": "chronology-companies",
+   "key": "yandex",
+   "position": 54
+  },
+  {
+   "body": {
+    "color": "#2932e1",
+    "country": "CN",
+    "key": "baidu",
+    "label": "Baidu",
+    "provider": "baidu-ai-cloud"
+   },
+   "dataset": "chronology-companies",
+   "key": "baidu",
+   "position": 55
+  },
+  {
+   "body": {
+    "color": "#03c75a",
+    "country": "KR",
+    "key": "naver",
+    "label": "Naver",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "naver",
+   "position": 56
+  },
+  {
+   "body": {
+    "color": "#1aad19",
+    "country": "CN",
+    "key": "tencent",
+    "label": "Tencent",
+    "provider": "tencent-cloud"
+   },
+   "dataset": "chronology-companies",
+   "key": "tencent",
+   "position": 57
+  },
+  {
+   "body": {
+    "color": "#ff6a00",
+    "country": "CN",
+    "key": "alibaba",
+    "label": "Alibaba",
+    "provider": "alibaba-cloud"
+   },
+   "dataset": "chronology-companies",
+   "key": "alibaba",
+   "position": 58
+  },
+  {
+   "body": {
+    "color": "#3ab54a",
+    "country": "CN",
+    "key": "qihoo",
+    "label": "Qihoo 360",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "qihoo",
+   "position": 59
+  },
+  {
+   "body": {
+    "color": "#de5833",
+    "country": "US",
+    "key": "duckduckgo",
+    "label": "DuckDuckGo",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "duckduckgo",
+   "position": 60
+  },
+  {
+   "body": {
+    "color": "#20808d",
+    "country": "US",
+    "key": "perplexity",
+    "label": "Perplexity",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "perplexity",
+   "position": 61
+  },
+  {
+   "body": {
+    "color": "#4d6bfe",
+    "country": "CN",
+    "key": "deepseek",
+    "label": "DeepSeek",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "deepseek",
+   "position": 62
+  },
+  {
+   "body": {
+    "color": "#0faaff",
+    "country": "DE",
+    "key": "sap",
+    "label": "SAP",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "sap",
+   "position": 63
+  },
+  {
+   "body": {
+    "color": "#123f6d",
+    "country": "FR",
+    "key": "ovhcloud",
+    "label": "OVHcloud",
+    "provider": "ovh-cloud"
+   },
+   "dataset": "chronology-companies",
+   "key": "ovhcloud",
+   "position": 64
+  },
+  {
+   "body": {
+    "color": "#007db8",
+    "country": "US",
+    "key": "dell",
+    "label": "Dell",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "dell",
+   "position": 65
+  },
+  {
+   "body": {
+    "color": "#3949ab",
+    "country": "TW",
+    "key": "umc",
+    "label": "UMC",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "umc",
+   "note": "Foundries, memory makers, PC and phone makers named by the TrendForce and IDC releases.",
+   "position": 66
+  },
+  {
+   "body": {
+    "color": "#00897b",
+    "country": "US",
+    "key": "globalfoundries",
+    "label": "GlobalFoundries",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "globalfoundries",
+   "position": 67
+  },
+  {
+   "body": {
+    "color": "#c0ca33",
+    "country": "CN",
+    "key": "hua-hong",
+    "label": "Hua Hong",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "hua-hong",
+   "position": 68
+  },
+  {
+   "body": {
+    "color": "#f4511e",
+    "country": "KR",
+    "key": "sk-hynix",
+    "label": "SK hynix",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "sk-hynix",
+   "position": 69
+  },
+  {
+   "body": {
+    "color": "#0277bd",
+    "country": "US",
+    "key": "micron",
+    "label": "Micron",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "micron",
+   "position": 70
+  },
+  {
+   "body": {
+    "color": "#e91e63",
+    "country": "JP",
+    "key": "kioxia",
+    "label": "Kioxia",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "kioxia",
+   "position": 71
+  },
+  {
+   "body": {
+    "color": "#5d4037",
+    "country": "US",
+    "key": "western-digital",
+    "label": "Western Digital",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "western-digital",
+   "position": 72
+  },
+  {
+   "body": {
+    "color": "#d81b60",
+    "country": "US",
+    "key": "sandisk",
+    "label": "SanDisk",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "sandisk",
+   "position": 73
+  },
+  {
+   "body": {
+    "color": "#6a1b9a",
+    "country": "TW",
+    "key": "nanya",
+    "label": "Nanya",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "nanya",
+   "position": 74
+  },
+  {
+   "body": {
+    "color": "#ef6c00",
+    "country": "TW",
+    "key": "winbond",
+    "label": "Winbond",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "winbond",
+   "position": 75
+  },
+  {
+   "body": {
+    "color": "#558b2f",
+    "country": "CN",
+    "key": "ymtc",
+    "label": "YMTC",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "ymtc",
+   "position": 76
+  },
+  {
+   "body": {
+    "color": "#827717",
+    "country": "CN",
+    "key": "cxmt",
+    "label": "CXMT",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "cxmt",
+   "position": 77
+  },
+  {
+   "body": {
+    "color": "#78909c",
+    "country": "TW",
+    "key": "asus",
+    "label": "ASUS",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "asus",
+   "position": 78
+  },
+  {
+   "body": {
+    "color": "#43a047",
+    "country": "TW",
+    "key": "acer",
+    "label": "Acer",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "acer",
+   "position": 79
+  },
+  {
+   "body": {
+    "color": "#00acc1",
+    "country": "CN",
+    "key": "transsion",
+    "label": "Transsion",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "transsion",
+   "position": 80
+  },
+  {
+   "body": {
+    "color": "#7c4dff",
+    "country": "CN",
+    "key": "honor",
+    "label": "Honor",
+    "provider": null
+   },
+   "dataset": "chronology-companies",
+   "key": "honor",
+   "position": 81
+  },
+  {
+   "body": {
+    "color": "#0058a3",
+    "country": "CN",
+    "key": "china-telecom",
+    "label": "China Telecom",
+    "provider": "china-telecom-cloud"
+   },
+   "dataset": "chronology-companies",
+   "key": "china-telecom",
+   "note": "The parent companies of the other cloud catalogues (their financial statements, no reign of their own).",
+   "position": 82
+  },
+  {
+   "body": {
+    "color": "#0085d0",
+    "country": "CN",
+    "key": "china-mobile",
+    "label": "China Mobile",
+    "provider": "china-mobile-cloud"
+   },
+   "dataset": "chronology-companies",
+   "key": "china-mobile",
+   "position": 83
+  },
+  {
+   "body": {
+    "color": "#fe2c55",
+    "country": "CN",
+    "key": "bytedance",
+    "label": "ByteDance",
+    "provider": "volcano-engine"
+   },
+   "dataset": "chronology-companies",
+   "key": "bytedance",
+   "position": 84
+  },
+  {
+   "body": {
+    "color": "#e20074",
+    "country": "DE",
+    "key": "deutsche-telekom",
+    "label": "Deutsche Telekom",
+    "provider": "t-cloud-public"
+   },
+   "dataset": "chronology-companies",
+   "key": "deutsche-telekom",
+   "position": 85
+  },
+  {
+   "body": {
+    "color": "#cd1e25",
+    "country": "FR",
+    "key": "iliad",
+    "label": "Iliad",
+    "provider": "scaleway"
+   },
+   "dataset": "chronology-companies",
+   "key": "iliad",
+   "position": 86
+  },
+  {
+   "body": {
+    "color": "#da291c",
+    "country": "AT",
+    "key": "a1-telekom-austria",
+    "label": "A1 Telekom Austria",
+    "provider": "exoscale"
+   },
+   "dataset": "chronology-companies",
+   "key": "a1-telekom-austria",
+   "position": 87
+  },
+  {
+   "body": {
+    "color": "#0050aa",
+    "country": "DE",
+    "key": "schwarz-gruppe",
+    "label": "Schwarz Gruppe",
+    "provider": "stackit"
+   },
+   "dataset": "chronology-companies",
+   "key": "schwarz-gruppe",
+   "position": 88
+  },
+  {
+   "body": {
+    "color": "#21a038",
+    "country": "RU",
+    "key": "sber",
+    "label": "Sber",
+    "provider": "cloud-ru"
+   },
+   "dataset": "chronology-companies",
+   "key": "sber",
+   "position": 89
+  },
+  {
+   "body": {
+    "color": "#0077ff",
+    "country": "RU",
+    "key": "vk",
+    "label": "VK",
+    "provider": "vk-cloud"
+   },
+   "dataset": "chronology-companies",
+   "key": "vk",
+   "position": 90
+  },
+  {
+   "body": {
+    "color": "#e3262f",
+    "country": "RU",
+    "key": "selectel",
+    "label": "Selectel",
+    "provider": "selectel"
+   },
+   "dataset": "chronology-companies",
+   "key": "selectel",
+   "position": 91
+  },
+  {
+   "body": {
+    "color": "#ffcc00",
+    "country": "LU",
+    "key": "post-luxembourg",
+    "label": "POST Luxembourg",
+    "provider": "deep-post-luxembourg"
+   },
+   "dataset": "chronology-companies",
+   "key": "post-luxembourg",
+   "position": 92
+  },
+  {
+   "body": {
+    "color": "#1f4fe0",
+    "country": "BE",
+    "key": "team-blue",
+    "label": "team.blue",
+    "provider": "combell"
+   },
+   "dataset": "chronology-companies",
+   "key": "team-blue",
+   "position": 93
+  },
+  {
+   "body": {
+    "color": "#11c7e6",
+    "country": "DE",
+    "key": "ionos",
+    "label": "IONOS",
+    "provider": "arsys"
+   },
+   "dataset": "chronology-companies",
+   "key": "ionos",
+   "position": 94
+  },
+  {
+   "body": {
+    "color": "#ff4c00",
+    "country": "LU",
+    "key": "gcore",
+    "label": "Gcore",
+    "provider": "gcore"
+   },
+   "dataset": "chronology-companies",
+   "key": "gcore",
+   "position": 95
+  },
+  {
+   "body": {
+    "color": "#5c2d91",
+    "country": "BE",
+    "key": "proximus",
+    "label": "Proximus",
+    "provider": "proximus-nxt"
+   },
+   "dataset": "chronology-companies",
+   "key": "proximus",
+   "position": 96
+  },
+  {
+   "body": {
+    "color": "#0098ff",
+    "country": "CH",
+    "key": "infomaniak",
+    "label": "Infomaniak",
+    "provider": "infomaniak"
+   },
+   "dataset": "chronology-companies",
+   "key": "infomaniak",
+   "position": 97
+  },
+  {
+   "body": {
+    "color": "#f39200",
+    "country": "IT",
+    "key": "aruba",
+    "label": "Aruba",
+    "provider": "aruba-cloud"
+   },
+   "dataset": "chronology-companies",
+   "key": "aruba",
+   "position": 98
+  },
+  {
+   "body": {
+    "color": "#239dff",
+    "country": "GB",
+    "key": "civo",
+    "label": "Civo",
+    "provider": "civo"
+   },
+   "dataset": "chronology-companies",
+   "key": "civo",
+   "position": 99
+  },
+  {
+   "body": {
+    "color": "#2b6cb0",
+    "country": "IT",
+    "key": "dhh",
+    "label": "DHH (Seeweb)",
+    "provider": "seeweb"
+   },
+   "dataset": "chronology-companies",
+   "key": "dhh",
+   "position": 100
+  },
+  {
+   "body": {
+    "color": "#8e44ad",
+    "country": "GB",
+    "key": "krystal",
+    "label": "Krystal",
+    "provider": "krystal"
+   },
+   "dataset": "chronology-companies",
+   "key": "krystal",
+   "position": 101
+  },
+  {
+   "body": {
+    "color": "#00a19a",
+    "country": "ES",
+    "key": "gigas",
+    "label": "Gigas",
+    "provider": "gigas"
+   },
+   "dataset": "chronology-companies",
+   "key": "gigas",
+   "position": 102
+  },
+  {
+   "body": {
+    "company": "ibm",
+    "criteria": [
+     "compatibility",
+     "profitability"
+    ],
+    "end": null,
+    "fall": "Still leads mainframes; lost the wider industry to minicomputers, PCs and clouds; a loss of about $5bn in 1992 [B].",
+    "rise": "System/360 (1964), a compatible family of machines with emulation of the older IBM lines [A].",
+    "segment": "mainframes",
+    "share": "52% of US EDP revenue (1961), 50% (1968), 37% (1972, 1982); 73.8% of US mainframe sales (1983) [A]",
+    "sources": [
+     "Fisher, McKie & Mancke via Cato, 1985 [A]",
+     "CMU 15-292 lecture notes [B]"
+    ],
+    "start": "1964"
+   },
+   "dataset": "chronology-reigns",
+   "key": "mainframes|ibm|1964",
+   "note": "Mainframes.\nTime-sharing.",
+   "position": 0
+  },
+  {
+   "body": {
+    "company": "tymshare",
+    "criteria": [
+     "relative-advantage",
+     "profitability"
+    ],
+    "end": "1984",
+    "fall": "Displaced by minicomputers and PCs; sold to McDonnell Douglas in 1984 [K].",
+    "rise": "Interactive computing by the hour, before computers were affordable to buy [K].",
+    "segment": "time-sharing",
+    "share": "Leader with GE Information Services and Comshare; shares not available",
+    "sources": [
+     "Campbell-Kelly & Garcia-Swartz [K]"
+    ],
+    "start": "1966"
+   },
+   "dataset": "chronology-reigns",
+   "key": "time-sharing|tymshare|1966",
+   "note": "Minicomputers.",
+   "position": 1
+  },
+  {
+   "body": {
+    "company": "dec",
+    "criteria": [
+     "relative-advantage",
+     "profitability"
+    ],
+    "end": "1998",
+    "fall": "Missed the PC and lost money in the 1990s; bought by Compaq for $9.6bn, announced 26 Jan 1998 [P].",
+    "rise": "PDP and VAX: interactive departmental computing at a fraction of a mainframe's price [K].",
+    "segment": "minicomputers",
+    "share": "No. 2 computer maker behind IBM in 1990, over $14bn revenue, more than 120,000 employees [A]",
+    "sources": [
+     "Britannica [A]",
+     "DEC 8-K, 1998 [P]"
+    ],
+    "start": "1965"
+   },
+   "dataset": "chronology-reigns",
+   "key": "minicomputers|dec|1965",
+   "note": "Workstations and Unix.",
+   "position": 2
+  },
+  {
+   "body": {
+    "company": "apollo",
+    "criteria": [
+     "compatibility"
+    ],
+    "end": "1987",
+    "fall": "Proprietary systems lost to open Unix workstations; acquired by HP in 1989 [K].",
+    "rise": "First networked engineering workstations [K].",
+    "segment": "workstations",
+    "share": "Early workstation leader; shares not available",
+    "sources": [
+     "Dossier §2.7 [Int]"
+    ],
+    "start": "1981"
+   },
+   "dataset": "chronology-reigns",
+   "key": "workstations|apollo|1981",
+   "position": 3
+  },
+  {
+   "body": {
+    "company": "sun",
+    "criteria": [
+     "profitability"
+    ],
+    "end": "2001",
+    "fall": "The dot-com crash plus Linux on x86 servers; bought by Oracle for $7.4bn in January 2010 [P].",
+    "rise": "Open Unix workstations and servers, the network as the computer [K].",
+    "segment": "workstations",
+    "share": "Workstation and Unix-server leader of the dot-com era; shares not available",
+    "sources": [
+     "eWeek; Oracle 10-K FY2010 [P]"
+    ],
+    "start": "1987"
+   },
+   "dataset": "chronology-reigns",
+   "key": "workstations|sun|1987",
+   "position": 4
+  },
+  {
+   "body": {
+    "company": "red-hat",
+    "criteria": [
+     "portability",
+     "profitability"
+    ],
+    "end": null,
+    "fall": "Still leads enterprise Linux, inside IBM since 2019.",
+    "rise": "Linux on cheap x86 servers, sold as supported subscriptions [Int].",
+    "segment": "workstations",
+    "share": "Enterprise Linux subscriptions; acquired by IBM in 2019 [K]",
+    "sources": [
+     "Dossier §2.7 [Int]"
+    ],
+    "start": "2002"
+   },
+   "dataset": "chronology-reigns",
+   "key": "workstations|red-hat|2002",
+   "note": "PC office software.",
+   "position": 5
+  },
+  {
+   "body": {
+    "company": "visicorp",
+    "criteria": [
+     "profitability"
+    ],
+    "end": "1983",
+    "fall": "A royalty dispute with Software Arts, then Lotus 1-2-3 [K].",
+    "rise": "VisiCalc made the personal computer a business tool [K].",
+    "segment": "office-software",
+    "share": "VisiCalc, the first spreadsheet; shares not available",
+    "sources": [
+     "Campbell-Kelly, 2003 [K]"
+    ],
+    "start": "1979"
+   },
+   "dataset": "chronology-reigns",
+   "key": "office-software|visicorp|1979",
+   "position": 6
+  },
+  {
+   "body": {
+    "company": "lotus",
+    "criteria": [
+     "relative-advantage",
+     "compatibility"
+    ],
+    "end": "1993",
+    "fall": "Late to Windows; bought by IBM for about $3.2-3.5bn in July 1995 [P].",
+    "rise": "1-2-3 on the IBM PC [K].",
+    "segment": "office-software",
+    "share": "1-2-3, the leading spreadsheet on the IBM PC; shares not available",
+    "sources": [
+     "IBM 10-Qs, 1995 [P]"
+    ],
+    "start": "1983"
+   },
+   "dataset": "chronology-reigns",
+   "key": "office-software|lotus|1983",
+   "position": 7
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "criteria": [
+     "compatibility",
+     "profitability"
+    ],
+    "end": null,
+    "fall": "Still leads; EU and US antitrust cases changed timing, not direction.",
+    "rise": "Office on Windows displaced 1-2-3 and WordPerfect, both late on Windows; the applications barrier to entry [P].",
+    "segment": "office-software",
+    "share": "Office on Windows; market cap $3.974tn on 9 Oct 2026 [B]",
+    "sources": [
+     "US v. Microsoft, Findings of Fact, 1999 [P]"
+    ],
+    "start": "1993"
+   },
+   "dataset": "chronology-reigns",
+   "key": "office-software|microsoft|1993",
+   "note": "Databases.",
+   "position": 8
+  },
+  {
+   "body": {
+    "company": "ashton-tate",
+    "criteria": [
+     "reliability"
+    ],
+    "end": "1988",
+    "fall": "Buggy dBase IV (1988); sold to Borland for about $440m in 1991 [P].",
+    "rise": "dBase II and III on early PCs [K].",
+    "segment": "databases",
+    "share": "dBase, the leading PC database; shares not available",
+    "sources": [
+     "DOJ Competitive Impact Statement, 1991 [P]"
+    ],
+    "start": "1981"
+   },
+   "dataset": "chronology-reigns",
+   "key": "databases|ashton-tate|1981",
+   "position": 9
+  },
+  {
+   "body": {
+    "company": "oracle",
+    "criteria": [
+     "portability"
+    ],
+    "end": null,
+    "fall": "Still leads enterprise databases.",
+    "rise": "The same relational database on every platform [Int].",
+    "segment": "databases",
+    "share": "Relational databases on every platform; a DORA critical provider [P]",
+    "sources": [
+     "Dossier §2.3 [Int]"
+    ],
+    "start": "1988"
+   },
+   "dataset": "chronology-reigns",
+   "key": "databases|oracle|1988",
+   "note": "PCs.",
+   "position": 10
+  },
+  {
+   "body": {
+    "company": "apple",
+    "criteria": [
+     "relative-advantage"
+    ],
+    "end": "1981",
+    "fall": "The IBM PC set the industry standard [K].",
+    "rise": "The Apple II and VisiCalc [K].",
+    "segment": "pcs",
+    "share": "Apple II era; shares not available",
+    "sources": [
+     "Dossier §2.5 [Int]"
+    ],
+    "start": "1977"
+   },
+   "dataset": "chronology-reigns",
+   "key": "pcs|apple|1977",
+   "position": 11
+  },
+  {
+   "body": {
+    "company": "ibm",
+    "criteria": [
+     "compatibility",
+     "profitability"
+    ],
+    "end": "1994",
+    "fall": "Clone makers matched it at lower cost; PC unit sold to Lenovo for $1.25bn in 2005 [J].",
+    "rise": "An open, IBM-compatible design that set the standard [Int].",
+    "segment": "pcs",
+    "share": "About 26% of PCs worldwide in 1984 [B, weak]",
+    "sources": [
+     "Dataquest via 1985 transcript [B]",
+     "China Daily; Forbes [J]"
+    ],
+    "start": "1981"
+   },
+   "dataset": "chronology-reigns",
+   "key": "pcs|ibm|1981",
+   "position": 12
+  },
+  {
+   "body": {
+    "company": "compaq",
+    "criteria": [
+     "compatibility",
+     "profitability"
+    ],
+    "end": "2002",
+    "fall": "Acquired by HP for about $25bn in stock, completed 3 May 2002 [P].",
+    "rise": "The first IBM-compatible clones, then lower costs [Int].",
+    "segment": "pcs",
+    "share": "World's largest PC maker in the late 1990s [K]",
+    "sources": [
+     "HP 424B5, 2002 [P]"
+    ],
+    "start": "1994"
+   },
+   "dataset": "chronology-reigns",
+   "key": "pcs|compaq|1994",
+   "position": 13
+  },
+  {
+   "body": {
+    "company": "hp",
+    "criteria": [
+     "profitability"
+    ],
+    "end": "2013",
+    "fall": "Overtaken by Lenovo's cost model [K].",
+    "rise": "Scale from the Compaq merger [K].",
+    "segment": "pcs",
+    "share": "Leader after the Compaq merger [K]",
+    "sources": [
+     "Dossier §2.5 [Int]"
+    ],
+    "start": "2002"
+   },
+   "dataset": "chronology-reigns",
+   "key": "pcs|hp|2002",
+   "position": 14
+  },
+  {
+   "body": {
+    "company": "lenovo",
+    "criteria": [
+     "profitability"
+    ],
+    "end": null,
+    "fall": "Still leads.",
+    "rise": "IBM's PC unit (2005) plus a low-cost manufacturing model [Int].",
+    "segment": "pcs",
+    "share": "24.9% of 284.7m PCs in 2025 (IDC), 27.2% (Gartner) [I]",
+    "sources": [
+     "IDC via Thurrott [I]",
+     "Gartner, Jan 2026 [I]"
+    ],
+    "start": "2013"
+   },
+   "dataset": "chronology-reigns",
+   "key": "pcs|lenovo|2013",
+   "note": "x86 CPUs.",
+   "position": 15
+  },
+  {
+   "body": {
+    "company": "intel",
+    "criteria": [
+     "relative-advantage",
+     "compatibility"
+    ],
+    "end": null,
+    "fall": "Still leads, but AMD reached 46.2% of x86 server revenue in Q1 2026 [I].",
+    "rise": "The 8086 family chosen for the IBM PC, then decades of process lead [K].",
+    "segment": "x86",
+    "share": "69.3% of x86 PC and server units in Q2 2026, the lowest since 1995 (AMD 30.7%) [I]",
+    "sources": [
+     "Mercury Research via TechPowerUp, HotHardware [I]"
+    ],
+    "start": "1978"
+   },
+   "dataset": "chronology-reigns",
+   "key": "x86|intel|1978",
+   "note": "Networking.",
+   "position": 16
+  },
+  {
+   "body": {
+    "company": "novell",
+    "criteria": [
+     "compatibility"
+    ],
+    "end": "1995",
+    "fall": "Windows NT bundled networking [Int].",
+    "rise": "File and print sharing for PC networks [K].",
+    "segment": "networking",
+    "share": "NetWare, the leading LAN operating system; shares not available",
+    "sources": [
+     "Dossier §2.6 [Int]"
+    ],
+    "start": "1983"
+   },
+   "dataset": "chronology-reigns",
+   "key": "networking|novell|1983",
+   "position": 17
+  },
+  {
+   "body": {
+    "company": "cisco",
+    "criteria": [
+     "compatibility"
+    ],
+    "end": null,
+    "fall": "Still leads enterprise networking.",
+    "rise": "Multiprotocol routers, then TCP/IP everywhere [Int].",
+    "segment": "networking",
+    "share": "Router and switch leader; shares not available",
+    "sources": [
+     "Dossier §2.6 [Int]"
+    ],
+    "start": "1995"
+   },
+   "dataset": "chronology-reigns",
+   "key": "networking|cisco|1995",
+   "note": "Browsers.",
+   "position": 18
+  },
+  {
+   "body": {
+    "company": "netscape",
+    "criteria": [
+     "relative-advantage",
+     "profitability"
+    ],
+    "end": "1998",
+    "fall": "Internet Explorer given away with Windows; sold to AOL for $4.2bn in 1998 [P].",
+    "rise": "Navigator, the first mainstream web browser [K].",
+    "segment": "browsers",
+    "share": "Dominant browser of the early web; shares not available",
+    "sources": [
+     "US v. Microsoft, Findings of Fact [P]",
+     "AOL 8-K, 1998 [P]"
+    ],
+    "start": "1994"
+   },
+   "dataset": "chronology-reigns",
+   "key": "browsers|netscape|1994",
+   "position": 19
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "criteria": [
+     "compatibility"
+    ],
+    "end": "2012",
+    "fall": "Security problems, then Firefox and Chrome [Int].",
+    "rise": "Bundled with Windows [P].",
+    "segment": "browsers",
+    "share": "Internet Explorer; browser series not retrieved",
+    "sources": [
+     "US v. Microsoft, Findings of Fact [P]"
+    ],
+    "start": "1998"
+   },
+   "dataset": "chronology-reigns",
+   "key": "browsers|microsoft|1998",
+   "position": 20
+  },
+  {
+   "body": {
+    "company": "google",
+    "criteria": [
+     "relative-advantage"
+    ],
+    "end": null,
+    "fall": "Still leads; the court denied a Chrome divestiture on 2 Sep 2025 [P].",
+    "rise": "A faster browser, on every platform, with Google defaults [Int].",
+    "segment": "browsers",
+    "share": "Chrome; browser series not retrieved",
+    "sources": [
+     "US v. Google remedies, 2025 [P]"
+    ],
+    "start": "2012"
+   },
+   "dataset": "chronology-reigns",
+   "key": "browsers|google|2012",
+   "note": "Search.",
+   "position": 21
+  },
+  {
+   "body": {
+    "company": "yahoo",
+    "criteria": [
+     "profitability"
+    ],
+    "end": "2002",
+    "fall": "Lost search to Google; sold to Verizon for $4.48bn in 2017, cut by $350m after its data breaches [P].",
+    "rise": "A human-edited directory of the early web [K].",
+    "segment": "search",
+    "share": "Leading web directory and portal; shares not available",
+    "sources": [
+     "Verizon 10-Q, 2017 [P]"
+    ],
+    "start": "1995"
+   },
+   "dataset": "chronology-reigns",
+   "key": "search|yahoo|1995",
+   "position": 22
+  },
+  {
+   "body": {
+    "company": "google",
+    "criteria": [
+     "relative-advantage",
+     "profitability"
+    ],
+    "end": null,
+    "fall": "Still leads; liability found in US v. Google (2024), no divestiture (2025) [P].",
+    "rise": "PageRank, then paid default placements [P].",
+    "segment": "search",
+    "share": "89.9% of search worldwide, 85.2% in the US (Sep 2026); Yandex 70.3% in Russia, Baidu 59.1% in China [I/B]",
+    "sources": [
+     "StatCounter via aggregators [I/B]",
+     "US v. Google [P]"
+    ],
+    "start": "2002"
+   },
+   "dataset": "chronology-reigns",
+   "key": "search|google|2002",
+   "note": "Smartphone OS.",
+   "position": 23
+  },
+  {
+   "body": {
+    "company": "nokia",
+    "criteria": [
+     "compatibility"
+    ],
+    "end": "2011",
+    "fall": "Fragmented Symbian, then Windows Phone; devices sold to Microsoft for EUR 5.44bn in 2014 [P].",
+    "rise": "The world's largest handset maker, Symbian smartphones [K].",
+    "segment": "mobile",
+    "share": "Nokia 49.4% of smartphones (2007); Symbian 52.4% (2008), 46.9% (2009) [I]",
+    "sources": [
+     "Gartner via Fierce, TechCrunch [I]"
+    ],
+    "start": "2002"
+   },
+   "dataset": "chronology-reigns",
+   "key": "mobile|nokia|2002",
+   "position": 24
+  },
+  {
+   "body": {
+    "company": "google",
+    "criteria": [
+     "portability",
+     "compatibility"
+    ],
+    "end": null,
+    "fall": "Still leads in units; the EU fined Android EUR 4.343bn in 2018 [K].",
+    "rise": "An open OS licensed to every handset maker [Int].",
+    "segment": "mobile",
+    "share": "Android; Kantar country shares not retrieved",
+    "sources": [
+     "Dossier §2.10 [Int]"
+    ],
+    "start": "2011"
+   },
+   "dataset": "chronology-reigns",
+   "key": "mobile|google|2011",
+   "note": "Foundry.",
+   "position": 25
+  },
+  {
+   "body": {
+    "company": "tsmc",
+    "criteria": [
+     "relative-advantage",
+     "reliability"
+    ],
+    "end": null,
+    "fall": "Still leads; Samsung 5.9% and SMIC 5.4% in 2Q26 [I].",
+    "rise": "The pure-play foundry model, then dependable leading-edge yields [Int].",
+    "segment": "foundry",
+    "share": "72.5% of foundry revenue in 2Q26, about $40.2bn [I]",
+    "sources": [
+     "TrendForce, Sep 2026 [I]"
+    ],
+    "start": "1987"
+   },
+   "dataset": "chronology-reigns",
+   "key": "foundry|tsmc|1987",
+   "note": "Accelerators.",
+   "position": 26
+  },
+  {
+   "body": {
+    "company": "nvidia",
+    "criteria": [
+     "compatibility",
+     "relative-advantage",
+     "profitability"
+    ],
+    "end": null,
+    "fall": "Still leads; US export controls and China's SAMR finding (2025) cap its China sales [P].",
+    "rise": "CUDA (2006) made its GPUs the platform of AI [Int].",
+    "segment": "accelerators",
+    "share": "Most valuable company, about $5.5tn (Oct 2026); first past $4tn and $5tn (2025) [B/J]",
+    "sources": [
+     "finhacker.cz [B]",
+     "Nvidia 10-Q [P]"
+    ],
+    "start": "2006"
+   },
+   "dataset": "chronology-reigns",
+   "key": "accelerators|nvidia|2006",
+   "note": "Cloud infrastructure.",
+   "position": 27
+  },
+  {
+   "body": {
+    "company": "amazon",
+    "criteria": [
+     "relative-advantage",
+     "profitability"
+    ],
+    "end": null,
+    "fall": "Still leads, losing share to Microsoft and Google; UK share 30-40% (CMA, 2024) [P].",
+    "rise": "EC2 and S3 (2006), years ahead of competitors [Int].",
+    "segment": "cloud",
+    "share": "28% of a $143.4bn market in Q2 2026 (Microsoft 20%, Google 15%); 34% in Q2 2022 [I]",
+    "sources": [
+     "Synergy Research via trade press [I]",
+     "UK CMA, 31 Jul 2025 [P]"
+    ],
+    "start": "2006"
+   },
+   "dataset": "chronology-reigns",
+   "key": "cloud|amazon|2006",
+   "note": "Frontier AI labs.",
+   "position": 28
+  },
+  {
+   "body": {
+    "company": "openai",
+    "criteria": [
+     "relative-advantage"
+    ],
+    "end": "2026-05",
+    "fall": "Overtaken in private valuation by Anthropic in May 2026; talks at $1.4tn or more not closed [J].",
+    "rise": "ChatGPT (Nov 2022) [K].",
+    "segment": "ai-labs",
+    "share": "Post-money $300bn (Mar 2025), $852bn (31 Mar 2026) [J]",
+    "sources": [
+     "Reuters [J]",
+     "RevenueMemo [B]"
+    ],
+    "start": "2022-11"
+   },
+   "dataset": "chronology-reigns",
+   "key": "ai-labs|openai|2022-11",
+   "position": 29
+  },
+  {
+   "body": {
+    "company": "anthropic",
+    "criteria": [
+     "relative-advantage"
+    ],
+    "end": null,
+    "fall": "Leads by private valuation only; contested, pending the expected IPO.",
+    "rise": "Claude, with safety and reliability positioning [Int].",
+    "segment": "ai-labs",
+    "share": "Post-money $965bn (Series H, 28 May 2026); IPO discussed at $1.5-2tn (projection) [J/B]",
+    "sources": [
+     "Pinggy; ValueAddVC [B]",
+     "Reuters via Quartz [J]"
+    ],
+    "start": "2026-05"
+   },
+   "dataset": "chronology-reigns",
+   "key": "ai-labs|anthropic|2026-05",
+   "position": 30
+  },
+  {
+   "body": {
+    "companies": [
+     "ibm"
+    ],
+    "date": "1964-04-07",
+    "default": true,
+    "description": "IBM announces a compatible family of computers, the base of its mainframe dominance.",
+    "key": "system-360",
+    "kind": "product",
+    "label": "System/360 announced",
+    "outcome": null,
+    "segment": "mainframes",
+    "source": "IBM history [K]"
+   },
+   "dataset": "chronology-events",
+   "key": "system-360",
+   "position": 0
+  },
+  {
+   "body": {
+    "companies": [
+     "ibm"
+    ],
+    "date": "1969-01-17",
+    "default": true,
+    "description": "The US Department of Justice sues IBM for monopolizing the computer market. Trial from 19 May 1975.",
+    "key": "us-v-ibm-filed",
+    "kind": "regulation",
+    "label": "US v. IBM filed",
+    "outcome": "timing-only",
+    "segment": "mainframes",
+    "source": "historyofinformation.com [J]"
+   },
+   "dataset": "chronology-events",
+   "key": "us-v-ibm-filed",
+   "position": 1
+  },
+  {
+   "body": {
+    "companies": [
+     "ibm"
+    ],
+    "date": "1969-06-23",
+    "default": true,
+    "description": "IBM prices software, maintenance and education separately: the independent software market is born.",
+    "key": "ibm-unbundling",
+    "kind": "regulation",
+    "label": "IBM unbundles software",
+    "outcome": "structural",
+    "segment": "mainframes",
+    "source": "IEEE ETHW; WSJ, 24 Jun 1969 [A/J]"
+   },
+   "dataset": "chronology-events",
+   "key": "ibm-unbundling",
+   "position": 2
+  },
+  {
+   "body": {
+    "companies": [
+     "ibm"
+    ],
+    "date": "1982-01-08",
+    "default": true,
+    "description": "The case is dropped as without merit after 13 years. IBM's EDP share had fallen from 50% to 37%, then stayed flat.",
+    "key": "us-v-ibm-dropped",
+    "kind": "regulation",
+    "label": "US v. IBM dropped",
+    "outcome": "timing-only",
+    "segment": "mainframes",
+    "source": "historyofinformation.com [J]; Cato 1985 [A]"
+   },
+   "dataset": "chronology-events",
+   "key": "us-v-ibm-dropped",
+   "position": 3
+  },
+  {
+   "body": {
+    "companies": [
+     "att"
+    ],
+    "date": "1982-08",
+    "default": true,
+    "description": "The AT&T decrees (1956, 1982-84) kept Unix licences cheap and seeded the workstation industry.",
+    "key": "att-decree",
+    "kind": "regulation",
+    "label": "AT&T consent decree",
+    "outcome": "structural",
+    "segment": "workstations",
+    "source": "[K]"
+   },
+   "dataset": "chronology-events",
+   "key": "att-decree",
+   "position": 4
+  },
+  {
+   "body": {
+    "companies": [
+     "tymshare",
+     "mcdonnell-douglas"
+    ],
+    "date": "1984",
+    "default": false,
+    "description": "The time-sharing leader is sold as minicomputers and PCs take over.",
+    "key": "tymshare-sold",
+    "kind": "acquisition",
+    "label": "Tymshare to McDonnell Douglas",
+    "outcome": null,
+    "segment": "time-sharing",
+    "source": "[K]"
+   },
+   "dataset": "chronology-events",
+   "key": "tymshare-sold",
+   "position": 5
+  },
+  {
+   "body": {
+    "companies": [
+     "unisys"
+    ],
+    "date": "1986",
+    "default": false,
+    "description": "Two of the BUNCH merge. IDC had estimated the BUNCH would take less than $2bn of an $11.4bn mainframe market (1984).",
+    "key": "unisys-formed",
+    "kind": "acquisition",
+    "label": "Burroughs and Sperry form Unisys",
+    "outcome": null,
+    "segment": "mainframes",
+    "source": "IDC via NYT [I/J]"
+   },
+   "dataset": "chronology-events",
+   "key": "unisys-formed",
+   "position": 6
+  },
+  {
+   "body": {
+    "companies": [
+     "borland",
+     "ashton-tate"
+    ],
+    "date": "1991-07-09",
+    "default": false,
+    "description": "A stock deal of about $440m after dBase IV's failure.",
+    "key": "borland-ashton-tate",
+    "kind": "acquisition",
+    "label": "Borland buys Ashton-Tate",
+    "outcome": null,
+    "segment": "databases",
+    "source": "DOJ Competitive Impact Statement [P]"
+   },
+   "dataset": "chronology-events",
+   "key": "borland-ashton-tate",
+   "position": 7
+  },
+  {
+   "body": {
+    "companies": [
+     "wang"
+    ],
+    "date": "1992-08-18",
+    "default": false,
+    "description": "From nearly $3bn revenue and 32,000 employees in the late 1980s to bankruptcy. It emerged after 13 months.",
+    "key": "wang-chapter-11",
+    "kind": "bankruptcy",
+    "label": "Wang files for Chapter 11",
+    "outcome": null,
+    "segment": "minicomputers",
+    "source": "Washington Post; UPI [J]"
+   },
+   "dataset": "chronology-events",
+   "key": "wang-chapter-11",
+   "position": 8
+  },
+  {
+   "body": {
+    "companies": [
+     "novell",
+     "wordperfect"
+    ],
+    "date": "1994-06",
+    "default": false,
+    "description": "Announced at about $1.4bn in stock, worth about $855m at close. Sold to Corel in 1996 for about $186-200m.",
+    "key": "novell-wordperfect",
+    "kind": "acquisition",
+    "label": "Novell buys WordPerfect",
+    "outcome": null,
+    "segment": "office-software",
+    "source": "Deseret News [J]"
+   },
+   "dataset": "chronology-events",
+   "key": "novell-wordperfect",
+   "position": 9
+  },
+  {
+   "body": {
+    "companies": [
+     "commodore"
+    ],
+    "date": "1994-04-29",
+    "default": false,
+    "description": "Commodore is liquidated. Escom buys the assets in 1995 for about $14m.",
+    "key": "commodore-bankruptcy",
+    "kind": "bankruptcy",
+    "label": "Commodore bankrupt",
+    "outcome": null,
+    "segment": "pcs",
+    "source": "[B]"
+   },
+   "dataset": "chronology-events",
+   "key": "commodore-bankruptcy",
+   "position": 10
+  },
+  {
+   "body": {
+    "companies": [
+     "ibm",
+     "lotus"
+    ],
+    "date": "1995-07-05",
+    "default": false,
+    "description": "Tender completed for about $3.5bn (Q2-1995 10-Q) or $3.2bn (Q3-1995 10-Q).",
+    "key": "ibm-lotus",
+    "kind": "acquisition",
+    "label": "IBM buys Lotus",
+    "outcome": null,
+    "segment": "office-software",
+    "source": "IBM 10-Qs [P]"
+   },
+   "dataset": "chronology-events",
+   "key": "ibm-lotus",
+   "position": 11
+  },
+  {
+   "body": {
+    "companies": [
+     "compaq",
+     "dec"
+    ],
+    "date": "1998-01-26",
+    "default": true,
+    "description": "$9.6bn ($4.8bn cash plus 150m shares), closed June 1998. The end of the minicomputer era.",
+    "key": "compaq-dec",
+    "kind": "acquisition",
+    "label": "Compaq buys DEC",
+    "outcome": null,
+    "segment": "minicomputers",
+    "source": "DEC 8-K [P]"
+   },
+   "dataset": "chronology-events",
+   "key": "compaq-dec",
+   "position": 12
+  },
+  {
+   "body": {
+    "companies": [
+     "microsoft"
+    ],
+    "date": "1998-05-18",
+    "default": true,
+    "description": "The Findings of Fact (Nov 1999) describe an applications barrier to entry. Internet Explorer stayed dominant for years.",
+    "key": "us-v-microsoft",
+    "kind": "regulation",
+    "label": "US v. Microsoft filed",
+    "outcome": "no-direction-change",
+    "segment": "browsers",
+    "source": "Findings of Fact [P]"
+   },
+   "dataset": "chronology-events",
+   "key": "us-v-microsoft",
+   "position": 13
+  },
+  {
+   "body": {
+    "companies": [
+     "aol",
+     "netscape"
+    ],
+    "date": "1998-11-24",
+    "default": true,
+    "description": "$4.2bn in stock, after Internet Explorer was given away with Windows.",
+    "key": "aol-netscape",
+    "kind": "acquisition",
+    "label": "AOL buys Netscape",
+    "outcome": null,
+    "segment": "browsers",
+    "source": "AOL 8-K [P]"
+   },
+   "dataset": "chronology-events",
+   "key": "aol-netscape",
+   "position": 14
+  },
+  {
+   "body": {
+    "companies": [
+     "hp",
+     "compaq"
+    ],
+    "date": "2002-05-03",
+    "default": true,
+    "description": "About $25bn in stock.",
+    "key": "hp-compaq",
+    "kind": "acquisition",
+    "label": "HP completes Compaq",
+    "outcome": null,
+    "segment": "pcs",
+    "source": "HP 424B5 [P]"
+   },
+   "dataset": "chronology-events",
+   "key": "hp-compaq",
+   "position": 15
+  },
+  {
+   "body": {
+    "companies": [
+     "microsoft"
+    ],
+    "date": "2004-03",
+    "default": true,
+    "description": "Abuse of the Windows dominance. No lasting effect on shares.",
+    "key": "eu-microsoft-2004",
+    "kind": "regulation",
+    "label": "EU fines Microsoft EUR 497m",
+    "outcome": "no-direction-change",
+    "segment": null,
+    "source": "[K]"
+   },
+   "dataset": "chronology-events",
+   "key": "eu-microsoft-2004",
+   "position": 16
+  },
+  {
+   "body": {
+    "companies": [
+     "google"
+    ],
+    "date": "2004-08-18",
+    "default": true,
+    "description": "$85 a share, about $23bn valuation, $1.67bn raised.",
+    "key": "google-ipo",
+    "kind": "listing",
+    "label": "Google IPO",
+    "outcome": null,
+    "segment": "search",
+    "source": "Final prospectus [P]; Washington Post [J]"
+   },
+   "dataset": "chronology-events",
+   "key": "google-ipo",
+   "position": 17
+  },
+  {
+   "body": {
+    "companies": [
+     "lenovo",
+     "ibm"
+    ],
+    "date": "2005-05",
+    "default": true,
+    "description": "$1.25bn ($650m cash plus $600m stock), about $1.75bn with assumed liabilities.",
+    "key": "lenovo-ibm-pc",
+    "kind": "acquisition",
+    "label": "Lenovo buys IBM's PCs",
+    "outcome": null,
+    "segment": "pcs",
+    "source": "China Daily; Forbes [J]"
+   },
+   "dataset": "chronology-events",
+   "key": "lenovo-ibm-pc",
+   "position": 18
+  },
+  {
+   "body": {
+    "companies": [
+     "amazon"
+    ],
+    "date": "2006-03",
+    "default": true,
+    "description": "Rentable storage and compute by the hour: the start of cloud infrastructure.",
+    "key": "aws-launch",
+    "kind": "product",
+    "label": "AWS launches S3 and EC2",
+    "outcome": null,
+    "segment": "cloud",
+    "source": "[K]"
+   },
+   "dataset": "chronology-events",
+   "key": "aws-launch",
+   "position": 19
+  },
+  {
+   "body": {
+    "companies": [
+     "apple"
+    ],
+    "date": "2007-06",
+    "default": false,
+    "description": "Apple's smartphone. iPhone 14.4% of smartphone sales in 2009, Android 3.9%.",
+    "key": "iphone",
+    "kind": "product",
+    "label": "iPhone",
+    "outcome": null,
+    "segment": "mobile",
+    "source": "Gartner [I]"
+   },
+   "dataset": "chronology-events",
+   "key": "iphone",
+   "position": 20
+  },
+  {
+   "body": {
+    "companies": [
+     "intel"
+    ],
+    "date": "2009-05",
+    "default": true,
+    "description": "Partly annulled (2022), re-imposed at EUR 376m (2023), cut to EUR 237m (2025). AMD's recovery was product-led.",
+    "key": "eu-intel-2009",
+    "kind": "regulation",
+    "label": "EU fines Intel EUR 1.06bn",
+    "outcome": "no-direction-change",
+    "segment": "x86",
+    "source": "CJEU [P]"
+   },
+   "dataset": "chronology-events",
+   "key": "eu-intel-2009",
+   "position": 21
+  },
+  {
+   "body": {
+    "companies": [
+     "oracle",
+     "sun"
+    ],
+    "date": "2010-01-27",
+    "default": true,
+    "description": "$7.4bn ($9.50 a share), about $5.6bn net of cash and debt.",
+    "key": "oracle-sun",
+    "kind": "acquisition",
+    "label": "Oracle buys Sun",
+    "outcome": null,
+    "segment": "workstations",
+    "source": "eWeek; Oracle 10-K FY2010 [J/P]"
+   },
+   "dataset": "chronology-events",
+   "key": "oracle-sun",
+   "position": 22
+  },
+  {
+   "body": {
+    "companies": [
+     "google"
+    ],
+    "date": "2010-03",
+    "default": true,
+    "description": "Baidu leads at home (59.1% in Aug 2026). Market closure split search nationally.",
+    "key": "google-china-exit",
+    "kind": "market-access",
+    "label": "Google leaves mainland China",
+    "outcome": "structural",
+    "segment": "search",
+    "source": "[K]; StatCounter [I/B]"
+   },
+   "dataset": "chronology-events",
+   "key": "google-china-exit",
+   "position": 23
+  },
+  {
+   "body": {
+    "companies": [
+     "hp",
+     "palm"
+    ],
+    "date": "2010-04-28",
+    "default": false,
+    "description": "About $1.2bn ($5.70 a share).",
+    "key": "hp-palm",
+    "kind": "acquisition",
+    "label": "HP buys Palm",
+    "outcome": null,
+    "segment": "mobile",
+    "source": "HP/Palm release [P]"
+   },
+   "dataset": "chronology-events",
+   "key": "hp-palm",
+   "position": 24
+  },
+  {
+   "body": {
+    "companies": [
+     "microsoft"
+    ],
+    "date": "2013-03-06",
+    "default": true,
+    "description": "Breach of the 2009 browser-choice commitment: 15 million users were never shown the choice screen.",
+    "key": "eu-microsoft-2013",
+    "kind": "regulation",
+    "label": "EU fines Microsoft EUR 561m",
+    "outcome": "no-direction-change",
+    "segment": "browsers",
+    "source": "Reuters [J]"
+   },
+   "dataset": "chronology-events",
+   "key": "eu-microsoft-2013",
+   "position": 25
+  },
+  {
+   "body": {
+    "companies": [
+     "microsoft",
+     "nokia"
+    ],
+    "date": "2014-04-25",
+    "default": true,
+    "description": "EUR 5.44bn (EUR 3.79bn for the business, EUR 1.65bn for patents).",
+    "key": "microsoft-nokia",
+    "kind": "acquisition",
+    "label": "Microsoft buys Nokia's phones",
+    "outcome": null,
+    "segment": "mobile",
+    "source": "Microsoft; Nokia [P]"
+   },
+   "dataset": "chronology-events",
+   "key": "microsoft-nokia",
+   "position": 26
+  },
+  {
+   "body": {
+    "companies": [
+     "verizon",
+     "yahoo"
+    ],
+    "date": "2017-06-13",
+    "default": false,
+    "description": "$4.48bn, cut by $350m after Yahoo's data breaches.",
+    "key": "verizon-yahoo",
+    "kind": "acquisition",
+    "label": "Verizon buys Yahoo",
+    "outcome": null,
+    "segment": "search",
+    "source": "Verizon 10-Q [P]"
+   },
+   "dataset": "chronology-events",
+   "key": "verizon-yahoo",
+   "position": 27
+  },
+  {
+   "body": {
+    "companies": [
+     "google"
+    ],
+    "date": "2017-06",
+    "default": true,
+    "description": "EUR 2.42bn, upheld by the Court of Justice on 10 Sep 2024 (C-48/22 P). EU search share still about 89-92%.",
+    "key": "eu-google-shopping",
+    "kind": "regulation",
+    "label": "EU fines Google Shopping",
+    "outcome": "no-direction-change",
+    "segment": "search",
+    "source": "[K]; CJEU [P]"
+   },
+   "dataset": "chronology-events",
+   "key": "eu-google-shopping",
+   "position": 28
+  },
+  {
+   "body": {
+    "companies": [
+     "google"
+    ],
+    "date": "2018-07",
+    "default": true,
+    "description": "Cut to EUR 4.125bn by the General Court on 14 Sep 2022 (T-604/18), a reduction of less than 5%.",
+    "key": "eu-android",
+    "kind": "regulation",
+    "label": "EU fines Android EUR 4.34bn",
+    "outcome": "no-direction-change",
+    "segment": "mobile",
+    "source": "[K]; Hausfeld [J]"
+   },
+   "dataset": "chronology-events",
+   "key": "eu-android",
+   "position": 29
+  },
+  {
+   "body": {
+    "companies": [
+     "huawei"
+    ],
+    "date": "2019-05",
+    "default": true,
+    "description": "Huawei's phones collapse outside China: a fall driven by regulation, outside the eight adoption criteria.",
+    "key": "huawei-sanctions",
+    "kind": "market-access",
+    "label": "US sanctions on Huawei",
+    "outcome": "structural",
+    "segment": "mobile",
+    "source": "[K]"
+   },
+   "dataset": "chronology-events",
+   "key": "huawei-sanctions",
+   "position": 30
+  },
+  {
+   "body": {
+    "companies": [
+     "ibm",
+     "red-hat"
+    ],
+    "date": "2019-07",
+    "default": false,
+    "description": "Enterprise Linux joins IBM's hybrid-cloud strategy.",
+    "key": "ibm-red-hat",
+    "kind": "acquisition",
+    "label": "IBM buys Red Hat",
+    "outcome": null,
+    "segment": "workstations",
+    "source": "[K]"
+   },
+   "dataset": "chronology-events",
+   "key": "ibm-red-hat",
+   "position": 31
+  },
+  {
+   "body": {
+    "companies": [
+     "nvidia",
+     "smic"
+    ],
+    "date": "2022-10-07",
+    "default": true,
+    "description": "China loses access to leading AI chips and EUV tools. SMIC still grows to 5.4% of foundry revenue.",
+    "key": "chip-export-controls",
+    "kind": "market-access",
+    "label": "US chip export controls",
+    "outcome": "structural",
+    "segment": "accelerators",
+    "source": "[P]; TrendForce [I]"
+   },
+   "dataset": "chronology-events",
+   "key": "chip-export-controls",
+   "position": 32
+  },
+  {
+   "body": {
+    "companies": [
+     "openai"
+    ],
+    "date": "2022-11-30",
+    "default": true,
+    "description": "OpenAI's chatbot starts the generative-AI boom.",
+    "key": "chatgpt",
+    "kind": "product",
+    "label": "ChatGPT",
+    "outcome": null,
+    "segment": "ai-labs",
+    "source": "[K]"
+   },
+   "dataset": "chronology-events",
+   "key": "chatgpt",
+   "position": 33
+  },
+  {
+   "body": {
+    "companies": [
+     "arm"
+    ],
+    "date": "2023-09-14",
+    "default": false,
+    "description": "$51 a share, about $52-54bn, about $65bn at first close.",
+    "key": "arm-ipo",
+    "kind": "listing",
+    "label": "Arm IPO",
+    "outcome": null,
+    "segment": "accelerators",
+    "source": "Fortune; StoneX [J]"
+   },
+   "dataset": "chronology-events",
+   "key": "arm-ipo",
+   "position": 34
+  },
+  {
+   "body": {
+    "companies": [
+     "broadcom",
+     "vmware"
+    ],
+    "date": "2023-11-22",
+    "default": true,
+    "description": "About $61bn plus $8bn net debt. CISPE alleges price rises of more than ten times and challenges the clearance (T-503/25).",
+    "key": "broadcom-vmware",
+    "kind": "acquisition",
+    "label": "Broadcom completes VMware",
+    "outcome": "pending",
+    "segment": "cloud",
+    "source": "VMware DEF 14A [P]; CISPE [J]"
+   },
+   "dataset": "chronology-events",
+   "key": "broadcom-vmware",
+   "position": 35
+  },
+  {
+   "body": {
+    "companies": [
+     "google"
+    ],
+    "date": "2024-08-05",
+    "default": true,
+    "description": "US v. Google: paid default placements maintained the search monopoly.",
+    "key": "us-v-google-liability",
+    "kind": "regulation",
+    "label": "Google found liable",
+    "outcome": "removed-downside",
+    "segment": "search",
+    "source": "[P]"
+   },
+   "dataset": "chronology-events",
+   "key": "us-v-google-liability",
+   "position": 36
+  },
+  {
+   "body": {
+    "companies": [
+     "coreweave"
+    ],
+    "date": "2025-03-27",
+    "default": false,
+    "description": "$40 a share, below the $47-55 range, about $19-23bn.",
+    "key": "coreweave-ipo",
+    "kind": "listing",
+    "label": "CoreWeave IPO",
+    "outcome": null,
+    "segment": "cloud",
+    "source": "CoreWeave; CNBC [P/J]"
+   },
+   "dataset": "chronology-events",
+   "key": "coreweave-ipo",
+   "position": 37
+  },
+  {
+   "body": {
+    "companies": [
+     "amazon",
+     "microsoft"
+    ],
+    "date": "2025-07-31",
+    "default": true,
+    "description": "AWS and Microsoft each 30-40% of UK cloud. Microsoft's licensing advantages its own cloud. Commitments on egress and interoperability followed in March 2026.",
+    "key": "cma-cloud",
+    "kind": "regulation",
+    "label": "UK CMA cloud decision",
+    "outcome": "pending",
+    "segment": "cloud",
+    "source": "CMA final decision [P]"
+   },
+   "dataset": "chronology-events",
+   "key": "cma-cloud",
+   "position": 38
+  },
+  {
+   "body": {
+    "companies": [
+     "google"
+    ],
+    "date": "2025-09-02",
+    "default": true,
+    "description": "No Chrome or Android divestiture, exclusive deals banned, data sharing. Alphabet shares rose as much as 9.2% intraday.",
+    "key": "google-remedies",
+    "kind": "regulation",
+    "label": "Google remedies, no Chrome sale",
+    "outcome": "removed-downside",
+    "segment": "search",
+    "source": "[P]; Bloomberg Law [J]"
+   },
+   "dataset": "chronology-events",
+   "key": "google-remedies",
+   "position": 39
+  },
+  {
+   "body": {
+    "companies": [
+     "nvidia"
+    ],
+    "date": "2025-09-15",
+    "default": true,
+    "description": "Preliminary finding that Nvidia breached the Anti-Monopoly Law and its Mellanox conditions. China was about 13% of FY2025 revenue.",
+    "key": "samr-nvidia",
+    "kind": "market-access",
+    "label": "China SAMR finding on Nvidia",
+    "outcome": "structural",
+    "segment": "accelerators",
+    "source": "Nvidia 10-Q [P]"
+   },
+   "dataset": "chronology-events",
+   "key": "samr-nvidia",
+   "position": 40
+  },
+  {
+   "body": {
+    "companies": [
+     "amazon",
+     "microsoft",
+     "google",
+     "oracle",
+     "ibm"
+    ],
+    "date": "2025-11-18",
+    "default": true,
+    "description": "The EU opens DMA investigations into cloud. DORA designates 19 critical ICT providers.",
+    "key": "dma-dora-cloud",
+    "kind": "regulation",
+    "label": "DMA cloud probes, DORA list",
+    "outcome": "pending",
+    "segment": "cloud",
+    "source": "European Commission; ESAs [P]"
+   },
+   "dataset": "chronology-events",
+   "key": "dma-dora-cloud",
+   "position": 41
+  },
+  {
+   "body": {
+    "companies": [
+     "intel"
+    ],
+    "date": "2025-12-10",
+    "default": true,
+    "description": "General Court, T-1129/23. Intel appealed in April 2026.",
+    "key": "intel-fine-cut",
+    "kind": "regulation",
+    "label": "Intel fine cut to EUR 237m",
+    "outcome": "no-direction-change",
+    "segment": "x86",
+    "source": "CJEU [P]; MLex [J]"
+   },
+   "dataset": "chronology-events",
+   "key": "intel-fine-cut",
+   "position": 42
+  },
+  {
+   "body": {
+    "companies": [
+     "openai"
+    ],
+    "date": "2026-03-31",
+    "default": false,
+    "description": "A $122bn round including Amazon (up to about $50bn), Nvidia and SoftBank ($30bn each).",
+    "key": "openai-852",
+    "kind": "funding",
+    "label": "OpenAI valued at $852bn",
+    "outcome": null,
+    "segment": "ai-labs",
+    "source": "Reuters [J]"
+   },
+   "dataset": "chronology-events",
+   "key": "openai-852",
+   "position": 43
+  },
+  {
+   "body": {
+    "companies": [
+     "anthropic"
+    ],
+    "date": "2026-05-28",
+    "default": true,
+    "description": "Series H, $65bn. An IPO is expected in mid-November 2026 at a discussed $1.5-2tn (projection).",
+    "key": "anthropic-965",
+    "kind": "funding",
+    "label": "Anthropic valued at $965bn",
+    "outcome": null,
+    "segment": "ai-labs",
+    "source": "Pinggy; ValueAddVC [B]; Reuters [J]"
+   },
+   "dataset": "chronology-events",
+   "key": "anthropic-965",
+   "position": 44
+  },
+  {
+   "body": {
+    "companies": [
+     "amazon",
+     "microsoft"
+    ],
+    "date": "2026-06-25",
+    "default": true,
+    "description": "First preliminary gatekeeper view on cloud services. A final decision is reportedly due in November 2026.",
+    "key": "dma-gatekeeper-view",
+    "kind": "regulation",
+    "label": "DMA preliminary view on AWS and Azure",
+    "outcome": "pending",
+    "segment": "cloud",
+    "source": "webhosting.today; The Next Web [J]"
+   },
+   "dataset": "chronology-events",
+   "key": "dma-gatekeeper-view",
+   "position": 45
+  }
+ ]
+}

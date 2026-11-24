@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+# Standard Library Imports.
+from pathlib import Path
+
 
 class CrawlerError(Exception):
     """Base class for every error raised by the crawlers.
@@ -226,3 +229,43 @@ class PriceDownloadError(CrawlerError):
         self.url = url
         self.reason = reason
         super().__init__(f"{crawler}: the price file {url} cannot be downloaded: {reason}")
+
+
+class ChartCatalogFileError(CrawlerError):
+    """Raised when the catalogue of the charts cannot be read.
+
+    Attributes:
+        path (Path): The file.
+        reason (str): Why it cannot be read.
+    """
+
+    def __init__(self, path: Path, reason: str) -> None:
+        """Initialize the error.
+
+        Args:
+            path (Path): The file.
+            reason (str): Why it cannot be read.
+        """
+        self.path = path
+        self.reason = reason
+        super().__init__(f"The chart catalogue {path} cannot be used: {reason}")
+
+
+class StatsCatalogFileError(CrawlerError):
+    """Raised when a catalogue of the home market statistics cannot be read.
+
+    Attributes:
+        path (Path): The file.
+        reason (str): Why it cannot be read.
+    """
+
+    def __init__(self, path: Path, reason: str) -> None:
+        """Initialize the error.
+
+        Args:
+            path (Path): The file.
+            reason (str): Why it cannot be read.
+        """
+        self.path = path
+        self.reason = reason
+        super().__init__(f"The statistics catalogue {path} cannot be used: {reason}")

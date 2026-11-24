@@ -216,10 +216,13 @@ class SeriesTransformer:
             grain (Optional[ChartMetric]): The calendar bucket, `None` to pair the exact x values.
 
         Returns:
-            Dict[SeriesIdentity, Tuple[MetricSeries, BucketValues]]: Each series and its bucket values, by key, region
-                and segment (two metrics pair whatever their currency).
+            Dict[SeriesIdentity, Tuple[MetricSeries, BucketValues]]: Each series and its bucket values, by key, region,
+                segment and basis (two metrics pair whatever their currency, the estimates apart from the filed
+                figures).
         """
-        return {(one.key, one.region, one.segment, None, False): (one, self._buckets(one, grain)) for one in series}
+        return {
+            (one.key, one.region, one.segment, None, one.estimate): (one, self._buckets(one, grain)) for one in series
+        }
 
     def _identities(self, *indexes: Dict[SeriesIdentity, Tuple[MetricSeries, BucketValues]]) -> List[SeriesIdentity]:
         """Get the identities of the paired series: every keyed series, the market-wide ones applying to every key.
@@ -238,16 +241,22 @@ class SeriesTransformer:
     def _lookup(
         self, index: Dict[SeriesIdentity, Tuple[MetricSeries, BucketValues]], identity: SeriesIdentity
     ) -> Optional[Tuple[MetricSeries, BucketValues]]:
-        """Find the series of an identity, or the market-wide series of its region and segment.
+        """Find the series of an identity, or the one standing in for it.
 
         Args:
             index (Dict[SeriesIdentity, Tuple[MetricSeries, BucketValues]]): The indexed series of a metric.
             identity (SeriesIdentity): The identity.
 
         Returns:
-            Optional[Tuple[MetricSeries, BucketValues]]: The series and its bucket values, `None` when unknown.
+            Optional[Tuple[MetricSeries, BucketValues]]: The series and its bucket values: the filed series of an
+                estimate the metric does not have, or else the market-wide series, `None` when unknown.
         """
-        return index.get(identity) or index.get(("", identity[1], identity[2], identity[3], identity[4]))
+        key, region, segment, currency, _ = identity
+        return (
+            index.get(identity)
+            or index.get((key, region, segment, currency, False))
+            or index.get(("", region, segment, currency, False))
+        )
 
     ############################
     # Publicly Exposed Methods #
@@ -424,7 +433,9 @@ class SeriesTransformer:
             List[MetricSeries]: The paired series, their points in increasing x order, named after their bucket.
 
         Notes:
-            A market-wide series (empty key) pairs with every keyed series of the same region and segment.
+            - A market-wide series (empty key) pairs with every keyed series of the same region and segment.
+            - A point resting on an estimate or a run-rate of either metric is in a series of its own, drawn as dots,
+              never joined to the filed figures.
         """
         x_index, y_index = self._indexes(xs, grain), self._indexes(ys, grain)
         paired: List[MetricSeries] = []
@@ -447,7 +458,13 @@ class SeriesTransformer:
                 points.sort(key=lambda point: point.x)
                 paired.append(
                     MetricSeries(
-                        key=identity[0], region=identity[1], segment=identity[2], currency=currency, points=points
+                        key=identity[0],
+                        region=identity[1],
+                        segment=identity[2],
+                        currency=currency,
+                        estimate=identity[4],
+                        dots=identity[4],
+                        points=points,
                     )
                 )
         self.logger.debug("%d paired series from %d x and %d y series.", len(paired), len(xs), len(ys))
@@ -490,7 +507,12 @@ class SeriesTransformer:
             currency = y_found[0].currency or x_found[0].currency
             bubbles.append(
                 MetricSeries(
-                    key=identity[0], region=identity[1], segment=identity[2], currency=currency, points=[point]
+                    key=identity[0],
+                    region=identity[1],
+                    segment=identity[2],
+                    currency=currency,
+                    estimate=identity[4],
+                    points=[point],
                 )
             )
             latest = at if latest is None else max(latest, at)

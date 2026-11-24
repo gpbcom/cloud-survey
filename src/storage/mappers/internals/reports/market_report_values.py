@@ -23,6 +23,7 @@ class MarketReportValues(SourceValues, CrawlIdValues):
         growth_pct (Optional[float]): The year-on-year growth, in percent.
         shares (List[Dict[str, JsonValue]]): The published market shares, as JSON.
         mentions (List[Dict[str, JsonValue]]): The providers named without a share, as JSON.
+        revenues (List[Dict[str, JsonValue]]): The revenues published per player, as JSON.
         methodology_break (bool): Whether the figures are not comparable.
         source_url (str): The article publishing the figures.
         title (str): The article title.
@@ -39,6 +40,7 @@ class MarketReportValues(SourceValues, CrawlIdValues):
     growth_pct: Optional[float]
     shares: List[Dict[str, JsonValue]]
     mentions: List[Dict[str, JsonValue]]
+    revenues: List[Dict[str, JsonValue]]
     methodology_break: bool
     source_url: str
     title: str

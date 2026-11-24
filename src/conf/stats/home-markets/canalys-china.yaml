@@ -1,0 +1,185 @@
+# What `CanalysChinaCrawler` reads: the shares of mainland China's cloud infrastructure services Canalys, then Omdia, publish.
+#
+# Canalys's old newsroom now redirects to Omdia's, so its releases are read on Canalys' public storage and in the press.
+# Omdia's own releases need a browser (`browser`). Omdia revised its history with its release of Q1 2025 (`methodology_break`).
+# Sources: docs/analysis/sources/home-market-cloud-shares.md.
+figures:
+- url: https://canalys-prod-public.s3.eu-west-1.amazonaws.com/static/press_release/2019/Canalys-Cloudprq1english.pdf
+  quotes: ["Alibaba Cloud led in Q1 with 47.3% of the market, followed by Tencent Cloud with 15.4%. AWS was third, accounting for 8.8%, closely followed by Baidu Cloud (8.0%)"]
+  period: 2019Q1
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 47.3, tencent: 15.4, amazon: 8.8, baidu: 8}
+  title: "Cloud infrastructure services spend in China exceeds US$2 billion"
+  published: 2019-06-20
+- url: https://canalys-prod-public.s3.eu-west-1.amazonaws.com/static/press_release/2019/CanalysCloud-ChinaPRQ22019.pdf
+  quotes: ["accounting for 43% of the market"]
+  period: 2019Q2
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 43}
+  title: "Canalys: China's cloud market up by 58% to US$2.3 billion in Q2"
+  published: 2019-09-11
+- url: https://www.scmp.com/tech/big-tech/article/3027638/alibaba-maintains-leads-chinas-hot-cloud-computing-market-tencent-and
+  quotes: ["Tencent Cloud ranked second with a share of 17.4 per cent and Baidu was fourth with 8.7 per cent"]
+  period: 2019Q2
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {tencent: 17.4, baidu: 8.7}
+  title: "Alibaba maintains leads in China's hot cloud computing market"
+  published: 2019-09-18
+- url: https://techcrunch.com/2019/12/02/canalys-chinese-cloud-infrastructure-spending-reaches-almost-3b-a-quarter/
+  quotes: ["with 45% of the market share (worth $1.3 billion). Tencent is second, with 18.6%, followed by AWS with 8.6% and Baidu with 8.2%"]
+  period: 2019Q3
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 45, tencent: 18.6, amazon: 8.6, baidu: 8.2}
+  title: "Canalys: Chinese cloud infrastructure spending reaches almost $3B a quarter"
+  published: 2019-12-02
+- url: https://www.caixinglobal.com/2020-03-25/alibaba-now-controls-nearly-half-of-chinas-cloud-service-market-research-says-101534009.html
+  quotes: ["Alibaba Cloud controlled 46.4% of the market", "growing its share to 18%", "Baidu AI Cloud came in third with a market share of 8.8%"]
+  period: 2019Q4
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 46.4, tencent: 18, baidu: 8.8}
+  title: "Alibaba now controls nearly half of China's cloud service market, research says"
+  published: 2020-03-25
+- url: https://www.theregister.com/2020/11/27/china_cloud_market_canalys/
+  quotes: ["leading cloud with 40.9 per cent of the market", "Huawei enjoys 16.2 per cent market share", "Tencent's 15.8 per cent share", "with 7.1 per cent share"]
+  period: 2020Q3
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 40.9, huawei: 16.2, tencent: 15.8, baidu: 7.1}
+  title: "China's cloud market passes $5bn in Q3 2020"
+  published: 2020-11-27
+- url: https://www.theregister.com/2021/12/09/china_cloud_market/
+  quotes: ["Alibaba Cloud 40.30 39.8 33.8 38.3 Huawei 17.4 19.7 19.3 17 Tencent 14.6 13.7 18.8 16.6 Baidu 8.4 7.2 7.8 8.8"]
+  period: 2020Q4
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 40.3, huawei: 17.4, tencent: 14.6, baidu: 8.4}
+  title: "Alibaba, Huawei, Tencent and Baidu dominate China's cloud market"
+  published: 2021-12-09
+- url: https://www.theregister.com/2021/12/09/china_cloud_market/
+  quotes: ["Alibaba Cloud 40.30 39.8 33.8 38.3 Huawei 17.4 19.7 19.3 17 Tencent 14.6 13.7 18.8 16.6 Baidu 8.4 7.2 7.8 8.8"]
+  period: 2021Q1
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 39.8, huawei: 19.7, tencent: 13.7, baidu: 7.2}
+  title: "Alibaba, Huawei, Tencent and Baidu dominate China's cloud market"
+  published: 2021-12-09
+- url: https://www.theregister.com/2021/12/09/china_cloud_market/
+  quotes: ["Alibaba Cloud 40.30 39.8 33.8 38.3 Huawei 17.4 19.7 19.3 17 Tencent 14.6 13.7 18.8 16.6 Baidu 8.4 7.2 7.8 8.8"]
+  period: 2021Q2
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 33.8, huawei: 19.3, tencent: 18.8, baidu: 7.8}
+  title: "Alibaba, Huawei, Tencent and Baidu dominate China's cloud market"
+  published: 2021-12-09
+- url: https://www.theregister.com/2021/12/09/china_cloud_market/
+  quotes: ["Alibaba Cloud 40.30 39.8 33.8 38.3 Huawei 17.4 19.7 19.3 17 Tencent 14.6 13.7 18.8 16.6 Baidu 8.4 7.2 7.8 8.8"]
+  period: 2021Q3
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 38.3, huawei: 17, tencent: 16.6, baidu: 8.8}
+  title: "Alibaba, Huawei, Tencent and Baidu dominate China's cloud market"
+  published: 2021-12-09
+- url: https://www.datacenterdynamics.com/en/news/chinas-cloud-spend-projected-to-triple-to-847bn-by-2026/
+  quotes: ["with 37 percent of total spend", "Huawei Cloud, with 18 percent total spend", "Tencent Cloud, at 16 percent"]
+  period: '2021'
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 37, huawei: 18, tencent: 16}
+  title: "China's cloud spend projected to triple to $84.7bn by 2026"
+  published: 2022-03-26
+- url: https://investinchina.chinadaily.com.cn/s/202206/10/WS62a2fecb498ea2749279a6a9/china-the-world-leader-in-cloud-service-growth.html
+  quotes: ["accounting for 36.7 percent of total spend", "to take an 18 percent market share", "The market share of Tencent Cloud grew to 15.7 percent in Q1", "Accounting for 8.4 percent of the market share"]
+  period: 2022Q1
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 36.7, huawei: 18, tencent: 15.7, baidu: 8.4}
+  title: "China, the world leader in cloud service growth"
+  published: 2022-06-10
+- url: https://w.media/cloud-spending-in-china-up-8-to-7-8-bn-canalys/
+  quotes: ["in Q3 2022 with 36 percent share", "Huawei Cloud has achieved 19 percent share", "Tencent Cloud has 16 percent share", "Baidu AI Cloud has 9 percent share"]
+  period: 2022Q3
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 36, huawei: 19, tencent: 16, baidu: 9}
+  title: "Cloud spending in China up 8% to $7.8 bn: Canalys"
+  published: 2022-12-13
+- url: https://canalys-prod-public.s3.eu-west-1.amazonaws.com/static/press_release/2023/263880002china-cloud-market-Q4-2022.pdf
+  quotes: ["remained in first place in 2022, with 36% of total customer spending", "Huawei Cloud ranked second with 19% market share in 2022", "Tencent Cloud came third with a 16% market share", "Baidu AI Cloud captured 9% of the Chinese cloud market in 2022"]
+  period: '2022'
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 36, huawei: 19, tencent: 16, baidu: 9}
+  title: "China cloud service spending to grow by 12% in 2023"
+  published: 2023-03-20
+- url: https://apps.digitimes.com/news/a20230925PR203.html
+  quotes: ["in Q2 2023, commanding a substantial 39% revenue share", "Huawei Cloud took second place in Q2 2023 with a 19% market share", "Tencent Cloud ranked third in Q2 2023, with a 15% market share"]
+  period: 2023Q2
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 39, huawei: 19, tencent: 15}
+  title: "Cloud infrastructure services spending in mainland China reached US$8.7 billion in Q2 2023"
+  published: 2023-09-25
+- url: https://www.cnbc.com/2023/12/27/ai-boom-fails-to-propel-chinas-cloud-market-growth-.html
+  quotes: ["with the country's largest market share at 39%"]
+  period: 2023Q3
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 39}
+  title: "AI boom fails to propel China's cloud market growth"
+  published: 2023-12-27
+- url: https://www.lightreading.com/cloud/mainland-china-s-cloud-service-spend-grew-by-20-in-q1-2024-canalys
+  quotes: ["in Q1 2024, commanding a 37% market share", "in Q1 2024, holding a market share of 19%", "Tencent Cloud secured a 16% market share"]
+  period: 2024Q1
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 37, huawei: 19, tencent: 16}
+  title: "Mainland China's cloud service spend grew by 20% in Q1 2024"
+  published: 2024-06-27
+- url: https://www.dcpostmea.com/?p=45440
+  quotes: ["commanding a 36% share and achieving 7% year-on-year growth in Q3", "securing a 19% market share", "holding a 15% share in Q3"]
+  period: 2024Q3
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 36, huawei: 19, tencent: 15}
+  title: "Mainland China's cloud market in Q3 2024"
+  published: 2024-12-27
+- url: https://www.lightreading.com/cloud/mainland-china-s-cloud-infrastructure-market-growth-accelerated-in-q1-2025-canalys
+  quotes: ["In Q1 2025, Alibaba Cloud accounted for 33% of Mainland China's cloud services market, followed by Huawei Cloud at 18% and Tencent Cloud at 10%"]
+  period: 2025Q1
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 33, huawei: 18, tencent: 10}
+  methodology_break: true
+  title: "Mainland China's cloud infrastructure market growth accelerated in Q1 2025"
+  published: 2025-07-10
+- url: https://omdia.tech.informa.com/pr/2025/nov/mainland-chinas-cloud-infrastructure-market-returns-to-over-20percent-growth-in-q2-2025
+  browser: true
+  quotes: ["reached $12.4 billion in Q2 2025", "Alibaba Cloud, Huawei Cloud and Tencent Cloud held market shares of 34%, 17% and 10%, respectively"]
+  period: 2025Q2
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 34, huawei: 17, tencent: 10}
+  market_bn: 12.4
+  title: "Omdia: Mainland China's cloud infrastructure market returns to over 20% growth in Q2 2025"
+  published: 2025-11-28
+- url: https://www.thefastmode.com/technology-and-solution-trends/47020-omdia-mainland-china-s-cloud-market-hits-13-4b-in-q3-2025-ai-drives-24-growth
+  quotes: ["the market shares of Alibaba Cloud, Huawei Cloud, and Tencent Cloud were 36%, 16%, and 9%"]
+  period: 2025Q3
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 36, huawei: 16, tencent: 9}
+  title: "Omdia: Mainland China's cloud market hits $13.4B in Q3 2025"
+  published: 2026-02-11
+- url: https://www.itiger.com/news/1192273497
+  quotes: ["In Q4 2025, Alibaba Cloud maintained its leading position in the China cloud infrastructure market with a 37% market share", "in Q4 2025, with a 17% market share", "Tencent Cloud held approximately a 10% share"]
+  period: 2025Q4
+  region: china
+  segment: cloud-infrastructure-services
+  shares: {alibaba: 37, huawei: 17, tencent: 10}
+  title: "Mainland China's Cloud Infrastructure Spending Surged 26% Year-on-Year in Q4 2025"
+  published: 2026-04-27

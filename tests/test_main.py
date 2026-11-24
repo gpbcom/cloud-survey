@@ -5,7 +5,7 @@ import logging
 import runpy
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Set
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -29,6 +29,7 @@ class FakeCrawler:
     """Stand-in for a crawler, streaming pre-defined items."""
 
     source = "Synergy Research Group"
+    failed_pages: Set[str] = frozenset()  # type: ignore[assignment]
 
     def __init__(self, items: List[Dict[str, JsonValue]], error: Optional[Exception] = None) -> None:
         self.items = items
@@ -429,7 +430,7 @@ async def test_reclassify_needs_no_target(
 @pytest.mark.parametrize(
     ("crawler", "message", "level"),
     [
-        (FakeCrawler([report()]), "The market statistics have been written (crawl 1: 1 reports).", "INFO"),
+        (FakeCrawler([report()]), "The market statistics have been written (crawl 11: 1 reports).", "INFO"),
         (FakeCrawler([]), "No market statistics fetched (see the crawl errors above).", "WARNING"),
         (FakeCrawler([], CrawlerError("blocked")), "The market statistics are unavailable.", "ERROR"),
         (FakeCrawler([], RuntimeError("boom")), "The market statistics crawl failed unexpectedly.", "ERROR"),
@@ -449,7 +450,9 @@ async def test_statistics_crawls_are_logged(
 
     await main_module.main()
 
-    assert (last_message(caplog_info).levelname, last_message(caplog_info).getMessage()) == (level, message)
+    logged = [(record.levelname, record.getMessage()) for record in caplog_info.records]
+    assert (level, message) in logged, logged
+    assert any(text.endswith("market shares written from the stored reports.") for _, text in logged)
 
 
 @pytest.mark.db

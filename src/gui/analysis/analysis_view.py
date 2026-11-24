@@ -309,6 +309,7 @@ class AnalysisView(QWidget):
         self.drivers_card.add_views(self.drivers.result_views())
         self.drivers.overview.view_requested.connect(self.drivers_card.select)
         self.drivers.comparison.view_requested.connect(self.drivers_card.select)
+        self.drivers.evolution.view_requested.connect(self.drivers_card.select)
         self.drivers_section = self._results_section(self.DRIVERS_KEY, self.DRIVERS_TITLE, self.drivers_card)
         self.compounding = CompoundingPanel(theme, loop, chronology=self.history.chronology, logger=self.logger)
         self.compounding_card = ResultsCard(self.COMPOUNDING_KEY, self.store, self.compounding, self.logger)
@@ -381,9 +382,9 @@ class AnalysisView(QWidget):
             axes (ChartAxes): The chart axes.
 
         Returns:
-            List[CompanyIndicator]: The indicators of its company metrics, none for a chart without one.
+            List[CompanyIndicator]: The indicators of its company metrics on either axis, none for a chart without one.
         """
-        return [metric.indicator for metric in (axes.y, *axes.extra_y) if metric.indicator is not None]
+        return [metric.indicator for metric in (axes.x, axes.y, *axes.extra_y) if metric.indicator is not None]
 
     def _on_trend_axes(self, axes: ChartAxes) -> None:
         """Show the company figures under the chart while it draws a company metric (filled once it is drawn).

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import csv
+from datetime import date
 from pathlib import Path
 from typing import List
 from unittest.mock import AsyncMock, MagicMock
@@ -19,9 +20,11 @@ from gui.analysis.drivers.charts.driver_scatter_grid import DriverScatterGrid
 from gui.analysis.drivers.controls.driver_controls import DriverControls
 from gui.analysis.drivers.drivers_panel import DriversPanel
 from gui.analysis.drivers.notes.help_chip import HelpChip
+from gui.analysis.markets.charts.time_series_chart import TimeSeriesChart
 from gui.charts.sections.chart_state_store import ChartStateStore
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
+from gui.widgets.compact_combo import CompactCombo
 from models.cloud.enums import CloudProvider
 from models.drivers.enums import (
     DriverCard,
@@ -36,6 +39,7 @@ from models.drivers.metrics.metric_catalog import MetricCatalog
 from models.drivers.metrics.metric_coverage import MetricCoverage
 from models.drivers.metrics.provider_metric_value import ProviderMetricValue
 from models.drivers.query.driver_query import DriverQuery
+from models.markets.charts.chart_line import ChartLine
 from storage.exception import StorageReadError
 from storage.storage import Storage
 
@@ -165,6 +169,7 @@ class TestDriversPanel:
         panel.controls.set_checked([ProviderMetric.REGIONS, ProviderMetric.CAPEX])
         panel.controls.set_targets([ProviderMetric.REVENUE])
         panel.bridge.refresh = AsyncMock(return_value=0)  # type: ignore[method-assign]
+        panel.home_markets.refresh = AsyncMock(return_value=0)  # type: ignore[method-assign]
 
         panel.controls.run_button.click()
 
@@ -368,6 +373,8 @@ class TestRoleLegend:
             DriverRole.CONTROL,
             DriverRole.SCOPE,
             DriverRole.LAG,
+            DriverRole.PROVIDERS,
+            DriverRole.PERIOD,
         ]
         assert chips[DriverRole.TARGET].value == catalog.label(ProviderMetric.REVENUE)
         assert chips[DriverRole.CRITERION].value.startswith("3 · ")
@@ -714,6 +721,7 @@ class TestSeveralTargets:
         panel.controls.set_targets([ProviderMetric.REVENUE, ProviderMetric.PRODUCTS])
         panel.controls.set_checked([ProviderMetric.REGIONS, ProviderMetric.CAPEX])
         panel.bridge.refresh = AsyncMock(return_value=0)  # type: ignore[method-assign]
+        panel.home_markets.refresh = AsyncMock(return_value=0)  # type: ignore[method-assign]
         requested: List[str] = []
         panel.comparison.view_requested.connect(requested.append)
 
@@ -754,3 +762,360 @@ class TestSeveralTargets:
         assert panel.outcome is outcomes[1]
         assert requested == [DriverCard.RESULTS.value]
         assert panel.summary.text().startswith(catalog.label(ProviderMetric.PRODUCTS))
+
+
+def coverage() -> List[MetricCoverage]:
+    return [
+        MetricCoverage(
+            metric=ProviderMetric.REVENUE,
+            providers=30,
+            first="2024Q1",
+            last="2026Q2",
+            observations=100,
+            sources=[MetricSource.DERIVED],
+        )
+    ]
+
+
+def over_time() -> List[ProviderMetricValue]:
+    """Revenue following the capital expenditure at each of 6 quarters, for 12 providers."""
+    generator = numpy.random.default_rng(4)
+    values: List[ProviderMetricValue] = []
+    for provider in PROVIDERS[:12]:
+        for period in ("2024Q1", "2024Q2", "2024Q3", "2024Q4", "2025Q1", "2025Q2"):
+            capex = float(numpy.exp(generator.normal()))
+            for metric, value in (
+                (ProviderMetric.CAPEX, capex),
+                (ProviderMetric.REGIONS, float(generator.integers(1, 40))),
+                (ProviderMetric.REVENUE, capex**2 * float(numpy.exp(0.2 * generator.normal()))),
+            ):
+                values.append(ProviderMetricValue(provider=provider, period=period, metric=metric, value=value))
+    return values
+
+
+class TestReachControls:
+    def controls(self, qtbot: QtBot, catalog: MetricCatalog) -> DriverControls:
+        controls = DriverControls(catalog)
+        qtbot.addWidget(controls)
+        controls.set_targets([ProviderMetric.REVENUE])
+        controls.set_checked([ProviderMetric.REGIONS, ProviderMetric.CAPEX])
+        return controls
+
+    def pick(self, box: CompactCombo, quarter: str) -> None:
+        box.setCurrentIndex(box.findData(quarter))
+
+    def test_by_default_every_provider_and_quarter_are_read_statically(
+        self, qtbot: QtBot, catalog: MetricCatalog
+    ) -> None:
+        (query_,) = self.controls(qtbot, catalog).queries()
+
+        assert (query_.providers, query_.start, query_.end, query_.dynamic) == ([], None, None, False)
+
+    def test_the_time_frame_offers_the_quarters_stored_for_the_picks(
+        self, qtbot: QtBot, catalog: MetricCatalog
+    ) -> None:
+        controls = self.controls(qtbot, catalog)
+        assert controls.start_box.count() == 1, "only First before the coverage is read"
+
+        controls.tooltips.set_coverage(coverage())
+        controls.refresh_tooltips()
+
+        assert controls.start_box.itemText(0) == controls.FIRST
+        assert controls.start_box.itemText(1) == "2024Q1"
+        assert controls.end_box.itemText(0) == controls.LATEST
+        assert controls.end_box.itemText(1) == "2026Q2", "the nearest quarters first"
+        assert controls.start_box.count() == 11
+
+    def test_the_picks_reach_the_queries(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+        controls = self.controls(qtbot, catalog)
+        controls.tooltips.set_coverage(coverage())
+        controls.refresh_tooltips()
+        picked = [CloudProvider.AWS, CloudProvider.AZURE]
+
+        controls.providers_box.tree.set_checked(picked)
+        self.pick(controls.start_box, "2024Q3")
+        self.pick(controls.end_box, "2025Q2")
+        controls.dynamic_box.setChecked(True)
+
+        (query_,) = controls.queries()
+        assert set(query_.providers) == set(picked)
+        assert (query_.start, query_.end, query_.dynamic) == ("2024Q3", "2025Q2", True)
+        tooltip = controls.run_button.toolTip()
+        assert "2024Q3 to 2025Q2" in tooltip
+        assert "quarter by quarter" in tooltip
+
+    def test_a_bound_moved_past_the_other_moves_it_too(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+        controls = self.controls(qtbot, catalog)
+        controls.tooltips.set_coverage(coverage())
+        controls.refresh_tooltips()
+        self.pick(controls.end_box, "2024Q4")
+
+        self.pick(controls.start_box, "2025Q3")
+        assert controls.reach()[1:3] == ("2025Q3", "2025Q3")
+
+        self.pick(controls.end_box, "2024Q2")
+        assert controls.reach()[1:3] == ("2024Q2", "2024Q2")
+        assert controls.queries(), "the frame stays valid"
+
+    def test_a_pick_no_longer_offered_goes_back_to_the_bound(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+        controls = self.controls(qtbot, catalog)
+        controls.tooltips.set_coverage(coverage())
+        controls.refresh_tooltips()
+        self.pick(controls.start_box, "2025Q1")
+        assert controls.reach()[1] == "2025Q1"
+
+        controls.tooltips.set_coverage([])
+        controls.refresh_tooltips()
+
+        assert controls.reach()[1] is None
+
+    def test_no_provider_is_not_every_provider(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+        controls = self.controls(qtbot, catalog)
+        assert controls.run_button.isEnabled()
+
+        controls.providers_box.tree.set_checked([])
+
+        assert not controls.run_button.isEnabled()
+        assert controls.queries() == []
+        assert "at least one provider" in controls.run_button.toolTip()
+        controls.providers_box.reset()
+        assert controls.run_button.isEnabled()
+        assert controls.queries()[0].providers == []
+
+    def test_the_legend_shows_the_reach(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+        panel = DriversPanel(Theme(), MagicMock(), catalog)
+        qtbot.addWidget(panel)
+        panel.controls.set_targets([ProviderMetric.REVENUE])
+        chips = panel.legend.chips
+        assert chips[DriverRole.PROVIDERS].value == "all"
+        assert chips[DriverRole.PERIOD].value == "first to latest"
+
+        panel.controls.tooltips.set_coverage(coverage())
+        panel.controls.refresh_tooltips()
+        panel.controls.providers_box.tree.set_checked([CloudProvider.AWS])
+        self.pick(panel.controls.start_box, "2025Q1")
+        panel.controls.dynamic_box.setChecked(True)
+
+        assert chips[DriverRole.PROVIDERS].value == f"1 · {Theme().provider_label(CloudProvider.AWS)}"
+        assert "2025Q1 to latest" in chips[DriverRole.PERIOD].value
+        assert "dynamic" in chips[DriverRole.PERIOD].toolTip()
+
+
+class TestEvolutionView:
+    def run(self, panel: DriversPanel, values: List[ProviderMetricValue]) -> None:
+        panel.bridge.refresh = AsyncMock(return_value=0)  # type: ignore[method-assign]
+        panel.home_markets.refresh = AsyncMock(return_value=0)  # type: ignore[method-assign]
+        panel.controls.run_button.click()
+        job, on_done, _ = panel.loop.submit.call_args.args  # type: ignore[attr-defined]
+        storage = MagicMock()
+        storage.refresh_metrics = AsyncMock(return_value=90)
+        storage.metrics.list = AsyncMock(return_value=values)
+        on_done(asyncio.run(job(storage)))
+
+    def panel(self, qtbot: QtBot, catalog: MetricCatalog, dynamic: bool) -> DriversPanel:
+        panel = DriversPanel(Theme(), MagicMock(), catalog)
+        qtbot.addWidget(panel)
+        panel.controls.set_targets([ProviderMetric.REVENUE])
+        panel.controls.set_checked([ProviderMetric.REGIONS, ProviderMetric.CAPEX])
+        panel.controls.dynamic_box.setChecked(dynamic)
+        return panel
+
+    def test_a_static_run_asks_for_the_dynamic_mode(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+        panel = self.panel(qtbot, catalog, False)
+
+        self.run(panel, over_time())
+
+        assert panel.outcome is not None
+        assert panel.outcome[0].evolution == []
+        assert "Tick Dynamic" in panel.evolution.message.text()
+        assert panel.evolution.table.rowCount() == 0
+        assert not panel.evolution.export_button.isEnabled()
+
+    def test_a_dynamic_run_fills_the_view_and_opens_it(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+        panel = self.panel(qtbot, catalog, True)
+        with qtbot.waitSignal(panel.evolution.view_requested) as opened:
+            self.run(panel, over_time())
+
+        assert opened.args == [DriverCard.EVOLUTION.value]
+        lines = {line.key: line for line in panel.evolution.chart.values}
+        assert set(lines) == {ProviderMetric.REGIONS.value, ProviderMetric.CAPEX.value}
+        capex = lines[ProviderMetric.CAPEX.value]
+        assert capex.dots
+        assert len(capex.points) == 6
+        assert capex.bounds, "the intervals are kept for the band"
+        assert all(value > 0.5 for _, value in capex.points), "the planted relation at each date"
+        headers = panel.evolution.table.headers()
+        assert headers[0] == "Quarter"
+        assert panel.evolution.table.rowCount() == 12
+        assert panel.evolution.table.cells()[0][0] == "2025Q2", "the latest quarter first"
+        assert "past 4" in panel.evolution.message.text()
+        assert panel.evolution.export_button.isEnabled()
+
+    def test_the_criteria_without_a_curve_are_named(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+        panel = self.panel(qtbot, catalog, True)
+        panel.controls.set_checked([ProviderMetric.CAPEX, ProviderMetric.PRODUCTS])
+
+        self.run(panel, over_time())
+
+        name = catalog.label(ProviderMetric.PRODUCTS)
+        assert (
+            f"No curve for: {name} (never measured at the same dates as the target)" in panel.evolution.message.text()
+        )
+
+    def test_what_limits_the_curves_shows_above_them(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+        panel = self.panel(qtbot, catalog, True)
+        late = PROVIDERS[6:]
+        values = [value for value in over_time() if value.period >= "2025Q1" or value.provider not in late]
+
+        self.run(panel, values)
+
+        assert "⚠ The observations vary from 6 to 12" in panel.evolution.message.text()
+
+    def test_a_criterion_keeps_its_colour_whatever_the_others_do(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+        panel = self.panel(qtbot, catalog, True)
+
+        self.run(panel, over_time())
+
+        colors = {line.key: line.color for line in panel.evolution.chart.values}
+        assert colors[ProviderMetric.REGIONS.value] == Theme.DRIVER_CURVE_COLORS[0]
+        assert colors[ProviderMetric.CAPEX.value] == Theme.DRIVER_CURVE_COLORS[1]
+
+    def test_the_points_are_exported(self, qtbot: QtBot, catalog: MetricCatalog, tmp_path: Path) -> None:
+        panel = self.panel(qtbot, catalog, True)
+        self.run(panel, over_time())
+        path = tmp_path / "curves.csv"
+
+        assert panel.evolution.export(path) == path
+
+        with path.open(encoding="utf-8", newline="") as file:
+            rows = list(csv.DictReader(file))
+        assert len(rows) == 12
+        assert rows[0]["quarter"] == "2025Q2"
+        assert {row["criterion"] for row in rows} == {ProviderMetric.REGIONS.value, ProviderMetric.CAPEX.value}
+
+    def test_nothing_to_follow_says_why(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+        panel = self.panel(qtbot, catalog, True)
+
+        self.run(panel, [])
+
+        assert f"Nothing is stored for {catalog.label(ProviderMetric.REVENUE)} yet" in panel.evolution.message.text()
+        assert panel.evolution.export(Path("never-written.csv")) is None
+
+    def test_the_summary_states_the_reach(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+        panel = self.panel(qtbot, catalog, False)
+        panel.controls.tooltips.set_coverage(coverage())
+        panel.controls.refresh_tooltips()
+        panel.controls.providers_box.tree.set_checked(PROVIDERS[:12])
+        panel.controls.end_box.setCurrentIndex(panel.controls.end_box.findData("2025Q1"))
+
+        self.run(panel, over_time())
+
+        assert f"12 of {len(PROVIDERS)} providers picked, first to 2025Q1" in panel.summary.text()
+
+    def test_a_frame_without_the_target_says_to_widen_it(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+        panel = self.panel(qtbot, catalog, False)
+        panel.controls.tooltips.set_coverage(coverage())
+        panel.controls.refresh_tooltips()
+        panel.controls.start_box.setCurrentIndex(panel.controls.start_box.findData("2026Q1"))
+
+        self.run(panel, over_time())
+
+        label = catalog.label(ProviderMetric.REVENUE)
+        assert (
+            f"{label} is measured from 2024Q1 to 2025Q2, outside the time frame 2026Q1 to latest"
+            in panel.summary.text()
+        )
+
+    def test_too_few_providers_explains_why_and_what_works(self, qtbot: QtBot, catalog: MetricCatalog) -> None:
+        panel = self.panel(qtbot, catalog, True)
+        values = [value for value in over_time() if value.provider in PROVIDERS[:4]]
+
+        self.run(panel, values)
+
+        message = panel.evolution.message.text()
+        assert (
+            f"{catalog.label(ProviderMetric.REVENUE)} has at most 4 observations at any date, 5 are needed" in message
+        )
+        assert "All 4 providers measuring" in message
+        assert message == panel.evolution.chart.message
+
+    def test_a_provider_without_the_target_is_named_with_those_measuring_it(
+        self, qtbot: QtBot, catalog: MetricCatalog
+    ) -> None:
+        panel = self.panel(qtbot, catalog, False)
+        late = PROVIDERS[20]
+        panel.controls.providers_box.tree.set_checked([late])
+        values = [value for value in over_time() if value.provider is PROVIDERS[0]]
+
+        self.run(panel, values)
+
+        theme = Theme()
+        assert f"{theme.provider_label(late)} does not measure" in panel.summary.text()
+        assert f"pick {theme.provider_label(PROVIDERS[0])}." in panel.summary.text()
+
+    def test_the_analysis_view_opens_the_tab(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
+        view = AnalysisView(Theme(), offline_loop, store=ChartStateStore())
+        qtbot.addWidget(view)
+
+        view.drivers.evolution.open_view()
+
+        assert view.drivers_card.body_of(DriverCard.EVOLUTION.value) is view.drivers.evolution
+        assert view.drivers_card.current_key() == DriverCard.EVOLUTION.value
+        assert view.drivers_card.tools().currentWidget() is view.drivers.evolution.tools, "its tools in the header"
+
+
+class TestBands:
+    def chart(self, qtbot: QtBot, lines: int) -> TimeSeriesChart:
+        chart = TimeSeriesChart(Theme())
+        qtbot.addWidget(chart)
+        chart.set_gap(140.0)
+        chart.set_data(
+            [
+                ChartLine(
+                    key=f"line-{index}",
+                    label=f"Line {index}",
+                    color="#4f8cff",
+                    points=[(date(2024, 3, 1), 0.2), (date(2024, 6, 1), 0.3)],
+                    bounds=[(date(2024, 3, 1), -0.9, 0.5), (date(2024, 6, 1), 0.0, 0.6)],
+                )
+                for index in range(lines)
+            ],
+            [],
+            "",
+            False,
+            False,
+            "test",
+        )
+        return chart
+
+    def test_the_bands_show_only_when_few_lines_do(self, qtbot: QtBot) -> None:
+        chart = self.chart(qtbot, TimeSeriesChart.MAX_BANDS + 1)
+        assert chart._banded() == []
+
+        chart.hidden = {"line-0"}
+
+        assert len(chart._banded()) == TimeSeriesChart.MAX_BANDS
+
+    def test_the_value_axis_makes_room_for_the_bands(self, qtbot: QtBot) -> None:
+        chart = self.chart(qtbot, 1)
+
+        low, high = chart._y_range(2023.0, 2025.0)
+
+        assert low < -0.9
+        assert high > 0.6
+
+    def test_a_fixed_axis_stays_fixed_until_the_rate_of_change(self, qtbot: QtBot) -> None:
+        chart = self.chart(qtbot, 1)
+        chart.set_value_range((-1.0, 1.0))
+        assert chart._y_range(2023.0, 2025.0) == (-1.0, 1.0)
+
+        chart.set_derivative(True)
+
+        assert chart._y_range(2023.0, 2025.0) != (-1.0, 1.0)
+        assert all(line.bounds == [] for line in chart.lines), "a rate of change has no interval"
+
+    def test_the_chart_paints_with_bands(self, qtbot: QtBot) -> None:
+        chart = self.chart(qtbot, 2)
+        chart.resize(800, 400)
+
+        assert not chart.grab().isNull()

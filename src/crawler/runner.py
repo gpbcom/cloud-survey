@@ -66,6 +66,11 @@ class CatalogueRunner:
     """Crawl the cloud providers catalogues, marketplaces and market statistics, and write them to the storage.
 
     Attributes:
+        MAIN_STATISTICS (ClassVar[str]): The source of the market reports the application reads.
+        HOME_MARKET_STATISTICS (ClassVar[Tuple[str, ...]]): The sources of the home markets, each stored apart.
+        CLOSED_STATISTICS (ClassVar[Tuple[str, ...]]): The sources whose archive no longer changes: read once.
+        QUOTED_STATISTICS (ClassVar[Tuple[str, ...]]): The sources of more shares of these figures, added to these
+            reports, the most trusted first.
         DEFAULT_CONCURRENCY (ClassVar[int]): The number of providers crawled at the same time by default.
         MARKETS_BATCH (ClassVar[int]): The facts of a markets crawl handed to its sink at once.
         PRICE_MIN_BATCH (ClassVar[int]): The smallest batch of a price crawl, however tight its memory.
@@ -91,6 +96,19 @@ class CatalogueRunner:
         model, when one is configured (`conf/llm.yaml`): a failure there is logged, never a failed crawl.
     """
 
+    MAIN_STATISTICS: ClassVar[str] = "synergy"
+    QUOTED_STATISTICS: ClassVar[Tuple[str, ...]] = ("crn", "synergy-charts")
+    HOME_MARKET_STATISTICS: ClassVar[Tuple[str, ...]] = (
+        "idc-china",
+        "canalys-china",
+        "caict-china",
+        "china-ai-cloud",
+        "iks-russia",
+        "cnews-russia",
+        "european-markets",
+        "webhosting-info",
+    )
+    CLOSED_STATISTICS: ClassVar[Tuple[str, ...]] = ("webhosting-info",)
     DEFAULT_CONCURRENCY: ClassVar[int] = 4
     MARKETS_BATCH: ClassVar[int] = 5000
     PRICE_MIN_BATCH: ClassVar[int] = 500
@@ -379,6 +397,61 @@ class CatalogueRunner:
         self.logger.debug("The process uses %.0f MB.", rss)
         return rss
 
+    def _report_order(self, report: MarketReport) -> Tuple[str, str, Tuple[int, int]]:
+        """Get the sort key of a report in its statistics.
+
+        Args:
+            report (MarketReport): The report.
+
+        Returns:
+            Tuple[str, str, Tuple[int, int]]: Its region, its segment and its period.
+        """
+        return report.region.value, report.segment.value, report.sort_key()
+
+    async def _with_unfetched(self, name: str, statistics: MarketStatistics, failed: Set[str]) -> MarketStatistics:
+        """Keep the stored reports of the pages a crawl could not fetch: a failed fetch does not mean a figure is gone.
+
+        Args:
+            name (str): The source.
+            statistics (MarketStatistics): The crawled statistics.
+            failed (Set[str]): The pages which could not be fetched.
+
+        Returns:
+            MarketStatistics: The statistics, with the stored reports of these pages the crawl did not bring.
+
+        Raises:
+            StorageReadError: If the stored statistics cannot be read.
+        """
+        if not failed:
+            self.logger.debug("Every page of %s was fetched.", name)
+            return statistics
+        stored = await self.storage.statistics.read(name)
+        if stored is None:
+            self.logger.warning("%d pages of %s failed and nothing is stored for them.", len(failed), name)
+            return statistics
+        known = {(report.period, report.region, report.segment) for report in statistics.reports}
+        kept = [
+            report
+            for report in stored.reports
+            if report.source_url in failed and (report.period, report.region, report.segment) not in known
+        ]
+        self.logger.warning("%d pages of %s failed: %d stored reports kept.", len(failed), name, len(kept))
+        return statistics.model_copy(update={"reports": sorted([*statistics.reports, *kept], key=self._report_order)})
+
+    async def _stored_quoted(self) -> List[MarketStatistics]:
+        """Read the stored shares of the other sources.
+
+        Returns:
+            List[MarketStatistics]: The statistics of each source stored, the most trusted first.
+
+        Raises:
+            StorageReadError: If they cannot be read.
+        """
+        stored = [await self.storage.statistics.read(name) for name in self.QUOTED_STATISTICS]
+        kept = [statistics for statistics in stored if statistics is not None]
+        self.logger.debug("%d of %d sources of shares stored.", len(kept), len(self.QUOTED_STATISTICS))
+        return kept
+
     ############################
     # Publicly Exposed Methods #
     ############################
@@ -634,6 +707,7 @@ class CatalogueRunner:
             EmptyCrawlError: If the crawl produced no report (the stored statistics are unchanged).
             StorageError: If the statistics cannot be written.
         """
+        self.logger.debug("Preparing the %s statistics crawl.", name)
         crawler = self.factory.get_statistics(name)
         self.logger.info("Crawling the %s market statistics.", name)
         crawled_at = datetime.now(UTC)
@@ -652,7 +726,69 @@ class CatalogueRunner:
             reports.values(), key=lambda report: (report.region.value, report.segment.value, report.sort_key())
         )
         statistics = MarketStatistics(source=crawler.source, crawled_at=crawled_at, reports=ordered)
+        if name in self.QUOTED_STATISTICS:
+            self.logger.info("Storing the %s shares, and adding them to the %s reports.", name, self.MAIN_STATISTICS)
+            summary = await self.storage.statistics.replace(name, statistics)
+            main = await self.storage.statistics.read(self.MAIN_STATISTICS)
+            if main is None:
+                self.logger.warning("No %s report stored yet: the %s shares wait for it.", self.MAIN_STATISTICS, name)
+            else:
+                quoted = await self._stored_quoted()
+                await self.storage.statistics.replace(self.MAIN_STATISTICS, main.merged_with(*quoted))
+            return summary
+        if name != self.MAIN_STATISTICS:
+            self.logger.info("The %s reports stand alone: no other source is added to them.", name)
+            statistics = await self._with_unfetched(name, statistics, crawler.failed_pages)
+            return await self.storage.statistics.replace(name, statistics)
+        quoted = await self._stored_quoted()
+        if quoted:
+            self.logger.info("Adding %d stored sources of shares to the %s reports.", len(quoted), name)
+            statistics = statistics.merged_with(*quoted)
         return await self.storage.statistics.replace(name, statistics)
+
+    async def run_quoted_statistics(self) -> List[CrawlSummary]:
+        """Crawl the other sources of shares of the market figures, without ever failing the statistics crawl.
+
+        Returns:
+            List[CrawlSummary]: What each crawl wrote. A source failing keeps its stored shares, and the reports of the
+                firm itself do not depend on them.
+
+        Raises:
+            StorageError: If the shares cannot be written.
+        """
+        summaries: List[CrawlSummary] = []
+        for name in self.QUOTED_STATISTICS:
+            try:
+                summaries.append(await self.run_statistics(name))
+            except EmptyCrawlError:
+                self.logger.warning("The %s crawl brought no share: the stored shares are kept.", name)
+            except CrawlerError as e:
+                self.logger.warning("The %s crawl failed, its stored shares are kept: %s", name, e)
+        return summaries
+
+    async def run_home_market_statistics(self) -> List[CrawlSummary]:
+        """Crawl the sources of the home markets, each stored apart, without ever failing the statistics crawl.
+
+        Returns:
+            List[CrawlSummary]: What each crawl wrote. A source failing keeps its stored reports, and a closed source
+                already stored is not read again: its archive no longer changes.
+
+        Raises:
+            StorageError: If the reports cannot be written.
+        """
+        summaries: List[CrawlSummary] = []
+        for name in self.HOME_MARKET_STATISTICS:
+            if name in self.CLOSED_STATISTICS and await self.storage.statistics.read(name) is not None:
+                self.logger.info("The %s source has closed and is stored: it is not read again.", name)
+                continue
+            try:
+                summaries.append(await self.run_statistics(name))
+            except EmptyCrawlError:
+                self.logger.warning("The %s crawl brought no report: the stored ones are kept.", name)
+            except CrawlerError as e:
+                self.logger.warning("The %s crawl failed, its stored reports are kept: %s", name, e)
+        self.logger.info("%d of %d home market sources crawled.", len(summaries), len(self.HOME_MARKET_STATISTICS))
+        return summaries
 
     async def crawl_metrics(
         self, catalog: Optional[CollectorCatalog] = None

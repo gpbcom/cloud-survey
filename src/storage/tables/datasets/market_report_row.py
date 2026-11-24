@@ -26,6 +26,7 @@ class MarketReportRow(Base):
             source_url, title, published: The report fields.
         shares (Mapped[JsonValue]): The market shares of the report, as JSON.
         mentions (Mapped[JsonValue]): The providers named without a share, as JSON.
+        revenues (Mapped[JsonValue]): The revenues published per player, as JSON.
         crawl_id (Mapped[int]): The crawl which wrote the report.
     """
 
@@ -44,6 +45,7 @@ class MarketReportRow(Base):
     growth_pct: Mapped[Optional[float]] = mapped_column(Float)
     shares: Mapped[JsonValue] = mapped_column(JSONB, nullable=False)
     mentions: Mapped[JsonValue] = mapped_column(JSONB, nullable=False)
+    revenues: Mapped[JsonValue] = mapped_column(JSONB, nullable=False, server_default="[]")
     methodology_break: Mapped[bool] = mapped_column(Boolean)
     source_url: Mapped[str] = mapped_column(Text)
     title: Mapped[str] = mapped_column(Text)

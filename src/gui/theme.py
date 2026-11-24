@@ -78,6 +78,8 @@ class Theme:
         DRIVER_FAINT (ClassVar[str]): A criterion whose correlation is not significant.
         DRIVER_ROLE_COLORS (ClassVar[Dict[DriverRole, str]]): The colour of each role of the driver analysis (the
             legend chips, the scatter axes). The criteria share the colour of the importance bars.
+        DRIVER_CURVE_COLORS (ClassVar[Tuple[str, ...]]): The colours of the curves of the criteria, one per position
+            among the criteria of an analysis (the most it takes), so a criterion keeps its colour across targets.
         WARNING_COLORS (ClassVar[Dict[WarningSeverity, str]]): The colour of each severity of the warnings.
         WARNING_SYMBOLS (ClassVar[Dict[WarningSeverity, str]]): The glyph drawn on the warnings of each severity.
         POLICY_SHOCK (ClassVar[str]): The colour of the notable-event markers, the policy-shock colour of mega-trends.
@@ -283,13 +285,41 @@ class Theme:
         DeliveryMethod.DOWNLOAD: "Download",
         DeliveryMethod.OTHER: "Other",
     }
+    STATISTICS_SOURCES: ClassVar[Dict[str, str]] = {
+        "synergy": "Synergy Research Group (world, Europe)",
+        "idc-china": "IDC: China, public IaaS",
+        "canalys-china": "Canalys, Omdia: China, cloud infrastructure",
+        "caict-china": "CAICT: China, public IaaS",
+        "china-ai-cloud": "IDC, Omdia: China, AI cloud",
+        "iks-russia": "iKS-Consulting: Russia, IaaS shares",
+        "cnews-russia": "CNews: Russia, IaaS revenues",
+        "european-markets": "Regulators, Markess: European countries",
+        "webhosting-info": "Webhosting.info: domains hosted, 2004 to 2015",
+    }
     REGION_LABELS: ClassVar[Dict[MarketRegion, str]] = {
         MarketRegion.WORLDWIDE: "Worldwide",
         MarketRegion.EUROPE: "Europe",
+        MarketRegion.CHINA: "China",
+        MarketRegion.RUSSIA: "Russia",
+        MarketRegion.FRANCE: "France",
+        MarketRegion.GERMANY: "Germany",
+        MarketRegion.ITALY: "Italy",
+        MarketRegion.SPAIN: "Spain",
+        MarketRegion.BELGIUM: "Belgium",
+        MarketRegion.SWITZERLAND: "Switzerland",
+        MarketRegion.LUXEMBOURG: "Luxembourg",
+        MarketRegion.NETHERLANDS: "Netherlands",
+        MarketRegion.UNITED_KINGDOM: "United Kingdom",
     }
     SEGMENT_LABELS: ClassVar[Dict[MarketSegment, str]] = {
         MarketSegment.CLOUD_INFRASTRUCTURE: "Cloud infrastructure services",
         MarketSegment.PUBLIC_IAAS_PAAS: "Public IaaS + PaaS",
+        MarketSegment.PUBLIC_IAAS: "Public IaaS",
+        MarketSegment.AI_MODEL_CALLS: "Large model calls",
+        MarketSegment.AI_CLOUD: "AI cloud",
+        MarketSegment.HOSTED_DOMAINS: "Domains hosted (not cloud)",
+        MarketSegment.ALL_CLOUD: "All cloud layers",
+        MarketSegment.AI_PUBLIC_CLOUD: "AI public cloud",
     }
     PLAYER_LABELS: ClassVar[Dict[MarketPlayer, str]] = {
         MarketPlayer.AMAZON: "Amazon",
@@ -306,7 +336,31 @@ class Theme:
         MarketPlayer.ORACLE: "Oracle",
         MarketPlayer.HUAWEI: "Huawei",
         MarketPlayer.TENCENT: "Tencent",
+        MarketPlayer.BAIDU: "Baidu",
+        MarketPlayer.VOLCANO: "Volcano Engine",
+        MarketPlayer.CHINA_TELECOM: "China Telecom",
+        MarketPlayer.CHINA_MOBILE: "China Mobile",
+        MarketPlayer.OVHCLOUD: "OVHcloud",
+        MarketPlayer.SCALEWAY: "Scaleway",
+        MarketPlayer.ARUBA: "Aruba",
+        MarketPlayer.SEEWEB: "Seeweb",
+        MarketPlayer.ARSYS: "Arsys",
+        MarketPlayer.COMBELL: "Combell",
+        MarketPlayer.PROXIMUS: "Proximus",
+        MarketPlayer.INFOMANIAK: "Infomaniak",
+        MarketPlayer.HICHINA: "HiChina",
+        MarketPlayer.DNSPOD: "DNSPod",
+        MarketPlayer.KINGSOFT: "Kingsoft Cloud",
+        MarketPlayer.UCLOUD: "UCloud",
+        MarketPlayer.TOP_FIVE: "Top five",
+        MarketPlayer.YANDEX: "Yandex",
+        MarketPlayer.CLOUD_RU: "Cloud.ru",
+        MarketPlayer.SELECTEL: "Selectel",
+        MarketPlayer.VK: "VK",
+        MarketPlayer.ROSTELECOM: "Rostelecom",
+        MarketPlayer.MTS: "MTS",
     }
+    PUBLISHED_OTHERS_LABEL: ClassVar[str] = "Others"
     PLAYER_COLORS: ClassVar[Dict[MarketPlayer, str]] = {
         MarketPlayer.BIG_THREE: "#f0b429",
         MarketPlayer.EUROPEAN_PROVIDERS: "#2f6fde",
@@ -345,7 +399,27 @@ class Theme:
         DriverRole.CONTROL: "#a77bf3",
         DriverRole.SCOPE: "#3fb9a8",
         DriverRole.LAG: "#d29922",
+        DriverRole.PROVIDERS: "#58a6ff",
+        DriverRole.PERIOD: "#db61a2",
     }
+    DRIVER_CURVE_COLORS: ClassVar[Tuple[str, ...]] = (
+        "#4f8cff",
+        "#f0883e",
+        "#3fb950",
+        "#db61a2",
+        "#a77bf3",
+        "#d29922",
+        "#39c5cf",
+        "#f85149",
+        "#a5d6ff",
+        "#ffb77c",
+        "#aff5b4",
+        "#ffb3d9",
+        "#d2b8ff",
+        "#f2cc60",
+        "#9be9ee",
+        "#c9d1d9",
+    )
     WARNING_COLORS: ClassVar[Dict[WarningSeverity, str]] = {
         WarningSeverity.INFO: "#58a6ff",
         WarningSeverity.CAUTION: "#e3a008",

@@ -6,23 +6,28 @@ from typing import ClassVar, Dict, List, Optional, Tuple
 
 # Third Party Imports.
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QDialog, QHBoxLayout, QPushButton, QSpinBox, QWidget
+from PyQt6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QLabel, QPushButton, QSpinBox, QWidget
 
 # First Party Imports.
+from analytics.drivers.matrix.quarter_calendar import QuarterCalendar
 from gui.analysis.drivers.notes.criterion_tooltip import CriterionTooltip
 from gui.analysis.drivers.pickers.metric_picker_dialog import MetricPickerDialog
+from gui.layout.flow_layout import FlowLayout
+from gui.selection.pickers.provider_picker import ProviderPicker
 from gui.theme import Theme
 from gui.widgets.compact_combo import CompactCombo
+from models.cloud.enums import CloudProvider
 from models.drivers.enums import DriverRole, DriverScope, ProviderMetric
 from models.drivers.help.driver_help import DriverHelp
 from models.drivers.metrics.metric_catalog import MetricCatalog
 from models.drivers.query.driver_query import DriverQuery
 
 type DriverSelection = Tuple[List[ProviderMetric], List[ProviderMetric], List[ProviderMetric], DriverScope, int]
+type DriverReach = Tuple[Optional[List[CloudProvider]], Optional[str], Optional[str], bool]
 
 
 class DriverControls(QWidget):
-    """The pickers of the "Rise drivers" analysis: targets, criteria, controls, scope and lag.
+    """The pickers of the "Rise drivers" analysis: targets, criteria, controls, providers, scope, lag, time frame, mode.
 
     Attributes:
         DEFAULT_CRITERIA (ClassVar[Tuple[ProviderMetric, ...]]): The criteria picked at first (those the crawled
@@ -31,6 +36,9 @@ class DriverControls(QWidget):
         MAX_CONTROLS (ClassVar[int]): The most controls an analysis takes.
         SHOWN_NAMES (ClassVar[int]): The names a picker button shows before counting the others.
         TITLES (ClassVar[Dict[DriverRole, str]]): The title of each picker button.
+        QUARTER_WIDTH (ClassVar[int]): The characters a time frame box is sized for.
+        FIRST (ClassVar[str]): The time frame start reading every stored quarter.
+        LATEST (ClassVar[str]): The time frame end reading every stored quarter.
         run_requested (pyqtSignal): Emitted when the analysis is asked for.
         export_requested (pyqtSignal): Emitted when the observations are asked for as CSV.
         changed (pyqtSignal): Emitted when a picker changes (the role legend follows).
@@ -45,6 +53,11 @@ class DriverControls(QWidget):
         controls_button (QPushButton): Opens the dialog of the controls held constant in the partial correlations.
         scope_box (CompactCombo): The latest quarter of each provider, or every quarter (panel).
         lag_box (QSpinBox): How many quarters the criteria lead the target (panel only).
+        providers_box (ProviderPicker): The providers analysed, all of them by default.
+        start_box (CompactCombo): The first quarter of the time frame, the first one stored by default.
+        end_box (CompactCombo): The last quarter of the time frame, the latest one stored by default.
+        dynamic_box (QCheckBox): Whether the correlations are also followed quarter by quarter.
+        calendar (QuarterCalendar): Lists the quarters of the time frame.
         run_button (QPushButton): Runs the analysis of every target.
         export_button (QPushButton): Exports the observations as CSV.
         logger (Logger): The controls logger.
@@ -52,7 +65,8 @@ class DriverControls(QWidget):
     Notes:
         The targets, criteria and controls are picked in a dialog each (`MetricPickerDialog`), several at once, with
         the definition of each metric and how to read it. A target also picked as a criterion or a control is left
-        out of its own run only.
+        out of its own run only. The time frame offers the quarters stored for the metrics picked. No provider picked
+        is not "all of them": it disables Run.
     """
 
     DEFAULT_CRITERIA: ClassVar[Tuple[ProviderMetric, ...]] = (
@@ -71,6 +85,9 @@ class DriverControls(QWidget):
         DriverRole.CRITERION: "Criteria",
         DriverRole.CONTROL: "Controls",
     }
+    QUARTER_WIDTH: ClassVar[int] = 7
+    FIRST: ClassVar[str] = "First"
+    LATEST: ClassVar[str] = "Latest"
 
     run_requested = pyqtSignal()
     export_requested = pyqtSignal()
@@ -108,14 +125,36 @@ class DriverControls(QWidget):
         self.export_button = QPushButton("Export CSV")
         self.export_button.setToolTip("Save the observations of the target shown")
         self.export_button.setEnabled(False)
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
-        for widget in (self.targets_button, self.criteria_button, self.controls_button, self.scope_box, self.lag_box):
+        self.calendar = QuarterCalendar(self.logger)
+        self.providers_box = ProviderPicker(self.tooltips.theme, list(CloudProvider), self.logger)
+        self.start_box = CompactCombo(self.QUARTER_WIDTH, self.logger)
+        self.end_box = CompactCombo(self.QUARTER_WIDTH, self.logger)
+        self.dynamic_box = QCheckBox("Dynamic")
+        frame = QWidget()
+        frame_layout = QHBoxLayout(frame)
+        frame_layout.setContentsMargins(0, 0, 0, 0)
+        frame_layout.setSpacing(4)
+        for part in (QLabel("From"), self.start_box, QLabel("to"), self.end_box):
+            frame_layout.addWidget(part)
+        actions = QWidget()
+        actions_layout = QHBoxLayout(actions)
+        actions_layout.setContentsMargins(0, 0, 0, 0)
+        actions_layout.setSpacing(6)
+        actions_layout.addWidget(self.run_button)
+        actions_layout.addWidget(self.export_button)
+        layout = FlowLayout(self, gap=6, logger=self.logger)
+        for widget in (
+            self.targets_button,
+            self.criteria_button,
+            self.controls_button,
+            self.providers_box,
+            self.scope_box,
+            self.lag_box,
+            frame,
+            self.dynamic_box,
+            actions,
+        ):
             layout.addWidget(widget)
-        layout.addStretch(1)
-        layout.addWidget(self.run_button)
-        layout.addWidget(self.export_button)
         self.refresh_tooltips()
         self._on_scope()
         self._label()
@@ -125,6 +164,10 @@ class DriverControls(QWidget):
         self.scope_box.currentIndexChanged.connect(self._on_scope)
         self.lag_box.valueChanged.connect(self._describe)
         self.lag_box.valueChanged.connect(self.changed)
+        self.providers_box.changed.connect(self._on_providers)
+        self.start_box.currentIndexChanged.connect(self._on_start)
+        self.end_box.currentIndexChanged.connect(self._on_end)
+        self.dynamic_box.toggled.connect(self._on_dynamic)
         self.run_button.clicked.connect(self.run_requested)
         self.export_button.clicked.connect(self.export_requested)
         self.logger.debug("Driver controls built with %d targets offered.", len(targets))
@@ -184,6 +227,72 @@ class DriverControls(QWidget):
         """
         return DriverScope(str(self.scope_box.currentData() or DriverScope.CROSS_SECTION.value))
 
+    def _frame(self) -> Tuple[Optional[str], Optional[str]]:
+        """Get the time frame picked.
+
+        Returns:
+            Tuple[Optional[str], Optional[str]]: The first and last quarters, `None` for the stored bounds.
+        """
+        return self.start_box.currentData() or None, self.end_box.currentData() or None
+
+    def _quarters(self) -> List[str]:
+        """List the quarters stored for the metrics picked.
+
+        Returns:
+            List[str]: Every quarter from the first to the last one stored, oldest first, none before the coverage is
+                read.
+        """
+        picked = [*self.targets, *self.criteria, *self.controls]
+        stored = [self.tooltips.coverage[metric] for metric in picked if metric in self.tooltips.coverage]
+        if not stored:
+            self.logger.debug("No stored quarter known for the %d metrics picked.", len(picked))
+            return []
+        first = min(self.calendar.index(entry.first) for entry in stored)
+        last = max(self.calendar.index(entry.last) for entry in stored)
+        self.logger.debug("%d quarters offered for the %d metrics picked.", last - first + 1, len(picked))
+        return [self.calendar.period(index) for index in range(first, last + 1)]
+
+    def _fill_box(self, box: CompactCombo, label: str, quarters: List[str]) -> None:
+        """List quarters in a time frame box, keeping its pick when it is still offered.
+
+        Args:
+            box (CompactCombo): The box.
+            label (str): The entry reading every stored quarter.
+            quarters (List[str]): The quarters, in their order.
+        """
+        kept = box.currentData()
+        box.blockSignals(True)
+        try:
+            box.clear()
+            box.addItem(label, "")
+            for quarter in quarters:
+                box.addItem(quarter, quarter)
+            index = box.findData(kept) if kept else 0
+            if index < 0:
+                self.logger.warning(
+                    "The quarter %s is no longer stored for the metrics picked: back to %s.", kept, label
+                )
+                index = 0
+            box.setCurrentIndex(index)
+        finally:
+            box.blockSignals(False)
+        self.logger.debug("Time frame box filled: %s and %d quarters.", label, len(quarters))
+
+    def _fill_quarters(self) -> None:
+        """List the quarters stored for the metrics picked in the time frame boxes, the nearest ones first."""
+        quarters = self._quarters()
+        self._fill_box(self.start_box, self.FIRST, quarters)
+        self._fill_box(self.end_box, self.LATEST, quarters[::-1])
+
+    def _runnable(self) -> bool:
+        """Tell whether a run can start.
+
+        Returns:
+            bool: Whether a target has a criterion other than itself, and a provider is picked.
+        """
+        has_criterion = any(metric is not target for target in self.targets for metric in self.criteria)
+        return has_criterion and self.providers_box.picked() != []
+
     def _summary(self, role: DriverRole) -> str:
         """Write the text of a picker button: its first picks and how many others.
 
@@ -222,8 +331,12 @@ class DriverControls(QWidget):
                 lag if scope is DriverScope.PANEL else 0,
                 resamples,
                 max(len(self.targets) - 1, 0),
+                self.providers_box.picked(),
+                *self._frame(),
+                self.dynamic_box.isChecked(),
             )
         )
+        self.dynamic_box.setToolTip(self.tooltips.dynamic(scope))
         self.logger.debug(
             "Driver selection described: %d targets, %d criteria, %d controls, %s scope, lag %d.",
             len(self.targets),
@@ -234,11 +347,12 @@ class DriverControls(QWidget):
         )
 
     def _label(self) -> None:
-        """Write the picks on their buttons, and allow a run with a target and a criterion."""
+        """Write the picks on their buttons, offer their quarters, and allow a run with what it needs."""
         self.targets_button.setText(self._summary(DriverRole.TARGET))
         self.criteria_button.setText(self._summary(DriverRole.CRITERION))
         self.controls_button.setText(self._summary(DriverRole.CONTROL))
-        runnable = any(metric is not target for target in self.targets for metric in self.criteria)
+        self._fill_quarters()
+        runnable = self._runnable()
         self.run_button.setEnabled(runnable)
         self.logger.debug(
             "%d targets, %d criteria and %d controls picked, the analysis %s run.",
@@ -335,6 +449,14 @@ class DriverControls(QWidget):
                     self.scope_box.setCurrentIndex(self.scope_box.findData(DriverScope.PANEL.value))
                 self.lag_box.setFocus()
                 self.lag_box.selectAll()
+            case DriverRole.PROVIDERS:
+                self.logger.info("Opening the list of the providers.")
+                self.providers_box.setFocus()
+                self.providers_box.showMenu()
+            case DriverRole.PERIOD:
+                self.logger.info("Opening the start of the time frame.")
+                self.start_box.setFocus()
+                self.start_box.showPopup()
 
     def _on_targets(self) -> None:
         """Open the dialog of the targets."""
@@ -356,17 +478,63 @@ class DriverControls(QWidget):
         self._describe()
         self.changed.emit()
 
+    def _on_providers(self) -> None:
+        """Follow the providers picked: without any, no run can start."""
+        picked = self.providers_box.picked()
+        self.logger.debug("Providers picked: %s.", "all" if picked is None else len(picked))
+        if picked == []:
+            self.logger.warning("No provider picked: the analysis cannot run.")
+        self.run_button.setEnabled(self._runnable())
+        self._describe()
+        self.changed.emit()
+
+    def _on_start(self) -> None:
+        """Follow the start of the time frame, moving the end when the start went past it."""
+        start, end = self._frame()
+        self.logger.debug("Time frame start picked: %s.", start)
+        if start is not None and end is not None and start > end:
+            self.logger.info("The time frame end moves to %s, its new start.", start)
+            self.end_box.setCurrentIndex(self.end_box.findData(start))
+            return
+        self._describe()
+        self.changed.emit()
+
+    def _on_end(self) -> None:
+        """Follow the end of the time frame, moving the start when the end went before it."""
+        start, end = self._frame()
+        self.logger.debug("Time frame end picked: %s.", end)
+        if start is not None and end is not None and start > end:
+            self.logger.info("The time frame start moves to %s, its new end.", end)
+            self.start_box.setCurrentIndex(self.start_box.findData(end))
+            return
+        self._describe()
+        self.changed.emit()
+
+    def _on_dynamic(self, dynamic: bool) -> None:
+        """Follow the mode picked.
+
+        Args:
+            dynamic (bool): Whether the correlations are followed quarter by quarter.
+        """
+        self.logger.debug("Dynamic mode %s.", "on" if dynamic else "off")
+        self._describe()
+        self.changed.emit()
+
     ############################
     # Publicly Exposed Methods #
     ############################
 
     def refresh_tooltips(self) -> None:
-        """Write the tooltip of every button and scope again (the coverage was read)."""
+        """Write the tooltip of every button and scope again, and offer the quarters (the coverage was read)."""
+        self._fill_quarters()
         for index in range(self.scope_box.count()):
             scope = DriverScope(str(self.scope_box.itemData(index)))
             self.scope_box.setItemData(index, self.tooltips.scope(scope), Qt.ItemDataRole.ToolTipRole)
         self.scope_box.setToolTip(self.tooltips.role(DriverRole.SCOPE))
         self.lag_box.setToolTip(self.tooltips.role(DriverRole.LAG))
+        self.providers_box.setToolTip(self.tooltips.role(DriverRole.PROVIDERS))
+        self.start_box.setToolTip(self.tooltips.role(DriverRole.PERIOD))
+        self.end_box.setToolTip(self.tooltips.role(DriverRole.PERIOD))
         self._describe()
         self.logger.debug("Driver tooltips written.")
 
@@ -418,6 +586,21 @@ class DriverControls(QWidget):
         """
         return list(self.targets), list(self.criteria), list(self.controls), self._scope(), self.lag_box.value()
 
+    def reach(self) -> DriverReach:
+        """Get which providers and quarters are read, and the mode.
+
+        Returns:
+            DriverReach: The providers (`None` for all of them, empty for none), the first and last quarters (`None` for
+                the stored bounds) and whether the correlations are followed quarter by quarter.
+        """
+        return (self.providers_box.picked(), *self._frame(), self.dynamic_box.isChecked())
+
+    def allow_run(self) -> None:
+        """Allow a run again when it has what it needs (a run just ended, the picks may have changed meanwhile)."""
+        runnable = self._runnable()
+        self.logger.debug("A new run %s start.", "can" if runnable else "cannot")
+        self.run_button.setEnabled(runnable)
+
     def open_picker(self, role: DriverRole) -> None:
         """Open the picker of a role (a button or a chip of the role legend was clicked).
 
@@ -430,11 +613,15 @@ class DriverControls(QWidget):
         """Build the analyses picked: one per target, with the same criteria and controls.
 
         Returns:
-            List[DriverQuery]: The analyses, in the order of the targets, empty without a target or a criterion (a
-                target whose only criterion is itself has no analysis).
+            List[DriverQuery]: The analyses, in the order of the targets, empty without a target, a criterion (a
+                target whose only criterion is itself has no analysis) or a provider.
         """
         scope = self._scope()
         lag = self.lag_box.value() if scope is DriverScope.PANEL else 0
+        providers, start, end, dynamic = self.reach()
+        if providers == []:
+            self.logger.warning("No analysis to run: no provider picked.")
+            return []
         queries = []
         for target in self.targets:
             criteria = [metric for metric in self.criteria if metric is not target][: self.MAX_CRITERIA]
@@ -442,7 +629,19 @@ class DriverControls(QWidget):
                 self.logger.warning("No analysis of %s: its only criterion is itself.", target.value)
                 continue
             controls = [metric for metric in self.controls if metric is not target][: self.MAX_CONTROLS]
-            queries.append(DriverQuery(target=target, criteria=criteria, controls=controls, scope=scope, lag=lag))
+            queries.append(
+                DriverQuery(
+                    target=target,
+                    criteria=criteria,
+                    controls=controls,
+                    scope=scope,
+                    lag=lag,
+                    providers=providers or [],
+                    start=start,
+                    end=end,
+                    dynamic=dynamic,
+                )
+            )
         if not queries:
             self.logger.warning("No analysis to run: %d targets, %d criteria.", len(self.targets), len(self.criteria))
         else:

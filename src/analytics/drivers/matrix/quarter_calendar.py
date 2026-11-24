@@ -80,6 +80,21 @@ class QuarterCalendar:
         """
         return self.period(self.index(period) + quarters)
 
+    def day(self, period: str) -> date:
+        """Place a quarter on a time axis: the first day of its last month, as the charts place a quarter.
+
+        Args:
+            period (str): The quarter, written `YYYYQn`.
+
+        Returns:
+            date: The day, e.g. June 1st 2026 for `2026Q2`.
+
+        Raises:
+            InvalidQuarterError: If it is not written `YYYYQn`.
+        """
+        index = self.index(period)
+        return date(index // 4, 3 * (index % 4) + 3, 1)
+
     def of_day(self, day: date) -> str:
         """Write the quarter holding a day.
 

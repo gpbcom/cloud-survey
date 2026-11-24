@@ -25,6 +25,72 @@ from models.trends.enums import (
 )
 
 
+class TestAxisMetrics:
+    @pytest.mark.parametrize("scope", list(ChartScope))
+    def test_every_y_metric_is_an_x_metric(self, scope: ChartScope) -> None:
+        assert set(AxisRules.Y_METRICS[scope]) <= set(AxisRules.X_METRICS[scope])
+
+    @pytest.mark.parametrize(
+        ("scope", "first"),
+        [
+            (
+                ChartScope.STATISTICS,
+                (
+                    ChartMetric.PERIOD,
+                    ChartMetric.PUBLISHED,
+                    ChartMetric.SHARE,
+                    ChartMetric.REVENUE,
+                    ChartMetric.MARKET_SIZE,
+                    ChartMetric.TWELVE_MONTH,
+                    ChartMetric.GROWTH,
+                ),
+            ),
+            (
+                ChartScope.CATALOGUE,
+                (
+                    ChartMetric.QUARTER,
+                    ChartMetric.MONTH,
+                    ChartMetric.YEAR,
+                    ChartMetric.CRAWL_DATE,
+                    ChartMetric.LISTED,
+                    ChartMetric.SHARE,
+                    ChartMetric.MARKETPLACE_SIZE,
+                ),
+            ),
+            (
+                ChartScope.MARKETPLACE,
+                (
+                    ChartMetric.QUARTER,
+                    ChartMetric.MONTH,
+                    ChartMetric.YEAR,
+                    ChartMetric.CRAWL_DATE,
+                    ChartMetric.LISTED,
+                    ChartMetric.SHARE,
+                    ChartMetric.CATALOGUE_SIZE,
+                ),
+            ),
+            (
+                ChartScope.ANALYSIS,
+                (
+                    ChartMetric.QUARTER,
+                    ChartMetric.MONTH,
+                    ChartMetric.YEAR,
+                    ChartMetric.CRAWL_DATE,
+                    ChartMetric.SHARE,
+                    ChartMetric.REVENUE,
+                    ChartMetric.CATALOGUE_SIZE,
+                    ChartMetric.MARKETPLACE_SIZE,
+                    ChartMetric.PUBLISHERS,
+                ),
+            ),
+        ],
+    )
+    def test_the_former_x_metrics_stay_first_in_their_order(
+        self, scope: ChartScope, first: tuple[ChartMetric, ...]
+    ) -> None:
+        assert AxisRules.X_METRICS[scope][: len(first)] == first
+
+
 class TestTimeAxis:
     def test_periods_and_buckets_line_up_on_their_last_month(self, make_report: Callable[..., MarketReport]) -> None:
         time = TimeAxis()
@@ -337,7 +403,7 @@ class TestCompanyMetrics:
         assert dict(rules.groupings(provider_metrics))[SeriesGrouping.COMPANY] is None, "under the parent company"
         assert set(rules.COMPANY_METRICS) <= set(rules.Y_METRICS[ChartScope.ANALYSIS])
 
-    def test_the_company_metrics_need_a_time_axis(self) -> None:
+    def test_the_company_metrics_go_on_either_axis(self) -> None:
         rules = AxisRules()
         axes = ChartPresets().axes(ChartPreset.COMPANY_FINANCIALS)
 
@@ -345,9 +411,46 @@ class TestCompanyMetrics:
         numeric = axes.model_copy(update={"x": ChartMetric.SHARE, "y": ChartMetric.CATALOGUE_SIZE})
 
         assert x_blocks[ChartMetric.QUARTER] is None
-        assert x_blocks[ChartMetric.SHARE] is OptionBlock.NEEDS_TIME_AXIS
+        assert x_blocks[ChartMetric.SHARE] is None
+        assert x_blocks[ChartMetric.COMPANY_REVENUE] is None
         assert x_blocks[ChartMetric.CRAWL_DATE] is OptionBlock.NOT_FROM_CRAWLS
-        assert dict(rules.y_options(numeric))[ChartMetric.COMPANY_REVENUE] is OptionBlock.NEEDS_TIME_AXIS
-        assert dict(rules.extra_options(numeric))[ChartMetric.COMPANY_REVENUE] is OptionBlock.NEEDS_TIME_AXIS
+        assert dict(rules.y_options(numeric))[ChartMetric.COMPANY_REVENUE] is None
+        assert dict(rules.extra_options(numeric))[ChartMetric.COMPANY_REVENUE] is None
         assert rules.repair(axes.model_copy(update={"chart": ChartKind.AREA})).y is not ChartMetric.COMPANY_NET_INCOME
         assert all(metric.indicator is None for metric, _ in rules.size_options(numeric))
+
+    def test_a_company_metric_on_x_is_known_per_company_or_provider(self) -> None:
+        rules = AxisRules()
+        axes = ChartAxes(
+            scope=ChartScope.ANALYSIS,
+            x=ChartMetric.COMPANY_REVENUE,
+            y=ChartMetric.CATALOGUE_SIZE,
+            series_by=SeriesGrouping.COMPANY,
+        )
+
+        groupings = dict(rules.groupings(axes))
+        by_bloc = dict(rules.x_options(axes.model_copy(update={"series_by": SeriesGrouping.BLOC})))
+
+        assert rules.repair(axes).x is ChartMetric.COMPANY_REVENUE
+        assert groupings[SeriesGrouping.COMPANY] is None
+        assert groupings[SeriesGrouping.PROVIDER] is None
+        assert groupings[SeriesGrouping.BLOC] is OptionBlock.NOT_PER_GROUPING
+        assert by_bloc[ChartMetric.COMPANY_REVENUE] is OptionBlock.NOT_PER_GROUPING
+        assert (
+            dict(rules.x_options(axes.model_copy(update={"chart": ChartKind.AREA})))[ChartMetric.COMPANY_REVENUE]
+            is OptionBlock.NEEDS_TIME_AXIS
+        )
+
+    def test_company_amounts_over_a_measured_x_axis_are_in_us_dollars(self) -> None:
+        rules = AxisRules()
+        axes = ChartAxes(scope=ChartScope.ANALYSIS, y=ChartMetric.COMPANY_NET_INCOME, series_by=SeriesGrouping.COMPANY)
+
+        on_x = axes.model_copy(update={"x": ChartMetric.COMPANY_REVENUE, "y": ChartMetric.CATALOGUE_SIZE})
+        other_y = axes.model_copy(update={"x": ChartMetric.SHARE, "extra_y": (ChartMetric.COMPANY_REVENUE,)})
+        no_company = ChartAxes(scope=ChartScope.ANALYSIS, x=ChartMetric.SHARE, y=ChartMetric.CATALOGUE_SIZE)
+
+        assert not rules.repair(axes).in_usd, "over time, each company keeps its own currency"
+        assert rules.repair(on_x).in_usd
+        assert rules.repair(other_y).in_usd
+        assert not rules.repair(no_company).in_usd
+        assert rules.is_valid(rules.repair(on_x))

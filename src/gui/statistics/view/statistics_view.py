@@ -3,6 +3,7 @@ from __future__ import annotations
 # Standard Library Imports.
 import html
 from logging import Logger, getLogger
+from operator import attrgetter
 from typing import ClassVar, Dict, List, Optional, Tuple, cast
 
 # Third Party Imports.
@@ -23,6 +24,7 @@ from gui.statistics.charts.share.share_bar import ShareBar
 from gui.statistics.charts.share.share_bar_chart import ShareBarChart, ShareGroup
 from gui.statistics.view.perimeter_panel import PerimeterPanel
 from gui.theme import Theme
+from gui.widgets.compact_combo import CompactCombo
 from models.cloud.enums import MarketPlayer, MarketRegion, MarketSegment
 from models.stats.market_report import MarketReport
 from models.stats.market_statistics import MarketStatistics
@@ -56,6 +58,8 @@ class StatisticsView(QWidget):
         mentions_label (QLabel): The providers named without a market share.
         empty_label (QLabel): Shown when there are no statistics.
         refresh_button (QPushButton): Requests a new crawl of the statistics.
+        source_box (CompactCombo): The source of statistics shown: two firms are never mixed in a chart.
+        MAIN_SOURCE (ClassVar[str]): The source shown at first.
 
     Notes:
         - The perimeter (regions, segments, providers and periods) is chosen with checkboxes. The share of the
@@ -64,9 +68,26 @@ class StatisticsView(QWidget):
           per bloc, with forecasts, ranks and shares of the total.
     """
 
-    REGION_TAGS: ClassVar[Dict[MarketRegion, str]] = {MarketRegion.WORLDWIDE: "WW", MarketRegion.EUROPE: "EU"}
+    REGION_TAGS: ClassVar[Dict[MarketRegion, str]] = {
+        MarketRegion.WORLDWIDE: "WW",
+        MarketRegion.EUROPE: "EU",
+        MarketRegion.CHINA: "CN",
+        MarketRegion.RUSSIA: "RU",
+        MarketRegion.FRANCE: "FR",
+        MarketRegion.GERMANY: "DE",
+        MarketRegion.ITALY: "IT",
+        MarketRegion.SPAIN: "ES",
+        MarketRegion.BELGIUM: "BE",
+        MarketRegion.SWITZERLAND: "CH",
+        MarketRegion.LUXEMBOURG: "LU",
+        MarketRegion.NETHERLANDS: "NL",
+        MarketRegion.UNITED_KINGDOM: "GB",
+    }
+
+    MAIN_SOURCE: ClassVar[str] = "synergy"
 
     refresh_requested = pyqtSignal()
+    source_changed = pyqtSignal(str)
 
     def __init__(self, theme: Theme, logger: Optional[Logger] = None, store: Optional[ChartStateStore] = None) -> None:
         """Build the view, without statistics.
@@ -107,9 +128,13 @@ class StatisticsView(QWidget):
         self.trend_panel.heading_changed.connect(self.trend_section.set_heading)
         self.mentions_label = QLabel()
         self.mentions_label.setWordWrap(True)
-        self.empty_label = QLabel("No market statistics yet: refresh them from Synergy Research Group.")
+        self.empty_label = QLabel("No market statistics of this source yet: refresh the statistics.")
         self.empty_label.setObjectName("muted")
-        self.refresh_button = QPushButton("\u27f3  Refresh from Synergy")
+        self.refresh_button = QPushButton("\u27f3  Refresh the statistics")
+        self.source_box = CompactCombo(logger=self.logger)
+        for source, label in theme.STATISTICS_SOURCES.items():
+            self.source_box.addItem(label, source)
+        self.source_box.currentIndexChanged.connect(self._on_source_changed)
         self.refresh_button.clicked.connect(self.refresh_requested.emit)
         self._build_layout()
         self.panel.perimeter_changed.connect(self._update_charts)
@@ -126,6 +151,7 @@ class StatisticsView(QWidget):
         title = QLabel("Cloud market shares")
         title.setObjectName("title")
         header.addWidget(title)
+        header.addWidget(self.source_box)
         header.addStretch(1)
         header.addWidget(self.sections)
         header.addWidget(self.refresh_button)
@@ -145,6 +171,21 @@ class StatisticsView(QWidget):
         layout.setContentsMargins(10, 10, 10, 10)
         layout.addWidget(self.panel)
         layout.addLayout(column, 1)
+
+    def _chosen_source(self) -> str:
+        """Get the chosen source of statistics.
+
+        Returns:
+            str: The name of its stored dataset.
+        """
+        return str(self.source_box.currentData())
+
+    def _on_source_changed(self) -> None:
+        """Ask for the statistics of the chosen source, with a new perimeter."""
+        source = self._chosen_source()
+        self.logger.info("Statistics source changed to %s.", source)
+        self.panel.reset(whole=source != self.MAIN_SOURCE)
+        self.source_changed.emit(source)
 
     def _selected_reports(self) -> List[MarketReport]:
         """Get the reports within the checked regions, segments and periods.
@@ -192,8 +233,9 @@ class StatisticsView(QWidget):
         share = report.share_of(player)
         if share is None:
             return None
+        published_others = player is MarketPlayer.OTHERS and not share.computed
         return ShareBar(
-            label=self.theme.player_label(player),
+            label=self.theme.PUBLISHED_OTHERS_LABEL if published_others else self.theme.player_label(player),
             share_pct=share.share_pct,
             color=self.theme.player_color(player),
             low_pct=share.share_low_pct,
@@ -264,6 +306,27 @@ class StatisticsView(QWidget):
         listed = ", ".join(f"{rank}. {name}" if rank else name for name, rank in ordered)
         return f"Not quantified by {self.statistics.source if self.statistics else 'the source'}: {listed}."
 
+    def _revenues(self, groups: Dict[GroupKey, List[MarketReport]]) -> str:
+        """Describe the revenues of the latest report of each group, for a source publishing no share.
+
+        Args:
+            groups (Dict[GroupKey, List[MarketReport]]): The reports of each region and segment.
+
+        Returns:
+            str: The revenues, empty when no report gives one.
+        """
+        lines: List[str] = []
+        for reports in groups.values():
+            with_revenues = [report for report in reports if report.revenues]
+            if not with_revenues:
+                continue
+            latest = with_revenues[-1]
+            amounts = sorted(latest.revenues, key=attrgetter("amount_bn"), reverse=True)
+            listed = ", ".join(f"{self.theme.player_label(one.player)} {one.amount_bn:.2f}" for one in amounts)
+            lines.append(f"Revenue in {latest.period} ({latest.currency} bn): {listed}.")
+        self.logger.debug("%d lines of revenues.", len(lines))
+        return "\n".join(lines)
+
     def _source(self, reports: List[MarketReport]) -> str:
         """Describe the source of the latest selected report, linking to its article.
 
@@ -288,13 +351,23 @@ class StatisticsView(QWidget):
         self.share_chart.set_groups(self._share_groups(groups))
         self._update_trend()
         self.size_chart.set_bars(self._sizes(reports))
-        self.mentions_label.setText(self._mentions(groups))
+        lines = (self._revenues(groups), self._mentions(groups))
+        self.mentions_label.setText("\n".join(line for line in lines if line))
         self.source_label.setText(self._source(reports))
         self.logger.debug("Statistics charts updated: %d reports in the perimeter.", len(reports))
 
     ############################
     # Publicly Exposed Methods #
     ############################
+
+    def source(self) -> str:
+        """Get the chosen source of statistics.
+
+        Returns:
+            str: The name of its stored dataset.
+        """
+        self.logger.debug("Chosen statistics source read.")
+        return self._chosen_source()
 
     def set_statistics(self, statistics: Optional[MarketStatistics]) -> None:
         """Show statistics, keeping the perimeter choices.

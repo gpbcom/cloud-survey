@@ -25,6 +25,8 @@ class ChartLine(BaseModel):
         dashed (bool): Whether it is drawn dashed (a secondary listing, an estimate).
         dots (bool): Whether each point is drawn as a dot (a quarterly or yearly source, never interpolated).
         points (List[Tuple[date, float]]): Its values by day, oldest first.
+        bounds (List[Tuple[date, float, float]]): The interval of its values by day (low, high), oldest first, drawn as
+            a band. None by default, and a day may have none.
         note (Optional[str]): What its tooltip adds, e.g. its source labels or its listing.
     """
 
@@ -39,6 +41,7 @@ class ChartLine(BaseModel):
     dashed: bool = Field(default=False, description="Whether it is dashed.")
     dots: bool = Field(default=False, description="Whether each point is a dot.")
     points: List[Tuple[date, float]] = Field(default_factory=list, description="Its values by day.")
+    bounds: List[Tuple[date, float, float]] = Field(default_factory=list, description="Its intervals by day.")
     note: Optional[str] = Field(default=None, description="What its tooltip adds.")
 
     @field_validator("key", "label", mode="before")
@@ -107,6 +110,24 @@ class ChartLine(BaseModel):
         """
         points: List[JsonValue] = [[day.isoformat(), number] for day, number in cls.CHECK.points(value, "line points")]
         return points
+
+    @field_validator("bounds", mode="before")
+    def validate_bounds(cls, value: JsonValue) -> JsonValue:
+        """Validate the raw intervals: `(date, low, high)` triples, sorted by date.
+
+        Args:
+            value (JsonValue): The raw intervals.
+
+        Returns:
+            JsonValue: The intervals, oldest first.
+
+        Raises:
+            InvalidMarketListError: If they are not `(date, low, high)` triples, the low at most the high.
+        """
+        bounds: List[JsonValue] = [
+            [day.isoformat(), low, high] for day, low, high in cls.CHECK.bounds(value, "line bounds")
+        ]
+        return bounds
 
     @field_validator("note", mode="before")
     def validate_note(cls, value: JsonValue) -> JsonValue:

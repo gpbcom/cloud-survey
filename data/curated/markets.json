@@ -1,0 +1,5023 @@
+{
+ "records": [
+  {
+   "body": {
+    "chronology": "search",
+    "description": "Share of the search referrals to the 1.5 million sites of the StatCounter panel (page views, not users or revenue).",
+    "devices": [
+     "all",
+     "desktop",
+     "mobile",
+     "tablet"
+    ],
+    "first_month": null,
+    "key": "search",
+    "label": "Web search",
+    "metric": "usage",
+    "source": "statcounter",
+    "stat": "search_engine"
+   },
+   "dataset": "markets-segments",
+   "key": "search",
+   "position": 0
+  },
+  {
+   "body": {
+    "chronology": "browsers",
+    "description": "Share of the page views of the StatCounter panel, by browser.",
+    "devices": [
+     "all",
+     "desktop",
+     "mobile",
+     "tablet"
+    ],
+    "first_month": null,
+    "key": "browsers",
+    "label": "Web browsers",
+    "metric": "usage",
+    "source": "statcounter",
+    "stat": "browser"
+   },
+   "dataset": "markets-segments",
+   "key": "browsers",
+   "position": 1
+  },
+  {
+   "body": {
+    "chronology": "mobile",
+    "description": "Share of the page views of the StatCounter panel, by operating system (on phones: the smartphone OS).",
+    "devices": [
+     "mobile",
+     "all",
+     "desktop",
+     "tablet"
+    ],
+    "first_month": null,
+    "key": "operating-systems",
+    "label": "Operating systems",
+    "metric": "usage",
+    "source": "statcounter",
+    "stat": "os_combined"
+   },
+   "dataset": "markets-segments",
+   "key": "operating-systems",
+   "position": 2
+  },
+  {
+   "body": {
+    "chronology": null,
+    "description": "Share of the page views of the StatCounter panel, by phone or tablet vendor (installed base in use, not shipments).",
+    "devices": [
+     "mobile",
+     "tablet",
+     "all"
+    ],
+    "first_month": null,
+    "key": "device-vendors",
+    "label": "Device vendors",
+    "metric": "usage",
+    "source": "statcounter",
+    "stat": "vendor"
+   },
+   "dataset": "markets-segments",
+   "key": "device-vendors",
+   "position": 3
+  },
+  {
+   "body": {
+    "chronology": "ai-labs",
+    "description": "Share of the referrals from AI chatbots to the StatCounter panel (from April 2025).",
+    "devices": [
+     "all",
+     "desktop",
+     "mobile",
+     "tablet"
+    ],
+    "first_month": "2025-04",
+    "key": "ai-chatbots",
+    "label": "AI chatbots",
+    "metric": "usage",
+    "source": "statcounter",
+    "stat": "ai_chatbot"
+   },
+   "dataset": "markets-segments",
+   "key": "ai-chatbots",
+   "position": 4
+  },
+  {
+   "body": {
+    "chronology": "cloud",
+    "description": "Share of cloud infrastructure services revenue (IaaS, PaaS, hosted private cloud), Synergy Research Group, quarterly.",
+    "devices": [
+     "all"
+    ],
+    "first_month": null,
+    "key": "cloud",
+    "label": "Cloud infrastructure",
+    "metric": "revenue",
+    "source": "synergy",
+    "stat": null
+   },
+   "dataset": "markets-segments",
+   "key": "cloud",
+   "position": 5
+  },
+  {
+   "body": {
+    "chronology": "foundry",
+    "description": "Share of the revenue of the top 10 foundries, TrendForce, quarterly (the pure-play and IDM foundry businesses).",
+    "devices": [
+     "all"
+    ],
+    "first_month": null,
+    "key": "foundry",
+    "label": "Chip foundry",
+    "metric": "revenue",
+    "source": "trendforce",
+    "stat": null
+   },
+   "dataset": "markets-segments",
+   "key": "foundry",
+   "position": 6
+  },
+  {
+   "body": {
+    "chronology": null,
+    "description": "Share of DRAM revenue by supplier, TrendForce, quarterly.",
+    "devices": [
+     "all"
+    ],
+    "first_month": null,
+    "key": "dram",
+    "label": "DRAM",
+    "metric": "revenue",
+    "source": "trendforce",
+    "stat": null
+   },
+   "dataset": "markets-segments",
+   "key": "dram",
+   "position": 7
+  },
+  {
+   "body": {
+    "chronology": null,
+    "description": "Share of NAND flash revenue by supplier, TrendForce, quarterly.",
+    "devices": [
+     "all"
+    ],
+    "first_month": null,
+    "key": "nand",
+    "label": "NAND flash",
+    "metric": "revenue",
+    "source": "trendforce",
+    "stat": null
+   },
+   "dataset": "markets-segments",
+   "key": "nand",
+   "position": 8
+  },
+  {
+   "body": {
+    "chronology": "pcs",
+    "description": "Share of traditional PC shipments (desktops, notebooks, workstations; sell-in), IDC, quarterly.",
+    "devices": [
+     "all"
+    ],
+    "first_month": null,
+    "key": "pcs",
+    "label": "PCs",
+    "metric": "units",
+    "source": "idc",
+    "stat": null
+   },
+   "dataset": "markets-segments",
+   "key": "pcs",
+   "position": 9
+  },
+  {
+   "body": {
+    "chronology": null,
+    "description": "Share of smartphone shipments (sell-in), IDC, quarterly.",
+    "devices": [
+     "all"
+    ],
+    "first_month": null,
+    "key": "smartphones",
+    "label": "Smartphones",
+    "metric": "units",
+    "source": "idc",
+    "stat": null
+   },
+   "dataset": "markets-segments",
+   "key": "smartphones",
+   "position": 10
+  },
+  {
+   "body": {
+    "chronology": null,
+    "description": "Share of tablet shipments (sell-in), IDC, quarterly.",
+    "devices": [
+     "all"
+    ],
+    "first_month": null,
+    "key": "tablets",
+    "label": "Tablets",
+    "metric": "units",
+    "source": "idc",
+    "stat": null
+   },
+   "dataset": "markets-segments",
+   "key": "tablets",
+   "position": 11
+  },
+  {
+   "body": {
+    "chronology": "mainframes",
+    "description": "IBM's share of the US electronic data processing industry revenue (as defined in US v. IBM), of mainframe sales, and of computers worldwide (dossier points, 1961 to 1985).",
+    "devices": [
+     "all"
+    ],
+    "first_month": null,
+    "key": "mainframes",
+    "label": "Mainframes & EDP industry",
+    "metric": "revenue",
+    "source": "manual",
+    "stat": null
+   },
+   "dataset": "markets-segments",
+   "key": "mainframes",
+   "position": 12
+  },
+  {
+   "body": {
+    "chronology": "x86",
+    "description": "x86 processor unit shipments, PC and server (Mercury Research, dossier points).",
+    "devices": [
+     "all"
+    ],
+    "first_month": null,
+    "key": "x86",
+    "label": "x86 CPUs",
+    "metric": "units",
+    "source": "manual",
+    "stat": null
+   },
+   "dataset": "markets-segments",
+   "key": "x86",
+   "position": 13
+  },
+  {
+   "body": {
+    "chronology": null,
+    "description": "Smartphone operating systems, sales to end users (Gartner, dossier points); StatCounter's operating systems are page views.",
+    "devices": [
+     "all"
+    ],
+    "first_month": null,
+    "key": "smartphone-os-sales",
+    "label": "Smartphone OS (sales)",
+    "metric": "units",
+    "source": "manual",
+    "stat": null
+   },
+   "dataset": "markets-segments",
+   "key": "smartphone-os-sales",
+   "note": "The areas. A key is its StatCounter region code: ww, a continent, or an ISO 3166-1 alpha-2 country.\nThe EU-27 is estimated from its members, weighted by internet users (World Bank IT.NET.USER.ZS x SP.POP.TOTL).",
+   "position": 14
+  },
+  {
+   "body": {
+    "key": "ww",
+    "kind": "world",
+    "label": "Worldwide",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "ww",
+   "position": 0
+  },
+  {
+   "body": {
+    "key": "eu27",
+    "kind": "union",
+    "label": "EU-27 (estimate)",
+    "members": [
+     "AT",
+     "BE",
+     "BG",
+     "HR",
+     "CY",
+     "CZ",
+     "DK",
+     "EE",
+     "FI",
+     "FR",
+     "DE",
+     "GR",
+     "HU",
+     "IE",
+     "IT",
+     "LV",
+     "LT",
+     "LU",
+     "MT",
+     "NL",
+     "PL",
+     "PT",
+     "RO",
+     "SK",
+     "SI",
+     "ES",
+     "SE"
+    ]
+   },
+   "dataset": "markets-areas",
+   "key": "eu27",
+   "position": 1
+  },
+  {
+   "body": {
+    "key": "eu",
+    "kind": "continent",
+    "label": "Europe",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "eu",
+   "position": 2
+  },
+  {
+   "body": {
+    "key": "na",
+    "kind": "continent",
+    "label": "North America",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "na",
+   "position": 3
+  },
+  {
+   "body": {
+    "key": "sa",
+    "kind": "continent",
+    "label": "South America",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "sa",
+   "position": 4
+  },
+  {
+   "body": {
+    "key": "as",
+    "kind": "continent",
+    "label": "Asia",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "as",
+   "position": 5
+  },
+  {
+   "body": {
+    "key": "af",
+    "kind": "continent",
+    "label": "Africa",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "af",
+   "position": 6
+  },
+  {
+   "body": {
+    "key": "oc",
+    "kind": "continent",
+    "label": "Oceania",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "oc",
+   "position": 7
+  },
+  {
+   "body": {
+    "key": "US",
+    "kind": "country",
+    "label": "United States",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "US",
+   "position": 8
+  },
+  {
+   "body": {
+    "key": "GB",
+    "kind": "country",
+    "label": "United Kingdom",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "GB",
+   "position": 9
+  },
+  {
+   "body": {
+    "key": "DE",
+    "kind": "country",
+    "label": "Germany",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "DE",
+   "position": 10
+  },
+  {
+   "body": {
+    "key": "FR",
+    "kind": "country",
+    "label": "France",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "FR",
+   "position": 11
+  },
+  {
+   "body": {
+    "key": "IT",
+    "kind": "country",
+    "label": "Italy",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "IT",
+   "position": 12
+  },
+  {
+   "body": {
+    "key": "ES",
+    "kind": "country",
+    "label": "Spain",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "ES",
+   "position": 13
+  },
+  {
+   "body": {
+    "key": "NL",
+    "kind": "country",
+    "label": "Netherlands",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "NL",
+   "position": 14
+  },
+  {
+   "body": {
+    "key": "PL",
+    "kind": "country",
+    "label": "Poland",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "PL",
+   "position": 15
+  },
+  {
+   "body": {
+    "key": "SE",
+    "kind": "country",
+    "label": "Sweden",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "SE",
+   "position": 16
+  },
+  {
+   "body": {
+    "key": "BE",
+    "kind": "country",
+    "label": "Belgium",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "BE",
+   "position": 17
+  },
+  {
+   "body": {
+    "key": "AT",
+    "kind": "country",
+    "label": "Austria",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "AT",
+   "position": 18
+  },
+  {
+   "body": {
+    "key": "IE",
+    "kind": "country",
+    "label": "Ireland",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "IE",
+   "position": 19
+  },
+  {
+   "body": {
+    "key": "DK",
+    "kind": "country",
+    "label": "Denmark",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "DK",
+   "position": 20
+  },
+  {
+   "body": {
+    "key": "FI",
+    "kind": "country",
+    "label": "Finland",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "FI",
+   "position": 21
+  },
+  {
+   "body": {
+    "key": "PT",
+    "kind": "country",
+    "label": "Portugal",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "PT",
+   "position": 22
+  },
+  {
+   "body": {
+    "key": "CZ",
+    "kind": "country",
+    "label": "Czechia",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "CZ",
+   "position": 23
+  },
+  {
+   "body": {
+    "key": "GR",
+    "kind": "country",
+    "label": "Greece",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "GR",
+   "position": 24
+  },
+  {
+   "body": {
+    "key": "HU",
+    "kind": "country",
+    "label": "Hungary",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "HU",
+   "position": 25
+  },
+  {
+   "body": {
+    "key": "RO",
+    "kind": "country",
+    "label": "Romania",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "RO",
+   "position": 26
+  },
+  {
+   "body": {
+    "key": "BG",
+    "kind": "country",
+    "label": "Bulgaria",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "BG",
+   "position": 27
+  },
+  {
+   "body": {
+    "key": "HR",
+    "kind": "country",
+    "label": "Croatia",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "HR",
+   "position": 28
+  },
+  {
+   "body": {
+    "key": "SK",
+    "kind": "country",
+    "label": "Slovakia",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "SK",
+   "position": 29
+  },
+  {
+   "body": {
+    "key": "SI",
+    "kind": "country",
+    "label": "Slovenia",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "SI",
+   "position": 30
+  },
+  {
+   "body": {
+    "key": "LT",
+    "kind": "country",
+    "label": "Lithuania",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "LT",
+   "position": 31
+  },
+  {
+   "body": {
+    "key": "LV",
+    "kind": "country",
+    "label": "Latvia",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "LV",
+   "position": 32
+  },
+  {
+   "body": {
+    "key": "EE",
+    "kind": "country",
+    "label": "Estonia",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "EE",
+   "position": 33
+  },
+  {
+   "body": {
+    "key": "LU",
+    "kind": "country",
+    "label": "Luxembourg",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "LU",
+   "position": 34
+  },
+  {
+   "body": {
+    "key": "CY",
+    "kind": "country",
+    "label": "Cyprus",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "CY",
+   "position": 35
+  },
+  {
+   "body": {
+    "key": "MT",
+    "kind": "country",
+    "label": "Malta",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "MT",
+   "position": 36
+  },
+  {
+   "body": {
+    "key": "CH",
+    "kind": "country",
+    "label": "Switzerland",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "CH",
+   "position": 37
+  },
+  {
+   "body": {
+    "key": "NO",
+    "kind": "country",
+    "label": "Norway",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "NO",
+   "position": 38
+  },
+  {
+   "body": {
+    "key": "UA",
+    "kind": "country",
+    "label": "Ukraine",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "UA",
+   "position": 39
+  },
+  {
+   "body": {
+    "key": "TR",
+    "kind": "country",
+    "label": "Turkey",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "TR",
+   "position": 40
+  },
+  {
+   "body": {
+    "key": "RU",
+    "kind": "country",
+    "label": "Russia",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "RU",
+   "position": 41
+  },
+  {
+   "body": {
+    "key": "CA",
+    "kind": "country",
+    "label": "Canada",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "CA",
+   "position": 42
+  },
+  {
+   "body": {
+    "key": "MX",
+    "kind": "country",
+    "label": "Mexico",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "MX",
+   "position": 43
+  },
+  {
+   "body": {
+    "key": "BR",
+    "kind": "country",
+    "label": "Brazil",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "BR",
+   "position": 44
+  },
+  {
+   "body": {
+    "key": "AR",
+    "kind": "country",
+    "label": "Argentina",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "AR",
+   "position": 45
+  },
+  {
+   "body": {
+    "key": "CL",
+    "kind": "country",
+    "label": "Chile",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "CL",
+   "position": 46
+  },
+  {
+   "body": {
+    "key": "CO",
+    "kind": "country",
+    "label": "Colombia",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "CO",
+   "position": 47
+  },
+  {
+   "body": {
+    "key": "CN",
+    "kind": "country",
+    "label": "China",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "CN",
+   "position": 48
+  },
+  {
+   "body": {
+    "key": "JP",
+    "kind": "country",
+    "label": "Japan",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "JP",
+   "position": 49
+  },
+  {
+   "body": {
+    "key": "KR",
+    "kind": "country",
+    "label": "South Korea",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "KR",
+   "position": 50
+  },
+  {
+   "body": {
+    "key": "TW",
+    "kind": "country",
+    "label": "Taiwan",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "TW",
+   "position": 51
+  },
+  {
+   "body": {
+    "key": "HK",
+    "kind": "country",
+    "label": "Hong Kong",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "HK",
+   "position": 52
+  },
+  {
+   "body": {
+    "key": "IN",
+    "kind": "country",
+    "label": "India",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "IN",
+   "position": 53
+  },
+  {
+   "body": {
+    "key": "ID",
+    "kind": "country",
+    "label": "Indonesia",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "ID",
+   "position": 54
+  },
+  {
+   "body": {
+    "key": "VN",
+    "kind": "country",
+    "label": "Vietnam",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "VN",
+   "position": 55
+  },
+  {
+   "body": {
+    "key": "TH",
+    "kind": "country",
+    "label": "Thailand",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "TH",
+   "position": 56
+  },
+  {
+   "body": {
+    "key": "PH",
+    "kind": "country",
+    "label": "Philippines",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "PH",
+   "position": 57
+  },
+  {
+   "body": {
+    "key": "MY",
+    "kind": "country",
+    "label": "Malaysia",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "MY",
+   "position": 58
+  },
+  {
+   "body": {
+    "key": "SG",
+    "kind": "country",
+    "label": "Singapore",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "SG",
+   "position": 59
+  },
+  {
+   "body": {
+    "key": "PK",
+    "kind": "country",
+    "label": "Pakistan",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "PK",
+   "position": 60
+  },
+  {
+   "body": {
+    "key": "BD",
+    "kind": "country",
+    "label": "Bangladesh",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "BD",
+   "position": 61
+  },
+  {
+   "body": {
+    "key": "IL",
+    "kind": "country",
+    "label": "Israel",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "IL",
+   "position": 62
+  },
+  {
+   "body": {
+    "key": "SA",
+    "kind": "country",
+    "label": "Saudi Arabia",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "SA",
+   "position": 63
+  },
+  {
+   "body": {
+    "key": "AE",
+    "kind": "country",
+    "label": "United Arab Emirates",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "AE",
+   "position": 64
+  },
+  {
+   "body": {
+    "key": "EG",
+    "kind": "country",
+    "label": "Egypt",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "EG",
+   "position": 65
+  },
+  {
+   "body": {
+    "key": "NG",
+    "kind": "country",
+    "label": "Nigeria",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "NG",
+   "position": 66
+  },
+  {
+   "body": {
+    "key": "KE",
+    "kind": "country",
+    "label": "Kenya",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "KE",
+   "position": 67
+  },
+  {
+   "body": {
+    "key": "ZA",
+    "kind": "country",
+    "label": "South Africa",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "ZA",
+   "position": 68
+  },
+  {
+   "body": {
+    "key": "MA",
+    "kind": "country",
+    "label": "Morocco",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "MA",
+   "position": 69
+  },
+  {
+   "body": {
+    "key": "AU",
+    "kind": "country",
+    "label": "Australia",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "AU",
+   "position": 70
+  },
+  {
+   "body": {
+    "key": "NZ",
+    "kind": "country",
+    "label": "New Zealand",
+    "members": []
+   },
+   "dataset": "markets-areas",
+   "key": "NZ",
+   "position": 71
+  },
+  {
+   "body": {
+    "company": "google",
+    "label": "Google",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Google",
+   "note": "Google (Alphabet)",
+   "position": 0
+  },
+  {
+   "body": {
+    "company": "google",
+    "label": "Chrome",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Chrome",
+   "position": 1
+  },
+  {
+   "body": {
+    "company": "google",
+    "label": "Chromium",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Chromium",
+   "position": 2
+  },
+  {
+   "body": {
+    "company": "google",
+    "label": "Android",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Android",
+   "position": 3
+  },
+  {
+   "body": {
+    "company": "google",
+    "label": "Chrome OS",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Chrome OS",
+   "position": 4
+  },
+  {
+   "body": {
+    "company": "google",
+    "label": "Google Gemini",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Google Gemini",
+   "position": 5
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "label": "bing",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|bing",
+   "note": "Microsoft",
+   "position": 6
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "label": "MSN",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|MSN",
+   "position": 7
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "label": "Windows Live",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Windows Live",
+   "position": 8
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "label": "IE",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|IE",
+   "position": 9
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "label": "IEMobile",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|IEMobile",
+   "position": 10
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "label": "Edge",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Edge",
+   "position": 11
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "label": "Edge Legacy",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Edge Legacy",
+   "position": 12
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "label": "Windows",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Windows",
+   "position": 13
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "label": "Xbox",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Xbox",
+   "position": 14
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "label": "Microsoft",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Microsoft",
+   "position": 15
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "label": "Microsoft Copilot",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Microsoft Copilot",
+   "position": 16
+  },
+  {
+   "body": {
+    "company": "apple",
+    "label": "Safari",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Safari",
+   "note": "Apple",
+   "position": 17
+  },
+  {
+   "body": {
+    "company": "apple",
+    "label": "iOS",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|iOS",
+   "position": 18
+  },
+  {
+   "body": {
+    "company": "apple",
+    "label": "OS X",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|OS X",
+   "position": 19
+  },
+  {
+   "body": {
+    "company": "apple",
+    "label": "macOS",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|macOS",
+   "position": 20
+  },
+  {
+   "body": {
+    "company": "apple",
+    "label": "Apple",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Apple",
+   "position": 21
+  },
+  {
+   "body": {
+    "company": "yahoo",
+    "label": "Yahoo!",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Yahoo!",
+   "note": "Yahoo, AOL",
+   "position": 22
+  },
+  {
+   "body": {
+    "company": "aol",
+    "label": "AOL",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|AOL",
+   "position": 23
+  },
+  {
+   "body": {
+    "company": "nokia",
+    "label": "Nokia",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Nokia",
+   "note": "Nokia",
+   "position": 24
+  },
+  {
+   "body": {
+    "company": "nokia",
+    "label": "Series 40",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Series 40",
+   "position": 25
+  },
+  {
+   "body": {
+    "company": "nokia",
+    "label": "SymbianOS",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|SymbianOS",
+   "position": 26
+  },
+  {
+   "body": {
+    "company": "nokia",
+    "label": "Nokia Unknown",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Nokia Unknown",
+   "position": 27
+  },
+  {
+   "body": {
+    "company": "nokia",
+    "label": "MeeGo",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|MeeGo",
+   "position": 28
+  },
+  {
+   "body": {
+    "company": "samsung",
+    "label": "Samsung",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Samsung",
+   "note": "Samsung",
+   "position": 29
+  },
+  {
+   "body": {
+    "company": "samsung",
+    "label": "Samsung Internet",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Samsung Internet",
+   "position": 30
+  },
+  {
+   "body": {
+    "company": "samsung",
+    "label": "bada",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|bada",
+   "position": 31
+  },
+  {
+   "body": {
+    "company": "samsung",
+    "label": "Tizen",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Tizen",
+   "position": 32
+  },
+  {
+   "body": {
+    "company": "xiaomi",
+    "label": "Xiaomi",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Xiaomi",
+   "note": "Phone makers",
+   "position": 33
+  },
+  {
+   "body": {
+    "company": "huawei",
+    "label": "Huawei",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Huawei",
+   "position": 34
+  },
+  {
+   "body": {
+    "company": "huawei",
+    "label": "Petal Search",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Petal Search",
+   "position": 35
+  },
+  {
+   "body": {
+    "company": "bbk",
+    "label": "Oppo",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Oppo",
+   "position": 36
+  },
+  {
+   "body": {
+    "company": "bbk",
+    "label": "Vivo",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Vivo",
+   "position": 37
+  },
+  {
+   "body": {
+    "company": "bbk",
+    "label": "Realme",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Realme",
+   "position": 38
+  },
+  {
+   "body": {
+    "company": "bbk",
+    "label": "OnePlus",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|OnePlus",
+   "position": 39
+  },
+  {
+   "body": {
+    "company": "bbk",
+    "label": "BBK",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|BBK",
+   "position": 40
+  },
+  {
+   "body": {
+    "company": "lenovo",
+    "label": "Lenovo",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Lenovo",
+   "position": 41
+  },
+  {
+   "body": {
+    "company": "motorola",
+    "label": "Motorola",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Motorola",
+   "position": 42
+  },
+  {
+   "body": {
+    "company": "blackberry",
+    "label": "RIM",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|RIM",
+   "position": 43
+  },
+  {
+   "body": {
+    "company": "blackberry",
+    "label": "BlackBerry",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|BlackBerry",
+   "position": 44
+  },
+  {
+   "body": {
+    "company": "blackberry",
+    "label": "BlackBerry OS",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|BlackBerry OS",
+   "position": 45
+  },
+  {
+   "body": {
+    "company": "sony",
+    "label": "Sony",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Sony",
+   "position": 46
+  },
+  {
+   "body": {
+    "company": "sony",
+    "label": "Sony Ericsson",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Sony Ericsson",
+   "position": 47
+  },
+  {
+   "body": {
+    "company": "sony",
+    "label": "SonyEricsson",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|SonyEricsson",
+   "position": 48
+  },
+  {
+   "body": {
+    "company": "sony",
+    "label": "Playstation",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Playstation",
+   "position": 49
+  },
+  {
+   "body": {
+    "company": "sony",
+    "label": "Sony PS3",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Sony PS3",
+   "position": 50
+  },
+  {
+   "body": {
+    "company": "sony",
+    "label": "Sony PS4",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Sony PS4",
+   "position": 51
+  },
+  {
+   "body": {
+    "company": "sony",
+    "label": "Sony PSP",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Sony PSP",
+   "position": 52
+  },
+  {
+   "body": {
+    "company": "sony",
+    "label": "Sony PSP Vita",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Sony PSP Vita",
+   "position": 53
+  },
+  {
+   "body": {
+    "company": "lg",
+    "label": "LG",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|LG",
+   "position": 54
+  },
+  {
+   "body": {
+    "company": "htc",
+    "label": "HTC",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|HTC",
+   "position": 55
+  },
+  {
+   "body": {
+    "company": "amazon",
+    "label": "Amazon",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Amazon",
+   "position": 56
+  },
+  {
+   "body": {
+    "company": "amazon",
+    "label": "Silk",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Silk",
+   "position": 57
+  },
+  {
+   "body": {
+    "company": "mozilla",
+    "label": "Firefox",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Firefox",
+   "note": "Browsers and engines",
+   "position": 58
+  },
+  {
+   "body": {
+    "company": "mozilla",
+    "label": "Mozilla",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Mozilla",
+   "position": 59
+  },
+  {
+   "body": {
+    "company": "mozilla",
+    "label": "SeaMonkey",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|SeaMonkey",
+   "position": 60
+  },
+  {
+   "body": {
+    "company": "mozilla",
+    "label": "Firefox OS",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Firefox OS",
+   "position": 61
+  },
+  {
+   "body": {
+    "company": "opera",
+    "label": "Opera",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Opera",
+   "position": 62
+  },
+  {
+   "body": {
+    "company": "yandex",
+    "label": "YANDEX",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|YANDEX",
+   "position": 63
+  },
+  {
+   "body": {
+    "company": "yandex",
+    "label": "YANDEX RU",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|YANDEX RU",
+   "position": 64
+  },
+  {
+   "body": {
+    "company": "yandex",
+    "label": "Yandex Browser",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Yandex Browser",
+   "position": 65
+  },
+  {
+   "body": {
+    "company": "baidu",
+    "label": "Baidu",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Baidu",
+   "position": 66
+  },
+  {
+   "body": {
+    "company": "baidu",
+    "label": "Baidu Browser",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Baidu Browser",
+   "position": 67
+  },
+  {
+   "body": {
+    "company": "naver",
+    "label": "Naver",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Naver",
+   "position": 68
+  },
+  {
+   "body": {
+    "company": "naver",
+    "label": "Whale Browser",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Whale Browser",
+   "position": 69
+  },
+  {
+   "body": {
+    "company": "tencent",
+    "label": "QQ Browser",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|QQ Browser",
+   "position": 70
+  },
+  {
+   "body": {
+    "company": "tencent",
+    "label": "Sogou",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Sogou",
+   "position": 71
+  },
+  {
+   "body": {
+    "company": "tencent",
+    "label": "Sogou Explorer",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Sogou Explorer",
+   "position": 72
+  },
+  {
+   "body": {
+    "company": "alibaba",
+    "label": "UC Browser",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|UC Browser",
+   "position": 73
+  },
+  {
+   "body": {
+    "company": "alibaba",
+    "label": "Shenma",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Shenma",
+   "position": 74
+  },
+  {
+   "body": {
+    "company": "qihoo",
+    "label": "Haosou",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Haosou",
+   "position": 75
+  },
+  {
+   "body": {
+    "company": "qihoo",
+    "label": "360 Safe Browser",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|360 Safe Browser",
+   "position": 76
+  },
+  {
+   "body": {
+    "company": "duckduckgo",
+    "label": "DuckDuckGo",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|DuckDuckGo",
+   "position": 77
+  },
+  {
+   "body": {
+    "company": "openai",
+    "label": "ChatGPT",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|ChatGPT",
+   "note": "AI chatbots",
+   "position": 78
+  },
+  {
+   "body": {
+    "company": "anthropic",
+    "label": "Claude",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Claude",
+   "position": 79
+  },
+  {
+   "body": {
+    "company": "perplexity",
+    "label": "Perplexity",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Perplexity",
+   "position": 80
+  },
+  {
+   "body": {
+    "company": "deepseek",
+    "label": "Deepseek",
+    "source": "statcounter"
+   },
+   "dataset": "markets-labels",
+   "key": "statcounter|Deepseek",
+   "position": 81
+  },
+  {
+   "body": {
+    "company": "amazon",
+    "label": "amazon",
+    "source": "synergy"
+   },
+   "dataset": "markets-labels",
+   "key": "synergy|amazon",
+   "note": "Synergy Research Group players (the stored cloud market reports)",
+   "position": 82
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "label": "microsoft",
+    "source": "synergy"
+   },
+   "dataset": "markets-labels",
+   "key": "synergy|microsoft",
+   "position": 83
+  },
+  {
+   "body": {
+    "company": "google",
+    "label": "google",
+    "source": "synergy"
+   },
+   "dataset": "markets-labels",
+   "key": "synergy|google",
+   "position": 84
+  },
+  {
+   "body": {
+    "company": "sap",
+    "label": "sap",
+    "source": "synergy"
+   },
+   "dataset": "markets-labels",
+   "key": "synergy|sap",
+   "position": 85
+  },
+  {
+   "body": {
+    "company": "alibaba",
+    "label": "alibaba",
+    "source": "synergy"
+   },
+   "dataset": "markets-labels",
+   "key": "synergy|alibaba",
+   "position": 86
+  },
+  {
+   "body": {
+    "company": "ibm",
+    "label": "ibm",
+    "source": "synergy"
+   },
+   "dataset": "markets-labels",
+   "key": "synergy|ibm",
+   "position": 87
+  },
+  {
+   "body": {
+    "company": "oracle",
+    "label": "oracle",
+    "source": "synergy"
+   },
+   "dataset": "markets-labels",
+   "key": "synergy|oracle",
+   "position": 88
+  },
+  {
+   "body": {
+    "company": "huawei",
+    "label": "huawei",
+    "source": "synergy"
+   },
+   "dataset": "markets-labels",
+   "key": "synergy|huawei",
+   "position": 89
+  },
+  {
+   "body": {
+    "company": "tencent",
+    "label": "tencent",
+    "source": "synergy"
+   },
+   "dataset": "markets-labels",
+   "key": "synergy|tencent",
+   "position": 90
+  },
+  {
+   "body": {
+    "company": "tsmc",
+    "label": "TSMC",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|TSMC",
+   "note": "TrendForce: foundries and memory makers",
+   "position": 91
+  },
+  {
+   "body": {
+    "company": "samsung",
+    "label": "Samsung",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|Samsung",
+   "position": 92
+  },
+  {
+   "body": {
+    "company": "samsung",
+    "label": "Samsung Foundry",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|Samsung Foundry",
+   "position": 93
+  },
+  {
+   "body": {
+    "company": "smic",
+    "label": "SMIC",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|SMIC",
+   "position": 94
+  },
+  {
+   "body": {
+    "company": "umc",
+    "label": "UMC",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|UMC",
+   "position": 95
+  },
+  {
+   "body": {
+    "company": "globalfoundries",
+    "label": "GlobalFoundries",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|GlobalFoundries",
+   "position": 96
+  },
+  {
+   "body": {
+    "company": "globalfoundries",
+    "label": "GF",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|GF",
+   "position": 97
+  },
+  {
+   "body": {
+    "company": "hua-hong",
+    "label": "Hua Hong Group",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|Hua Hong Group",
+   "position": 98
+  },
+  {
+   "body": {
+    "company": "hua-hong",
+    "label": "HuaHong Group",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|HuaHong Group",
+   "position": 99
+  },
+  {
+   "body": {
+    "company": "hua-hong",
+    "label": "Hua Hong",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|Hua Hong",
+   "position": 100
+  },
+  {
+   "body": {
+    "company": "sk-hynix",
+    "label": "SK hynix",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|SK hynix",
+   "position": 101
+  },
+  {
+   "body": {
+    "company": "sk-hynix",
+    "label": "SK Hynix",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|SK Hynix",
+   "position": 102
+  },
+  {
+   "body": {
+    "company": "micron",
+    "label": "Micron",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|Micron",
+   "position": 103
+  },
+  {
+   "body": {
+    "company": "kioxia",
+    "label": "Kioxia",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|Kioxia",
+   "position": 104
+  },
+  {
+   "body": {
+    "company": "western-digital",
+    "label": "Western Digital",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|Western Digital",
+   "position": 105
+  },
+  {
+   "body": {
+    "company": "western-digital",
+    "label": "WDC",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|WDC",
+   "position": 106
+  },
+  {
+   "body": {
+    "company": "sandisk",
+    "label": "SanDisk",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|SanDisk",
+   "position": 107
+  },
+  {
+   "body": {
+    "company": "sandisk",
+    "label": "Sandisk",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|Sandisk",
+   "position": 108
+  },
+  {
+   "body": {
+    "company": "nanya",
+    "label": "Nanya",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|Nanya",
+   "position": 109
+  },
+  {
+   "body": {
+    "company": "nanya",
+    "label": "Nanya Technology",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|Nanya Technology",
+   "position": 110
+  },
+  {
+   "body": {
+    "company": "winbond",
+    "label": "Winbond",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|Winbond",
+   "position": 111
+  },
+  {
+   "body": {
+    "company": "ymtc",
+    "label": "YMTC",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|YMTC",
+   "position": 112
+  },
+  {
+   "body": {
+    "company": "cxmt",
+    "label": "CXMT",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|CXMT",
+   "position": 113
+  },
+  {
+   "body": {
+    "company": "intel",
+    "label": "Intel",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|Intel",
+   "position": 114
+  },
+  {
+   "body": {
+    "company": "kioxia",
+    "label": "Toshiba",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|Toshiba",
+   "position": 115
+  },
+  {
+   "body": {
+    "company": "sk-hynix",
+    "label": "Hynix",
+    "source": "trendforce"
+   },
+   "dataset": "markets-labels",
+   "key": "trendforce|Hynix",
+   "position": 116
+  },
+  {
+   "body": {
+    "company": "lenovo",
+    "label": "Lenovo",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Lenovo",
+   "note": "IDC: PC, smartphone and tablet makers",
+   "position": 117
+  },
+  {
+   "body": {
+    "company": "hp",
+    "label": "HP Inc",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|HP Inc",
+   "position": 118
+  },
+  {
+   "body": {
+    "company": "hp",
+    "label": "HP Inc.",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|HP Inc.",
+   "position": 119
+  },
+  {
+   "body": {
+    "company": "hp",
+    "label": "HP",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|HP",
+   "position": 120
+  },
+  {
+   "body": {
+    "company": "dell",
+    "label": "Dell Technologies",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Dell Technologies",
+   "position": 121
+  },
+  {
+   "body": {
+    "company": "dell",
+    "label": "Dell",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Dell",
+   "position": 122
+  },
+  {
+   "body": {
+    "company": "apple",
+    "label": "Apple",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Apple",
+   "position": 123
+  },
+  {
+   "body": {
+    "company": "asus",
+    "label": "ASUS",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|ASUS",
+   "position": 124
+  },
+  {
+   "body": {
+    "company": "asus",
+    "label": "Asus",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Asus",
+   "position": 125
+  },
+  {
+   "body": {
+    "company": "acer",
+    "label": "Acer Group",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Acer Group",
+   "position": 126
+  },
+  {
+   "body": {
+    "company": "acer",
+    "label": "Acer",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Acer",
+   "position": 127
+  },
+  {
+   "body": {
+    "company": "samsung",
+    "label": "Samsung",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Samsung",
+   "position": 128
+  },
+  {
+   "body": {
+    "company": "xiaomi",
+    "label": "Xiaomi",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Xiaomi",
+   "position": 129
+  },
+  {
+   "body": {
+    "company": "xiaomi",
+    "label": "Poco",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Poco",
+   "position": 130
+  },
+  {
+   "body": {
+    "company": "bbk",
+    "label": "OPPO",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|OPPO",
+   "position": 131
+  },
+  {
+   "body": {
+    "company": "bbk",
+    "label": "vivo",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|vivo",
+   "position": 132
+  },
+  {
+   "body": {
+    "company": "bbk",
+    "label": "realme",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|realme",
+   "position": 133
+  },
+  {
+   "body": {
+    "company": "bbk",
+    "label": "OnePlus",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|OnePlus",
+   "position": 134
+  },
+  {
+   "body": {
+    "company": "bbk",
+    "label": "iQOO",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|iQOO",
+   "position": 135
+  },
+  {
+   "body": {
+    "company": "huawei",
+    "label": "Huawei",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Huawei",
+   "position": 136
+  },
+  {
+   "body": {
+    "company": "honor",
+    "label": "Honor",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Honor",
+   "position": 137
+  },
+  {
+   "body": {
+    "company": "transsion",
+    "label": "Transsion",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Transsion",
+   "position": 138
+  },
+  {
+   "body": {
+    "company": "motorola",
+    "label": "Motorola",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Motorola",
+   "position": 139
+  },
+  {
+   "body": {
+    "company": "google",
+    "label": "Google",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Google",
+   "position": 140
+  },
+  {
+   "body": {
+    "company": "amazon",
+    "label": "Amazon.com",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Amazon.com",
+   "position": 141
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "label": "Microsoft",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Microsoft",
+   "position": 142
+  },
+  {
+   "body": {
+    "company": "sony",
+    "label": "Sony",
+    "source": "idc"
+   },
+   "dataset": "markets-labels",
+   "key": "idc|Sony",
+   "position": 143
+  },
+  {
+   "body": {
+    "currency": "EUR",
+    "quote": "usd-per-unit",
+    "series": "DEXUSEU"
+   },
+   "dataset": "markets-currencies",
+   "key": "EUR",
+   "position": 0
+  },
+  {
+   "body": {
+    "currency": "GBP",
+    "quote": "usd-per-unit",
+    "series": "DEXUSUK"
+   },
+   "dataset": "markets-currencies",
+   "key": "GBP",
+   "position": 1
+  },
+  {
+   "body": {
+    "currency": "JPY",
+    "quote": "units-per-usd",
+    "series": "DEXJPUS"
+   },
+   "dataset": "markets-currencies",
+   "key": "JPY",
+   "position": 2
+  },
+  {
+   "body": {
+    "currency": "KRW",
+    "quote": "units-per-usd",
+    "series": "DEXKOUS"
+   },
+   "dataset": "markets-currencies",
+   "key": "KRW",
+   "position": 3
+  },
+  {
+   "body": {
+    "currency": "CNY",
+    "quote": "units-per-usd",
+    "series": "DEXCHUS"
+   },
+   "dataset": "markets-currencies",
+   "key": "CNY",
+   "position": 4
+  },
+  {
+   "body": {
+    "currency": "HKD",
+    "quote": "units-per-usd",
+    "series": "DEXHKUS"
+   },
+   "dataset": "markets-currencies",
+   "key": "HKD",
+   "position": 5
+  },
+  {
+   "body": {
+    "currency": "TWD",
+    "quote": "units-per-usd",
+    "series": "DEXTAUS"
+   },
+   "dataset": "markets-currencies",
+   "key": "TWD",
+   "position": 6
+  },
+  {
+   "body": {
+    "currency": "CAD",
+    "quote": "units-per-usd",
+    "series": "DEXCAUS"
+   },
+   "dataset": "markets-currencies",
+   "key": "CAD",
+   "position": 7
+  },
+  {
+   "body": {
+    "currency": "CHF",
+    "quote": "units-per-usd",
+    "series": "DEXSZUS"
+   },
+   "dataset": "markets-currencies",
+   "key": "CHF",
+   "position": 8
+  },
+  {
+   "body": {
+    "currency": "SEK",
+    "quote": "units-per-usd",
+    "series": "DEXSDUS"
+   },
+   "dataset": "markets-currencies",
+   "key": "SEK",
+   "position": 9
+  },
+  {
+   "body": {
+    "currency": "NOK",
+    "quote": "units-per-usd",
+    "series": "DEXNOUS"
+   },
+   "dataset": "markets-currencies",
+   "key": "NOK",
+   "position": 10
+  },
+  {
+   "body": {
+    "currency": "DKK",
+    "quote": "units-per-usd",
+    "series": "DEXDNUS"
+   },
+   "dataset": "markets-currencies",
+   "key": "DKK",
+   "position": 11
+  },
+  {
+   "body": {
+    "currency": "INR",
+    "quote": "units-per-usd",
+    "series": "DEXINUS"
+   },
+   "dataset": "markets-currencies",
+   "key": "INR",
+   "position": 12
+  },
+  {
+   "body": {
+    "currency": "RUB",
+    "quote": "units-per-usd",
+    "series": "CCUSMA02RUM618N"
+   },
+   "dataset": "markets-currencies",
+   "key": "RUB",
+   "position": 13
+  },
+  {
+   "body": "USD",
+   "dataset": "markets-country-currencies",
+   "key": "US",
+   "position": 0
+  },
+  {
+   "body": "GBP",
+   "dataset": "markets-country-currencies",
+   "key": "GB",
+   "position": 1
+  },
+  {
+   "body": "JPY",
+   "dataset": "markets-country-currencies",
+   "key": "JP",
+   "position": 2
+  },
+  {
+   "body": "KRW",
+   "dataset": "markets-country-currencies",
+   "key": "KR",
+   "position": 3
+  },
+  {
+   "body": "CNY",
+   "dataset": "markets-country-currencies",
+   "key": "CN",
+   "position": 4
+  },
+  {
+   "body": "HKD",
+   "dataset": "markets-country-currencies",
+   "key": "HK",
+   "position": 5
+  },
+  {
+   "body": "TWD",
+   "dataset": "markets-country-currencies",
+   "key": "TW",
+   "position": 6
+  },
+  {
+   "body": "CAD",
+   "dataset": "markets-country-currencies",
+   "key": "CA",
+   "position": 7
+  },
+  {
+   "body": "CHF",
+   "dataset": "markets-country-currencies",
+   "key": "CH",
+   "position": 8
+  },
+  {
+   "body": "SEK",
+   "dataset": "markets-country-currencies",
+   "key": "SE",
+   "position": 9
+  },
+  {
+   "body": "NOK",
+   "dataset": "markets-country-currencies",
+   "key": "NO",
+   "position": 10
+  },
+  {
+   "body": "DKK",
+   "dataset": "markets-country-currencies",
+   "key": "DK",
+   "position": 11
+  },
+  {
+   "body": "INR",
+   "dataset": "markets-country-currencies",
+   "key": "IN",
+   "position": 12
+  },
+  {
+   "body": "RUB",
+   "dataset": "markets-country-currencies",
+   "key": "RU",
+   "position": 13
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "AT",
+   "position": 14
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "BE",
+   "position": 15
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "HR",
+   "position": 16
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "CY",
+   "position": 17
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "EE",
+   "position": 18
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "FI",
+   "position": 19
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "FR",
+   "position": 20
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "DE",
+   "position": 21
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "GR",
+   "position": 22
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "IE",
+   "position": 23
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "IT",
+   "position": 24
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "LV",
+   "position": 25
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "LT",
+   "position": 26
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "LU",
+   "position": 27
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "MT",
+   "position": 28
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "NL",
+   "position": 29
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "PT",
+   "position": 30
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "SK",
+   "position": 31
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "SI",
+   "position": 32
+  },
+  {
+   "body": "EUR",
+   "dataset": "markets-country-currencies",
+   "key": "ES",
+   "position": 33
+  },
+  {
+   "body": {
+    "countries": [
+     "US"
+    ],
+    "key": "us",
+    "label": "United States"
+   },
+   "dataset": "markets-regions",
+   "key": "us",
+   "position": 0
+  },
+  {
+   "body": {
+    "countries": [
+     "GB"
+    ],
+    "key": "uk",
+    "label": "United Kingdom"
+   },
+   "dataset": "markets-regions",
+   "key": "uk",
+   "position": 1
+  },
+  {
+   "body": {
+    "countries": [
+     "AT",
+     "BE",
+     "BG",
+     "HR",
+     "CY",
+     "CZ",
+     "DK",
+     "EE",
+     "FI",
+     "FR",
+     "DE",
+     "GR",
+     "HU",
+     "IE",
+     "IT",
+     "LV",
+     "LT",
+     "LU",
+     "MT",
+     "NL",
+     "PL",
+     "PT",
+     "RO",
+     "SK",
+     "SI",
+     "ES",
+     "SE"
+    ],
+    "key": "eu",
+    "label": "European Union"
+   },
+   "dataset": "markets-regions",
+   "key": "eu",
+   "position": 2
+  },
+  {
+   "body": {
+    "countries": [
+     "NO",
+     "CH"
+    ],
+    "key": "other-europe",
+    "label": "Other Europe"
+   },
+   "dataset": "markets-regions",
+   "key": "other-europe",
+   "position": 3
+  },
+  {
+   "body": {
+    "countries": [
+     "CN",
+     "HK"
+    ],
+    "key": "china",
+    "label": "China and Hong Kong"
+   },
+   "dataset": "markets-regions",
+   "key": "china",
+   "position": 4
+  },
+  {
+   "body": {
+    "countries": [
+     "JP"
+    ],
+    "key": "japan",
+    "label": "Japan"
+   },
+   "dataset": "markets-regions",
+   "key": "japan",
+   "position": 5
+  },
+  {
+   "body": {
+    "countries": [
+     "KR"
+    ],
+    "key": "korea",
+    "label": "South Korea"
+   },
+   "dataset": "markets-regions",
+   "key": "korea",
+   "position": 6
+  },
+  {
+   "body": {
+    "countries": [
+     "TW"
+    ],
+    "key": "taiwan",
+    "label": "Taiwan"
+   },
+   "dataset": "markets-regions",
+   "key": "taiwan",
+   "position": 7
+  },
+  {
+   "body": {
+    "countries": [
+     "RU"
+    ],
+    "key": "russia",
+    "label": "Russia"
+   },
+   "dataset": "markets-regions",
+   "key": "russia",
+   "position": 8
+  },
+  {
+   "body": {
+    "countries": [
+     "CA"
+    ],
+    "key": "canada",
+    "label": "Canada"
+   },
+   "dataset": "markets-regions",
+   "key": "canada",
+   "position": 9
+  },
+  {
+   "body": {
+    "company": "ibm",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NYSE:IBM"
+   },
+   "dataset": "markets-listings",
+   "key": "ibm|NYSE:IBM",
+   "note": "1986-10",
+   "position": 0
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NASDAQ:MSFT"
+   },
+   "dataset": "markets-listings",
+   "key": "microsoft|NASDAQ:MSFT",
+   "note": "1986-10",
+   "position": 1
+  },
+  {
+   "body": {
+    "company": "oracle",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NYSE:ORCL"
+   },
+   "dataset": "markets-listings",
+   "key": "oracle|NYSE:ORCL",
+   "note": "1986-10",
+   "position": 2
+  },
+  {
+   "body": {
+    "company": "apple",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NASDAQ:AAPL"
+   },
+   "dataset": "markets-listings",
+   "key": "apple|NASDAQ:AAPL",
+   "note": "1986-10",
+   "position": 3
+  },
+  {
+   "body": {
+    "company": "hp",
+    "currency": "USD",
+    "note": "HP Inc. (Hewlett-Packard until the 2015 split)",
+    "primary": true,
+    "symbol": "NYSE:HPQ"
+   },
+   "dataset": "markets-listings",
+   "key": "hp|NYSE:HPQ",
+   "note": "1986-10",
+   "position": 4
+  },
+  {
+   "body": {
+    "company": "hp",
+    "currency": "USD",
+    "note": "Hewlett Packard Enterprise (from the 2015 split)",
+    "primary": false,
+    "symbol": "NYSE:HPE"
+   },
+   "dataset": "markets-listings",
+   "key": "hp|NYSE:HPE",
+   "note": "2015-10",
+   "position": 5
+  },
+  {
+   "body": {
+    "company": "lenovo",
+    "currency": "HKD",
+    "note": null,
+    "primary": true,
+    "symbol": "HKG:0992"
+   },
+   "dataset": "markets-listings",
+   "key": "lenovo|HKG:0992",
+   "note": "2000-01",
+   "position": 6
+  },
+  {
+   "body": {
+    "company": "intel",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NASDAQ:INTC"
+   },
+   "dataset": "markets-listings",
+   "key": "intel|NASDAQ:INTC",
+   "note": "1986-10",
+   "position": 7
+  },
+  {
+   "body": {
+    "company": "amd",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NASDAQ:AMD"
+   },
+   "dataset": "markets-listings",
+   "key": "amd|NASDAQ:AMD",
+   "note": "1986-10",
+   "position": 8
+  },
+  {
+   "body": {
+    "company": "cisco",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NASDAQ:CSCO"
+   },
+   "dataset": "markets-listings",
+   "key": "cisco|NASDAQ:CSCO",
+   "note": "1990-02",
+   "position": 9
+  },
+  {
+   "body": {
+    "company": "google",
+    "currency": "USD",
+    "note": "Alphabet (Google until 2015)",
+    "primary": true,
+    "symbol": "NASDAQ:GOOGL"
+   },
+   "dataset": "markets-listings",
+   "key": "google|NASDAQ:GOOGL",
+   "note": "2004-08",
+   "position": 10
+  },
+  {
+   "body": {
+    "company": "nokia",
+    "currency": "EUR",
+    "note": null,
+    "primary": true,
+    "symbol": "HEL:NOKIA"
+   },
+   "dataset": "markets-listings",
+   "key": "nokia|HEL:NOKIA",
+   "note": "1991-02",
+   "position": 11
+  },
+  {
+   "body": {
+    "company": "nokia",
+    "currency": "USD",
+    "note": "ADR",
+    "primary": false,
+    "symbol": "NYSE:NOK"
+   },
+   "dataset": "markets-listings",
+   "key": "nokia|NYSE:NOK",
+   "note": "1994-07",
+   "position": 12
+  },
+  {
+   "body": {
+    "company": "tsmc",
+    "currency": "TWD",
+    "note": null,
+    "primary": true,
+    "symbol": "TPE:2330"
+   },
+   "dataset": "markets-listings",
+   "key": "tsmc|TPE:2330",
+   "note": "2000-01",
+   "position": 13
+  },
+  {
+   "body": {
+    "company": "tsmc",
+    "currency": "USD",
+    "note": "ADR",
+    "primary": false,
+    "symbol": "NYSE:TSM"
+   },
+   "dataset": "markets-listings",
+   "key": "tsmc|NYSE:TSM",
+   "note": "1997-10",
+   "position": 14
+  },
+  {
+   "body": {
+    "company": "nvidia",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NASDAQ:NVDA"
+   },
+   "dataset": "markets-listings",
+   "key": "nvidia|NASDAQ:NVDA",
+   "note": "1999-01",
+   "position": 15
+  },
+  {
+   "body": {
+    "company": "amazon",
+    "currency": "USD",
+    "note": "Amazon, parent of AWS",
+    "primary": true,
+    "symbol": "NASDAQ:AMZN"
+   },
+   "dataset": "markets-listings",
+   "key": "amazon|NASDAQ:AMZN",
+   "note": "1997-05",
+   "position": 16
+  },
+  {
+   "body": {
+    "company": "att",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NYSE:T"
+   },
+   "dataset": "markets-listings",
+   "key": "att|NYSE:T",
+   "note": "1986-10",
+   "position": 17
+  },
+  {
+   "body": {
+    "company": "unisys",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NYSE:UIS"
+   },
+   "dataset": "markets-listings",
+   "key": "unisys|NYSE:UIS",
+   "note": "1986-10",
+   "position": 18
+  },
+  {
+   "body": {
+    "company": "verizon",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NYSE:VZ"
+   },
+   "dataset": "markets-listings",
+   "key": "verizon|NYSE:VZ",
+   "note": "1986-10",
+   "position": 19
+  },
+  {
+   "body": {
+    "company": "smic",
+    "currency": "HKD",
+    "note": null,
+    "primary": true,
+    "symbol": "HKG:0981"
+   },
+   "dataset": "markets-listings",
+   "key": "smic|HKG:0981",
+   "note": "2004-03",
+   "position": 20
+  },
+  {
+   "body": {
+    "company": "smic",
+    "currency": "CNY",
+    "note": "Shanghai STAR Market",
+    "primary": false,
+    "symbol": "SHA:688981"
+   },
+   "dataset": "markets-listings",
+   "key": "smic|SHA:688981",
+   "note": "2020-07",
+   "position": 21
+  },
+  {
+   "body": {
+    "company": "arm",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NASDAQ:ARM"
+   },
+   "dataset": "markets-listings",
+   "key": "arm|NASDAQ:ARM",
+   "note": "2023-09",
+   "position": 22
+  },
+  {
+   "body": {
+    "company": "broadcom",
+    "currency": "USD",
+    "note": "Broadcom, owner of VMware since 2023",
+    "primary": true,
+    "symbol": "NASDAQ:AVGO"
+   },
+   "dataset": "markets-listings",
+   "key": "broadcom|NASDAQ:AVGO",
+   "note": "2009-08",
+   "position": 23
+  },
+  {
+   "body": {
+    "company": "coreweave",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NASDAQ:CRWV"
+   },
+   "dataset": "markets-listings",
+   "key": "coreweave|NASDAQ:CRWV",
+   "note": "2025-03",
+   "position": 24
+  },
+  {
+   "body": {
+    "company": "samsung",
+    "currency": "KRW",
+    "note": null,
+    "primary": true,
+    "symbol": "KRX:005930"
+   },
+   "dataset": "markets-listings",
+   "key": "samsung|KRX:005930",
+   "note": "2005-09",
+   "position": 25
+  },
+  {
+   "body": {
+    "company": "xiaomi",
+    "currency": "HKD",
+    "note": null,
+    "primary": true,
+    "symbol": "HKG:1810"
+   },
+   "dataset": "markets-listings",
+   "key": "xiaomi|HKG:1810",
+   "note": "2018-07",
+   "position": 26
+  },
+  {
+   "body": {
+    "company": "motorola",
+    "currency": "USD",
+    "note": "Motorola Solutions (Motorola until the 2011 split)",
+    "primary": true,
+    "symbol": "NYSE:MSI"
+   },
+   "dataset": "markets-listings",
+   "key": "motorola|NYSE:MSI",
+   "note": "1986-10",
+   "position": 27
+  },
+  {
+   "body": {
+    "company": "blackberry",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NYSE:BB"
+   },
+   "dataset": "markets-listings",
+   "key": "blackberry|NYSE:BB",
+   "note": "1999-02",
+   "position": 28
+  },
+  {
+   "body": {
+    "company": "blackberry",
+    "currency": "CAD",
+    "note": "Toronto",
+    "primary": false,
+    "symbol": "TSE:BB"
+   },
+   "dataset": "markets-listings",
+   "key": "blackberry|TSE:BB",
+   "note": "1998-06",
+   "position": 29
+  },
+  {
+   "body": {
+    "company": "sony",
+    "currency": "USD",
+    "note": "ADR",
+    "primary": true,
+    "symbol": "NYSE:SONY"
+   },
+   "dataset": "markets-listings",
+   "key": "sony|NYSE:SONY",
+   "note": "1986-10",
+   "position": 30
+  },
+  {
+   "body": {
+    "company": "sony",
+    "currency": "JPY",
+    "note": "Tokyo",
+    "primary": false,
+    "symbol": "TYO:6758"
+   },
+   "dataset": "markets-listings",
+   "key": "sony|TYO:6758",
+   "note": "2000-01",
+   "position": 31
+  },
+  {
+   "body": {
+    "company": "lg",
+    "currency": "KRW",
+    "note": "LG Electronics",
+    "primary": true,
+    "symbol": "KRX:066570"
+   },
+   "dataset": "markets-listings",
+   "key": "lg|KRX:066570",
+   "note": "2005-09",
+   "position": 32
+  },
+  {
+   "body": {
+    "company": "htc",
+    "currency": "TWD",
+    "note": null,
+    "primary": true,
+    "symbol": "TPE:2498"
+   },
+   "dataset": "markets-listings",
+   "key": "htc|TPE:2498",
+   "note": "2002-03",
+   "position": 33
+  },
+  {
+   "body": {
+    "company": "opera",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NASDAQ:OPRA"
+   },
+   "dataset": "markets-listings",
+   "key": "opera|NASDAQ:OPRA",
+   "note": "2018-07",
+   "position": 34
+  },
+  {
+   "body": {
+    "company": "yandex",
+    "currency": "USD",
+    "note": "Nebius Group, the former Yandex N.V. (history from 2024-10 only)",
+    "primary": true,
+    "symbol": "NASDAQ:NBIS"
+   },
+   "dataset": "markets-listings",
+   "key": "yandex|NASDAQ:NBIS",
+   "note": "2024-10",
+   "position": 35
+  },
+  {
+   "body": {
+    "company": "baidu",
+    "currency": "USD",
+    "note": "ADS",
+    "primary": true,
+    "symbol": "NASDAQ:BIDU"
+   },
+   "dataset": "markets-listings",
+   "key": "baidu|NASDAQ:BIDU",
+   "note": "2005-08",
+   "position": 36
+  },
+  {
+   "body": {
+    "company": "baidu",
+    "currency": "HKD",
+    "note": null,
+    "primary": false,
+    "symbol": "HKG:9888"
+   },
+   "dataset": "markets-listings",
+   "key": "baidu|HKG:9888",
+   "note": "2021-03",
+   "position": 37
+  },
+  {
+   "body": {
+    "company": "naver",
+    "currency": "KRW",
+    "note": null,
+    "primary": true,
+    "symbol": "KRX:035420"
+   },
+   "dataset": "markets-listings",
+   "key": "naver|KRX:035420",
+   "note": "2005-09",
+   "position": 38
+  },
+  {
+   "body": {
+    "company": "tencent",
+    "currency": "HKD",
+    "note": null,
+    "primary": true,
+    "symbol": "HKG:0700"
+   },
+   "dataset": "markets-listings",
+   "key": "tencent|HKG:0700",
+   "note": "2004-06",
+   "position": 39
+  },
+  {
+   "body": {
+    "company": "tencent",
+    "currency": "USD",
+    "note": "ADR",
+    "primary": false,
+    "symbol": "OTCMKTS:TCEHY"
+   },
+   "dataset": "markets-listings",
+   "key": "tencent|OTCMKTS:TCEHY",
+   "note": "2008-11",
+   "position": 40
+  },
+  {
+   "body": {
+    "company": "alibaba",
+    "currency": "USD",
+    "note": "ADS",
+    "primary": true,
+    "symbol": "NYSE:BABA"
+   },
+   "dataset": "markets-listings",
+   "key": "alibaba|NYSE:BABA",
+   "note": "2014-09",
+   "position": 41
+  },
+  {
+   "body": {
+    "company": "alibaba",
+    "currency": "HKD",
+    "note": null,
+    "primary": false,
+    "symbol": "HKG:9988"
+   },
+   "dataset": "markets-listings",
+   "key": "alibaba|HKG:9988",
+   "note": "2019-11",
+   "position": 42
+  },
+  {
+   "body": {
+    "company": "qihoo",
+    "currency": "CNY",
+    "note": "360 Security Technology",
+    "primary": true,
+    "symbol": "SHA:601360"
+   },
+   "dataset": "markets-listings",
+   "key": "qihoo|SHA:601360",
+   "note": "2012-01",
+   "position": 43
+  },
+  {
+   "body": {
+    "company": "sap",
+    "currency": "EUR",
+    "note": null,
+    "primary": true,
+    "symbol": "ETR:SAP"
+   },
+   "dataset": "markets-listings",
+   "key": "sap|ETR:SAP",
+   "note": "1998-04",
+   "position": 44
+  },
+  {
+   "body": {
+    "company": "sap",
+    "currency": "USD",
+    "note": "ADR",
+    "primary": false,
+    "symbol": "NYSE:SAP"
+   },
+   "dataset": "markets-listings",
+   "key": "sap|NYSE:SAP",
+   "note": "1995-09",
+   "position": 45
+  },
+  {
+   "body": {
+    "company": "ovhcloud",
+    "currency": "EUR",
+    "note": null,
+    "primary": true,
+    "symbol": "EPA:OVH"
+   },
+   "dataset": "markets-listings",
+   "key": "ovhcloud|EPA:OVH",
+   "note": "2021-10",
+   "position": 46
+  },
+  {
+   "body": {
+    "company": "dell",
+    "currency": "USD",
+    "note": "Dell Technologies (relisted 2018)",
+    "primary": true,
+    "symbol": "NYSE:DELL"
+   },
+   "dataset": "markets-listings",
+   "key": "dell|NYSE:DELL",
+   "note": "2016-08",
+   "position": 47
+  },
+  {
+   "body": {
+    "company": "umc",
+    "currency": "TWD",
+    "note": null,
+    "primary": true,
+    "symbol": "TPE:2303"
+   },
+   "dataset": "markets-listings",
+   "key": "umc|TPE:2303",
+   "note": "2000-01",
+   "position": 48
+  },
+  {
+   "body": {
+    "company": "umc",
+    "currency": "USD",
+    "note": "ADR",
+    "primary": false,
+    "symbol": "NYSE:UMC"
+   },
+   "dataset": "markets-listings",
+   "key": "umc|NYSE:UMC",
+   "note": "2000-09",
+   "position": 49
+  },
+  {
+   "body": {
+    "company": "globalfoundries",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NASDAQ:GFS"
+   },
+   "dataset": "markets-listings",
+   "key": "globalfoundries|NASDAQ:GFS",
+   "note": "2021-10",
+   "position": 50
+  },
+  {
+   "body": {
+    "company": "hua-hong",
+    "currency": "HKD",
+    "note": null,
+    "primary": true,
+    "symbol": "HKG:1347"
+   },
+   "dataset": "markets-listings",
+   "key": "hua-hong|HKG:1347",
+   "note": "2014-10",
+   "position": 51
+  },
+  {
+   "body": {
+    "company": "sk-hynix",
+    "currency": "KRW",
+    "note": null,
+    "primary": true,
+    "symbol": "KRX:000660"
+   },
+   "dataset": "markets-listings",
+   "key": "sk-hynix|KRX:000660",
+   "note": "2005-09",
+   "position": 52
+  },
+  {
+   "body": {
+    "company": "micron",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NASDAQ:MU"
+   },
+   "dataset": "markets-listings",
+   "key": "micron|NASDAQ:MU",
+   "note": "1986-10",
+   "position": 53
+  },
+  {
+   "body": {
+    "company": "kioxia",
+    "currency": "JPY",
+    "note": null,
+    "primary": true,
+    "symbol": "TYO:285A"
+   },
+   "dataset": "markets-listings",
+   "key": "kioxia|TYO:285A",
+   "note": "2024-12",
+   "position": 54
+  },
+  {
+   "body": {
+    "company": "western-digital",
+    "currency": "USD",
+    "note": null,
+    "primary": true,
+    "symbol": "NASDAQ:WDC"
+   },
+   "dataset": "markets-listings",
+   "key": "western-digital|NASDAQ:WDC",
+   "note": "1986-10",
+   "position": 55
+  },
+  {
+   "body": {
+    "company": "sandisk",
+    "currency": "USD",
+    "note": "Spun off from Western Digital in 2025",
+    "primary": true,
+    "symbol": "NASDAQ:SNDK"
+   },
+   "dataset": "markets-listings",
+   "key": "sandisk|NASDAQ:SNDK",
+   "note": "2025-02",
+   "position": 56
+  },
+  {
+   "body": {
+    "company": "nanya",
+    "currency": "TWD",
+    "note": null,
+    "primary": true,
+    "symbol": "TPE:2408"
+   },
+   "dataset": "markets-listings",
+   "key": "nanya|TPE:2408",
+   "note": "2000-08",
+   "position": 57
+  },
+  {
+   "body": {
+    "company": "winbond",
+    "currency": "TWD",
+    "note": null,
+    "primary": true,
+    "symbol": "TPE:2344"
+   },
+   "dataset": "markets-listings",
+   "key": "winbond|TPE:2344",
+   "note": "2000-01",
+   "position": 58
+  },
+  {
+   "body": {
+    "company": "asus",
+    "currency": "TWD",
+    "note": null,
+    "primary": true,
+    "symbol": "TPE:2357"
+   },
+   "dataset": "markets-listings",
+   "key": "asus|TPE:2357",
+   "note": "2000-01",
+   "position": 59
+  },
+  {
+   "body": {
+    "company": "acer",
+    "currency": "TWD",
+    "note": null,
+    "primary": true,
+    "symbol": "TPE:2353"
+   },
+   "dataset": "markets-listings",
+   "key": "acer|TPE:2353",
+   "note": "2000-01",
+   "position": 60
+  },
+  {
+   "body": {
+    "company": "transsion",
+    "currency": "CNY",
+    "note": null,
+    "primary": true,
+    "symbol": "SHA:688036"
+   },
+   "dataset": "markets-listings",
+   "key": "transsion|SHA:688036",
+   "note": "2019-09",
+   "position": 61
+  },
+  {
+   "body": {
+    "company": "china-telecom",
+    "currency": "HKD",
+    "note": "Parent of China Telecom Cloud",
+    "primary": true,
+    "symbol": "HKG:0728"
+   },
+   "dataset": "markets-listings",
+   "key": "china-telecom|HKG:0728",
+   "note": "The listed parents of the other cloud catalogues (quote pages checked on 2026-10-26). Sber and VK (Moscow) and\nIliad (delisted in 2021) have no Google Finance quote.",
+   "position": 62
+  },
+  {
+   "body": {
+    "company": "china-mobile",
+    "currency": "HKD",
+    "note": "Parent of China Mobile Cloud",
+    "primary": true,
+    "symbol": "HKG:0941"
+   },
+   "dataset": "markets-listings",
+   "key": "china-mobile|HKG:0941",
+   "position": 63
+  },
+  {
+   "body": {
+    "company": "deutsche-telekom",
+    "currency": "EUR",
+    "note": "Parent of T Cloud Public",
+    "primary": true,
+    "symbol": "ETR:DTE"
+   },
+   "dataset": "markets-listings",
+   "key": "deutsche-telekom|ETR:DTE",
+   "position": 64
+  },
+  {
+   "body": {
+    "company": "a1-telekom-austria",
+    "currency": "EUR",
+    "note": "Parent of Exoscale",
+    "primary": true,
+    "symbol": "VIE:TKA"
+   },
+   "dataset": "markets-listings",
+   "key": "a1-telekom-austria|VIE:TKA",
+   "position": 65
+  },
+  {
+   "body": {
+    "company": "proximus",
+    "currency": "EUR",
+    "note": null,
+    "primary": true,
+    "symbol": "EBR:PROX"
+   },
+   "dataset": "markets-listings",
+   "key": "proximus|EBR:PROX",
+   "position": 66
+  },
+  {
+   "body": {
+    "company": "ionos",
+    "currency": "EUR",
+    "note": "Parent of Arsys",
+    "primary": true,
+    "symbol": "ETR:IOS"
+   },
+   "dataset": "markets-listings",
+   "key": "ionos|ETR:IOS",
+   "position": 67
+  },
+  {
+   "body": {
+    "company": "dhh",
+    "currency": "EUR",
+    "note": "Dominion Hosting Holding, parent of Seeweb",
+    "primary": true,
+    "symbol": "BIT:DHH"
+   },
+   "dataset": "markets-listings",
+   "key": "dhh|BIT:DHH",
+   "position": 68
+  },
+  {
+   "body": {
+    "company": "gigas",
+    "currency": "EUR",
+    "note": null,
+    "primary": true,
+    "symbol": "BME:GIGA"
+   },
+   "dataset": "markets-listings",
+   "key": "gigas|BME:GIGA",
+   "position": 69
+  },
+  {
+   "body": {
+    "company": "ashton-tate",
+    "date": "1991-07-09",
+    "high_bn": null,
+    "kind": "deal",
+    "label": "To Borland",
+    "source": "DOJ Competitive Impact Statement",
+    "tag": "P",
+    "value_bn": 0.44
+   },
+   "dataset": "markets-valuations",
+   "key": "ashton-tate|1991-07-09|deal",
+   "position": 0
+  },
+  {
+   "body": {
+    "company": "wordperfect",
+    "date": "1994-06",
+    "high_bn": null,
+    "kind": "deal",
+    "label": "To Novell (1.4 announced)",
+    "source": "Deseret News",
+    "tag": "J",
+    "value_bn": 0.855
+   },
+   "dataset": "markets-valuations",
+   "key": "wordperfect|1994-06|deal",
+   "position": 1
+  },
+  {
+   "body": {
+    "company": "wordperfect",
+    "date": "1996",
+    "high_bn": 0.2,
+    "kind": "deal",
+    "label": "To Corel",
+    "source": "Deseret News",
+    "tag": "J",
+    "value_bn": 0.186
+   },
+   "dataset": "markets-valuations",
+   "key": "wordperfect|1996|deal",
+   "position": 2
+  },
+  {
+   "body": {
+    "company": "lotus",
+    "date": "1995-07-05",
+    "high_bn": 3.5,
+    "kind": "deal",
+    "label": "To IBM",
+    "source": "IBM 10-Qs",
+    "tag": "P",
+    "value_bn": 3.2
+   },
+   "dataset": "markets-valuations",
+   "key": "lotus|1995-07-05|deal",
+   "position": 3
+  },
+  {
+   "body": {
+    "company": "dec",
+    "date": "1998-01-26",
+    "high_bn": null,
+    "kind": "deal",
+    "label": "To Compaq",
+    "source": "DEC 8-K",
+    "tag": "P",
+    "value_bn": 9.6
+   },
+   "dataset": "markets-valuations",
+   "key": "dec|1998-01-26|deal",
+   "position": 4
+  },
+  {
+   "body": {
+    "company": "netscape",
+    "date": "1998-11-24",
+    "high_bn": null,
+    "kind": "deal",
+    "label": "To AOL",
+    "source": "AOL 8-K",
+    "tag": "P",
+    "value_bn": 4.2
+   },
+   "dataset": "markets-valuations",
+   "key": "netscape|1998-11-24|deal",
+   "position": 5
+  },
+  {
+   "body": {
+    "company": "compaq",
+    "date": "2002-05-03",
+    "high_bn": null,
+    "kind": "deal",
+    "label": "To HP",
+    "source": "HP 424B5",
+    "tag": "P",
+    "value_bn": 25.0
+   },
+   "dataset": "markets-valuations",
+   "key": "compaq|2002-05-03|deal",
+   "position": 6
+  },
+  {
+   "body": {
+    "company": "google",
+    "date": "2004-08-18",
+    "high_bn": null,
+    "kind": "ipo",
+    "label": "IPO at $85",
+    "source": "Prospectus and Washington Post",
+    "tag": "P",
+    "value_bn": 23.0
+   },
+   "dataset": "markets-valuations",
+   "key": "google|2004-08-18|ipo",
+   "position": 7
+  },
+  {
+   "body": {
+    "company": "ibm",
+    "date": "2005-05",
+    "high_bn": null,
+    "kind": "deal",
+    "label": "PC unit to Lenovo",
+    "source": "China Daily and Forbes",
+    "tag": "J",
+    "value_bn": 1.25
+   },
+   "dataset": "markets-valuations",
+   "key": "ibm|2005-05|deal",
+   "position": 8
+  },
+  {
+   "body": {
+    "company": "sun",
+    "date": "2010-01-27",
+    "high_bn": null,
+    "kind": "deal",
+    "label": "To Oracle",
+    "source": "eWeek and Oracle 10-K",
+    "tag": "P",
+    "value_bn": 7.4
+   },
+   "dataset": "markets-valuations",
+   "key": "sun|2010-01-27|deal",
+   "position": 9
+  },
+  {
+   "body": {
+    "company": "palm",
+    "date": "2010-04-28",
+    "high_bn": null,
+    "kind": "deal",
+    "label": "To HP",
+    "source": "HP and Palm release",
+    "tag": "P",
+    "value_bn": 1.2
+   },
+   "dataset": "markets-valuations",
+   "key": "palm|2010-04-28|deal",
+   "position": 10
+  },
+  {
+   "body": {
+    "company": "yahoo",
+    "date": "2017-06-13",
+    "high_bn": null,
+    "kind": "deal",
+    "label": "To Verizon (from 4.83)",
+    "source": "Verizon 10-Q",
+    "tag": "P",
+    "value_bn": 4.48
+   },
+   "dataset": "markets-valuations",
+   "key": "yahoo|2017-06-13|deal",
+   "position": 11
+  },
+  {
+   "body": {
+    "company": "arm",
+    "date": "2023-09-14",
+    "high_bn": 54.5,
+    "kind": "ipo",
+    "label": "IPO at $51",
+    "source": "Fortune and StoneX",
+    "tag": "J",
+    "value_bn": 52.3
+   },
+   "dataset": "markets-valuations",
+   "key": "arm|2023-09-14|ipo",
+   "position": 12
+  },
+  {
+   "body": {
+    "company": "vmware",
+    "date": "2023-11-22",
+    "high_bn": 69.0,
+    "kind": "deal",
+    "label": "To Broadcom",
+    "source": "VMware DEF 14A",
+    "tag": "P",
+    "value_bn": 61.0
+   },
+   "dataset": "markets-valuations",
+   "key": "vmware|2023-11-22|deal",
+   "position": 13
+  },
+  {
+   "body": {
+    "company": "openai",
+    "date": "2025-03",
+    "high_bn": null,
+    "kind": "private-round",
+    "label": "Post-money",
+    "source": "RevenueMemo",
+    "tag": "B",
+    "value_bn": 300.0
+   },
+   "dataset": "markets-valuations",
+   "key": "openai|2025-03|private-round",
+   "position": 14
+  },
+  {
+   "body": {
+    "company": "coreweave",
+    "date": "2025-03-27",
+    "high_bn": 23.0,
+    "kind": "ipo",
+    "label": "IPO at $40",
+    "source": "CoreWeave and CNBC",
+    "tag": "P",
+    "value_bn": 19.0
+   },
+   "dataset": "markets-valuations",
+   "key": "coreweave|2025-03-27|ipo",
+   "position": 15
+  },
+  {
+   "body": {
+    "company": "anthropic",
+    "date": "2026-02",
+    "high_bn": null,
+    "kind": "private-round",
+    "label": "Series G",
+    "source": "Pinggy and ValueAddVC",
+    "tag": "B",
+    "value_bn": 380.0
+   },
+   "dataset": "markets-valuations",
+   "key": "anthropic|2026-02|private-round",
+   "position": 16
+  },
+  {
+   "body": {
+    "company": "openai",
+    "date": "2026-03-31",
+    "high_bn": null,
+    "kind": "private-round",
+    "label": "Post-money",
+    "source": "Reuters",
+    "tag": "J",
+    "value_bn": 852.0
+   },
+   "dataset": "markets-valuations",
+   "key": "openai|2026-03-31|private-round",
+   "position": 17
+  },
+  {
+   "body": {
+    "company": "anthropic",
+    "date": "2026-05-28",
+    "high_bn": null,
+    "kind": "private-round",
+    "label": "Series H",
+    "source": "Pinggy and ValueAddVC",
+    "tag": "B",
+    "value_bn": 965.0
+   },
+   "dataset": "markets-valuations",
+   "key": "anthropic|2026-05-28|private-round",
+   "position": 18
+  },
+  {
+   "body": {
+    "company": "nvidia",
+    "date": "2026-10-09",
+    "high_bn": null,
+    "kind": "market-cap",
+    "label": "Market cap",
+    "source": "finhacker.cz",
+    "tag": "B",
+    "value_bn": 5536.0
+   },
+   "dataset": "markets-valuations",
+   "key": "nvidia|2026-10-09|market-cap",
+   "position": 19
+  },
+  {
+   "body": {
+    "company": "apple",
+    "date": "2026-10-09",
+    "high_bn": null,
+    "kind": "market-cap",
+    "label": "Market cap",
+    "source": "finhacker.cz",
+    "tag": "B",
+    "value_bn": 4918.0
+   },
+   "dataset": "markets-valuations",
+   "key": "apple|2026-10-09|market-cap",
+   "position": 20
+  },
+  {
+   "body": {
+    "company": "google",
+    "date": "2026-10-09",
+    "high_bn": null,
+    "kind": "market-cap",
+    "label": "Market cap (Alphabet)",
+    "source": "finhacker.cz",
+    "tag": "B",
+    "value_bn": 4301.0
+   },
+   "dataset": "markets-valuations",
+   "key": "google|2026-10-09|market-cap",
+   "position": 21
+  },
+  {
+   "body": {
+    "company": "microsoft",
+    "date": "2026-10-09",
+    "high_bn": null,
+    "kind": "market-cap",
+    "label": "Market cap",
+    "source": "finhacker.cz",
+    "tag": "B",
+    "value_bn": 3974.0
+   },
+   "dataset": "markets-valuations",
+   "key": "microsoft|2026-10-09|market-cap",
+   "position": 22
+  },
+  {
+   "body": {
+    "company": "amazon",
+    "date": "2026-10-09",
+    "high_bn": null,
+    "kind": "market-cap",
+    "label": "Market cap",
+    "source": "finhacker.cz",
+    "tag": "B",
+    "value_bn": 2830.0
+   },
+   "dataset": "markets-valuations",
+   "key": "amazon|2026-10-09|market-cap",
+   "position": 23
+  },
+  {
+   "body": {
+    "company": "broadcom",
+    "date": "2026-10-09",
+    "high_bn": null,
+    "kind": "market-cap",
+    "label": "Market cap",
+    "source": "finhacker.cz",
+    "tag": "B",
+    "value_bn": 1726.0
+   },
+   "dataset": "markets-valuations",
+   "key": "broadcom|2026-10-09|market-cap",
+   "position": 24
+  },
+  {
+   "body": {
+    "company": "amd",
+    "date": "2026-10-09",
+    "high_bn": null,
+    "kind": "market-cap",
+    "label": "Market cap",
+    "source": "finhacker.cz",
+    "tag": "B",
+    "value_bn": 992.0
+   },
+   "dataset": "markets-valuations",
+   "key": "amd|2026-10-09|market-cap",
+   "position": 25
+  },
+  {
+   "body": {
+    "company": "tsmc",
+    "date": "2026-10",
+    "high_bn": null,
+    "kind": "market-cap",
+    "label": "Market cap",
+    "source": "AlphaSense",
+    "tag": "B",
+    "value_bn": 2450.0
+   },
+   "dataset": "markets-valuations",
+   "key": "tsmc|2026-10|market-cap",
+   "position": 26
+  },
+  {
+   "body": {
+    "area": "IN",
+    "exclude": "used|refurbish|foldable|feature phone|wearable",
+    "pattern": "India.*smartphone|smartphone.*India",
+    "search": "smartphone",
+    "segment": "smartphones",
+    "source": "idc"
+   },
+   "dataset": "markets-press",
+   "key": "idc|smartphones|IN",
+   "position": 0
+  },
+  {
+   "body": {
+    "area": "CN",
+    "exclude": "used|refurbish|foldable|wearable",
+    "pattern": "China.*smartphone|smartphone.*China",
+    "search": "smartphone",
+    "segment": "smartphones",
+    "source": "idc"
+   },
+   "dataset": "markets-press",
+   "key": "idc|smartphones|CN",
+   "position": 1
+  },
+  {
+   "body": {
+    "area": "JP",
+    "exclude": null,
+    "pattern": "Japan.*smartphone|smartphone.*Japan",
+    "search": "smartphone",
+    "segment": "smartphones",
+    "source": "idc"
+   },
+   "dataset": "markets-press",
+   "key": "idc|smartphones|JP",
+   "position": 2
+  },
+  {
+   "body": {
+    "area": "ID",
+    "exclude": null,
+    "pattern": "Indonesia.*smartphone|smartphone.*Indonesia",
+    "search": "smartphone",
+    "segment": "smartphones",
+    "source": "idc"
+   },
+   "dataset": "markets-press",
+   "key": "idc|smartphones|ID",
+   "position": 3
+  },
+  {
+   "body": {
+    "area": "TH",
+    "exclude": null,
+    "pattern": "Thailand.*smartphone|smartphone.*Thailand",
+    "search": "smartphone",
+    "segment": "smartphones",
+    "source": "idc"
+   },
+   "dataset": "markets-press",
+   "key": "idc|smartphones|TH",
+   "position": 4
+  },
+  {
+   "body": {
+    "area": "VN",
+    "exclude": null,
+    "pattern": "Vietnam.*smartphone|smartphone.*Vietnam",
+    "search": "smartphone",
+    "segment": "smartphones",
+    "source": "idc"
+   },
+   "dataset": "markets-press",
+   "key": "idc|smartphones|VN",
+   "position": 5
+  },
+  {
+   "body": {
+    "area": "PH",
+    "exclude": null,
+    "pattern": "Philippines.*smartphone|smartphone.*Philippines",
+    "search": "smartphone",
+    "segment": "smartphones",
+    "source": "idc"
+   },
+   "dataset": "markets-press",
+   "key": "idc|smartphones|PH",
+   "position": 6
+  },
+  {
+   "body": {
+    "area": "ww",
+    "exclude": "used|refurbish|foldable|feature phone|wearable|AR/VR|India|China|Chinese|Japan|Philippines|Middle East|Africa|Europe|Asia|Canada|Latin America|Indonesia|Thailand|Vietnam|Malaysia|Singapore|Korea|Australia|Turkey|Saudi|Emirates|Brazil|Mexico|United States|U\\.S\\.|\\bUS\\b",
+    "pattern": "smartphone",
+    "search": "smartphone",
+    "segment": "smartphones",
+    "source": "idc"
+   },
+   "dataset": "markets-press",
+   "key": "idc|smartphones|ww",
+   "position": 7
+  },
+  {
+   "body": {
+    "area": "IN",
+    "exclude": "monitor|workstation|chromebook|tablet|gaming",
+    "pattern": "India.*\\bPCs?\\b|\\bPCs?\\b.*India",
+    "search": "PC",
+    "segment": "pcs",
+    "source": "idc"
+   },
+   "dataset": "markets-press",
+   "key": "idc|pcs|IN",
+   "position": 8
+  },
+  {
+   "body": {
+    "area": "PH",
+    "exclude": "monitor|workstation|chromebook|tablet|gaming",
+    "pattern": "Philippines.*\\bPCs?\\b|\\bPCs?\\b.*Philippines",
+    "search": "PC",
+    "segment": "pcs",
+    "source": "idc"
+   },
+   "dataset": "markets-press",
+   "key": "idc|pcs|PH",
+   "position": 9
+  },
+  {
+   "body": {
+    "area": "ww",
+    "exclude": "monitor|workstation|chromebook|tablet|gaming|peripheral|India|China|Chinese|Japan|Philippines|Middle East|Africa|Europe|Asia|Canada|Latin America|Indonesia|Thailand|Vietnam|Malaysia|Singapore|Korea|Australia|Turkey|Saudi|Emirates|Brazil|Mexico|United States|U\\.S\\.|\\bUS\\b",
+    "pattern": "\\bPCs?\\b",
+    "search": "PC",
+    "segment": "pcs",
+    "source": "idc"
+   },
+   "dataset": "markets-press",
+   "key": "idc|pcs|ww",
+   "position": 10
+  },
+  {
+   "body": {
+    "area": "IN",
+    "exclude": "chromebook",
+    "pattern": "India.*tablet|tablet.*India",
+    "search": "tablet",
+    "segment": "tablets",
+    "source": "idc"
+   },
+   "dataset": "markets-press",
+   "key": "idc|tablets|IN",
+   "position": 11
+  },
+  {
+   "body": {
+    "area": "ww",
+    "exclude": "chromebook|India|China|Chinese|Japan|Philippines|Middle East|Africa|Europe|Asia|Canada|Latin America|Indonesia|Thailand|Vietnam|Malaysia|Singapore|Korea|Australia|Turkey|Saudi|Emirates|Brazil|Mexico|United States|U\\.S\\.|\\bUS\\b",
+    "pattern": "tablet",
+    "search": "tablet",
+    "segment": "tablets",
+    "source": "idc"
+   },
+   "dataset": "markets-press",
+   "key": "idc|tablets|ww",
+   "position": 12
+  },
+  {
+   "body": {
+    "area": "ww",
+    "exclude": "forecast|projected|expected|outlook|will |to reach|to grow|to undergo|module|price|contract|spot|HBM|capex|wafer|inventor|shipment|memory market revenue|packaging|earthquake|outage|capacity|equipment",
+    "pattern": "foundr(y|ies).*(revenue|ranking|market share)|(revenue|ranking|top 10|top ten|top-10).*foundr(y|ies)",
+    "search": null,
+    "segment": "foundry",
+    "source": "trendforce"
+   },
+   "dataset": "markets-press",
+   "key": "trendforce|foundry|ww",
+   "note": "TrendForce: the quarterly revenue rankings (titles only; the forecasts and price releases left out).",
+   "position": 13
+  },
+  {
+   "body": {
+    "area": "ww",
+    "exclude": "forecast|projected|expected|outlook|will |to reach|to grow|module|price|contract|spot|HBM|mobile DRAM|server DRAM|enterprise SSD|capex|wafer|inventor|shipment|NAND",
+    "pattern": "\\bDRAM\\b.*(revenue|ranking|market share)|(revenue|ranking).*\\bDRAM\\b",
+    "search": null,
+    "segment": "dram",
+    "source": "trendforce"
+   },
+   "dataset": "markets-press",
+   "key": "trendforce|dram|ww",
+   "position": 14
+  },
+  {
+   "body": {
+    "area": "ww",
+    "exclude": "forecast|projected|expected|outlook|will |to reach|to grow|module|price|contract|spot|HBM|mobile DRAM|server DRAM|enterprise SSD|capex|wafer|inventor|shipment|DRAM",
+    "pattern": "NAND.*(revenue|ranking|market share|brand)|(revenue|ranking).*NAND",
+    "search": null,
+    "segment": "nand",
+    "source": "trendforce"
+   },
+   "dataset": "markets-press",
+   "key": "trendforce|nand|ww",
+   "position": 15
+  },
+  {
+   "body": "Elpida",
+   "dataset": "markets-press-names",
+   "key": "Elpida",
+   "position": 0
+  },
+  {
+   "body": "Powerchip",
+   "dataset": "markets-press-names",
+   "key": "Powerchip",
+   "position": 1
+  },
+  {
+   "body": "ProMOS",
+   "dataset": "markets-press-names",
+   "key": "ProMOS",
+   "position": 2
+  },
+  {
+   "body": "Qimonda",
+   "dataset": "markets-press-names",
+   "key": "Qimonda",
+   "position": 3
+  },
+  {
+   "body": "Inotera",
+   "dataset": "markets-press-names",
+   "key": "Inotera",
+   "position": 4
+  },
+  {
+   "body": "Rexchip",
+   "dataset": "markets-press-names",
+   "key": "Rexchip",
+   "position": 5
+  },
+  {
+   "body": "Spansion",
+   "dataset": "markets-press-names",
+   "key": "Spansion",
+   "position": 6
+  },
+  {
+   "body": "Numonyx",
+   "dataset": "markets-press-names",
+   "key": "Numonyx",
+   "position": 7
+  },
+  {
+   "body": "Tower",
+   "dataset": "markets-press-names",
+   "key": "Tower",
+   "position": 8
+  },
+  {
+   "body": "PSMC",
+   "dataset": "markets-press-names",
+   "key": "PSMC",
+   "position": 9
+  },
+  {
+   "body": "VIS",
+   "dataset": "markets-press-names",
+   "key": "VIS",
+   "position": 10
+  },
+  {
+   "body": "Vanguard",
+   "dataset": "markets-press-names",
+   "key": "Vanguard",
+   "position": 11
+  },
+  {
+   "body": "Nexchip",
+   "dataset": "markets-press-names",
+   "key": "Nexchip",
+   "position": 12
+  },
+  {
+   "body": "Sharp",
+   "dataset": "markets-press-names",
+   "key": "Sharp",
+   "position": 13
+  },
+  {
+   "body": "Silicon Motion",
+   "dataset": "markets-press-names",
+   "key": "Silicon Motion",
+   "position": 14
+  },
+  {
+   "body": "Phison",
+   "dataset": "markets-press-names",
+   "key": "Phison",
+   "position": 15
+  },
+  {
+   "body": "Solidigm",
+   "dataset": "markets-press-names",
+   "key": "Solidigm",
+   "position": 16
+  },
+  {
+   "body": "Intel Foundry",
+   "dataset": "markets-press-names",
+   "key": "Intel Foundry",
+   "position": 17
+  },
+  {
+   "body": {
+    "area": "US",
+    "company": "ibm",
+    "label": "IBM",
+    "period": "1961",
+    "segment": "mainframes",
+    "source": "Fisher-McKie-Mancke via Cato 1985",
+    "tag": "A",
+    "value": 52.0
+   },
+   "dataset": "markets-manual-shares",
+   "key": "mainframes|US|1961|IBM|ibm",
+   "position": 0
+  },
+  {
+   "body": {
+    "area": "US",
+    "company": "ibm",
+    "label": "IBM",
+    "period": "1968",
+    "segment": "mainframes",
+    "source": "Fisher-McKie-Mancke via Cato 1985",
+    "tag": "A",
+    "value": 50.0
+   },
+   "dataset": "markets-manual-shares",
+   "key": "mainframes|US|1968|IBM|ibm",
+   "position": 1
+  },
+  {
+   "body": {
+    "area": "US",
+    "company": "ibm",
+    "label": "IBM",
+    "period": "1972",
+    "segment": "mainframes",
+    "source": "Fisher-McKie-Mancke via Cato 1985",
+    "tag": "A",
+    "value": 37.0
+   },
+   "dataset": "markets-manual-shares",
+   "key": "mainframes|US|1972|IBM|ibm",
+   "position": 2
+  },
+  {
+   "body": {
+    "area": "US",
+    "company": "ibm",
+    "label": "IBM (mainframe sales)",
+    "period": "1981",
+    "segment": "mainframes",
+    "source": "Fisher-McKie-Mancke via Cato 1985",
+    "tag": "A",
+    "value": 69.4
+   },
+   "dataset": "markets-manual-shares",
+   "key": "mainframes|US|1981|IBM (mainframe sales)|ibm",
+   "position": 3
+  },
+  {
+   "body": {
+    "area": "US",
+    "company": "ibm",
+    "label": "IBM",
+    "period": "1982",
+    "segment": "mainframes",
+    "source": "Fisher-McKie-Mancke via Cato 1985 (approx.)",
+    "tag": "A",
+    "value": 37.0
+   },
+   "dataset": "markets-manual-shares",
+   "key": "mainframes|US|1982|IBM|ibm",
+   "position": 4
+  },
+  {
+   "body": {
+    "area": "US",
+    "company": "ibm",
+    "label": "IBM (mainframe sales)",
+    "period": "1983",
+    "segment": "mainframes",
+    "source": "Fisher-McKie-Mancke via Cato 1985",
+    "tag": "A",
+    "value": 73.8
+   },
+   "dataset": "markets-manual-shares",
+   "key": "mainframes|US|1983|IBM (mainframe sales)|ibm",
+   "position": 5
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "ibm",
+    "label": "IBM (computers)",
+    "period": "1976",
+    "segment": "mainframes",
+    "source": "CMU slides",
+    "tag": "B",
+    "value": 50.0
+   },
+   "dataset": "markets-manual-shares",
+   "key": "mainframes|ww|1976|IBM (computers)|ibm",
+   "position": 6
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "ibm",
+    "label": "IBM (computers)",
+    "period": "1985",
+    "segment": "mainframes",
+    "source": "CMU slides",
+    "tag": "B",
+    "value": 25.0
+   },
+   "dataset": "markets-manual-shares",
+   "key": "mainframes|ww|1985|IBM (computers)|ibm",
+   "position": 7
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "ibm",
+    "label": "IBM PC",
+    "period": "1984",
+    "segment": "pcs",
+    "source": "Dataquest via transcript (weak)",
+    "tag": "B",
+    "value": 26.0
+   },
+   "dataset": "markets-manual-shares",
+   "key": "pcs|ww|1984|IBM PC|ibm",
+   "position": 8
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "lenovo",
+    "label": "Lenovo",
+    "period": "2025",
+    "segment": "pcs",
+    "source": "Gartner",
+    "tag": "I",
+    "value": 27.2
+   },
+   "dataset": "markets-manual-shares",
+   "key": "pcs|ww|2025|Lenovo|lenovo",
+   "position": 9
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "dell",
+    "label": "Dell",
+    "period": "2025",
+    "segment": "pcs",
+    "source": "Gartner",
+    "tag": "I",
+    "value": 15.3
+   },
+   "dataset": "markets-manual-shares",
+   "key": "pcs|ww|2025|Dell|dell",
+   "position": 10
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "apple",
+    "label": "Apple",
+    "period": "2025",
+    "segment": "pcs",
+    "source": "Gartner",
+    "tag": "I",
+    "value": 9.2
+   },
+   "dataset": "markets-manual-shares",
+   "key": "pcs|ww|2025|Apple|apple",
+   "position": 11
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "intel",
+    "label": "Intel",
+    "period": "2026Q2",
+    "segment": "x86",
+    "source": "Mercury Research",
+    "tag": "I",
+    "value": 69.3
+   },
+   "dataset": "markets-manual-shares",
+   "key": "x86|ww|2026Q2|Intel|intel",
+   "position": 12
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "amd",
+    "label": "AMD",
+    "period": "2026Q2",
+    "segment": "x86",
+    "source": "Mercury Research",
+    "tag": "I",
+    "value": 30.7
+   },
+   "dataset": "markets-manual-shares",
+   "key": "x86|ww|2026Q2|AMD|amd",
+   "position": 13
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "nokia",
+    "label": "Nokia",
+    "period": "2007",
+    "segment": "smartphones",
+    "source": "Gartner (sales to end users)",
+    "tag": "I",
+    "value": 49.4
+   },
+   "dataset": "markets-manual-shares",
+   "key": "smartphones|ww|2007|Nokia|nokia",
+   "position": 14
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "nokia",
+    "label": "Nokia",
+    "period": "2008",
+    "segment": "smartphones",
+    "source": "Gartner (sales to end users)",
+    "tag": "I",
+    "value": 43.7
+   },
+   "dataset": "markets-manual-shares",
+   "key": "smartphones|ww|2008|Nokia|nokia",
+   "position": 15
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "nokia",
+    "label": "Symbian",
+    "period": "2008",
+    "segment": "smartphone-os-sales",
+    "source": "Gartner",
+    "tag": "I",
+    "value": 52.4
+   },
+   "dataset": "markets-manual-shares",
+   "key": "smartphone-os-sales|ww|2008|Symbian|nokia",
+   "position": 16
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "nokia",
+    "label": "Symbian",
+    "period": "2009",
+    "segment": "smartphone-os-sales",
+    "source": "Gartner",
+    "tag": "I",
+    "value": 46.9
+   },
+   "dataset": "markets-manual-shares",
+   "key": "smartphone-os-sales|ww|2009|Symbian|nokia",
+   "position": 17
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "blackberry",
+    "label": "RIM",
+    "period": "2009",
+    "segment": "smartphone-os-sales",
+    "source": "Gartner",
+    "tag": "I",
+    "value": 19.9
+   },
+   "dataset": "markets-manual-shares",
+   "key": "smartphone-os-sales|ww|2009|RIM|blackberry",
+   "position": 18
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "apple",
+    "label": "iOS",
+    "period": "2009",
+    "segment": "smartphone-os-sales",
+    "source": "Gartner",
+    "tag": "I",
+    "value": 14.4
+   },
+   "dataset": "markets-manual-shares",
+   "key": "smartphone-os-sales|ww|2009|iOS|apple",
+   "position": 19
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "google",
+    "label": "Android",
+    "period": "2009",
+    "segment": "smartphone-os-sales",
+    "source": "Gartner",
+    "tag": "I",
+    "value": 3.9
+   },
+   "dataset": "markets-manual-shares",
+   "key": "smartphone-os-sales|ww|2009|Android|google",
+   "position": 20
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "palm",
+    "label": "WebOS",
+    "period": "2009",
+    "segment": "smartphone-os-sales",
+    "source": "Gartner",
+    "tag": "I",
+    "value": 0.7
+   },
+   "dataset": "markets-manual-shares",
+   "key": "smartphone-os-sales|ww|2009|WebOS|palm",
+   "position": 21
+  },
+  {
+   "body": {
+    "area": "ww",
+    "company": "tsmc",
+    "label": "TSMC",
+    "period": "2024Q4",
+    "segment": "foundry",
+    "source": "TrendForce via the dossier",
+    "tag": "I",
+    "value": 67.1
+   },
+   "dataset": "markets-manual-shares",
+   "key": "foundry|ww|2024Q4|TSMC|tsmc",
+   "position": 22
+  }
+ ]
+}

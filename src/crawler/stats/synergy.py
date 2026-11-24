@@ -212,14 +212,15 @@ class SynergyResearchCrawler(BaseStatsCrawler):
         re.IGNORECASE,
     )
     ARTICLE_PATH: ClassVar[re.Pattern[str]] = re.compile(r"/articles/([^/]+)/?")
-    DATELINE: ClassVar[re.Pattern[str]] = re.compile(r"RENO, ?NV,? ([A-Z][a-z]+ \d{1,2}, \d{4})")
+    DATELINE: ClassVar[re.Pattern[str]] = re.compile(r"(?i:RENO, ?NV),? ([A-Z][a-z]+ \d{1,2}, \d{4})")
     ALT_QUARTER: ClassVar[re.Pattern[str]] = re.compile(r"\bQ([1-4])(\d{2})\b", re.IGNORECASE)
     WORLD_SIZE: ClassVar[re.Pattern[str]] = re.compile(
         rf"(?<!European ){PERIMETER} (?:were|have (?:now )?(?:comfortably )?(?:passed|reached)) "
         rf"(?:(?P<qualifier>{QUALIFIER}) ?)?(?:the )?\$(?P<value>{NUMBER}) ?billion"
     )
     TWELVE_MONTH: ClassVar[re.Pattern[str]] = re.compile(
-        rf"(?:(?:trailing twelve-month|full[- ]year \d{{4}}) revenues|revenues for the last four quarters(?: now)?) "
+        rf"(?:(?:trailing (?:twelve|12)-month|full[- ]year \d{{4}}) revenues"
+        rf"|revenues for the last four quarters(?: now)?) "
         rf"(?:reaching|of|exceeding) (?:{QUALIFIER} ?)?\$({NUMBER}) billion"
     )
     GROWTH: ClassVar[re.Pattern[str]] = re.compile(
@@ -230,11 +231,13 @@ class SynergyResearchCrawler(BaseStatsCrawler):
         r"|\bup (\d{1,3})% from the (?:first|second|third|fourth) quarter"
         r"|\bthe (\d{1,3})% growth over Q[1-4]"
         r"|\bmarket grew by (\d{1,3})% from the (?:first|second|third|fourth) quarter"
-        r"|\bjumped (\d{1,3})% from the (?:first|second|third|fourth) quarter",
+        r"|\bjumped (\d{1,3})% from the (?:first|second|third|fourth) quarter"
+        r"|\bjumping by an? (?:\w+ )?(\d{1,3})% year over year",
         re.IGNORECASE,
     )
     SHARES: ClassVar[re.Pattern[str]] = re.compile(
-        r"\bQ[1-4](?:'s)? (?:their )?(?:worldwide )?market shares? (?:were|was|of) (?P<first>\d{1,2})%,? "
+        r"\bQ[1-4](?:'s)? (?:their )?(?:worldwide )?market shares? (?:for these companies )?(?:were|was|of) "
+        r"(?P<first>\d{1,2})%,? "
         r"(?:(?P<second>\d{1,2})%,? )?and (?P<third>\d{1,2})%"
     )
     PLAYER_SHARES: ClassVar[Dict[MarketPlayer, Tuple[re.Pattern[str], ...]]] = {
@@ -855,9 +858,16 @@ class SynergyResearchCrawler(BaseStatsCrawler):
         """
         known = self.reports.get((report.period, report.region, report.segment))
         if known is None:
-            self.logger.debug("No earlier report for %s %s %s, keeping the report as read.", report.period, report.region, report.segment)
+            self.logger.debug(
+                "No earlier report for %s %s %s, keeping the report as read.",
+                report.period,
+                report.region,
+                report.segment,
+            )
             return report
-        self.logger.debug("Merging the report for %s %s %s with the one read earlier.", report.period, report.region, report.segment)
+        self.logger.debug(
+            "Merging the report for %s %s %s with the one read earlier.", report.period, report.region, report.segment
+        )
         primary, other = (report, known) if len(report.shares) >= len(known.shares) else (known, report)
         shared = {share.player for share in primary.shares}
         named = {mention.name for mention in primary.mentions}

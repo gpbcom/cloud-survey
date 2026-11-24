@@ -8,6 +8,7 @@ from PyQt6 import sip
 from PyQt6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
+from analytics.series.axis_rules import AxisRules
 from conftest import build_software, seed_marketplace
 from gui.charts.common.chart_labels import ChartLabels
 from gui.charts.panels.chart_panel import ChartPanel
@@ -285,6 +286,51 @@ class TestCompanyMetricsInThePicker:
         assert len(sections) >= 8, "one section per family"
         assert "net income" in net_income.toolTip().lower()
         assert len([value for value in y_box.actions_by_value if value.startswith("company-")]) == len(CompanyIndicator)
+
+    def test_the_x_axis_offers_the_company_metrics_by_family(self, analysis: ChartPanel) -> None:
+        x_box = analysis.picker.x_box
+
+        values = [x_box.itemData(index) for index in range(x_box.count())]
+        headers = [x_box.itemText(index) for index in range(x_box.count()) if x_box.itemData(index) is None]
+        revenue = x_box.options.item(x_box.findData(ChartMetric.COMPANY_REVENUE.value))
+
+        assert set(metric.value for metric in AxisRules.Y_METRICS[ChartScope.ANALYSIS]) <= set(values)
+        assert len(headers) >= 8, "one section per family"
+        assert all(title.startswith("Company financials") for title in headers)
+        popup = x_box.view()
+        assert popup is not None
+        assert x_box.sizeHint().width() < popup.minimumWidth(), "the list is wider than the box"
+        assert revenue is not None
+        assert revenue.isEnabled()
+        assert revenue.toolTip()
+
+    def test_the_section_titles_of_the_x_axis_cannot_be_chosen(self, analysis: ChartPanel) -> None:
+        x_box = analysis.picker.x_box
+
+        titles = [
+            item
+            for index in range(x_box.count())
+            if x_box.itemData(index) is None and (item := x_box.options.item(index))
+        ]
+
+        assert titles
+        assert not any(item.isEnabled() for item in titles)
+
+    def test_the_company_options_show_with_a_company_metric_on_x(self, qtbot: QtBot, analysis: ChartPanel) -> None:
+        options = analysis.picker.company_box
+        assert options is not None
+        analysis.picker.set_axes(
+            ChartAxes(scope=ChartScope.ANALYSIS, y=ChartMetric.CATALOGUE_SIZE, series_by=SeriesGrouping.COMPANY)
+        )
+        assert options.isHidden()
+
+        with qtbot.waitSignal(analysis.picker.axes_changed) as blocker:
+            analysis.picker.x_box.setCurrentIndex(analysis.picker.x_box.findData(ChartMetric.COMPANY_REVENUE.value))
+
+        assert blocker.args[0].x is ChartMetric.COMPANY_REVENUE
+        assert blocker.args[0].in_usd
+        assert not options.isHidden()
+        assert options.in_usd(), "the picker shows the currency drawn"
 
     def test_the_company_options_show_with_a_company_metric(self, qtbot: QtBot, analysis: ChartPanel) -> None:
         options = analysis.picker.company_box

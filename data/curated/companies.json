@@ -1,0 +1,5261 @@
+{
+ "identifiers": [
+  {
+   "company": "acer",
+   "kind": "sec-cik",
+   "note": "ACER INC: SC TO-T/13D only (2002-2012, as an acquirer), no statements; no XBRL",
+   "position": 0,
+   "value": "0001093632"
+  },
+  {
+   "company": "acer",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Acer Inc"
+  },
+  {
+   "company": "acer",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Acer Incorporated"
+  },
+  {
+   "company": "acer",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "宏碁股份有限公司"
+  },
+  {
+   "company": "acer",
+   "kind": "patent-exclude",
+   "position": 0,
+   "value": "(?i)therapeutic|acera\\b|acerus|acer fiduciary"
+  },
+  {
+   "company": "acer",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210143126"
+  },
+  {
+   "company": "alibaba",
+   "kind": "sec-cik",
+   "note": "Alibaba Group Holding Ltd (20-F filer); XBRL 200",
+   "position": 0,
+   "value": "0001577552"
+  },
+  {
+   "company": "alibaba",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Alibaba Group Holding Ltd"
+  },
+  {
+   "company": "alibaba",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "阿里巴巴集团控股有限公司"
+  },
+  {
+   "company": "alibaba",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Alibaba China Co Ltd"
+  },
+  {
+   "company": "alibaba",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "阿里巴巴(中国)有限公司"
+  },
+  {
+   "company": "alibaba",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Alibaba Cloud Computing Ltd"
+  },
+  {
+   "company": "alibaba",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "阿里云计算有限公司"
+  },
+  {
+   "company": "alibaba",
+   "kind": "patent-assignee",
+   "position": 6,
+   "value": "Alibaba Damo Hangzhou Technology Co Ltd"
+  },
+  {
+   "company": "alibaba",
+   "kind": "patent-assignee",
+   "position": 7,
+   "value": "T-Head Shanghai Semiconductor Co Ltd"
+  },
+  {
+   "company": "alibaba",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I45928872"
+  },
+  {
+   "company": "amazon",
+   "kind": "sec-cik",
+   "note": "AMAZON COM INC (parent of AWS, which never filed on its own); XBRL 200",
+   "position": 0,
+   "value": "0001018724"
+  },
+  {
+   "company": "amazon",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Amazon Technologies Inc"
+  },
+  {
+   "company": "amazon",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Amazon.com Inc"
+  },
+  {
+   "company": "amazon",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Amazon.com Services LLC"
+  },
+  {
+   "company": "amazon",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Zoox Inc"
+  },
+  {
+   "company": "amazon",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I1311688040"
+  },
+  {
+   "company": "amazon",
+   "kind": "openalex-exclude",
+   "position": 0,
+   "value": "Amazon Environmental Research|\\bIPAM\\b"
+  },
+  {
+   "company": "amazon",
+   "kind": "openalex-exclude",
+   "position": 1,
+   "value": "Science Panel for the Amazon"
+  },
+  {
+   "company": "amazon",
+   "kind": "openalex-exclude",
+   "position": 2,
+   "value": "\\bSIPAM\\b|Protection of (the )?Amazon|Amazonian Protection"
+  },
+  {
+   "company": "amazon",
+   "kind": "openalex-exclude",
+   "position": 3,
+   "value": "Amazon (Conservation|Frontlines|Coordination|Biobusiness|Research and Conservation|Basin|River|Rain ?forest|Forest|Cooperation|Institute of)"
+  },
+  {
+   "company": "amazon",
+   "kind": "openalex-exclude",
+   "position": 4,
+   "value": "Amazon Science Peru"
+  },
+  {
+   "company": "amazon",
+   "kind": "openalex-exclude",
+   "position": 5,
+   "value": "\\bAmazon(ia|ian|as|ica)\\b|Amaz[ôo]nia"
+  },
+  {
+   "company": "amazon",
+   "kind": "openalex-exclude",
+   "position": 6,
+   "value": "Galileo of Amazon"
+  },
+  {
+   "company": "amazon",
+   "kind": "openalex-exclude",
+   "position": 7,
+   "value": "(Universidade|Universidad).*Amazon|Amazon.*(Universidade|Universidad)"
+  },
+  {
+   "company": "amd",
+   "kind": "sec-cik",
+   "note": "ADVANCED MICRO DEVICES INC; XBRL 200",
+   "position": 0,
+   "value": "0000002488"
+  },
+  {
+   "company": "amd",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Advanced Micro Devices Inc"
+  },
+  {
+   "company": "amd",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "ATI Technologies ULC"
+  },
+  {
+   "company": "amd",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "ATI Technologies Inc"
+  },
+  {
+   "company": "amd",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Xilinx Inc"
+  },
+  {
+   "company": "amd",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210137977"
+  },
+  {
+   "company": "anthropic",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Anthropic PBC"
+  },
+  {
+   "company": "anthropic",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4387930290"
+  },
+  {
+   "company": "aol",
+   "kind": "sec-cik",
+   "note": "AOL Inc. (2009 Time Warner spin-off, filings to 2018); XBRL 200",
+   "position": 0,
+   "value": "0001468516"
+  },
+  {
+   "company": "aol",
+   "kind": "sec-cik",
+   "note": "AOL LLC (former AMERICA ONLINE INC), filings 1994-2010; no XBRL. AOL Time Warner (now Time Warner, AT&T's WarnerMedia) left out.",
+   "position": 1,
+   "value": "0000883780"
+  },
+  {
+   "company": "aol",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "America Online Inc"
+  },
+  {
+   "company": "aol",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "AOL Inc"
+  },
+  {
+   "company": "aol",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "AOL LLC"
+  },
+  {
+   "company": "aol",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "AOL Advertising Inc"
+  },
+  {
+   "company": "aol",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I1307721752"
+  },
+  {
+   "company": "apollo",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Apollo Computer Inc"
+  },
+  {
+   "company": "apple",
+   "kind": "sec-cik",
+   "note": "Apple Inc. (former APPLE COMPUTER INC); XBRL 200",
+   "position": 0,
+   "value": "0000320193"
+  },
+  {
+   "company": "apple",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Apple Inc"
+  },
+  {
+   "company": "apple",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Apple Computer Inc"
+  },
+  {
+   "company": "apple",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Beats Electronics LLC"
+  },
+  {
+   "company": "apple",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210153776"
+  },
+  {
+   "company": "apple",
+   "kind": "openalex-institution",
+   "position": 1,
+   "value": "I4210107260"
+  },
+  {
+   "company": "arm",
+   "kind": "sec-cik",
+   "note": "ARM HOLDINGS PLC /UK (2023 IPO, former Arm Holdings Ltd); XBRL 200",
+   "position": 0,
+   "value": "0001973239"
+  },
+  {
+   "company": "arm",
+   "kind": "sec-cik",
+   "note": "ARM HOLDINGS PLC (20-F filer 1999-2016, until the SoftBank buy-out); no XBRL",
+   "position": 1,
+   "value": "0001057997"
+  },
+  {
+   "company": "arm",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "ARM Ltd"
+  },
+  {
+   "company": "arm",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Advanced RISC Machines Ltd"
+  },
+  {
+   "company": "arm",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "ARM IP Ltd"
+  },
+  {
+   "company": "arm",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Apical Ltd"
+  },
+  {
+   "company": "arm",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I2801109035"
+  },
+  {
+   "company": "ashton-tate",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Ashton Tate"
+  },
+  {
+   "company": "ashton-tate",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Ashton-Tate"
+  },
+  {
+   "company": "asus",
+   "kind": "sec-cik",
+   "note": "Asustek Computer Inc.: Form CB/F-X only (2009-2010 tender), no statements; no XBRL",
+   "position": 0,
+   "value": "0001478813"
+  },
+  {
+   "company": "asus",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "ASUSTeK Computer Inc"
+  },
+  {
+   "company": "asus",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "華碩電腦股份有限公司"
+  },
+  {
+   "company": "asus",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I3020783763"
+  },
+  {
+   "company": "att",
+   "kind": "sec-cik",
+   "note": "AT&T INC. (former SBC COMMUNICATIONS INC, SOUTHWESTERN BELL CORP); XBRL 200",
+   "position": 0,
+   "value": "0000732717"
+  },
+  {
+   "company": "att",
+   "kind": "sec-cik",
+   "note": "AT&T CORP (former AMERICAN TELEPHONE & TELEGRAPH CO), filings 1999-2007 in the recent block; no XBRL",
+   "position": 1,
+   "value": "0000005907"
+  },
+  {
+   "company": "att",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "AT&T Intellectual Property I LP"
+  },
+  {
+   "company": "att",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "AT&T Intellectual Property II LP"
+  },
+  {
+   "company": "att",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "AT&T Corp"
+  },
+  {
+   "company": "att",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "American Telephone and Telegraph Co"
+  },
+  {
+   "company": "att",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "AT&T Bell Laboratories"
+  },
+  {
+   "company": "att",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Bell Telephone Laboratories Inc"
+  },
+  {
+   "company": "att",
+   "kind": "patent-assignee",
+   "position": 6,
+   "value": "AT&T Mobility II LLC"
+  },
+  {
+   "company": "att",
+   "kind": "patent-assignee",
+   "position": 7,
+   "value": "SBC Knowledge Ventures LP"
+  },
+  {
+   "company": "att",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I1283103587"
+  },
+  {
+   "company": "baidu",
+   "kind": "sec-cik",
+   "note": "Baidu, Inc. (former Baidu.com, Inc.; 20-F filer); XBRL 200",
+   "position": 0,
+   "value": "0001329099"
+  },
+  {
+   "company": "baidu",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Beijing Baidu Netcom Science and Technology Co Ltd"
+  },
+  {
+   "company": "baidu",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "北京百度网讯科技有限公司"
+  },
+  {
+   "company": "baidu",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Baidu Online Network Technology Beijing Co Ltd"
+  },
+  {
+   "company": "baidu",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "百度在线网络技术(北京)有限公司"
+  },
+  {
+   "company": "baidu",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Baidu USA LLC"
+  },
+  {
+   "company": "baidu",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Apollo Intelligent Driving Technology Beijing Co Ltd"
+  },
+  {
+   "company": "baidu",
+   "kind": "patent-assignee",
+   "position": 6,
+   "value": "Kunlunxin Technology Beijing Co Ltd"
+  },
+  {
+   "company": "baidu",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I98301712"
+  },
+  {
+   "company": "bbk",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Guangdong Oppo Mobile Telecommunications Corp Ltd"
+  },
+  {
+   "company": "bbk",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "OPPO广东移动通信有限公司"
+  },
+  {
+   "company": "bbk",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Vivo Mobile Communication Co Ltd"
+  },
+  {
+   "company": "bbk",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "维沃移动通信有限公司"
+  },
+  {
+   "company": "bbk",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "OnePlus Technology Shenzhen Co Ltd"
+  },
+  {
+   "company": "bbk",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Realme Chongqing Mobile Telecommunications Corp Ltd"
+  },
+  {
+   "company": "bbk",
+   "kind": "patent-assignee",
+   "position": 6,
+   "value": "Guangdong BBK Electronics Industry Co Ltd"
+  },
+  {
+   "company": "bbk",
+   "kind": "patent-assignee",
+   "position": 7,
+   "value": "广东步步高电子工业有限公司"
+  },
+  {
+   "company": "blackberry",
+   "kind": "sec-cik",
+   "note": "BLACKBERRY Ltd (former RESEARCH IN MOTION LTD; 40-F, then 10-K filer); XBRL 200",
+   "position": 0,
+   "value": "0001070235"
+  },
+  {
+   "company": "blackberry",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "BlackBerry Ltd"
+  },
+  {
+   "company": "blackberry",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Research In Motion Ltd"
+  },
+  {
+   "company": "blackberry",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "BlackBerry Corp"
+  },
+  {
+   "company": "blackberry",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "QNX Software Systems Ltd"
+  },
+  {
+   "company": "blackberry",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "2236008 Ontario Inc"
+  },
+  {
+   "company": "blackberry",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Cylance Inc"
+  },
+  {
+   "company": "blackberry",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210139826"
+  },
+  {
+   "company": "borland",
+   "kind": "sec-cik",
+   "note": "BORLAND SOFTWARE CORP (former INPRISE CORP, BORLAND INTERNATIONAL INC /DE/), filings 1994-2010; no XBRL",
+   "position": 0,
+   "value": "0000853273"
+  },
+  {
+   "company": "borland",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Borland International Inc"
+  },
+  {
+   "company": "borland",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Borland Software Corp"
+  },
+  {
+   "company": "borland",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Inprise Corp"
+  },
+  {
+   "company": "broadcom",
+   "kind": "sec-cik",
+   "note": "Broadcom Inc. (2018 redomicile, former Broadcom Ltd); XBRL 200",
+   "position": 0,
+   "value": "0001730168"
+  },
+  {
+   "company": "broadcom",
+   "kind": "sec-cik",
+   "note": "Broadcom Pte. Ltd. (former Broadcom Ltd, Pavonia Ltd: the 2016-2018 parent); XBRL 200",
+   "position": 1,
+   "value": "0001649338"
+  },
+  {
+   "company": "broadcom",
+   "kind": "sec-cik",
+   "note": "Avago Technologies LTD (2008-2016); XBRL 200",
+   "position": 2,
+   "value": "0001441634"
+  },
+  {
+   "company": "broadcom",
+   "kind": "sec-cik",
+   "note": "BROADCOM CORP (the original Irvine Broadcom, acquired by Avago in 2016); XBRL 200",
+   "position": 3,
+   "value": "0001054374"
+  },
+  {
+   "company": "broadcom",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Broadcom Corp"
+  },
+  {
+   "company": "broadcom",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Avago Technologies General IP Singapore Pte Ltd"
+  },
+  {
+   "company": "broadcom",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Avago Technologies International Sales Pte Ltd"
+  },
+  {
+   "company": "broadcom",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Broadcom International Pte Ltd"
+  },
+  {
+   "company": "broadcom",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "LSI Corp"
+  },
+  {
+   "company": "broadcom",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Brocade Communications Systems LLC"
+  },
+  {
+   "company": "broadcom",
+   "kind": "patent-assignee",
+   "position": 6,
+   "value": "CA Inc"
+  },
+  {
+   "company": "broadcom",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210127325"
+  },
+  {
+   "company": "china-mobile",
+   "kind": "sec-cik",
+   "position": 0,
+   "value": "0001117795"
+  },
+  {
+   "company": "china-telecom",
+   "kind": "sec-cik",
+   "position": 0,
+   "value": "0001191255"
+  },
+  {
+   "company": "cisco",
+   "kind": "sec-cik",
+   "note": "CISCO SYSTEMS, INC.; XBRL 200",
+   "position": 0,
+   "value": "0000858877"
+  },
+  {
+   "company": "cisco",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Cisco Technology Inc"
+  },
+  {
+   "company": "cisco",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Cisco Systems Inc"
+  },
+  {
+   "company": "cisco",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Scientific-Atlanta LLC"
+  },
+  {
+   "company": "cisco",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Splunk Inc"
+  },
+  {
+   "company": "cisco",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I135428043"
+  },
+  {
+   "company": "commodore",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Commodore Business Machines Inc"
+  },
+  {
+   "company": "commodore",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Commodore Electronics Ltd"
+  },
+  {
+   "company": "commodore",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Commodore International Ltd"
+  },
+  {
+   "company": "commodore",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Commodore-Amiga Inc"
+  },
+  {
+   "company": "compaq",
+   "kind": "sec-cik",
+   "note": "COMPAQ COMPUTER CORP, filings 1994-2002; no XBRL",
+   "position": 0,
+   "value": "0000714154"
+  },
+  {
+   "company": "compaq",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Compaq Computer Corp"
+  },
+  {
+   "company": "compaq",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Compaq Information Technologies Group LP"
+  },
+  {
+   "company": "coreweave",
+   "kind": "sec-cik",
+   "note": "CoreWeave, Inc. (former Atlantic Crypto Corp); XBRL 200",
+   "position": 0,
+   "value": "0001769628"
+  },
+  {
+   "company": "coreweave",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "CoreWeave Inc"
+  },
+  {
+   "company": "cxmt",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "ChangXin Memory Technologies Inc"
+  },
+  {
+   "company": "cxmt",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "长鑫存储技术有限公司"
+  },
+  {
+   "company": "dec",
+   "kind": "sec-cik",
+   "note": "DIGITAL EQUIPMENT CORP, filings 1994-1998; no XBRL",
+   "position": 0,
+   "value": "0000028887"
+  },
+  {
+   "company": "dec",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Digital Equipment Corp"
+  },
+  {
+   "company": "dec",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210162662"
+  },
+  {
+   "company": "deepseek",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Hangzhou DeepSeek Artificial Intelligence Basic Technology Research Co Ltd"
+  },
+  {
+   "company": "deepseek",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "杭州深度求索人工智能基础技术研究有限公司"
+  },
+  {
+   "company": "deepseek",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "北京深度求索人工智能基础技术研究有限公司"
+  },
+  {
+   "company": "deepseek",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4405257960"
+  },
+  {
+   "company": "dell",
+   "kind": "sec-cik",
+   "note": "Dell Technologies Inc. (former Denali Holding Inc.); XBRL 200",
+   "position": 0,
+   "value": "0001571996"
+  },
+  {
+   "company": "dell",
+   "kind": "sec-cik",
+   "note": "DELL INC (former DELL COMPUTER CORP; 10-K filer until the 2013 buy-out); XBRL 200",
+   "position": 1,
+   "value": "0000826083"
+  },
+  {
+   "company": "dell",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Dell Products LP"
+  },
+  {
+   "company": "dell",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Dell USA LP"
+  },
+  {
+   "company": "dell",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Dell Inc"
+  },
+  {
+   "company": "dell",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "EMC IP Holding Co LLC"
+  },
+  {
+   "company": "dell",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "EMC Corp"
+  },
+  {
+   "company": "dell",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210149435"
+  },
+  {
+   "company": "duckduckgo",
+   "kind": "sec-cik",
+   "note": "Duck Duck Go, Inc.: one Form D (2011), no statements; no XBRL",
+   "position": 0,
+   "value": "0001532263"
+  },
+  {
+   "company": "duckduckgo",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Duck Duck Go Inc"
+  },
+  {
+   "company": "duckduckgo",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "DuckDuckGo Inc"
+  },
+  {
+   "company": "globalfoundries",
+   "kind": "sec-cik",
+   "note": "GLOBALFOUNDRIES Inc. (20-F filer, then 10-K); XBRL 200",
+   "position": 0,
+   "value": "0001709048"
+  },
+  {
+   "company": "globalfoundries",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "GlobalFoundries Inc"
+  },
+  {
+   "company": "globalfoundries",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "GlobalFoundries US Inc"
+  },
+  {
+   "company": "globalfoundries",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "GlobalFoundries US 2 LLC"
+  },
+  {
+   "company": "globalfoundries",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "GlobalFoundries Singapore Pte Ltd"
+  },
+  {
+   "company": "globalfoundries",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "GlobalFoundries Dresden Module One LLC & Co KG"
+  },
+  {
+   "company": "globalfoundries",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Chartered Semiconductor Manufacturing Ltd"
+  },
+  {
+   "company": "globalfoundries",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I35662394"
+  },
+  {
+   "company": "google",
+   "kind": "sec-cik",
+   "note": "Alphabet Inc.; XBRL 200",
+   "position": 0,
+   "value": "0001652044"
+  },
+  {
+   "company": "google",
+   "kind": "sec-cik",
+   "note": "GOOGLE INC. (pre-2015 filer); XBRL 200",
+   "position": 1,
+   "value": "0001288776"
+  },
+  {
+   "company": "google",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Google LLC"
+  },
+  {
+   "company": "google",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Google Inc"
+  },
+  {
+   "company": "google",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "DeepMind Technologies Ltd"
+  },
+  {
+   "company": "google",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Waymo LLC"
+  },
+  {
+   "company": "google",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "X Development LLC"
+  },
+  {
+   "company": "google",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Verily Life Sciences LLC"
+  },
+  {
+   "company": "google",
+   "kind": "patent-assignee",
+   "position": 6,
+   "value": "Google Technology Holdings LLC"
+  },
+  {
+   "company": "google",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210128969"
+  },
+  {
+   "company": "google",
+   "kind": "openalex-institution",
+   "position": 1,
+   "value": "I4405267758"
+  },
+  {
+   "company": "honor",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Honor Device Co Ltd"
+  },
+  {
+   "company": "honor",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "荣耀终端有限公司"
+  },
+  {
+   "company": "honor",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "荣耀终端股份有限公司"
+  },
+  {
+   "company": "honor",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4405287589"
+  },
+  {
+   "company": "hp",
+   "kind": "sec-cik",
+   "note": "HP INC (former HEWLETT PACKARD CO, the pre-2015 group); XBRL 200",
+   "position": 0,
+   "value": "0000047217"
+  },
+  {
+   "company": "hp",
+   "kind": "sec-cik",
+   "note": "Hewlett Packard Enterprise Co (2015 split); XBRL 200",
+   "position": 1,
+   "value": "0001645590"
+  },
+  {
+   "company": "hp",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Hewlett Packard Development Co LP"
+  },
+  {
+   "company": "hp",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Hewlett-Packard Co"
+  },
+  {
+   "company": "hp",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "HP Inc"
+  },
+  {
+   "company": "hp",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Hewlett Packard Enterprise Development LP"
+  },
+  {
+   "company": "hp",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Aruba Networks Inc"
+  },
+  {
+   "company": "hp",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Juniper Networks Inc"
+  },
+  {
+   "company": "hp",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I1324840837"
+  },
+  {
+   "company": "hp",
+   "kind": "openalex-institution",
+   "position": 1,
+   "value": "I4210122178"
+  },
+  {
+   "company": "htc",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "HTC Corp"
+  },
+  {
+   "company": "htc",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "High Tech Computer Corp"
+  },
+  {
+   "company": "htc",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "宏達國際電子股份有限公司"
+  },
+  {
+   "company": "htc",
+   "kind": "patent-exclude",
+   "position": 0,
+   "value": "(?i)htc (purenergy|hydrogen|global|vision)"
+  },
+  {
+   "company": "htc",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I2724335451"
+  },
+  {
+   "company": "hua-hong",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Shanghai Huahong Grace Semiconductor Manufacturing Corp"
+  },
+  {
+   "company": "hua-hong",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "上海华虹宏力半导体制造有限公司"
+  },
+  {
+   "company": "hua-hong",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Shanghai Hua Hong NEC Electronics Co Ltd"
+  },
+  {
+   "company": "hua-hong",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "上海华虹NEC电子有限公司"
+  },
+  {
+   "company": "hua-hong",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Hua Hong Semiconductor Wuxi Ltd"
+  },
+  {
+   "company": "hua-hong",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "华虹半导体(无锡)有限公司"
+  },
+  {
+   "company": "hua-hong",
+   "kind": "patent-assignee",
+   "position": 6,
+   "value": "Shanghai Huali Microelectronics Corp"
+  },
+  {
+   "company": "hua-hong",
+   "kind": "patent-assignee",
+   "position": 7,
+   "value": "上海华力微电子有限公司"
+  },
+  {
+   "company": "hua-hong",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210102107"
+  },
+  {
+   "company": "huawei",
+   "kind": "sec-cik",
+   "note": "HUAWEI TECH INVESTMENT CO LTD: SC 13D only (2004-2005, as an investor), no statements; no XBRL",
+   "position": 0,
+   "value": "0001279478"
+  },
+  {
+   "company": "huawei",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Huawei Technologies Co Ltd"
+  },
+  {
+   "company": "huawei",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "华为技术有限公司"
+  },
+  {
+   "company": "huawei",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Huawei Device Co Ltd"
+  },
+  {
+   "company": "huawei",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "华为终端有限公司"
+  },
+  {
+   "company": "huawei",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Huawei Cloud Computing Technologies Co Ltd"
+  },
+  {
+   "company": "huawei",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Huawei Digital Power Technologies Co Ltd"
+  },
+  {
+   "company": "huawei",
+   "kind": "patent-assignee",
+   "position": 6,
+   "value": "HiSilicon Technologies Co Ltd"
+  },
+  {
+   "company": "huawei",
+   "kind": "patent-assignee",
+   "position": 7,
+   "value": "Huawei Device Dongguan Co Ltd"
+  },
+  {
+   "company": "huawei",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I2250955327"
+  },
+  {
+   "company": "ibm",
+   "kind": "sec-cik",
+   "note": "INTERNATIONAL BUSINESS MACHINES CORP; XBRL 200",
+   "position": 0,
+   "value": "0000051143"
+  },
+  {
+   "company": "ibm",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "International Business Machines Corp"
+  },
+  {
+   "company": "ibm",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "IBM United Kingdom Ltd"
+  },
+  {
+   "company": "ibm",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "IBM Deutschland GmbH"
+  },
+  {
+   "company": "ibm",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "IBM China Co Ltd"
+  },
+  {
+   "company": "ibm",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "IBM Japan Ltd"
+  },
+  {
+   "company": "ibm",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I1341412227"
+  },
+  {
+   "company": "ibm",
+   "kind": "openalex-institution",
+   "position": 1,
+   "value": "I4405264400"
+  },
+  {
+   "company": "ibm",
+   "kind": "openalex-exclude",
+   "position": 0,
+   "value": "Xytorr|Iron Twelve Bureaux|Ion Optics|\\bIBMR\\b|Instituto Brasileiro de Medicina"
+  },
+  {
+   "company": "intel",
+   "kind": "sec-cik",
+   "note": "INTEL CORP; XBRL 200",
+   "position": 0,
+   "value": "0000050863"
+  },
+  {
+   "company": "intel",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Intel Corp"
+  },
+  {
+   "company": "intel",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Intel IP Corp"
+  },
+  {
+   "company": "intel",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Intel Deutschland GmbH"
+  },
+  {
+   "company": "intel",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Altera Corp"
+  },
+  {
+   "company": "intel",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Mobileye Vision Technologies Ltd"
+  },
+  {
+   "company": "intel",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I1343180700"
+  },
+  {
+   "company": "kioxia",
+   "kind": "sec-cik",
+   "note": "KIOXIA Corp: one SCHEDULE 13G (2025), no statements; no XBRL",
+   "position": 0,
+   "value": "0002095225"
+  },
+  {
+   "company": "kioxia",
+   "kind": "sec-cik",
+   "note": "Kioxia Holdings Corp (former Toshiba Memory Holdings Corp): Form D only; no XBRL. CIK 2053383 \"/ADR\" depositary shell left out.",
+   "position": 1,
+   "value": "0001773708"
+  },
+  {
+   "company": "kioxia",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Kioxia Corp"
+  },
+  {
+   "company": "kioxia",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "キオクシア株式会社"
+  },
+  {
+   "company": "kioxia",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Toshiba Memory Corp"
+  },
+  {
+   "company": "kioxia",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "東芝メモリ株式会社"
+  },
+  {
+   "company": "kioxia",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Kioxia Holdings Corp"
+  },
+  {
+   "company": "kioxia",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4405260140"
+  },
+  {
+   "company": "lenovo",
+   "kind": "sec-cik",
+   "note": "LENOVO GROUP LTD (former LEGEND GROUP/HOLDINGS LTD /FI): 12g3-2(b) SUPPL/ARS only; no XBRL",
+   "position": 0,
+   "value": "0000932477"
+  },
+  {
+   "company": "lenovo",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Lenovo Singapore Pte Ltd"
+  },
+  {
+   "company": "lenovo",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Lenovo Beijing Ltd"
+  },
+  {
+   "company": "lenovo",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "联想(北京)有限公司"
+  },
+  {
+   "company": "lenovo",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Lenovo PC International Ltd"
+  },
+  {
+   "company": "lenovo",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Lenovo Enterprise Solutions Singapore Pte Ltd"
+  },
+  {
+   "company": "lenovo",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Lenovo Global Technology United States Inc"
+  },
+  {
+   "company": "lenovo",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210156165"
+  },
+  {
+   "company": "lg",
+   "kind": "sec-cik",
+   "note": "LG ELECTRONICS INC /FI: 12g3-2(b) SUPPL/ARS 1997-2008, no statements; no XBRL",
+   "position": 0,
+   "value": "0000930445"
+  },
+  {
+   "company": "lg",
+   "kind": "sec-cik",
+   "note": "LG Display Co., Ltd. (former LG.Philips LCD; 20-F filer, an LG Electronics affiliate); XBRL 200",
+   "position": 1,
+   "value": "0001290109"
+  },
+  {
+   "company": "lg",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "LG Electronics Inc"
+  },
+  {
+   "company": "lg",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "엘지전자 주식회사"
+  },
+  {
+   "company": "lg",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Goldstar Co Ltd"
+  },
+  {
+   "company": "lg",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "LG Display Co Ltd"
+  },
+  {
+   "company": "lg",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "엘지디스플레이 주식회사"
+  },
+  {
+   "company": "lg",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "LG Innotek Co Ltd"
+  },
+  {
+   "company": "lg",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210131320"
+  },
+  {
+   "company": "lg",
+   "kind": "openalex-institution",
+   "position": 1,
+   "value": "I4210092541"
+  },
+  {
+   "company": "lotus",
+   "kind": "sec-cik",
+   "note": "LOTUS DEVELOPMENT CORP, filings 1994-1996; no XBRL",
+   "position": 0,
+   "value": "0000711761"
+  },
+  {
+   "company": "lotus",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Lotus Development Corp"
+  },
+  {
+   "company": "mcdonnell-douglas",
+   "kind": "sec-cik",
+   "note": "MCDONNELL DOUGLAS CORP, filings 1994-1998 (Boeing merger); no XBRL",
+   "position": 0,
+   "value": "0000063917"
+  },
+  {
+   "company": "mcdonnell-douglas",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "McDonnell Douglas Corp"
+  },
+  {
+   "company": "mcdonnell-douglas",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "McDonnell Douglas Helicopter Co"
+  },
+  {
+   "company": "mcdonnell-douglas",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "McDonnell Aircraft Corp"
+  },
+  {
+   "company": "mcdonnell-douglas",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Douglas Aircraft Co"
+  },
+  {
+   "company": "micron",
+   "kind": "sec-cik",
+   "note": "MICRON TECHNOLOGY INC; XBRL 200",
+   "position": 0,
+   "value": "0000723125"
+  },
+  {
+   "company": "micron",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Micron Technology Inc"
+  },
+  {
+   "company": "micron",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Elpida Memory Inc"
+  },
+  {
+   "company": "micron",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "エルピーダメモリ株式会社"
+  },
+  {
+   "company": "micron",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Micron Memory Japan Inc"
+  },
+  {
+   "company": "micron",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Numonyx BV"
+  },
+  {
+   "company": "micron",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I11912373"
+  },
+  {
+   "company": "micron",
+   "kind": "openalex-institution",
+   "position": 1,
+   "value": "I4405274365"
+  },
+  {
+   "company": "microsoft",
+   "kind": "sec-cik",
+   "note": "MICROSOFT CORP; XBRL 200",
+   "position": 0,
+   "value": "0000789019"
+  },
+  {
+   "company": "microsoft",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Microsoft Corp"
+  },
+  {
+   "company": "microsoft",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Microsoft Technology Licensing LLC"
+  },
+  {
+   "company": "microsoft",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "LinkedIn Corp"
+  },
+  {
+   "company": "microsoft",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Nuance Communications Inc"
+  },
+  {
+   "company": "microsoft",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Skype Ltd"
+  },
+  {
+   "company": "microsoft",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I1290206253"
+  },
+  {
+   "company": "motorola",
+   "kind": "sec-cik",
+   "note": "Motorola Solutions, Inc. (former MOTOROLA INC); XBRL 200",
+   "position": 0,
+   "value": "0000068505"
+  },
+  {
+   "company": "motorola",
+   "kind": "sec-cik",
+   "note": "Motorola Mobility Holdings, Inc (2011 split, filings to 2012 when Google bought it); XBRL 200",
+   "position": 1,
+   "value": "0001495569"
+  },
+  {
+   "company": "motorola",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Motorola Inc"
+  },
+  {
+   "company": "motorola",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Motorola Solutions Inc"
+  },
+  {
+   "company": "motorola",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Motorola Mobility LLC"
+  },
+  {
+   "company": "motorola",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Motorola Mobility Inc"
+  },
+  {
+   "company": "motorola",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I1333370159"
+  },
+  {
+   "company": "motorola",
+   "kind": "openalex-institution",
+   "position": 1,
+   "value": "I4210109545"
+  },
+  {
+   "company": "mozilla",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Mozilla Corp"
+  },
+  {
+   "company": "mozilla",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Mozilla Foundation"
+  },
+  {
+   "company": "nanya",
+   "kind": "sec-cik",
+   "note": "NANYA TECHNOLOGY Corp: SC 13D only (2016-2017, as an investor), no statements; no XBRL",
+   "position": 0,
+   "value": "0001692072"
+  },
+  {
+   "company": "nanya",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Nanya Technology Corp"
+  },
+  {
+   "company": "nanya",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "南亞科技股份有限公司"
+  },
+  {
+   "company": "nanya",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210105356"
+  },
+  {
+   "company": "naver",
+   "kind": "sec-cik",
+   "note": "NAVER Corp: SC 13D/TO filings as an acquirer, no statements; no XBRL",
+   "position": 0,
+   "value": "0001730798"
+  },
+  {
+   "company": "naver",
+   "kind": "sec-cik",
+   "note": "LINE Corp (Naver subsidiary, 20-F filer 2016-2020, now in the LY Corp JV); XBRL 200",
+   "position": 1,
+   "value": "0001611820"
+  },
+  {
+   "company": "naver",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Naver Corp"
+  },
+  {
+   "company": "naver",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "네이버 주식회사"
+  },
+  {
+   "company": "naver",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "NHN Corp"
+  },
+  {
+   "company": "naver",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Naver Labs Corp"
+  },
+  {
+   "company": "naver",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Naver Cloud Corp"
+  },
+  {
+   "company": "naver",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "LINE Corp"
+  },
+  {
+   "company": "naver",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I60922564"
+  },
+  {
+   "company": "netscape",
+   "kind": "sec-cik",
+   "note": "NETSCAPE COMMUNICATIONS CORP, filings 1996-2000; no XBRL",
+   "position": 0,
+   "value": "0000944458"
+  },
+  {
+   "company": "netscape",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Netscape Communications Corp"
+  },
+  {
+   "company": "netscape",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Mosaic Communications Corp"
+  },
+  {
+   "company": "nokia",
+   "kind": "sec-cik",
+   "note": "NOKIA CORP (20-F filer); XBRL 200",
+   "position": 0,
+   "value": "0000924613"
+  },
+  {
+   "company": "nokia",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Nokia Technologies Oy"
+  },
+  {
+   "company": "nokia",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Nokia Corp"
+  },
+  {
+   "company": "nokia",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Nokia Solutions and Networks Oy"
+  },
+  {
+   "company": "nokia",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Nokia of America Corp"
+  },
+  {
+   "company": "nokia",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Alcatel Lucent"
+  },
+  {
+   "company": "nokia",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Nokia Shanghai Bell Co Ltd"
+  },
+  {
+   "company": "nokia",
+   "kind": "patent-assignee",
+   "position": 6,
+   "value": "Symbian Ltd"
+  },
+  {
+   "company": "nokia",
+   "kind": "patent-assignee",
+   "position": 7,
+   "value": "Symbian Software Ltd"
+  },
+  {
+   "company": "nokia",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I2738502077"
+  },
+  {
+   "company": "novell",
+   "kind": "sec-cik",
+   "note": "NOVELL INC, filings 1994-2012; XBRL 200",
+   "position": 0,
+   "value": "0000758004"
+  },
+  {
+   "company": "novell",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Novell Inc"
+  },
+  {
+   "company": "novell",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Novell Intellectual Property Holdings Inc"
+  },
+  {
+   "company": "nvidia",
+   "kind": "sec-cik",
+   "note": "NVIDIA CORP; XBRL 200",
+   "position": 0,
+   "value": "0001045810"
+  },
+  {
+   "company": "nvidia",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Nvidia Corp"
+  },
+  {
+   "company": "nvidia",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Mellanox Technologies Ltd"
+  },
+  {
+   "company": "nvidia",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Mellanox Technologies Inc"
+  },
+  {
+   "company": "nvidia",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Nvidia Technology UK Ltd"
+  },
+  {
+   "company": "nvidia",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210127875"
+  },
+  {
+   "company": "openai",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "OpenAI Opco LLC"
+  },
+  {
+   "company": "openai",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "OpenAI Inc"
+  },
+  {
+   "company": "openai",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210161460"
+  },
+  {
+   "company": "opera",
+   "kind": "sec-cik",
+   "note": "Opera Ltd (2018 IPO; 20-F filer); XBRL 200",
+   "position": 0,
+   "value": "0001737450"
+  },
+  {
+   "company": "opera",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Opera Software ASA"
+  },
+  {
+   "company": "opera",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Opera Software AS"
+  },
+  {
+   "company": "opera",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Opera Norway AS"
+  },
+  {
+   "company": "opera",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210122162"
+  },
+  {
+   "company": "opera",
+   "kind": "openalex-include",
+   "position": 0,
+   "value": "Opera Software|Opera (ASA|AS|Norway|Ltd|Limited|Inc)\\b|\\bOpera\\b.*\\b(Oslo|Norway|Wroc[lł]aw|Link[öo]ping|Gothenburg|G[öo]teborg)\\b|opera\\.com"
+  },
+  {
+   "company": "oracle",
+   "kind": "sec-cik",
+   "note": "ORACLE CORP (former name Ozark Holding Inc., the 2005 holding company); XBRL 200",
+   "position": 0,
+   "value": "0001341439"
+  },
+  {
+   "company": "oracle",
+   "kind": "sec-cik",
+   "note": "Oracle Systems (formerly ORACLE CORP /DE/, ORACLE SYSTEMS CORP), filings 1994-2006; no XBRL",
+   "position": 1,
+   "value": "0000777676"
+  },
+  {
+   "company": "oracle",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Oracle International Corp"
+  },
+  {
+   "company": "oracle",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Oracle Corp"
+  },
+  {
+   "company": "oracle",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Oracle America Inc"
+  },
+  {
+   "company": "oracle",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Cerner Innovation Inc"
+  },
+  {
+   "company": "oracle",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "NetSuite Inc"
+  },
+  {
+   "company": "oracle",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I1342911587"
+  },
+  {
+   "company": "ovhcloud",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "OVH"
+  },
+  {
+   "company": "ovhcloud",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "OVH SAS"
+  },
+  {
+   "company": "ovhcloud",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "OVH Groupe SA"
+  },
+  {
+   "company": "palm",
+   "kind": "sec-cik",
+   "note": "PALM INC (former PALMONE INC), filings 2000-2010; no XBRL",
+   "position": 0,
+   "value": "0001100389"
+  },
+  {
+   "company": "palm",
+   "kind": "sec-cik",
+   "note": "PALMSOURCE INC (the 2003 OS spin-off), filings 2002-2006; no XBRL",
+   "position": 1,
+   "value": "0001178056"
+  },
+  {
+   "company": "palm",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Palm Inc"
+  },
+  {
+   "company": "palm",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Palm Computing Inc"
+  },
+  {
+   "company": "palm",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "PalmOne Inc"
+  },
+  {
+   "company": "palm",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "PalmSource Inc"
+  },
+  {
+   "company": "palm",
+   "kind": "patent-exclude",
+   "position": 0,
+   "value": "(?i)palm ventures"
+  },
+  {
+   "company": "perplexity",
+   "kind": "sec-cik",
+   "note": "Perplexity AI, Inc.: one Form D (2023), no statements; no XBRL. The \"Perplexity AI … Series\" hits are investor SPVs - left out.",
+   "position": 0,
+   "value": "0001972171"
+  },
+  {
+   "company": "perplexity",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Perplexity AI Inc"
+  },
+  {
+   "company": "qihoo",
+   "kind": "sec-cik",
+   "note": "Qihoo 360 Technology Co Ltd (NYSE 2011-2016, before the A-share relisting); XBRL 200",
+   "position": 0,
+   "value": "0001508913"
+  },
+  {
+   "company": "qihoo",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Beijing Qihoo Technology Co Ltd"
+  },
+  {
+   "company": "qihoo",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "北京奇虎科技有限公司"
+  },
+  {
+   "company": "qihoo",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Qizhi Software Beijing Co Ltd"
+  },
+  {
+   "company": "qihoo",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "奇智软件(北京)有限公司"
+  },
+  {
+   "company": "qihoo",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "360 Technology Group Co Ltd"
+  },
+  {
+   "company": "qihoo",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "三六零科技集团有限公司"
+  },
+  {
+   "company": "qihoo",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210092299"
+  },
+  {
+   "company": "red-hat",
+   "kind": "sec-cik",
+   "note": "RED HAT INC, filings to 2019 (IBM deal); XBRL 200",
+   "position": 0,
+   "value": "0001087423"
+  },
+  {
+   "company": "red-hat",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Red Hat Inc"
+  },
+  {
+   "company": "red-hat",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Red Hat Israel Ltd"
+  },
+  {
+   "company": "red-hat",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I1328219102"
+  },
+  {
+   "company": "samsung",
+   "kind": "sec-cik",
+   "note": "SAMSUNG ELECTRONICS CO LTD /FI: 12g3-2(b) SUPPL/ARS 1995-2015, no statements; no XBRL",
+   "position": 0,
+   "value": "0000879316"
+  },
+  {
+   "company": "samsung",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Samsung Electronics Co Ltd"
+  },
+  {
+   "company": "samsung",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "삼성전자주식회사"
+  },
+  {
+   "company": "samsung",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Samsung Display Co Ltd"
+  },
+  {
+   "company": "samsung",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "삼성디스플레이 주식회사"
+  },
+  {
+   "company": "samsung",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Samsung Semiconductor Inc"
+  },
+  {
+   "company": "samsung",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Harman International Industries Inc"
+  },
+  {
+   "company": "samsung",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I2250650973"
+  },
+  {
+   "company": "samsung",
+   "kind": "openalex-institution",
+   "position": 1,
+   "value": "I4399598381"
+  },
+  {
+   "company": "samsung",
+   "kind": "openalex-institution",
+   "position": 2,
+   "value": "I4405272572"
+  },
+  {
+   "company": "sandisk",
+   "kind": "sec-cik",
+   "note": "Sandisk Corp (2025 spin-off from Western Digital); XBRL 200",
+   "position": 0,
+   "value": "0002023554"
+  },
+  {
+   "company": "sandisk",
+   "kind": "sec-cik",
+   "note": "SANDISK CORP (original, filings to 2016 + WD-era to 2019); XBRL 200",
+   "position": 1,
+   "value": "0001000180"
+  },
+  {
+   "company": "sandisk",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "SanDisk Technologies LLC"
+  },
+  {
+   "company": "sandisk",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "SanDisk Technologies Inc"
+  },
+  {
+   "company": "sandisk",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "SanDisk Corp"
+  },
+  {
+   "company": "sandisk",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "SanDisk 3D LLC"
+  },
+  {
+   "company": "sandisk",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "SanDisk IL Ltd"
+  },
+  {
+   "company": "sandisk",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "M-Systems Flash Disk Pioneers Ltd"
+  },
+  {
+   "company": "sap",
+   "kind": "sec-cik",
+   "note": "SAP SE (former SAP AG; 20-F filer); XBRL 200",
+   "position": 0,
+   "value": "0001000184"
+  },
+  {
+   "company": "sap",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "SAP SE"
+  },
+  {
+   "company": "sap",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "SAP AG"
+  },
+  {
+   "company": "sap",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Business Objects Software Ltd"
+  },
+  {
+   "company": "sap",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Sybase Inc"
+  },
+  {
+   "company": "sap",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Ariba Inc"
+  },
+  {
+   "company": "sap",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Concur Technologies Inc"
+  },
+  {
+   "company": "sap",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210132444"
+  },
+  {
+   "company": "sk-hynix",
+   "kind": "sec-cik",
+   "note": "SK hynix Inc. (2026 US ADS listing, F-1 + 6-K, tickers SKHY/HXSCL); XBRL 200",
+   "position": 0,
+   "value": "0002120882"
+  },
+  {
+   "company": "sk-hynix",
+   "kind": "sec-cik",
+   "note": "HYNIX SEMICONDUCTOR AMERICA INC (former HYUNDAI ELECTRONICS AMERICA): SC 13G only 1999-2002; no XBRL",
+   "position": 1,
+   "value": "0001008861"
+  },
+  {
+   "company": "sk-hynix",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "SK Hynix Inc"
+  },
+  {
+   "company": "sk-hynix",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "에스케이하이닉스 주식회사"
+  },
+  {
+   "company": "sk-hynix",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Hynix Semiconductor Inc"
+  },
+  {
+   "company": "sk-hynix",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "주식회사 하이닉스반도체"
+  },
+  {
+   "company": "sk-hynix",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Hyundai Electronics Industries Co Ltd"
+  },
+  {
+   "company": "sk-hynix",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "현대전자산업주식회사"
+  },
+  {
+   "company": "sk-hynix",
+   "kind": "patent-assignee",
+   "position": 6,
+   "value": "SK Hynix NAND Product Solutions Corp"
+  },
+  {
+   "company": "sk-hynix",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4405272917"
+  },
+  {
+   "company": "smic",
+   "kind": "sec-cik",
+   "note": "SEMICONDUCTOR MANUFACTURING INTERNATIONAL CORP (20-F filer 2004-2019, NYSE delisting); XBRL 200",
+   "position": 0,
+   "value": "0001267482"
+  },
+  {
+   "company": "smic",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Semiconductor Manufacturing International Shanghai Corp"
+  },
+  {
+   "company": "smic",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "中芯国际集成电路制造(上海)有限公司"
+  },
+  {
+   "company": "smic",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Semiconductor Manufacturing International Beijing Corp"
+  },
+  {
+   "company": "smic",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "中芯国际集成电路制造(北京)有限公司"
+  },
+  {
+   "company": "smic",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "SMIC New Technology Research and Development Shanghai Corp"
+  },
+  {
+   "company": "smic",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "中芯国际集成电路新技术研发(上海)有限公司"
+  },
+  {
+   "company": "smic",
+   "kind": "patent-assignee",
+   "position": 6,
+   "value": "Semiconductor Manufacturing International Tianjin Corp"
+  },
+  {
+   "company": "smic",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210142504"
+  },
+  {
+   "company": "sony",
+   "kind": "sec-cik",
+   "note": "Sony Group Corp (former SONY CORP; 20-F filer); XBRL 200",
+   "position": 0,
+   "value": "0000313838"
+  },
+  {
+   "company": "sony",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Sony Corp"
+  },
+  {
+   "company": "sony",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Sony Group Corp"
+  },
+  {
+   "company": "sony",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "ソニー株式会社"
+  },
+  {
+   "company": "sony",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "ソニーグループ株式会社"
+  },
+  {
+   "company": "sony",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Sony Semiconductor Solutions Corp"
+  },
+  {
+   "company": "sony",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Sony Interactive Entertainment Inc"
+  },
+  {
+   "company": "sony",
+   "kind": "patent-assignee",
+   "position": 6,
+   "value": "Sony Mobile Communications Inc"
+  },
+  {
+   "company": "sony",
+   "kind": "patent-assignee",
+   "position": 7,
+   "value": "Sony Ericsson Mobile Communications AB"
+  },
+  {
+   "company": "sony",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210143797"
+  },
+  {
+   "company": "sony",
+   "kind": "openalex-institution",
+   "position": 1,
+   "value": "I2800278093"
+  },
+  {
+   "company": "sony",
+   "kind": "openalex-institution",
+   "position": 2,
+   "value": "I4405274801"
+  },
+  {
+   "company": "sun",
+   "kind": "sec-cik",
+   "note": "SUN MICROSYSTEMS, INC., filings 1994-2010; no XBRL (June FY, acquired before its XBRL phase-in)",
+   "position": 0,
+   "value": "0000709519"
+  },
+  {
+   "company": "sun",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Sun Microsystems Inc"
+  },
+  {
+   "company": "tencent",
+   "kind": "sec-cik",
+   "note": "Tencent Holdings Ltd: SC 13D/13G as an investor + SUPPL, no statements; no XBRL. Tencent Music (CIK 1744676, own 20-F) left out.",
+   "position": 0,
+   "value": "0001293451"
+  },
+  {
+   "company": "tencent",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Tencent Technology Shenzhen Co Ltd"
+  },
+  {
+   "company": "tencent",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "腾讯科技(深圳)有限公司"
+  },
+  {
+   "company": "tencent",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Tencent America LLC"
+  },
+  {
+   "company": "tencent",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Tencent Technology Beijing Co Ltd"
+  },
+  {
+   "company": "tencent",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "腾讯科技(北京)有限公司"
+  },
+  {
+   "company": "tencent",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Shenzhen Tencent Computer Systems Co Ltd"
+  },
+  {
+   "company": "tencent",
+   "kind": "patent-assignee",
+   "position": 6,
+   "value": "深圳市腾讯计算机系统有限公司"
+  },
+  {
+   "company": "tencent",
+   "kind": "patent-assignee",
+   "position": 7,
+   "value": "Tencent Cloud Computing Beijing Co Ltd"
+  },
+  {
+   "company": "tencent",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I2250653659"
+  },
+  {
+   "company": "tencent",
+   "kind": "openalex-institution",
+   "position": 1,
+   "value": "I4210103558"
+  },
+  {
+   "company": "transsion",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Shenzhen Transsion Holdings Co Ltd"
+  },
+  {
+   "company": "transsion",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "深圳传音控股股份有限公司"
+  },
+  {
+   "company": "transsion",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Shenzhen Transsion Communication Co Ltd"
+  },
+  {
+   "company": "transsion",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "深圳传音通讯有限公司"
+  },
+  {
+   "company": "tsmc",
+   "kind": "sec-cik",
+   "note": "TAIWAN SEMICONDUCTOR MANUFACTURING CO LTD (20-F filer); XBRL 200",
+   "position": 0,
+   "value": "0001046179"
+  },
+  {
+   "company": "tsmc",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Taiwan Semiconductor Manufacturing Co Ltd"
+  },
+  {
+   "company": "tsmc",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "台灣積體電路製造股份有限公司"
+  },
+  {
+   "company": "tsmc",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "台湾积体电路制造股份有限公司"
+  },
+  {
+   "company": "tsmc",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "TSMC China Co Ltd"
+  },
+  {
+   "company": "tsmc",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "TSMC Nanjing Co Ltd"
+  },
+  {
+   "company": "tsmc",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210120917"
+  },
+  {
+   "company": "tymshare",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Tymshare Inc"
+  },
+  {
+   "company": "umc",
+   "kind": "sec-cik",
+   "note": "UNITED MICROELECTRONICS CORP (20-F filer); XBRL 200",
+   "position": 0,
+   "value": "0001033767"
+  },
+  {
+   "company": "umc",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "United Microelectronics Corp"
+  },
+  {
+   "company": "umc",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "聯華電子股份有限公司"
+  },
+  {
+   "company": "umc",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "联华电子股份有限公司"
+  },
+  {
+   "company": "umc",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "United Semiconductor Japan Co Ltd"
+  },
+  {
+   "company": "umc",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "United Semiconductor Xiamen Co Ltd"
+  },
+  {
+   "company": "umc",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210161555"
+  },
+  {
+   "company": "unisys",
+   "kind": "sec-cik",
+   "note": "UNISYS CORP; XBRL 200. Burroughs and Sperry merged in 1986, before EDGAR.",
+   "position": 0,
+   "value": "0000746838"
+  },
+  {
+   "company": "unisys",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Unisys Corp"
+  },
+  {
+   "company": "unisys",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Burroughs Corp"
+  },
+  {
+   "company": "unisys",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Sperry Corp"
+  },
+  {
+   "company": "unisys",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Sperry Rand Corp"
+  },
+  {
+   "company": "unisys",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I91950636"
+  },
+  {
+   "company": "verizon",
+   "kind": "sec-cik",
+   "note": "VERIZON COMMUNICATIONS INC (former BELL ATLANTIC CORP); XBRL 200",
+   "position": 0,
+   "value": "0000732712"
+  },
+  {
+   "company": "verizon",
+   "kind": "sec-cik",
+   "note": "GTE CORP (merged with Bell Atlantic in 2000 to form Verizon); no XBRL",
+   "position": 1,
+   "value": "0000040858"
+  },
+  {
+   "company": "verizon",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Verizon Patent and Licensing Inc"
+  },
+  {
+   "company": "verizon",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Verizon Communications Inc"
+  },
+  {
+   "company": "verizon",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Cellco Partnership"
+  },
+  {
+   "company": "verizon",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Verizon Laboratories Inc"
+  },
+  {
+   "company": "verizon",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "GTE Laboratories Inc"
+  },
+  {
+   "company": "verizon",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Bell Atlantic Network Services Inc"
+  },
+  {
+   "company": "verizon",
+   "kind": "patent-assignee",
+   "position": 6,
+   "value": "MCI Communications Corp"
+  },
+  {
+   "company": "verizon",
+   "kind": "patent-assignee",
+   "position": 7,
+   "value": "Verizon Business Global LLC"
+  },
+  {
+   "company": "verizon",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I1302485747"
+  },
+  {
+   "company": "visicorp",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "VisiCorp"
+  },
+  {
+   "company": "visicorp",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Personal Software Inc"
+  },
+  {
+   "company": "visicorp",
+   "kind": "patent-exclude",
+   "position": 0,
+   "value": "Personal Library Software"
+  },
+  {
+   "company": "vmware",
+   "kind": "sec-cik",
+   "note": "VMWARE LLC (former VMWARE, INC.), filings to 2023 (Broadcom deal); XBRL 200",
+   "position": 0,
+   "value": "0001124610"
+  },
+  {
+   "company": "vmware",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "VMware Inc"
+  },
+  {
+   "company": "vmware",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "VMware LLC"
+  },
+  {
+   "company": "vmware",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Nicira Inc"
+  },
+  {
+   "company": "vmware",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4391768063"
+  },
+  {
+   "company": "wang",
+   "kind": "sec-cik",
+   "note": "WANG LABORATORIES INC (Wang Global), filings 1995-1999; no XBRL",
+   "position": 0,
+   "value": "0000104519"
+  },
+  {
+   "company": "wang",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Wang Laboratories Inc"
+  },
+  {
+   "company": "wang",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Wang Laboratories"
+  },
+  {
+   "company": "western-digital",
+   "kind": "sec-cik",
+   "note": "WESTERN DIGITAL CORP; XBRL 200",
+   "position": 0,
+   "value": "0000106040"
+  },
+  {
+   "company": "western-digital",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Western Digital Technologies Inc"
+  },
+  {
+   "company": "western-digital",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Western Digital Corp"
+  },
+  {
+   "company": "western-digital",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "HGST Netherlands BV"
+  },
+  {
+   "company": "western-digital",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Hitachi Global Storage Technologies Netherlands BV"
+  },
+  {
+   "company": "western-digital",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "WD Media LLC"
+  },
+  {
+   "company": "western-digital",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210121352"
+  },
+  {
+   "company": "winbond",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Winbond Electronics Corp"
+  },
+  {
+   "company": "winbond",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "華邦電子股份有限公司"
+  },
+  {
+   "company": "winbond",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "华邦电子股份有限公司"
+  },
+  {
+   "company": "winbond",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I2803006356"
+  },
+  {
+   "company": "wordperfect",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "WordPerfect Corp"
+  },
+  {
+   "company": "wordperfect",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Satellite Software International"
+  },
+  {
+   "company": "xiaomi",
+   "kind": "sec-cik",
+   "note": "Xiaomi Corp: SC 13G/13D only (as an investor), no statements; no XBRL. CIK 1748830 \"Xiaomi Corporation/ADR\" is the depositary's F-6 shell - left out.",
+   "position": 0,
+   "value": "0001765660"
+  },
+  {
+   "company": "xiaomi",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Beijing Xiaomi Mobile Software Co Ltd"
+  },
+  {
+   "company": "xiaomi",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "北京小米移动软件有限公司"
+  },
+  {
+   "company": "xiaomi",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Xiaomi Inc"
+  },
+  {
+   "company": "xiaomi",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "小米科技有限责任公司"
+  },
+  {
+   "company": "xiaomi",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Xiaomi EV Technology Co Ltd"
+  },
+  {
+   "company": "xiaomi",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "小米汽车科技有限公司"
+  },
+  {
+   "company": "xiaomi",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I862669128"
+  },
+  {
+   "company": "yahoo",
+   "kind": "sec-cik",
+   "note": "ALTABA INC. (former YAHOO INC); XBRL 200. Yahoo after 2017 (Oath/Verizon Media, then Apollo-owned Yahoo Inc.) files nothing.",
+   "position": 0,
+   "value": "0001011006"
+  },
+  {
+   "company": "yahoo",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Yahoo Inc"
+  },
+  {
+   "company": "yahoo",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Excalibur IP LLC"
+  },
+  {
+   "company": "yahoo",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "Oath Inc"
+  },
+  {
+   "company": "yahoo",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Verizon Media Inc"
+  },
+  {
+   "company": "yahoo",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Yahoo Assets LLC"
+  },
+  {
+   "company": "yahoo",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "Yahoo Ad Tech LLC"
+  },
+  {
+   "company": "yahoo",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I4210134091"
+  },
+  {
+   "company": "yahoo",
+   "kind": "openalex-institution",
+   "position": 1,
+   "value": "I4401726916"
+  },
+  {
+   "company": "yandex",
+   "kind": "sec-cik",
+   "note": "Nebius Group N.V. (former Yandex N.V.; 20-F filer); XBRL 200",
+   "position": 0,
+   "value": "0001513845"
+  },
+  {
+   "company": "yandex",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Yandex Europe AG"
+  },
+  {
+   "company": "yandex",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "Yandex LLC"
+  },
+  {
+   "company": "yandex",
+   "kind": "patent-assignee",
+   "position": 2,
+   "value": "ООО \"Яндекс\""
+  },
+  {
+   "company": "yandex",
+   "kind": "patent-assignee",
+   "position": 3,
+   "value": "Yandex Self Driving Group LLC"
+  },
+  {
+   "company": "yandex",
+   "kind": "patent-assignee",
+   "position": 4,
+   "value": "Direct Cursus Technology LLC"
+  },
+  {
+   "company": "yandex",
+   "kind": "patent-assignee",
+   "position": 5,
+   "value": "YE Hub Armenia LLC"
+  },
+  {
+   "company": "yandex",
+   "kind": "openalex-institution",
+   "position": 0,
+   "value": "I58957048"
+  },
+  {
+   "company": "ymtc",
+   "kind": "patent-assignee",
+   "position": 0,
+   "value": "Yangtze Memory Technologies Co Ltd"
+  },
+  {
+   "company": "ymtc",
+   "kind": "patent-assignee",
+   "position": 1,
+   "value": "长江存储科技有限责任公司"
+  }
+ ],
+ "profiles": [
+  {
+   "body": {
+    "key": "ibm",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1911-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "ibm",
+   "note": "Lotus (lotus) and Red Hat (red-hat) are own catalogue companies; Kyndryl (spun off 2021) left out.\nIBM (United States) + IBM Japan, Ltd. (separate top-level entry)\nOpenAlex resolves a few homonyms (IBMR is a Brazilian university centre) to IBM.",
+   "position": 0
+  },
+  {
+   "body": {
+    "key": "tymshare",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1964-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "tymshare",
+   "note": "acquired by McDonnell Douglas in 1984, before EDGAR (1993+): no electronic filer\nsearch \"Tymshare\": no company entry",
+   "position": 1
+  },
+  {
+   "body": {
+    "key": "dec",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1957-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "dec",
+   "note": "after the 1998 Compaq deal new filings/reassignments went to Compaq Information Technologies Group LP (compaq).\nonly \"Digital Equipment (Germany)\" (136 works) exists, no US headquarters entry - uncertain",
+   "position": 2
+  },
+  {
+   "body": {
+    "key": "apollo",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1980-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "apollo",
+   "note": "Apollo Computer, acquired by HP in 1989, before EDGAR\nsearch \"Apollo Computer\": no company entry",
+   "position": 3
+  },
+  {
+   "body": {
+    "key": "sun",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1982-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "sun",
+   "note": "after 2010 the portfolio was renamed Oracle America Inc (listed under oracle) - overlap on reassigned patents.\nsearch \"Sun Microsystems\": no type:company entry",
+   "position": 4
+  },
+  {
+   "body": {
+    "key": "red-hat",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1993-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "red-hat",
+   "note": "Red Hat (United States)",
+   "position": 5
+  },
+  {
+   "body": {
+    "key": "visicorp",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1976-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "visicorp",
+   "note": "private (Personal Software Inc, renamed VisiCorp 1982, sold to Lotus 1985)\nlikely no or very few patents; \"Personal Software Inc\" is generic-sounding\nthe 2026-10-25 crawl: the search also matches this unrelated company\nsearch \"VisiCorp\": no company entry",
+   "position": 6
+  },
+  {
+   "body": {
+    "key": "lotus",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1982-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "lotus",
+   "note": "search \"Lotus Development\": no company entry",
+   "position": 7
+  },
+  {
+   "body": {
+    "key": "microsoft",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1975-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "microsoft",
+   "note": "Microsoft (United States), Microsoft Research labs are children",
+   "position": 8
+  },
+  {
+   "body": {
+    "key": "ashton-tate",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1980-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "ashton-tate",
+   "note": "acquired by Borland in 1991, before EDGAR\nsearch \"Ashton-Tate\": no company entry",
+   "position": 9
+  },
+  {
+   "body": {
+    "key": "oracle",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1977-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "oracle",
+   "note": "\"Oracle America Inc\" is the renamed Sun Microsystems Inc: holds Sun's reassigned patents (overlap with sun).\nOracle (United States)",
+   "position": 10
+  },
+  {
+   "body": {
+    "key": "apple",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1976-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "apple",
+   "note": "Apple (United States) + Apple (United Kingdom), a separate top-level entry (30 works) - the UK one is uncertain",
+   "position": 11
+  },
+  {
+   "body": {
+    "key": "compaq",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1982-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "compaq",
+   "note": "Compaq Information Technologies Group LP was renamed Hewlett-Packard Development Co LP after 2002 (hp) - overlap.\nsearch \"Compaq\": no company entry",
+   "position": 12
+  },
+  {
+   "body": {
+    "key": "hp",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1939-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "hp",
+   "note": "Compaq (compaq), Palm (palm) and Apollo (apollo) are own catalogue companies; Agilent (1999 spin-off) left out.\nJuniper Networks: acquired by HPE in 2025, listed for the post-2025 period only (older Juniper filings predate the group).\nHewlett-Packard (United States) + Hewlett Packard Enterprise (United States)",
+   "position": 13
+  },
+  {
+   "body": {
+    "key": "lenovo",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1984-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "lenovo",
+   "note": "Motorola Mobility (Lenovo-owned since 2014) is listed under motorola.\nLenovo (China)",
+   "position": 14
+  },
+  {
+   "body": {
+    "key": "intel",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1968-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "intel",
+   "note": "Altera: Intel 2015-2025 (51 % sold to Silver Lake in 2025); Mobileye: majority-owned since 2017.\nIntel (United States)",
+   "position": 15
+  },
+  {
+   "body": {
+    "key": "amd",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1969-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "amd",
+   "note": "GlobalFoundries (2009 fab spin-off) is its own catalogue company.\nAdvanced Micro Devices (United States)",
+   "position": 16
+  },
+  {
+   "body": {
+    "key": "novell",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1979-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "novell",
+   "note": "WordPerfect (wordperfect) is its own catalogue company.\nsearch \"Novell\": only Micro Focus (United States), the acquirer - not kept",
+   "position": 17
+  },
+  {
+   "body": {
+    "key": "cisco",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1984-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "cisco",
+   "note": "Cisco Systems (United States)",
+   "position": 18
+  },
+  {
+   "body": {
+    "key": "netscape",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1994-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "netscape",
+   "note": "search \"Netscape\": no company entry",
+   "position": 19
+  },
+  {
+   "body": {
+    "key": "yahoo",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1994-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "yahoo",
+   "note": "Oath Inc / Verizon Media Inc also hold AOL patents (overlap with aol) - Verizon's media arm 2017-2021.\nYahoo (United States) + Verizon Media (United States); Yahoo Japan Corp. left out (separate company)",
+   "position": 20
+  },
+  {
+   "body": {
+    "key": "google",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1998-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "google",
+   "note": "Google Technology Holdings LLC holds the Motorola Mobility patents Google kept after selling Motorola to Lenovo (overlap with motorola).\nlineage top of Google (United States) and Google DeepMind (presumably Alphabet) + Verily Life Sciences (separate top)",
+   "position": 21
+  },
+  {
+   "body": {
+    "key": "nokia",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1967-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "nokia",
+   "note": "since = the 1967 merger that formed Nokia Corporation (the company dates from 1865).\nNokia (Finland)",
+   "position": 22
+  },
+  {
+   "body": {
+    "key": "tsmc",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1987-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "tsmc",
+   "note": "Taiwan Semiconductor Manufacturing Company (Taiwan)",
+   "position": 23
+  },
+  {
+   "body": {
+    "key": "nvidia",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1993-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "nvidia",
+   "note": "Nvidia (United States)",
+   "position": 24
+  },
+  {
+   "body": {
+    "key": "amazon",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1994-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "amazon",
+   "note": "AWS / Annapurna Labs inventions are assigned to Amazon Technologies Inc.\nAmazon (United States)\nOpenAlex resolves organisations named after the rainforest to the company: their authors are not members.",
+   "position": 25
+  },
+  {
+   "body": {
+    "key": "openai",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "2015-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "openai",
+   "note": "no own filer: EDGAR \"OpenAI …\" hits are investor feeder funds (e.g. CIK 2041780) and the OpenAI Startup Fund LPs\nOpenAI (United States)",
+   "position": 26
+  },
+  {
+   "body": {
+    "key": "anthropic",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "2021-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "anthropic",
+   "note": "no own filer: EDGAR \"Anthropic …\" hits are investor SPV series (e.g. CIK 2062711, 2112584)\nAnthropic (United States)",
+   "position": 27
+  },
+  {
+   "body": {
+    "key": "att",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1885-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "att",
+   "note": "Lucent Technologies (Bell Labs from 1996) went to Alcatel-Lucent, then Nokia - left out. BellSouth IP Corp could be added for the post-2006 group.\nAT&T (United States)",
+   "position": 28
+  },
+  {
+   "body": {
+    "key": "unisys",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1886-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "unisys",
+   "note": "Sperry Rand also covers Remington Rand / Sperry Gyroscope (non-computer) patents.\nUnisys (United States); Nihon Unisys (now BIPROGY, Japan) left out - separate company",
+   "position": 29
+  },
+  {
+   "body": {
+    "key": "mcdonnell-douglas",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1967-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "mcdonnell-douglas",
+   "note": "mostly aerospace; its computer arm (McDonnell Douglas Information Systems, ex-Tymshare) filed few patents.\nsearch \"McDonnell Douglas\": no company entry",
+   "position": 30
+  },
+  {
+   "body": {
+    "key": "borland",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1983-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "borland",
+   "note": "search \"Borland\": no company entry",
+   "position": 31
+  },
+  {
+   "body": {
+    "key": "wang",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1951-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "wang",
+   "note": "search \"Wang Laboratories\": no company entry",
+   "position": 32
+  },
+  {
+   "body": {
+    "key": "commodore",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1954-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "commodore",
+   "note": "Commodore International Ltd went bankrupt in 1994, no EDGAR filer found; CIK 2079261 \"Commodore International Corp\" is an unrelated 2025 Form D issuer\nsearch \"Commodore\": no company entry",
+   "position": 33
+  },
+  {
+   "body": {
+    "key": "wordperfect",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1979-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "wordperfect",
+   "note": "private (Satellite Software International, then WordPerfect Corp), sold to Novell in 1994\nsearch \"WordPerfect\": no company entry",
+   "position": 34
+  },
+  {
+   "body": {
+    "key": "aol",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1985-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "aol",
+   "note": "after 2015 AOL patents moved to Oath Inc / Verizon Media Inc (listed under yahoo); Netscape (netscape) kept apart.\nAOL (United States); Time Warner (United States) left out",
+   "position": 35
+  },
+  {
+   "body": {
+    "key": "palm",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1992-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "palm",
+   "note": "after 2010 the portfolio went to HP, then Qualcomm (2014); the 2018 TCL-backed \"Palm Ventures Group\" is unrelated.\nsearch \"Palm\": no relevant company entry (palm-oil and Wipro hits)",
+   "position": 36
+  },
+  {
+   "body": {
+    "key": "verizon",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1983-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "verizon",
+   "note": "Oath / Verizon Media (Yahoo + AOL, 2017-2021) listed under yahoo.\nVerizon (United States); Verizon Media kept under yahoo",
+   "position": 37
+  },
+  {
+   "body": {
+    "key": "huawei",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1987-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "huawei",
+   "note": "Honor (spun off in 2020) is its own catalogue company; its pre-2020 inventions stay under Huawei.\nHuawei Technologies (China)",
+   "position": 38
+  },
+  {
+   "body": {
+    "key": "smic",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "2000-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "smic",
+   "note": "Semiconductor Manufacturing International (China)",
+   "position": 39
+  },
+  {
+   "body": {
+    "key": "arm",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1990-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "arm",
+   "note": "ARM (United Kingdom)",
+   "position": 40
+  },
+  {
+   "body": {
+    "key": "broadcom",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1961-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "broadcom",
+   "note": "VMware (vmware) is its own catalogue company - VMware Inc / VMware LLC / Nicira kept out.\nsince = 1961, Avago's HP semiconductor lineage (Broadcom Corp itself dates from 1991).\nBroadcom (United States)",
+   "position": 41
+  },
+  {
+   "body": {
+    "key": "vmware",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1998-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "vmware",
+   "note": "VMware (United States)",
+   "position": 42
+  },
+  {
+   "body": {
+    "key": "coreweave",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "2017-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "coreweave",
+   "note": "search \"CoreWeave\": no company entry",
+   "position": 43
+  },
+  {
+   "body": {
+    "key": "samsung",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1969-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "samsung",
+   "note": "Samsung Electronics and its subsidiaries only; group affiliates (Samsung SDI, Electro-Mechanics, SDS, C&T) left out.\nSamsung (South Korea, group top incl. Samsung Electronics) + Samsung Advanced Institute of Technology + Samsung Display (separate tops)",
+   "position": 44
+  },
+  {
+   "body": {
+    "key": "xiaomi",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "2010-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "xiaomi",
+   "note": "Xiaomi (China)",
+   "position": 45
+  },
+  {
+   "body": {
+    "key": "bbk",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1995-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "bbk",
+   "note": "private group (BBK Electronics, Oppo, Vivo, OnePlus, Realme): no EDGAR filer found\nsearch \"Oppo\" (the one call): no company entry; Vivo not searched",
+   "position": 46
+  },
+  {
+   "body": {
+    "key": "motorola",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1928-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "motorola",
+   "note": "Motorola Mobility LLC is Lenovo-owned since 2014; the patents Google kept are under Google Technology Holdings LLC (google).\nFreescale (2004 spin-off, now NXP) left out.\nMotorola (United States) + Motorola Solutions (Israel), a separate top-level entry",
+   "position": 47
+  },
+  {
+   "body": {
+    "key": "blackberry",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1984-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "blackberry",
+   "note": "most of the mobile portfolio was sold to Malikie Innovations in 2023 (left out).\nBlackberry (Canada)",
+   "position": 48
+  },
+  {
+   "body": {
+    "key": "sony",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1946-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "sony",
+   "note": "Sony (Japan) + Sony Corporation (United States) + Sony Global Manufacturing & Operations (separate tops)",
+   "position": 49
+  },
+  {
+   "body": {
+    "key": "lg",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1958-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "lg",
+   "note": "Goldstar = LG Electronics' name until 1995. LG Chem / LG Energy Solution left out.\nLG (South Korea, group top: also covers LG Chem) + LG (India), a separate top",
+   "position": 50
+  },
+  {
+   "body": {
+    "key": "htc",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1997-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "htc",
+   "note": "no EDGAR filer (CIK 1455350 \"HTC (BVI) CORP\" is a 2009 REGDEX issuer, not shown to be HTC - left out)\nHTC (Taiwan)",
+   "position": 51
+  },
+  {
+   "body": {
+    "key": "mozilla",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "2003-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "mozilla",
+   "note": "non-profit foundation + its taxable subsidiary: no EDGAR filer\nsearch \"Mozilla\": no type:company entry",
+   "position": 52
+  },
+  {
+   "body": {
+    "key": "opera",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1995-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "opera",
+   "note": "Opera Software (Norway)\nOpenAlex resolves \"SOM OPERA\" (a Groningen operations-research programme) and other \"opera\" words to it.",
+   "position": 53
+  },
+  {
+   "body": {
+    "key": "yandex",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1997-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "yandex",
+   "note": "Direct Cursus Technology LLC / YE Hub Armenia: IP holders of the Russian Yandex after the 2024 split from Nebius.\nYandex (Russia)",
+   "position": 54
+  },
+  {
+   "body": {
+    "key": "baidu",
+    "market_cap": {
+     "listing": "NASDAQ:BIDU",
+     "shares_per_unit": 8.0,
+     "since": "2021-05-18"
+    },
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "2000-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "baidu",
+   "note": "1 ADS = 8 Class A shares since the 80-for-1 subdivision of 2021\nBaidu (China)",
+   "position": 55
+  },
+  {
+   "body": {
+    "key": "naver",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1999-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "naver",
+   "note": "\"NHN Corp\" = Naver's name until 2013, but NHN Entertainment took the name NHN Corp in 2019 (homonym after 2019).\nNaver (South Korea)",
+   "position": 56
+  },
+  {
+   "body": {
+    "key": "tencent",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1998-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "tencent",
+   "note": "Tencent (China) + Tencent Healthcare (China), a separate top",
+   "position": 57
+  },
+  {
+   "body": {
+    "key": "alibaba",
+    "market_cap": {
+     "listing": "NYSE:BABA",
+     "shares_per_unit": 8.0,
+     "since": "2019-07-30"
+    },
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1999-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "alibaba",
+   "note": "1 ADS = 8 shares since the 8-for-1 subdivision of 2019\nAnt Group / Alipay (Advanced New Technologies Co Ltd) is an affiliate, not a subsidiary - left out.\nAlibaba Group (China)",
+   "position": 58
+  },
+  {
+   "body": {
+    "key": "qihoo",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "2005-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "qihoo",
+   "note": "Qihoo 360 (China)",
+   "position": 59
+  },
+  {
+   "body": {
+    "key": "duckduckgo",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "2008-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "duckduckgo",
+   "note": "search \"DuckDuckGo\": no company entry",
+   "position": 60
+  },
+  {
+   "body": {
+    "key": "perplexity",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "2022-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "perplexity",
+   "note": "search \"Perplexity\": no company entry",
+   "position": 61
+  },
+  {
+   "body": {
+    "key": "deepseek",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "2023-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "deepseek",
+   "note": "no EDGAR filer\nDeepSeek (China)",
+   "position": 62
+  },
+  {
+   "body": {
+    "key": "sap",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1972-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "sap",
+   "note": "Systems, Applications & Products in Data Processing (Germany)",
+   "position": 63
+  },
+  {
+   "body": {
+    "key": "ovhcloud",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1999-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "ovhcloud",
+   "note": "no own filer: CIK 1917415 \"OVH Groupe SAS/ADR\" is the depositary's F-6 shell - left out\nsearch \"OVH\": no company entry",
+   "position": 64
+  },
+  {
+   "body": {
+    "key": "dell",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1984-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "dell",
+   "note": "VMware (vmware) is its own catalogue company; EMC (acquired 2016, not in the catalogue) kept here. EMC Corp's own CIK 790070 not listed.\nDELL (United States), EMC (United States) is its child",
+   "position": 65
+  },
+  {
+   "body": {
+    "key": "umc",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1980-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "umc",
+   "note": "United Microelectronics (Taiwan)",
+   "position": 66
+  },
+  {
+   "body": {
+    "key": "globalfoundries",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1987-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "globalfoundries",
+   "note": "GlobalFoundries US 2 LLC = the ex-IBM Microelectronics fabs (2015). since = Chartered Semiconductor (1987, merged 2010).\nGlobalFoundries (United States)",
+   "position": 67
+  },
+  {
+   "body": {
+    "key": "hua-hong",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1996-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "hua-hong",
+   "note": "no own filer: CIK 1700662 \"Hua Hong Semiconductor Limited/ADR\" is the depositary's F-6 shell - left out\nHuali is a sister company under Huahong Group, not a subsidiary of the listed Hua Hong Semiconductor - kept as group, uncertain.\nHua Hong Semiconductor (China)",
+   "position": 68
+  },
+  {
+   "body": {
+    "key": "sk-hynix",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1983-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "sk-hynix",
+   "note": "Hyundai Electronics also filed non-semiconductor patents before 2001; SK Hynix NAND Product Solutions = Solidigm (ex-Intel NAND, 2021).\nSK Hynix (South Korea)",
+   "position": 69
+  },
+  {
+   "body": {
+    "key": "micron",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1978-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "micron",
+   "note": "Micron (United States) + Micron Memory Japan, K.K. (ex-Elpida, separate top); \"Micron Semiconductor (United Kingdom)\" left out (likely the unrelated Sussex detector maker)",
+   "position": 70
+  },
+  {
+   "body": {
+    "key": "kioxia",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "2017-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "kioxia",
+   "note": "株式会社東芝 / \"Toshiba Corp\" (pre-2017 NAND inventions) left out on purpose: it returns every Toshiba patent;\nadd it only with a CPC filter (G11C, H10B, H01L) and a 2017-04-01 end date.\nKIOXIA Corporation (Japan)",
+   "position": 71
+  },
+  {
+   "body": {
+    "key": "western-digital",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1970-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "western-digital",
+   "note": "overlap with sandisk: 2016-2025 flash inventions were filed under Western Digital Technologies Inc and moved to SanDisk Technologies at the 2025 spin-off.\nWestern Digital (United States)",
+   "position": 72
+  },
+  {
+   "body": {
+    "key": "sandisk",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1988-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "sandisk",
+   "note": "overlap with western-digital (see there).\nsearch \"SanDisk\": no company entry",
+   "position": 73
+  },
+  {
+   "body": {
+    "key": "nanya",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1995-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "nanya",
+   "note": "Nanya Technology (Taiwan)",
+   "position": 74
+  },
+  {
+   "body": {
+    "key": "winbond",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1987-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "winbond",
+   "note": "no EDGAR filer\nNuvoton (2008 spin-off) left out.\nWinbond (Taiwan)",
+   "position": 75
+  },
+  {
+   "body": {
+    "key": "ymtc",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "2016-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "ymtc",
+   "note": "no EDGAR filer\nsearch \"Yangtze Memory\": no company entry",
+   "position": 76
+  },
+  {
+   "body": {
+    "key": "cxmt",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "2016-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "cxmt",
+   "note": "no EDGAR filer\nsearch \"ChangXin Memory\": no company entry",
+   "position": 77
+  },
+  {
+   "body": {
+    "key": "asus",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1989-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "asus",
+   "note": "Pegatron (2008-2010 spin-off) left out.\nAsus (Taiwan)",
+   "position": 78
+  },
+  {
+   "body": {
+    "key": "acer",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "1976-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "acer",
+   "note": "Acer (Taiwan)",
+   "position": 79
+  },
+  {
+   "body": {
+    "key": "transsion",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "2006-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "transsion",
+   "note": "no EDGAR filer\nsearch \"Transsion\": no company entry",
+   "position": 80
+  },
+  {
+   "body": {
+    "key": "honor",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": {
+     "assignees": [],
+     "exclude": [],
+     "since": "2020-01-01"
+    },
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "honor",
+   "note": "no EDGAR filer\nspun off from Huawei in 2020 (renamed to a joint-stock company 荣耀终端股份有限公司 ahead of its IPO).\nHonor Device (China)\nThe parent companies of the other cloud catalogues: their statements only (no patents, no papers searched).\nChina Telecom and China Mobile filed 20-F reports with the SEC until their 2021 delisting (checked on\ndata.sec.gov on 2026-10-26). The others publish in Europe or Russia only: their listings (markets.yaml) and the\nfigures researched from their annual reports (company-figures.yaml) cover them.",
+   "position": 81
+  },
+  {
+   "body": {
+    "key": "china-telecom",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "china-telecom",
+   "position": 82
+  },
+  {
+   "body": {
+    "key": "china-mobile",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "china-mobile",
+   "position": 83
+  },
+  {
+   "body": {
+    "key": "bytedance",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "bytedance",
+   "position": 84
+  },
+  {
+   "body": {
+    "key": "deutsche-telekom",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "deutsche-telekom",
+   "position": 85
+  },
+  {
+   "body": {
+    "key": "iliad",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "iliad",
+   "position": 86
+  },
+  {
+   "body": {
+    "key": "a1-telekom-austria",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "a1-telekom-austria",
+   "position": 87
+  },
+  {
+   "body": {
+    "key": "schwarz-gruppe",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "schwarz-gruppe",
+   "position": 88
+  },
+  {
+   "body": {
+    "key": "sber",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "bank"
+   },
+   "company": "sber",
+   "position": 89
+  },
+  {
+   "body": {
+    "key": "vk",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "vk",
+   "position": 90
+  },
+  {
+   "body": {
+    "key": "selectel",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "selectel",
+   "position": 91
+  },
+  {
+   "body": {
+    "key": "post-luxembourg",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "post-luxembourg",
+   "position": 92
+  },
+  {
+   "body": {
+    "key": "team-blue",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "team-blue",
+   "position": 93
+  },
+  {
+   "body": {
+    "key": "ionos",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "ionos",
+   "position": 94
+  },
+  {
+   "body": {
+    "key": "gcore",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "gcore",
+   "position": 95
+  },
+  {
+   "body": {
+    "key": "proximus",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "proximus",
+   "position": 96
+  },
+  {
+   "body": {
+    "key": "infomaniak",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "infomaniak",
+   "position": 97
+  },
+  {
+   "body": {
+    "key": "aruba",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "aruba",
+   "position": 98
+  },
+  {
+   "body": {
+    "key": "civo",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "civo",
+   "position": 99
+  },
+  {
+   "body": {
+    "key": "dhh",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "dhh",
+   "position": 100
+  },
+  {
+   "body": {
+    "key": "krystal",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "krystal",
+   "position": 101
+  },
+  {
+   "body": {
+    "key": "gigas",
+    "market_cap": null,
+    "openalex": {
+     "exclude_affiliations": [],
+     "include_affiliations": [],
+     "institutions": []
+    },
+    "patents": null,
+    "sec_ciks": [],
+    "statements": "industrial"
+   },
+   "company": "gigas",
+   "position": 102
+  }
+ ]
+}

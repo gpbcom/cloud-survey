@@ -90,6 +90,16 @@ from crawler.metrics.github.crawler import GithubCrawler
 from crawler.metrics.peeringdb.crawler import PeeringdbCrawler
 from crawler.metrics.wikidata.crawler import WikidataCrawler
 from crawler.stats.base import BaseStatsCrawler
+from crawler.stats.charts.crawler import SynergyChartCrawler
+from crawler.stats.cnews.crawler import CnewsIaasCrawler
+from crawler.stats.crn import CrnMarketShareCrawler
+from crawler.stats.home.china.ai_cloud_china import AiCloudChinaCrawler
+from crawler.stats.home.china.caict_china import CaictChinaCrawler
+from crawler.stats.home.china.canalys_china import CanalysChinaCrawler
+from crawler.stats.home.china.idc_china import IdcChinaCrawler
+from crawler.stats.home.europe.european_markets import EuropeanMarketsCrawler
+from crawler.stats.home.russia.iks_russia import IksRussiaCrawler
+from crawler.stats.hosting.crawler import WebhostingInfoCrawler
 from crawler.stats.synergy import SynergyResearchCrawler
 from models.cloud.enums import CloudProvider
 from models.companies.companies_catalog import CompaniesCatalog
@@ -187,7 +197,19 @@ class CrawlerFactory:
         CloudProvider.SELECTEL: SelectelMarketplaceCrawler,
     }
 
-    STATISTICS_MAP: Final[Dict[str, Type[BaseStatsCrawler]]] = {"synergy": SynergyResearchCrawler}
+    STATISTICS_MAP: Final[Dict[str, Type[BaseStatsCrawler]]] = {
+        "crn": CrnMarketShareCrawler,
+        "synergy": SynergyResearchCrawler,
+        "synergy-charts": SynergyChartCrawler,
+        "idc-china": IdcChinaCrawler,
+        "canalys-china": CanalysChinaCrawler,
+        "caict-china": CaictChinaCrawler,
+        "china-ai-cloud": AiCloudChinaCrawler,
+        "iks-russia": IksRussiaCrawler,
+        "cnews-russia": CnewsIaasCrawler,
+        "european-markets": EuropeanMarketsCrawler,
+        "webhosting-info": WebhostingInfoCrawler,
+    }
     METRICS_MAP: Final[Dict[MetricSource, Type[BaseMetricsCrawler]]] = {
         MetricSource.EDGAR: EdgarCrawler,
         MetricSource.WIKIDATA: WikidataCrawler,

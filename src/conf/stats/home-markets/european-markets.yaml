@@ -1,0 +1,135 @@
+# What `EuropeanMarketsCrawler` reads: the shares of national cloud markets the European regulators and Markess publish.
+#
+# A regulator publishes bands (`bands`), which stay bands. Home providers are nearly always inside `others`, which also
+# holds foreign providers: that group is what these reports add. Sources: docs/analysis/sources/home-market-cloud-shares.md.
+figures:
+- url: https://www.bscapitalmarkets.com/ovhcloud-ipo-the-debut-of-the-future-european-cloud-champion-on-frances-stock-exchange.html
+  quotes: ["it is estimated by research firm Synergy that the firm controls approximately 2% of the market"]
+  period: '2021'
+  region: europe
+  segment: cloud-infrastructure-services
+  shares: {ovhcloud: 2}
+  approximate: true
+  currency: EUR
+  title: "OVHCloud IPO: the debut of the future European cloud champion"
+  published: 2021-11-14
+- url: https://www.autoritedelaconcurrence.fr/sites/default/files/attachments/2023-09/23a08_EN.pdf
+  quotes: ["Amazon and Microsoft, will have captured 46 % and 17 % respectively of revenues from IaaS and PaaS services in 2021"]
+  period: '2021'
+  region: france
+  segment: public-iaas-paas
+  shares: {amazon: 46, microsoft: 17}
+  currency: EUR
+  title: "Autorité de la concurrence, opinion 23-A-08 on competition in the cloud sector"
+  published: 2023-06-27
+- url: https://www.usine-digitale.fr/article/cloud-public-azure-google-cloud-et-aws-ont-capte-80-de-la-croissance-en-france-en-2021.N2005052
+  browser: true
+  quotes: ["Microsoft et Google détiennent respectivement 17% et 8% de part de marché"]
+  period: '2021'
+  region: france
+  segment: public-iaas-paas
+  shares: {google: 8}
+  currency: EUR
+  title: "Cloud public : Azure, Google Cloud et AWS ont capté 80% de la croissance en France en 2021"
+  published: 2022-05-16
+- url: https://www.silicon.fr/Thematique/cloud-1370/Breves/Cloud-en-France-les-3-hyperscalers-poursuivent-leur-croissance-402814.htm
+  quotes: ["AWS conserve 45% d’un marché français", "Microsoft s’arroge 18% quand celle de Google Cloud se fixe à 8 %", "concentrent 29% du marché"]
+  period: '2022'
+  region: france
+  segment: public-iaas-paas
+  shares: {amazon: 45, microsoft: 18, google: 8, others: 29}
+  currency: EUR
+  title: "Cloud en France : les 3 hyperscalers poursuivent leur croissance"
+  published: 2023-07-23
+- url: https://www.usinenouvelle.com/article/ovhcloud-devance-par-quatre-geants-americains-dans-le-cloud-public-d-infrastructure-en-france.N2155352
+  browser: true
+  quotes: ["il n’arrive que cinquième avec seulement 2,6 % du marché en 2022"]
+  period: '2022'
+  region: france
+  segment: public-iaas-paas
+  shares: {ovhcloud: 2.6}
+  part_of: others
+  currency: EUR
+  title: "OVHcloud, devancé par quatre géants américains dans le cloud public d'infrastructure en France"
+  published: 2023-07-24
+- url: https://www.acm.nl/system/files/documents/public-market-study-cloud-services.pdf
+  quotes: ["AWS 30%-35% Azure 40%-45% GCP 5%-10% IBM 0%-5% Oracle 5%-10% Others 5%-10% NL - 2020"]
+  period: '2020'
+  region: netherlands
+  segment: all-cloud
+  bands: {amazon: [30, 35], microsoft: [40, 45], google: [5, 10], ibm: [0, 5], oracle: [5, 10], others: [5, 10]}
+  currency: EUR
+  title: "ACM, market study into cloud services"
+  published: 2022-09-20
+- url: https://www.acm.nl/system/files/documents/public-market-study-cloud-services.pdf
+  quotes: ["AWS 35%-40% Azure 35%-40% GCP 5%-10% IBM 0%-5% Oracle 5%-10% Others 0%-5% EU - 2020"]
+  period: '2020'
+  region: europe
+  segment: all-cloud
+  bands: {amazon: [35, 40], microsoft: [35, 40], google: [5, 10], ibm: [0, 5], oracle: [5, 10], others: [0, 5]}
+  currency: EUR
+  title: "ACM, market study into cloud services"
+  published: 2022-09-20
+- url: https://assets.publishing.service.gov.uk/media/688b20e6ff8c05468cb7b120/summary_of_final_decision.pdf
+  quotes: ["Microsoft and AWS, each has a high share of supply at [30-40]% in 2024", "The third largest provider, Google, has a much lower share of supply in both IaaS and PaaS markets at [5-10]%"]
+  period: '2024'
+  region: united-kingdom
+  segment: public-iaas
+  bands: {microsoft: [30, 40], amazon: [30, 40], google: [5, 10]}
+  currency: EUR
+  title: "CMA, cloud services market investigation, summary of final decision"
+  published: 2025-07-31
+- url: https://www.cnmc.es/sites/default/files/6793965.pdf
+  quotes: ["Table 1. Estimated IaaS + PaaS shares in Spain for the period 2022-2024 Supplier 2022 2023 2024 Microsoft [20-30]% [20-30]% [20-30]% AWS [20-30]% [20-30]% [20-30]% Google [10-20]% [10-20]% [10-20]% Oracle [0-5]% [0-5]% [0-5]% IBM [0-5]% [0-5]% [0-5]% Others [30-40]% [30-40]% [30-40]%"]
+  period: '2022'
+  region: spain
+  segment: public-iaas-paas
+  bands: {microsoft: [20, 30], amazon: [20, 30], google: [10, 20], oracle: [0, 5], ibm: [0, 5], others: [30, 40]}
+  currency: EUR
+  title: "CNMC, E/CNMC/001/23 cloud services study"
+  published: 2026-07-21
+- url: https://www.cnmc.es/sites/default/files/6793965.pdf
+  quotes: ["Table 1. Estimated IaaS + PaaS shares in Spain for the period 2022-2024 Supplier 2022 2023 2024 Microsoft [20-30]% [20-30]% [20-30]% AWS [20-30]% [20-30]% [20-30]% Google [10-20]% [10-20]% [10-20]% Oracle [0-5]% [0-5]% [0-5]% IBM [0-5]% [0-5]% [0-5]% Others [30-40]% [30-40]% [30-40]%"]
+  period: '2023'
+  region: spain
+  segment: public-iaas-paas
+  bands: {microsoft: [20, 30], amazon: [20, 30], google: [10, 20], oracle: [0, 5], ibm: [0, 5], others: [30, 40]}
+  currency: EUR
+  title: "CNMC, E/CNMC/001/23 cloud services study"
+  published: 2026-07-21
+- url: https://www.cnmc.es/sites/default/files/6793965.pdf
+  quotes: ["Table 1. Estimated IaaS + PaaS shares in Spain for the period 2022-2024 Supplier 2022 2023 2024 Microsoft [20-30]% [20-30]% [20-30]% AWS [20-30]% [20-30]% [20-30]% Google [10-20]% [10-20]% [10-20]% Oracle [0-5]% [0-5]% [0-5]% IBM [0-5]% [0-5]% [0-5]% Others [30-40]% [30-40]% [30-40]%"]
+  period: '2024'
+  region: spain
+  segment: public-iaas-paas
+  bands: {microsoft: [20, 30], amazon: [20, 30], google: [10, 20], oracle: [0, 5], ibm: [0, 5], others: [30, 40]}
+  currency: EUR
+  title: "CNMC, E/CNMC/001/23 cloud services study"
+  published: 2026-07-21
+- url: https://www.cnmc.es/sites/default/files/6793965.pdf
+  quotes: ["Table 2. Estimated IaaS shares in Spain for the period 2022-2024 Supplier 2022 2023 2024 AWS [30-40]% [30-40]% [30-40]% Microsoft [20-30]% [20-30]% [30-40]% Google [5-10]% [5-10]% [5-10]% Oracle [0-5]% [0-5]% [0-5]% IBM [0-5]% [0-5]% [0-5]% Others [30-40]% [30-40]% [20-30]%"]
+  period: '2022'
+  region: spain
+  segment: public-iaas
+  bands: {amazon: [30, 40], microsoft: [20, 30], google: [5, 10], oracle: [0, 5], ibm: [0, 5], others: [30, 40]}
+  currency: EUR
+  title: "CNMC, E/CNMC/001/23 cloud services study"
+  published: 2026-07-21
+- url: https://www.cnmc.es/sites/default/files/6793965.pdf
+  quotes: ["Table 2. Estimated IaaS shares in Spain for the period 2022-2024 Supplier 2022 2023 2024 AWS [30-40]% [30-40]% [30-40]% Microsoft [20-30]% [20-30]% [30-40]% Google [5-10]% [5-10]% [5-10]% Oracle [0-5]% [0-5]% [0-5]% IBM [0-5]% [0-5]% [0-5]% Others [30-40]% [30-40]% [20-30]%"]
+  period: '2023'
+  region: spain
+  segment: public-iaas
+  bands: {amazon: [30, 40], microsoft: [20, 30], google: [5, 10], oracle: [0, 5], ibm: [0, 5], others: [30, 40]}
+  currency: EUR
+  title: "CNMC, E/CNMC/001/23 cloud services study"
+  published: 2026-07-21
+- url: https://www.cnmc.es/sites/default/files/6793965.pdf
+  quotes: ["Table 2. Estimated IaaS shares in Spain for the period 2022-2024 Supplier 2022 2023 2024 AWS [30-40]% [30-40]% [30-40]% Microsoft [20-30]% [20-30]% [30-40]% Google [5-10]% [5-10]% [5-10]% Oracle [0-5]% [0-5]% [0-5]% IBM [0-5]% [0-5]% [0-5]% Others [30-40]% [30-40]% [20-30]%"]
+  period: '2024'
+  region: spain
+  segment: public-iaas
+  bands: {amazon: [30, 40], microsoft: [30, 40], google: [5, 10], oracle: [0, 5], ibm: [0, 5], others: [20, 30]}
+  currency: EUR
+  title: "CNMC, E/CNMC/001/23 cloud services study"
+  published: 2026-07-21

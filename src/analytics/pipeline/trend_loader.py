@@ -52,6 +52,8 @@ class TrendLoader:
         - The levels counted per bucket (e.g. the listed items) are carried forward to the current bucket.
         - A chart per company draws the providers' metrics under their parent company (`CompanyLinks`), and the
           company metrics (the stored company indicators) per company or per provider.
+        - Over a measured x axis, two metrics are compared in `PAIR_GRAIN`: a yearly company metric gives a point in
+          the quarter closing the fiscal year of each company.
     """
 
     PAIR_GRAIN: ClassVar[ChartMetric] = ChartMetric.QUARTER
@@ -445,8 +447,9 @@ class TrendLoader:
         if axes.extra_y:
             result = await self._with_extras(storage, axes, query, statistics, result)
         company_notes: List[ChartNote] = []
-        if any(metric.indicator is not None for metric in self.rules.drawn(axes)):
-            company_notes.append(ChartNote.COMPANY_PERIODS)
+        if any(metric.indicator is not None for metric in [axes.x, *self.rules.drawn(axes)]):
+            timed = axes.x.kind is MetricKind.TIME
+            company_notes.append(ChartNote.COMPANY_PERIODS if timed else ChartNote.COMPANY_PAIRED)
         if any(one.estimate for one in result.series):
             company_notes.append(ChartNote.COMPANY_ESTIMATES)
         if company_notes:

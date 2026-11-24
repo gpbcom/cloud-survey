@@ -1,0 +1,233 @@
+# What `IdcChinaCrawler` reads: the shares of China's public IaaS market IDC publishes, as the press and Alibaba state them.
+#
+# The IDC trackers are sold: what is public is what these pages quote. `quotes` holds the words stating the figures,
+# checked at each crawl, so a page which no longer says them gives nothing. `top-five` is the combined share of the five
+# leaders, kept only for the periods whose individual shares no readable page states. `browser` marks a page only a
+# visible browser can read. The Zhihu history has no date in the text read: it is dated after its latest figure. Sources: docs/analysis/sources/home-market-cloud-shares.md.
+figures:
+- url: http://tech.sina.com.cn/it/2015-01-23/doc-ichmifpx5273236.shtml
+  quotes: ["阿里云以22.8%的市场份额首次登顶IaaS服务市场"]
+  period: 2014H1
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 22.8}
+  title: "IDC：阿里云成国内最大IaaS云计算厂商"
+  published: 2015-01-23
+- url: https://www.sohu.com/a/111756546_263856
+  quotes: ["凭借 31% 的市场份额占据中国市场第一的位置"]
+  period: '2015'
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 31}
+  title: "IDC:2015年中国公有云计算报告"
+  published: 2016-08-24
+- url: https://zhuanlan.zhihu.com/p/2045506468997240679
+  browser: true
+  quotes: ["4.3%的市场份额紧随金山云"]
+  period: '2015'
+  region: china
+  segment: public-iaas
+  shares: {amazon: 4.3}
+  title: "移动云IDC排名征战简史：2025年进入国内前三！"
+  published: 2026-05-01
+- url: https://zhuanlan.zhihu.com/p/2045506468997240679
+  browser: true
+  quotes: ["阿里云占得市场份额是最高，为40.67%", "中国电信占得市场份额为8.51%", "腾讯云占得市场份额为7.34%", "金山云占得市场份额为6.02%"]
+  period: '2016'
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 40.67, china-telecom: 8.51, tencent: 7.34, kingsoft: 6.02}
+  title: "移动云IDC排名征战简史：2025年进入国内前三！"
+  published: 2026-05-01
+- url: https://www.sec.gov/Archives/edgar/data/0001577552/000110465918030651/a18-12785_1ex99d1.htm
+  quotes: ["with a 47.6% market share as measured by revenue in the first half of 2017, an increase from 42.4% in the first half of 2016"]
+  period: 2016H1
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 42.4}
+  title: "Alibaba Group, Form 6-K, quoting IDC"
+  published: 2018-05-04
+- url: https://topic.alibabacloud.com/article/idc-chinas-cloud-computing-market-ranking-alibaba-cloud-accounts-for-nearly-half-of-the-market_1_3_9000196.html
+  quotes:
+  - "accounting for 47.6% of China's market share"
+  - "Jinshanyun ranked third with revenue of 68.39 million US dollar, share of 6.5%"
+  - "China Telecom ranked fourth, revenue of 62.54 million US dollars, a share of 6%"
+  - "Ucloud revenue of 57.74 million US dollars, ranked fifth, with a share of 5.5%"
+  period: 2017H1
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 47.6, kingsoft: 6.5, china-telecom: 6, ucloud: 5.5}
+  title: "IDC: China's cloud computing market ranking, Alibaba Cloud accounts for nearly half of the market"
+  published: 2018-09-30
+- url: https://zhuanlan.zhihu.com/p/2045506468997240679
+  browser: true
+  quotes: ["达到45．5％"]
+  period: '2017'
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 45.5}
+  title: "移动云IDC排名征战简史：2025年进入国内前三！"
+  published: 2026-05-01
+- url: https://www.chinanews.com.cn/business/2019/05-08/8830760.shtml
+  quotes: ["阿里云、腾讯云、中国电信、AWS、金山云分别以42.9%、11.8%、8.7%、6.4%、4.8%占据前五名"]
+  period: 2018H2
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 42.9, tencent: 11.8, china-telecom: 8.7, amazon: 6.4, kingsoft: 4.8}
+  title: "IDC公有云报告：中国云市场已形成“一超四强”格局"
+  published: 2019-05-08
+- url: https://www.qbitai.com/2019/11/8779.html
+  quotes: ["阿里、腾讯、中国电信、AWS、华为位居前五，占据总体75.3%的市场份额"]
+  period: 2019H1
+  region: china
+  segment: public-iaas
+  shares: {top-five: 75.3}
+  title: "IDC：今年上半年中国公有云服务市场规模达54.2亿美元"
+  published: 2019-11-06
+- url: https://segmentfault.com/a/1190000022592872
+  quotes: ["在 IaaS 市场总体占据 77.5% 的市场份额"]
+  period: 2019H2
+  region: china
+  segment: public-iaas
+  shares: {top-five: 77.5}
+  title: "IDC发布《中国公有云服务市场（2019下半年）跟踪》报告，阿里份额稳居第一"
+  published: 2020-05-09
+- url: https://cloud.tencent.com/developer/article/1821118
+  quotes:
+  - "阿里云市场份额为40.6%"
+  - "华为云市场份额为11%"
+  - "腾讯云市场份额同样标注为11%"
+  - "中国电信（天翼云）市场份额为8.7%"
+  period: 2020Q4
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 40.6, huawei: 11, tencent: 11, china-telecom: 8.7}
+  title: "中国公有云 IaaS 格局已变：华为市场份额增加 2.9%，位居第二位"
+  published: 2021-05-07
+- url: https://finance.sina.com.cn/tech/2021-07-29/doc-ikqciyzk8291965.shtml
+  quotes: ["云排名第一，市场份额为40%", "分别位列第二、三名，市场份额均为11%"]
+  period: 2021Q1
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 40, tencent: 11, huawei: 11}
+  title: "IDC：2021Q1中国云市场规模超300亿 阿里云第一、腾讯华为位列二三"
+  published: 2021-07-29
+- url: https://zhidx.com/p/330012.html
+  quotes:
+  - "比2021年上半年（38.6%）减少了0.8%"
+  - "相比于2021年上半年（11.2%），增加了0.2%"
+  - "比上半年（11.1%）减少了0.2%"
+  - "在2021年上半年，其市场份额为9.6%"
+  period: 2021H1
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 38.6, huawei: 11.2, tencent: 11.1, china-telecom: 9.6}
+  title: "2021年中国公有云市场达1853亿元！前五名占75%份额"
+  published: 2022-05-18
+- url: https://zhidx.com/p/330012.html
+  quotes: ["前五名的市场份额分别为37.8%（阿里云）、11.4%（华为云）、10.9%（腾讯云）、10.3%（中国电信天翼云）、6.4%（AWS）"]
+  period: 2021H2
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 37.8, huawei: 11.4, tencent: 10.9, china-telecom: 10.3, amazon: 6.4}
+  title: "2021年中国公有云市场达1853亿元！前五名占75%份额"
+  published: 2022-05-18
+- url: https://m.c114.com.cn/w3542-1213153.html
+  quotes: ["阿里云、华为云、天翼云、腾讯云、AWS份额分别为34.5%、11.6%、11.0%、10.3%、8.1%"]
+  period: 2022H1
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 34.5, huawei: 11.6, china-telecom: 11, tencent: 10.3, amazon: 8.1}
+  title: "2022H1中国公有云市场：华为云高居第二"
+  published: 2022-10-26
+- url: https://m.c114.com.cn/w38-1230039.html
+  quotes: ["阿里云、华为云、中国电信天翼云、腾讯云和AWS为IaaS市场排名前五位，份额分别为32.6%、13.0%、11.8%、9.2%、7.9%"]
+  period: 2022H2
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 32.6, huawei: 13, china-telecom: 11.8, tencent: 9.2, amazon: 7.9}
+  title: "IDC：2022下半年中国公有云服务市场"
+  published: 2023-04-23
+- url: https://cj.sina.com.cn/articles/view/5835524730/15bd30a7a02001j4jh
+  quotes: ["阿里云、华为云、中国电信、腾讯云和AWS为市场排名前五，市场份额总和为72.4%"]
+  period: 2023H1
+  region: china
+  segment: public-iaas
+  shares: {top-five: 72.4}
+  title: "IDC：2023年上半年中国公有云服务整体市场规模为190.1亿美元"
+  published: 2023-11-02
+- url: https://news.qq.com/rain/a/20240426A03TI300
+  quotes: ["阿里云、华为云、中国电信、腾讯云和中国移动为市场排名前五，市场份额总和为70.8%"]
+  period: 2023H2
+  region: china
+  segment: public-iaas
+  shares: {top-five: 70.8}
+  title: "IDC：2023下半年中国公有云服务整体市场规模为204.8亿美元"
+  published: 2024-04-26
+- url: https://finance.sina.com.cn/jjxw/2024-11-04/doc-incuwsqf2226650.shtml
+  quotes: ["天翼云的市场份额13.2%，移动云的市场份额9.1%", "阿里云占比25.8%，华为云占比13.4%，腾讯云占比8.5%"]
+  period: 2024H1
+  region: china
+  segment: public-iaas
+  shares: {china-telecom: 13.2, china-mobile: 9.1, alibaba: 25.8, huawei: 13.4, tencent: 8.5}
+  title: "中国云市场格局生变"
+  published: 2024-11-04
+- url: https://cloud.ofweek.com/news/2025-09/ART-178802-8500-30671283.html
+  quotes: ["阿里云在IaaS层与PaaS层的市场份额占比分别为26%和24%"]
+  period: '2024'
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 26}
+  title: "大厂云的“定语”战争"
+  published: 2025-09-26
+- url: https://www.huaweicentral.com/huawei-secured-second-place-in-2024-chinese-cloud-market-ranking/
+  quotes: ["The company has obtained 13.2% of the market share"]
+  period: 2024H2
+  region: china
+  segment: public-iaas
+  shares: {huawei: 13.2}
+  title: "Huawei secured second place in 2024 Chinese cloud market ranking"
+  published: 2025-04-30
+- url: https://zhuanlan.zhihu.com/p/2045506468997240679
+  browser: true
+  quotes: ["从去年同期的26.1%增至27.9%", "从去年同期的9.3%增长至10.1%"]
+  period: 2024H2
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 26.1, china-mobile: 9.3}
+  title: "移动云IDC排名征战简史：2025年进入国内前三！"
+  published: 2026-05-01
+- url: https://cloud.tencent.com/developer/article/2644787
+  quotes: ["阿里云 26.8%、移动云 9.4%、华为云 12.9%、天翼云 12.3%、腾讯云 7.9%", "2025年上半年，中国 公有云IaaS市场总规模达1206.69亿元"]
+  period: 2025H1
+  region: china
+  segment: public-iaas
+  shares: {alibaba: 26.8, china-mobile: 9.4, huawei: 12.9, china-telecom: 12.3, tencent: 7.9}
+  title: "1206.69 亿大蛋糕！阿里云 26.8%、移动云 9.4%、华为云 12.9%、天翼云 12.3%、腾讯云 7.9%"
+  published: 2026-03-24
+- url: https://www.sohu.com/a/1021330052_120008564
+  quotes: ["移动云以10.1%的份额首次晋级中国公有云IaaS市场第三位", "仅次于阿里云（27.9%）和天翼云（12.1%），超越华为云（9.5%）和腾讯云（8.0%）"]
+  period: 2025H2
+  region: china
+  segment: public-iaas
+  shares: {china-mobile: 10.1, alibaba: 27.9, china-telecom: 12.1, huawei: 9.5, tencent: 8}
+  title: "反超华为！移动云首次跻身IaaS市场TOP3"
+  published: 2026-05-12
+- url: https://zhuanlan.zhihu.com/p/2045506468997240679
+  browser: true
+  quotes: ["从去年同期的32.5%下降至26.7%", "从去年同期的5.5%，显著增长至8.3%"]
+  period: 2022Q3
+  region: china
+  segment: public-iaas-paas
+  shares: {alibaba: 32.5, china-mobile: 5.5}
+  title: "移动云IDC排名征战简史：2025年进入国内前三！"
+  published: 2026-05-01
+- url: https://zhuanlan.zhihu.com/p/2045506468997240679
+  browser: true
+  quotes: ["从去年同期的32.5%下降至26.7%", "从去年同期的5.5%，显著增长至8.3%"]
+  period: 2023Q3
+  region: china
+  segment: public-iaas-paas
+  shares: {alibaba: 26.7, china-mobile: 8.3}
+  title: "移动云IDC排名征战简史：2025年进入国内前三！"
+  published: 2026-05-01

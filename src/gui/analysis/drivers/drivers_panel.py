@@ -33,6 +33,7 @@ from analytics.drivers.catalog.metric_catalog_loader import MetricCatalogLoader
 from analytics.drivers.driver_analysis import DriverAnalysis
 from analytics.drivers.exception import DriverHelpFileError, MetricCatalogFileError
 from analytics.drivers.matrix.driver_matrix import DriverMatrix
+from analytics.metrics.home.home_market_metrics import HomeMarketMetrics
 from analytics.metrics.trends.trend_metric_bridge import TrendMetricBridge
 from gui.analysis.cards.overview_board import OverviewBoard
 from gui.analysis.cards.results_card import ResultsView
@@ -43,6 +44,7 @@ from gui.analysis.drivers.charts.driver_scatter_chart import DriverPoint
 from gui.analysis.drivers.charts.driver_scatter_grid import DriverScatterGrid, ScatterPanel
 from gui.analysis.drivers.controls.driver_controls import DriverControls
 from gui.analysis.drivers.controls.role_legend import RoleLegend
+from gui.analysis.drivers.evolution.evolution_view import DriverEvolutionView
 from gui.analysis.drivers.metrics.metrics_table import MetricsTable
 from gui.analysis.drivers.notes.column_guide import ColumnGuide
 from gui.analysis.drivers.notes.criterion_tooltip import CriterionTooltip
@@ -50,6 +52,7 @@ from gui.analysis.drivers.notes.warning_board import WarningBoard
 from gui.analysis.drivers.overview.drivers_overview import DriversOverview
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
+from models.cloud.enums import CloudProvider
 from models.drivers.enums import (
     DriverCard,
     DriverColumn,
@@ -88,6 +91,7 @@ class DriversPanel(QWidget):
         analysis (DriverAnalysis): The statistics.
         controls (DriverControls): The pickers.
         bridge (TrendMetricBridge): Measures the trend chart metrics before a run, when the metrics are stale.
+        home_markets (HomeMarketMetrics): Measures the home market metrics before a run, when the metrics are stale.
         help (DriverHelp): The explanation of each role and each warning.
         tooltips (CriterionTooltip): Writes the tooltips of the criteria, the choices and the buttons.
         legend (RoleLegend): The role of each parameter picked, explained on hover.
@@ -99,6 +103,7 @@ class DriversPanel(QWidget):
         comparison (DriverComparison): The correlations of every criterion with every target of the last run.
         table (QTableWidget): Every figure of every criterion.
         correlation_chart (DriverBarChart): The correlation of each criterion with the target.
+        evolution (DriverEvolutionView): How these correlations evolve, after a dynamic run.
         importance_chart (DriverBarChart): The share of the explained variance of each criterion.
         scatters (DriverScatterGrid): The target against each criterion, a chart each, the most predominant first.
         scale_button (QToolButton): Switches the scatter between the logarithmic scale of the analysis and the
@@ -174,10 +179,11 @@ class DriversPanel(QWidget):
             self.logger.error("The rise drivers are not explained: %s", e.message)
             self.help, message = DriverHelp(), message or e.message
         self.catalog = catalog
-        self.analysis = DriverAnalysis(catalog, self.logger)
+        self.analysis = DriverAnalysis(catalog, self.logger, theme.PROVIDER_LABELS)
         self.tooltips = CriterionTooltip(theme, catalog, self.help, self.logger)
         self.controls = DriverControls(catalog, self.logger, self.tooltips)
         self.bridge = TrendMetricBridge(logger=self.logger)
+        self.home_markets = HomeMarketMetrics(logger=self.logger)
         self.legend = RoleLegend(theme, self.help, self.logger)
         self.caveats = WarningBoard(theme, self.help, catalog, self.logger)
         if message:
@@ -205,6 +211,7 @@ class DriversPanel(QWidget):
         self.table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.table.setFixedHeight(self.EMPTY_TABLE_HEIGHT)
         self.correlation_chart = DriverBarChart(theme, symmetric=True, logger=self.logger)
+        self.evolution = DriverEvolutionView(theme, catalog, self.help, self.guide, self.logger)
         self.importance_chart = DriverBarChart(theme, symmetric=False, logger=self.logger)
         self.scatters = DriverScatterGrid(theme, self.logger)
         self.scale_button = QToolButton()
@@ -319,6 +326,7 @@ class DriversPanel(QWidget):
             now = datetime.now(UTC)
             written = await storage.refresh_metrics(now)
             written += await self.bridge.refresh(storage, now)
+            written += await self.home_markets.refresh(storage, now)
             self.logger.info("Provider metrics computed again: %d measures.", written)
         values = await storage.metrics.list()
         self.measures = values
@@ -726,12 +734,33 @@ class DriversPanel(QWidget):
             result (DriverResult): The analysis.
 
         Returns:
-            str: The target, the scope, the lag and the criteria.
+            str: The target, the scope, the lag, the criteria, the providers and the time frame.
         """
         query = result.query
         criteria = ",".join(criterion.value for criterion in query.criteria)
+        providers = ",".join(provider.value for provider in query.providers)
         self.logger.debug("Coefficient zoom key of %s built.", query.target.value)
-        return f"drivers/{query.target.value}/{query.scope.value}/{query.lag}/{criteria}"
+        return (
+            f"drivers/{query.target.value}/{query.scope.value}/{query.lag}/{criteria}/{providers}/"
+            f"{query.start}/{query.end}"
+        )
+
+    def _reach(self, query: DriverQuery) -> str:
+        """Say which part of the data an analysis read, when it did not read everything.
+
+        Args:
+            query (DriverQuery): The analysis.
+
+        Returns:
+            str: e.g. ` (3 of 31 providers picked, 2018Q1 to 2024Q4)`, empty for every provider and quarter.
+        """
+        parts: List[str] = []
+        if query.providers:
+            parts.append(f"{len(query.providers)} of {len(CloudProvider)} providers picked")
+        if query.start is not None or query.end is not None:
+            parts.append(f"{query.start or 'first'} to {query.end or 'latest'}")
+        self.logger.debug("Reach of the analysis of %s: %d restrictions.", query.target.value, len(parts))
+        return f" ({', '.join(parts)})" if parts else ""
 
     def _no_regression(self, result: DriverResult) -> str:
         """Say why a result has no regression, from its most telling warning.
@@ -740,16 +769,14 @@ class DriversPanel(QWidget):
             result (DriverResult): The analysis.
 
         Returns:
-            str: e.g. `No regression. Only 4 providers measure Market share: …`, or that nothing of the target is
-                stored yet.
+            str: e.g. `No regression. Only 4 providers measure Market share: …`, or what the stored data, the providers
+                or the time frame lack.
         """
         target = result.query.target
-        if not any(value.metric is target for value in self.measures):
-            self.logger.warning("Nothing stored for %s: it cannot be regressed.", target.value)
-            return (
-                f"No regression. Nothing is stored for {self._label(target)} yet: crawl its source, or type its "
-                "values in conf/metrics/manual-metrics.yaml."
-            )
+        gap = self.analysis.reach.target_gap(result.query, self.measures)
+        if gap is not None:
+            self.logger.warning("No value of %s in reach: it cannot be regressed.", target.value)
+            return f"No regression. {gap}"
         found = next((warning for kind in self.REASONS for warning in result.warnings if warning.kind is kind), None)
         if found is None:
             self.logger.warning("No regression for %s and no warning saying why.", target.value)
@@ -775,9 +802,11 @@ class DriversPanel(QWidget):
         reason = self._no_regression(result) if result.r2 is None else ""
         if reason:
             self.logger.warning("No regression for the rise drivers of %s.", result.query.target.value)
-        self.correlation_chart.set_bars(
-            self._correlation_bars(result), 1.0, f"No criterion can be correlated with {target}."
+        nothing = next(
+            (warning.message for warning in result.warnings if warning.kind is DriverWarningKind.NOTHING_CORRELATED),
+            f"No criterion can be correlated with {target}.",
         )
+        self.correlation_chart.set_bars(self._correlation_bars(result), 1.0, nothing)
         self.importance_chart.set_bars(self._importance_bars(result), message=reason)
         self._show_scatter(result, matrix)
         self._fill_table(result)
@@ -797,8 +826,10 @@ class DriversPanel(QWidget):
             else ""
         )
         self.summary.setText(
-            f"{target}: {result.observations} observations of {result.providers} providers. {fit}{leader}"
+            f"{target}: {result.observations} observations of {result.providers} providers"
+            f"{self._reach(result.query)}. {fit}{leader}"
         )
+        self.evolution.show_result(result)
         self.caveats.show_warnings(result.warnings)
         self.controls.export_button.setEnabled(bool(len(matrix.y)))
 
@@ -824,7 +855,7 @@ class DriversPanel(QWidget):
             return
         self.stale = False
         self.outcomes = outcomes
-        self.controls.run_button.setEnabled(True)
+        self.controls.allow_run()
         self.target_tabs.blockSignals(True)
         try:
             while self.target_tabs.count():
@@ -841,6 +872,9 @@ class DriversPanel(QWidget):
             self._show(*outcomes[0])
         self.metrics_table.load(self.measures)
         self._load_coverage()
+        if outcomes and outcomes[0][0].query.dynamic:
+            self.logger.info("Dynamic run: its curves are shown first.")
+            self.evolution.open_view()
         self.logger.info("Rise drivers of %d targets shown.", len(outcomes))
 
     def _on_target_tab(self, index: int) -> None:
@@ -859,7 +893,7 @@ class DriversPanel(QWidget):
     def _on_selection(self) -> None:
         """Show the role of each parameter picked in the legend."""
         targets, criteria, controls, scope, lag = self.controls.selection()
-        self.legend.show_selection(self.catalog, targets, criteria, controls, scope, lag)
+        self.legend.show_selection(self.catalog, targets, criteria, controls, scope, lag, *self.controls.reach())
 
     def _on_role(self, role: str) -> None:
         """Open the picker of a role clicked in the legend.
@@ -913,7 +947,7 @@ class DriversPanel(QWidget):
             self.logger.warning("Rise drivers panel closed before its error was shown: %s", error)
             return
         self.logger.error("The rise drivers cannot be analysed: %s", error)
-        self.controls.run_button.setEnabled(True)
+        self.controls.allow_run()
         self.summary.setText("The analysis failed.")
         self.caveats.show_error(str(error))
 
@@ -948,14 +982,19 @@ class DriversPanel(QWidget):
         """Get the views of the results, in display order: the overview first.
 
         Returns:
-            List[ResultsView]: The key, tab title, body, header tools (the scale of the scatter) and subtitle of each
-                view.
+            List[ResultsView]: The key, tab title, body, header tools (the scale of the scatter, those of the curves)
+                and subtitle of each view.
         """
+        tools: Dict[DriverCard, QWidget] = {
+            DriverCard.SCATTER: self.scale_button,
+            DriverCard.EVOLUTION: self.evolution.tools,
+        }
         bodies: Dict[DriverCard, QWidget] = {
             DriverCard.OVERVIEW: self.overview_body,
             DriverCard.COMPARISON: self.comparison,
             DriverCard.RESULTS: self.results_body,
             DriverCard.CORRELATIONS: self.correlation_chart,
+            DriverCard.EVOLUTION: self.evolution,
             DriverCard.IMPORTANCE: self.importance_chart,
             DriverCard.COEFFICIENTS: self.coefficient_chart,
             DriverCard.SCATTER: self.scatters,
@@ -966,7 +1005,7 @@ class DriversPanel(QWidget):
                 card.value,
                 self.help.title("cards", card.value),
                 bodies[card],
-                self.scale_button if card is DriverCard.SCATTER else None,
+                tools.get(card),
                 self.help.text("cards", card.value),
             )
             for card in DriverCard
@@ -976,8 +1015,8 @@ class DriversPanel(QWidget):
         """Run the analysis of every target picked (the provider metrics computed again first when stale)."""
         queries = self.controls.queries()
         if not queries:
-            self.logger.warning("No rise drivers analysis without a target and a criterion.")
-            self.summary.setText("Pick a target and at least one criterion.")
+            self.logger.warning("No rise drivers analysis without a target, a criterion and a provider.")
+            self.summary.setText("Pick a target, at least one criterion and at least one provider.")
             return
         self.generation += 1
         self.controls.run_button.setEnabled(False)

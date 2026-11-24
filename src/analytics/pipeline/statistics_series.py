@@ -92,7 +92,7 @@ class StatisticsSeries:
         """
         shares = [share for share in report.shares if share.part_of is None]
         others = report.others()
-        if others is not None:
+        if others is not None and others.computed:
             shares.append(others)
         blocs: Dict[GeoBloc, float] = {}
         for share in shares:

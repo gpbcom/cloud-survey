@@ -96,6 +96,36 @@ class TestSeriesTransformer:
         assert values(paired) == {"aws": [(12, 100)]}
         assert paired[0].points[0].label == "2024Q2"
 
+    def test_pair_keeps_the_estimates_apart_from_the_filed_figures(self) -> None:
+        filed = series("openai", [(24293, 100)]).model_copy(update={"currency": "USD"})
+        estimated = series("openai", [(24305, 200)]).model_copy(update={"currency": "USD", "estimate": True})
+        listed = [series("openai", [(24293, 10), (24305, 20)])]
+
+        paired = SeriesTransformer().pair([filed, estimated], listed, ChartMetric.QUARTER)
+
+        by_basis = {one.estimate: one for one in paired}
+        assert [(point.x, point.y) for point in by_basis[False].points] == [(100, 10)]
+        assert [(point.x, point.y) for point in by_basis[True].points] == [(200, 20)]
+        assert by_basis[True].dots
+        assert not by_basis[False].dots
+        assert by_basis[True].currency == "USD"
+
+    def test_pair_uses_the_filed_figure_against_the_estimate_of_the_other_metric(self) -> None:
+        filed = [series("openai", [(24293, 100), (24305, 110)])]
+        estimated = [series("openai", [(24305, 5)]).model_copy(update={"estimate": True})]
+
+        paired = SeriesTransformer().pair(filed, estimated, ChartMetric.QUARTER)
+
+        assert [(one.estimate, [(point.x, point.y) for point in one.points]) for one in paired] == [(True, [(110, 5)])]
+
+    def test_snapshot_marks_a_bubble_of_estimates(self) -> None:
+        xs = [series("openai", [(24293, 100)]).model_copy(update={"estimate": True})]
+        ys = [series("openai", [(24293, 10)])]
+
+        bubbles, _ = SeriesTransformer().snapshot(xs, ys, [], ChartMetric.QUARTER)
+
+        assert [one.estimate for one in bubbles] == [True]
+
     def test_snapshot_positions_one_bubble_per_key(self) -> None:
         xs = [series("aws", [(24290, 30), (24293, 31)]), series("gcp", [(24290, 10)])]
         ys = [series("aws", [(24290, 100), (24293, 120)]), series("gcp", [(24290, 50)])]

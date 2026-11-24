@@ -155,7 +155,7 @@ class ShareMapper:
                         company=self.catalog.company_of(ShareSource.SYNERGY, share.player.value),
                         value=share.share_pct,
                         estimate=share.approximate or share.computed,
-                        source_url=report.source_url,
+                        source_url=share.source_url or report.source_url,
                     )
                 )
         self.logger.debug("%d Synergy cloud shares mapped from %d reports.", len(values), len(reports))

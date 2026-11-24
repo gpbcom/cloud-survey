@@ -117,6 +117,49 @@ class DriverPanel:
         """
         return [*dict.fromkeys([query.target, *query.criteria, *query.controls])]
 
+    def _inside(self, period: str, query: DriverQuery) -> bool:
+        """Tell whether a quarter is inside the time frame of an analysis.
+
+        Args:
+            period (str): The quarter, written `YYYYQn`.
+            query (DriverQuery): The analysis.
+
+        Returns:
+            bool: Whether it is neither before the start nor after the end of the frame (open when not set).
+        """
+        return (query.start is None or period >= query.start) and (query.end is None or period <= query.end)
+
+    def _framed(
+        self, series: Dict[CloudProvider, Dict[ProviderMetric, Dict[str, float]]], query: DriverQuery
+    ) -> Dict[CloudProvider, Dict[ProviderMetric, Dict[str, float]]]:
+        """Keep the values inside the time frame of an analysis.
+
+        Args:
+            series (Dict[CloudProvider, Dict[ProviderMetric, Dict[str, float]]]): The values by provider, metric and
+                quarter.
+            query (DriverQuery): The analysis.
+
+        Returns:
+            Dict[CloudProvider, Dict[ProviderMetric, Dict[str, float]]]: The values of the quarters of the frame, the
+                providers without any left out.
+        """
+        if query.start is None and query.end is None:
+            self.logger.debug("No time frame: every quarter of %d providers kept.", len(series))
+            return series
+        framed: Dict[CloudProvider, Dict[ProviderMetric, Dict[str, float]]] = {}
+        for provider, by_metric in series.items():
+            kept = {
+                metric: {period: value for period, value in values.items() if self._inside(period, query)}
+                for metric, values in by_metric.items()
+            }
+            kept = {metric: values for metric, values in kept.items() if values}
+            if kept:
+                framed[provider] = kept
+        if not framed:
+            self.logger.warning("Nothing is measured between %s and %s.", query.start, query.end)
+        self.logger.debug("%d of %d providers measured in the time frame.", len(framed), len(series))
+        return framed
+
     def _latest(self, series: Dict[str, float]) -> Optional[str]:
         """Get the latest quarter of a series.
 
@@ -169,6 +212,7 @@ class DriverPanel:
         rows: List[Tuple[CloudProvider, str, Dict[ProviderMetric, float]]],
         series: Dict[CloudProvider, Dict[ProviderMetric, Dict[str, float]]],
         target_providers: int,
+        quiet: bool = False,
     ) -> DriverMatrix:
         """Assemble the rows into arrays.
 
@@ -179,6 +223,7 @@ class DriverPanel:
             series (Dict[CloudProvider, Dict[ProviderMetric, Dict[str, float]]]): The transformed values by provider,
                 metric and quarter.
             target_providers (int): The distinct providers holding at least one value of the target.
+            quiet (bool): Whether to say nothing of the rows missing a criterion (the matrix of one date among many).
 
         Returns:
             DriverMatrix: The observations, `NaN` where a value is missing.
@@ -206,7 +251,7 @@ class DriverPanel:
         )
         complete = int(matrix.complete_rows().sum())
         dropped = len(rows) - complete
-        if dropped:
+        if dropped and not quiet:
             self.logger.warning("%d of the %d observations miss a criterion and are left out.", dropped, len(rows))
         return replace(matrix, dropped=dropped)
 
@@ -334,9 +379,9 @@ class DriverPanel:
             values (List[ProviderMetricValue]): The measures.
 
         Returns:
-            DriverMatrix: The observations, the latest quarter of each provider.
+            DriverMatrix: The observations, the latest quarter of each provider inside the time frame.
         """
-        levels = self.levels(values, self._metrics(query), query.providers)
+        levels = self._framed(self.levels(values, self._metrics(query), query.providers), query)
         rows = [
             self._cross_row(provider, by_metric, query)
             for provider, by_metric in levels.items()
@@ -353,13 +398,19 @@ class DriverPanel:
             values (List[ProviderMetricValue]): The measures.
 
         Returns:
-            DriverMatrix: The observations, by provider then quarter.
+            DriverMatrix: The observations of the quarters of the time frame, by provider then quarter.
+
+        Notes:
+            The frame selects the quarters of the target: the year-earlier values and the lagged criteria may reach
+            before its start, and the series kept for the lead tests start `lag` quarters earlier.
         """
         levels = self.levels(values, self._metrics(query), query.providers)
         changes = self.changes(levels)
         rows: List[Tuple[CloudProvider, str, Dict[ProviderMetric, float]]] = []
         for provider, by_metric in changes.items():
             for period in sorted(by_metric.get(query.target, {}), key=self.calendar.index):
+                if not self._inside(period, query):
+                    continue
                 row = {query.target: by_metric[query.target][period]}
                 source = self.calendar.shift(period, -query.lag)
                 for metric in self._metrics(query)[1:]:
@@ -367,9 +418,82 @@ class DriverPanel:
                     if change is not None:
                         row[metric] = change
                 rows.append((provider, period, row))
-        target_providers = sum(1 for by_metric in levels.values() if by_metric.get(query.target))
+        target_providers = sum(1 for by_metric in self._framed(levels, query).values() if by_metric.get(query.target))
         self.logger.info("Panel of %s: %d observations, lag %d.", query.target, len(rows), query.lag)
-        return self._matrix(query, rows, changes, target_providers)
+        start = self.calendar.shift(query.start, -query.lag) if query.start is not None else None
+        reach = query.model_copy(update={"start": start})
+        return self._matrix(query, rows, self._framed(changes, reach), target_providers)
+
+    def inside(self, period: str, query: DriverQuery) -> bool:
+        """Tell whether a quarter is inside the time frame of an analysis.
+
+        Args:
+            period (str): The quarter, written `YYYYQn`.
+            query (DriverQuery): The analysis.
+
+        Returns:
+            bool: Whether it is neither before the start nor after the end of the frame (open when not set).
+        """
+        return self._inside(period, query)
+
+    def as_of(
+        self,
+        query: DriverQuery,
+        levels: Dict[CloudProvider, Dict[ProviderMetric, Dict[str, float]]],
+        quarter: str,
+        quarters: int,
+    ) -> DriverMatrix:
+        """Build the observations of one date: each provider's latest value of each metric in the past quarters.
+
+        Args:
+            query (DriverQuery): The analysis.
+            levels (Dict[CloudProvider, Dict[ProviderMetric, Dict[str, float]]]): The transformed values.
+            quarter (str): The date.
+            quarters (int): How many quarters a value counts for, the date included.
+
+        Returns:
+            DriverMatrix: One row per provider holding the target at that date.
+
+        Notes:
+            A yearly figure only lands in the quarter closing its fiscal year: taking the latest value of the past
+            four quarters compares every provider at each date, whatever its fiscal calendar.
+        """
+        now = self.calendar.index(quarter)
+        rows: List[Tuple[CloudProvider, str, Dict[ProviderMetric, float]]] = []
+        for provider, by_metric in levels.items():
+            row: Dict[ProviderMetric, float] = {}
+            for metric in self._metrics(query):
+                series = by_metric.get(metric, {})
+                held = [period for period in series if 0 <= now - self.calendar.index(period) < quarters]
+                if held:
+                    row[metric] = series[max(held, key=self.calendar.index)]
+            if query.target in row:
+                rows.append((provider, quarter, row))
+        return self._matrix(query, rows, levels, len(rows), quiet=True)
+
+    def window(self, matrix: DriverMatrix, quarter: str, quarters: int) -> DriverMatrix:
+        """Keep the observations of the quarters leading to a date.
+
+        Args:
+            matrix (DriverMatrix): The observations.
+            quarter (str): The date.
+            quarters (int): How many quarters are kept, the date included.
+
+        Returns:
+            DriverMatrix: The observations of these quarters.
+        """
+        now = self.calendar.index(quarter)
+        rows = [row for row, period in enumerate(matrix.periods) if 0 <= now - self.calendar.index(period) < quarters]
+        kept = replace(
+            matrix,
+            y=matrix.y[rows],
+            x=matrix.x[rows],
+            z=matrix.z[rows],
+            providers=[matrix.providers[row] for row in rows],
+            periods=[matrix.periods[row] for row in rows],
+            target_providers=len({matrix.providers[row] for row in rows}),
+        )
+        return replace(kept, dropped=len(rows) - int(kept.complete_rows().sum()))
 
     def build(self, query: DriverQuery, values: List[ProviderMetricValue]) -> DriverMatrix:
         """Build the observations of an analysis, by its scope.

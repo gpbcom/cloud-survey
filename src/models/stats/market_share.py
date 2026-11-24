@@ -23,6 +23,8 @@ class MarketShare(BaseModel):
         computed (bool): Whether the share is computed rather than published (the others).
         part_of (Optional[MarketPlayer]): The aggregate including the player, e.g. the big three for Amazon. `None`
             for a top-level share.
+        source_url (Optional[str]): The article stating the share when it is not the article of its report (a share
+            another publication reports). `None` for the report's own figures.
     """
 
     player: MarketPlayer = Field(description="The provider or the aggregate.")
@@ -32,6 +34,7 @@ class MarketShare(BaseModel):
     approximate: bool = Field(default=False, description="Whether the share is published as an approximation.")
     computed: bool = Field(default=False, description="Whether the share is computed rather than published.")
     part_of: Optional[MarketPlayer] = Field(default=None, description="The aggregate including the player.")
+    source_url: Optional[str] = Field(default=None, pattern=r"^https?://", description="The article reporting it.")
 
     @field_validator("share_high_pct", mode="before")
     def validate_band(cls, value: JsonValue, info: ValidationInfo) -> JsonValue:

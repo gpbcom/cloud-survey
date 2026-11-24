@@ -3,6 +3,7 @@ from __future__ import annotations
 # Standard Library Imports.
 import math
 from datetime import date, datetime
+from operator import itemgetter
 from typing import List, Optional, Sequence, Tuple, Union
 
 # Third Party Imports.
@@ -238,6 +239,36 @@ class MarketFieldCheck:
         if not isinstance(value, (list, tuple)):
             raise InvalidMarketListError(kind, f"a list of {expected}")
         return list(value)
+
+    def bounds(self, value: RawValue, kind: str) -> List[Tuple[date, float, float]]:
+        """Check the intervals of a series: `(date, low, high)` triples.
+
+        Args:
+            value (RawValue): The raw intervals.
+            kind (str): What the intervals are.
+
+        Returns:
+            List[Tuple[date, float, float]]: The intervals, sorted by date.
+
+        Raises:
+            InvalidMarketListError: If it is not a list of triples, a triple holds no date or no finite number, or its
+                low is above its high.
+        """
+        expected = "(date, low, high) triples, the low at most the high"
+        bounds: List[Tuple[date, float, float]] = []
+        for item in self.items(value, kind, expected):
+            if not isinstance(item, (list, tuple)) or len(item) != 3:
+                raise InvalidMarketListError(kind, f"a list of {expected}")
+            try:
+                day = self.day(item[0], kind)
+                low = self.number(item[1], kind)
+                high = self.number(item[2], kind)
+            except (InvalidMarketDateError, InvalidMarketNumberError) as e:
+                raise InvalidMarketListError(kind, f"a list of {expected} ({e.message})") from e
+            if day is None or low is None or high is None or low > high:
+                raise InvalidMarketListError(kind, f"a list of {expected}")
+            bounds.append((day, low, high))
+        return sorted(bounds, key=itemgetter(0))
 
     def points(self, value: RawValue, kind: str, positive: bool = False) -> List[Tuple[date, float]]:
         """Check the points of a series: `(date, value)` pairs.

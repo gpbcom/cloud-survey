@@ -293,10 +293,32 @@ class MarketRegion(StrEnum):
     Attributes:
         WORLDWIDE (str): The worldwide market.
         EUROPE (str): The European market.
+        CHINA (str): The market of mainland China.
+        RUSSIA (str): The Russian market.
+        FRANCE (str): The French market.
+        GERMANY (str): The German market.
+        ITALY (str): The Italian market.
+        SPAIN (str): The Spanish market.
+        BELGIUM (str): The Belgian market.
+        SWITZERLAND (str): The Swiss market.
+        LUXEMBOURG (str): The Luxembourg market.
+        NETHERLANDS (str): The Dutch market.
+        UNITED_KINGDOM (str): The British market.
     """
 
     WORLDWIDE = "worldwide"
     EUROPE = "europe"
+    CHINA = "china"
+    RUSSIA = "russia"
+    FRANCE = "france"
+    GERMANY = "germany"
+    ITALY = "italy"
+    SPAIN = "spain"
+    BELGIUM = "belgium"
+    SWITZERLAND = "switzerland"
+    LUXEMBOURG = "luxembourg"
+    NETHERLANDS = "netherlands"
+    UNITED_KINGDOM = "united-kingdom"
 
 
 @unique
@@ -306,10 +328,22 @@ class MarketSegment(StrEnum):
     Attributes:
         CLOUD_INFRASTRUCTURE (str): Cloud infrastructure services: IaaS, PaaS and hosted private cloud.
         PUBLIC_IAAS_PAAS (str): Public IaaS and PaaS services only.
+        PUBLIC_IAAS (str): Public IaaS services only.
+        AI_MODEL_CALLS (str): The calls of large models on public clouds, counted in tokens.
+        AI_CLOUD (str): The AI cloud services, counted in revenue.
+        HOSTED_DOMAINS (str): The domain names hosted in a country, counted by their name servers: not a cloud market.
+        ALL_CLOUD (str): Every cloud layer but productivity software, as a regulator could not split them.
+        AI_PUBLIC_CLOUD (str): The AI public cloud services, as IDC defines them.
     """
 
     CLOUD_INFRASTRUCTURE = "cloud-infrastructure-services"
     PUBLIC_IAAS_PAAS = "public-iaas-paas"
+    PUBLIC_IAAS = "public-iaas"
+    AI_MODEL_CALLS = "ai-model-calls"
+    AI_CLOUD = "ai-cloud"
+    HOSTED_DOMAINS = "hosted-domains"
+    ALL_CLOUD = "all-cloud"
+    AI_PUBLIC_CLOUD = "ai-public-cloud"
 
 
 @unique
@@ -331,6 +365,29 @@ class MarketPlayer(StrEnum):
         ORACLE (str): Oracle (Oracle Cloud).
         HUAWEI (str): Huawei (Huawei Cloud).
         TENCENT (str): Tencent (Tencent Cloud).
+        BAIDU (str): Baidu (Baidu AI Cloud).
+        VOLCANO (str): ByteDance (Volcano Engine).
+        CHINA_TELECOM (str): China Telecom (Tianyi Cloud).
+        CHINA_MOBILE (str): China Mobile (ecloud).
+        OVHCLOUD (str): OVHcloud.
+        SCALEWAY (str): Scaleway, including Online.net.
+        ARUBA (str): Aruba.
+        SEEWEB (str): Seeweb.
+        ARSYS (str): Arsys.
+        COMBELL (str): Combell.
+        PROXIMUS (str): Proximus, including Skynet.
+        INFOMANIAK (str): Infomaniak.
+        HICHINA (str): HiChina, before Alibaba acquired it.
+        DNSPOD (str): DNSPod, before Tencent acquired it.
+        KINGSOFT (str): Kingsoft Cloud, not a crawled provider.
+        UCLOUD (str): UCloud, not a crawled provider.
+        TOP_FIVE (str): The five leaders of a market together, for a report which names no share of its own.
+        YANDEX (str): Yandex (Yandex Cloud).
+        CLOUD_RU (str): Cloud.ru, formerly SberCloud.
+        SELECTEL (str): Selectel.
+        VK (str): VK (VK Cloud, formerly Mail.ru Cloud Solutions).
+        ROSTELECOM (str): Rostelecom (RTK-TsOD), not a crawled provider.
+        MTS (str): MTS (MWS, formerly #CloudMTS), not a crawled provider.
     """
 
     AMAZON = "amazon"
@@ -347,6 +404,29 @@ class MarketPlayer(StrEnum):
     ORACLE = "oracle"
     HUAWEI = "huawei"
     TENCENT = "tencent"
+    BAIDU = "baidu"
+    VOLCANO = "volcano"
+    CHINA_TELECOM = "china-telecom"
+    CHINA_MOBILE = "china-mobile"
+    OVHCLOUD = "ovhcloud"
+    SCALEWAY = "scaleway"
+    ARUBA = "aruba"
+    SEEWEB = "seeweb"
+    ARSYS = "arsys"
+    COMBELL = "combell"
+    PROXIMUS = "proximus"
+    INFOMANIAK = "infomaniak"
+    HICHINA = "hichina"
+    DNSPOD = "dnspod"
+    KINGSOFT = "kingsoft"
+    UCLOUD = "ucloud"
+    TOP_FIVE = "top-five"
+    YANDEX = "yandex"
+    CLOUD_RU = "cloud-ru"
+    SELECTEL = "selectel"
+    VK = "vk"
+    ROSTELECOM = "rostelecom"
+    MTS = "mts"
 
     @property
     def provider(self) -> Optional[CloudProvider]:
@@ -628,6 +708,22 @@ PLAYER_PROVIDERS: Final[Dict[MarketPlayer, CloudProvider]] = {
     MarketPlayer.ORACLE: CloudProvider.ORACLE,
     MarketPlayer.HUAWEI: CloudProvider.HUAWEI,
     MarketPlayer.TENCENT: CloudProvider.TENCENT,
+    MarketPlayer.BAIDU: CloudProvider.BAIDU,
+    MarketPlayer.VOLCANO: CloudProvider.VOLCENGINE,
+    MarketPlayer.CHINA_TELECOM: CloudProvider.CTYUN,
+    MarketPlayer.CHINA_MOBILE: CloudProvider.ECLOUD,
+    MarketPlayer.OVHCLOUD: CloudProvider.OVH,
+    MarketPlayer.SCALEWAY: CloudProvider.SCALEWAY,
+    MarketPlayer.ARUBA: CloudProvider.ARUBA,
+    MarketPlayer.SEEWEB: CloudProvider.SEEWEB,
+    MarketPlayer.ARSYS: CloudProvider.ARSYS,
+    MarketPlayer.COMBELL: CloudProvider.COMBELL,
+    MarketPlayer.PROXIMUS: CloudProvider.PROXIMUS,
+    MarketPlayer.INFOMANIAK: CloudProvider.INFOMANIAK,
+    MarketPlayer.YANDEX: CloudProvider.YANDEX_CLOUD,
+    MarketPlayer.CLOUD_RU: CloudProvider.CLOUD_RU,
+    MarketPlayer.SELECTEL: CloudProvider.SELECTEL,
+    MarketPlayer.VK: CloudProvider.VK_CLOUD,
 }
 
 COUNTRY_BLOCS: Final[Dict[Country, GeoBloc]] = {
@@ -659,6 +755,29 @@ PLAYER_BLOCS: Final[Dict[MarketPlayer, GeoBloc]] = {
     MarketPlayer.ORACLE: GeoBloc.UNITED_STATES,
     MarketPlayer.HUAWEI: GeoBloc.CHINA,
     MarketPlayer.TENCENT: GeoBloc.CHINA,
+    MarketPlayer.BAIDU: GeoBloc.CHINA,
+    MarketPlayer.VOLCANO: GeoBloc.CHINA,
+    MarketPlayer.CHINA_TELECOM: GeoBloc.CHINA,
+    MarketPlayer.CHINA_MOBILE: GeoBloc.CHINA,
+    MarketPlayer.OVHCLOUD: GeoBloc.EUROPEAN_UNION,
+    MarketPlayer.SCALEWAY: GeoBloc.EUROPEAN_UNION,
+    MarketPlayer.ARUBA: GeoBloc.EUROPEAN_UNION,
+    MarketPlayer.SEEWEB: GeoBloc.EUROPEAN_UNION,
+    MarketPlayer.ARSYS: GeoBloc.EUROPEAN_UNION,
+    MarketPlayer.COMBELL: GeoBloc.EUROPEAN_UNION,
+    MarketPlayer.PROXIMUS: GeoBloc.EUROPEAN_UNION,
+    MarketPlayer.INFOMANIAK: GeoBloc.OTHER,
+    MarketPlayer.HICHINA: GeoBloc.CHINA,
+    MarketPlayer.DNSPOD: GeoBloc.CHINA,
+    MarketPlayer.KINGSOFT: GeoBloc.CHINA,
+    MarketPlayer.UCLOUD: GeoBloc.CHINA,
+    MarketPlayer.TOP_FIVE: GeoBloc.OTHER,
+    MarketPlayer.YANDEX: GeoBloc.RUSSIA,
+    MarketPlayer.CLOUD_RU: GeoBloc.RUSSIA,
+    MarketPlayer.SELECTEL: GeoBloc.RUSSIA,
+    MarketPlayer.VK: GeoBloc.RUSSIA,
+    MarketPlayer.ROSTELECOM: GeoBloc.RUSSIA,
+    MarketPlayer.MTS: GeoBloc.RUSSIA,
 }
 
 

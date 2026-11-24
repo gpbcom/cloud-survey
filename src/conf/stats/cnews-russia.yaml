@@ -1,0 +1,26 @@
+# What `CnewsIaasCrawler` reads: the yearly ranking of the Russian IaaS providers by CNews Analytics, by revenue.
+#
+# The tables give each year and the year before, so an edition also reaches one year back: a year keeps its first
+# published figure, a later edition's column only fills a gap (`restated`). The figures include VAT. Its columns differ per
+# edition, so they are read by their headers. The 2017 and 2018 editions no longer answer, and the 2025 edition has no IaaS table.
+editions:
+- {url: "https://www.cnews.ru/reviews/oblachnye_servisy_2019/review_table/61a5222f16e359fa6aae5813943e576a270f86c4", title: "CNews, Облачные сервисы 2019", published: 2019-06-01}
+- {url: "https://www.cnews.ru/reviews/oblachnye_servisy_2020/review_table/dd74506357fc4f370e04592d8ef02696f99b4495", title: "CNews, Облачные сервисы 2020", published: 2020-06-01}
+- {url: "https://www.cnews.ru/reviews/oblachnye_servisy_2021/review_table/2e5f90781144779340a66ce5686695f89dc1d59b", title: "CNews, Облачные сервисы 2021", published: 2021-06-01}
+- {url: "https://www.cnews.ru/reviews/oblachnye_servisy_2022/review_table/1af971727673ae921953e34da43d790de747223d", title: "CNews, Облачные сервисы 2022", published: 2022-06-01}
+- {url: "https://www.cnews.ru/reviews/oblachnye_servisy_2023/review_table/1080d4dcc71e1f288fbe6ed26001a6ceb5cc01de", title: "CNews, Облачные сервисы 2023", published: 2023-06-01}
+- {url: "https://www.cnews.ru/reviews/oblachnye_servisy_2024/review_table/d2438999f0eedf7bcdb118da3ea3e5500bbe7b3c", title: "CNews, Облачные сервисы 2024", published: 2024-06-01}
+names:
+  selectel: selectel
+  sbercloud: cloud-ru
+  cloud.ru: cloud-ru
+  cloud (бывшая sbercloud): cloud-ru
+  яндекс.облако: yandex
+  yandex.cloud: yandex
+  yandex cloud: yandex
+  vk cloud: vk
+  mail.ru cloud: vk
+  ростелеком: rostelecom
+  ртк-цод: rostelecom
+  мтс: mts
+  "#cloudmts": mts

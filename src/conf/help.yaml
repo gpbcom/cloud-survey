@@ -84,7 +84,8 @@ markets:
       option: synergy
       summary: >
         Synergy Research Group: the share of the cloud infrastructure services revenue, quarterly, read from its press
-        releases (statistics crawl).
+        releases and, for the players they leave out, from CRN's quarterly articles on its figures and from its charts,
+        measured, back to 2012 (statistics crawl).
     - control: segment
       option: trendforce
       summary: >
@@ -616,6 +617,22 @@ drivers:
         With a lag of 2, the change of a criterion is compared with the change of the target two quarters later: an
         investment shows in the results later. The Granger p-value tests whether the criterion leads the target rather
         than follows it.
+    - role: providers
+      title: Providers
+      symbol: "⌘"
+      summary: Which cloud providers the analysis reads (all of them by default).
+      details: >
+        Only the measures of the providers picked are read, in the correlations, the regression and the curves. Picking
+        a subset changes what is compared: comparing the three largest providers says nothing of the others, and few
+        providers leave few observations, so the warnings matter more.
+    - role: period
+      title: Time frame
+      symbol: "⇥"
+      summary: Which quarters the analysis reads, from a start to an end (everything stored by default).
+      details: >
+        On the latest quarter, each provider takes its latest quarter inside the frame, so an end of 2018Q4 gives the
+        picture of 2018. On every quarter (panel), the observations are those whose target quarter is inside the frame:
+        the value of a year earlier and the lag may reach before the start, so a frame loses no year of changes.
   warnings:
     - kind: few-providers
       severity: caution
@@ -643,7 +660,7 @@ drivers:
       severity: info
       title: Criterion not correlatable
       meaning: >
-        The criterion has fewer than 3 observations with the target, or the same value everywhere: no correlation
+        The criterion has fewer than 3 observations with the target, or one of the two takes the same value everywhere (the message says which): no correlation
         can be computed.
       remedy: Collect the criterion for more providers (CRAWLER_SOURCE=metrics, manual-metrics.yaml), or drop it.
     - kind: nothing-correlated
@@ -681,6 +698,34 @@ drivers:
         There are too few observations for the number of criteria: a regression would fit them exactly and explain
         nothing. Only the correlations answer.
       remedy: Choose fewer criteria (at most observations minus 3).
+    - kind: fragile-dates
+      severity: caution
+      title: Curves resting on few observations
+      meaning: >
+        Most points of the curves rest on fewer than 8 observations. At that size a correlation moves a lot by chance:
+        one provider more or less can swing it, so a move of the curve is not yet a change in the relationship.
+      remedy: >
+        Read the width of the bands before the moves of the curves (hide curves in the legend to show the bands), pick a
+        panel, which pools quarters, or pick more providers.
+    - kind: changing-sample
+      severity: caution
+      title: The sample changes along the curves
+      meaning: >
+        The number of observations behind a curve varies at least twofold over time, usually because providers start
+        being measured. A move can then come from who is included, not from a change in the relationship.
+      remedy: >
+        Compare the N column of the table at the dates of the move, narrow the time frame to the dates where the
+        observations are stable, or pick the providers measured throughout.
+    - kind: no-curve
+      severity: caution
+      title: No curve for some criteria
+      meaning: >
+        A correlation over time needs at least 5 observations at a date, with neither side constant. The message names
+        each criterion left without a curve and its cause: too few observations at any date, never measured at the same
+        dates as the target, or constant.
+      remedy: >
+        The message names what was tried and what gives a curve: more providers, a wider time frame or the other scope.
+        Otherwise add values to conf/metrics/manual-metrics.yaml, or pick a target more providers measure.
     - kind: reduced-regression
       severity: caution
       title: Fewer criteria regressed
@@ -802,6 +847,14 @@ drivers:
         One observation per provider and quarter: the change of each measure over a year (four quarters), the criteria
         taken the lag before the target. The correlations use these changes; the regression also removes the provider
         and year effects (fixed effects), the Granger tests the provider effects.
+    - choice: dynamic-cross-section
+      summary: >
+        Each point compares the providers with each other at that quarter, each taking its latest value of the past 4
+        quarters (a yearly figure only lands in the quarter closing its fiscal year).
+    - choice: dynamic-panel
+      summary: >
+        Each point pools the yearly changes of the 8 quarters leading to that quarter, the criteria taken the lag before
+        the target: does a change of the criterion still go with a later change of the target?
   value_columns:
     - column: provider
       title: Provider
@@ -842,13 +895,16 @@ drivers:
       text: "The headline figures and findings of the last run, each with a link to the view showing its numbers, and the warnings limiting the conclusions."
     - key: comparison
       title: All targets
-      text: "The Spearman correlation of every criterion with every target of the last run, side by side (* q < 5%, ** q < 1%): which criteria go with which measure of the rise. Click a cell to open that target's results."
+      text: "The Spearman correlation of every criterion with every target of the last run, side by side (* q < 5%, ** q < 1%): which criteria go with which measure of the rise. Every header explains its metric in its tooltip, the cards beside the matrix define the criterion and the target of the cell hovered or selected, and a double-click opens that target's results."
     - key: results
       title: Results
       text: "Which criteria are predominant in the rise of the providers: correlations, regression and the split of the explained variance, every figure of every criterion."
     - key: correlations
       title: Correlations
       text: "Spearman correlation of each criterion with the target, its 95% interval, the partial correlation (diamond) and the significance (* q < 5%, ** q < 1%)."
+    - key: evolution
+      title: Evolution
+      text: "How the correlation of each criterion with the target evolves over the time frame, a curve per criterion, quarter by quarter, with its 95% interval. Tick Dynamic, then Run."
     - key: importance
       title: Predominance
       text: "Share of the explained variance (R²) each criterion carries (Shapley split), with its 95% interval."

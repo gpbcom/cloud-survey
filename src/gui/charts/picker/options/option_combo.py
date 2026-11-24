@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from logging import Logger, getLogger
-from typing import List, Optional, Tuple
+from typing import ClassVar, Dict, List, Optional, Tuple
 
 # Third Party Imports.
 from PyQt6.QtCore import Qt
@@ -16,9 +16,12 @@ class OptionCombo(QComboBox):
     """Combo box of chart options, the options which cannot be chosen shown disabled with the reason as tooltip.
 
     Attributes:
+        POPUP_MARGIN (ClassVar[int]): The room around the longest option of the list, in pixels.
         options (QStandardItemModel): The options.
         logger (Logger): The combo box logger.
     """
+
+    POPUP_MARGIN: ClassVar[int] = 40
 
     def __init__(self, name: str, logger: Optional[Logger] = None) -> None:
         """Build an empty combo box.
@@ -39,13 +42,21 @@ class OptionCombo(QComboBox):
     # Publicly Exposed Methods #
     ############################
 
-    def set_options(self, options: List[ComboOption], selected: str) -> None:
+    def set_options(
+        self,
+        options: List[ComboOption],
+        selected: str,
+        headers: Optional[Dict[str, str]] = None,
+        tips: Optional[Dict[str, str]] = None,
+    ) -> None:
         """Show options, without emitting a change.
 
         Args:
             options (List[ComboOption]): The value, label and blocking reason (`None` when it can be chosen) of each
                 option.
             selected (str): The value of the chosen option.
+            headers (Optional[Dict[str, str]]): The title of the section starting at an option, by option value.
+            tips (Optional[Dict[str, str]]): What an option is (its tooltip when it is not blocked), by option value.
         """
         self.logger.debug(
             "Showing %d options in %s, %s chosen.", len(options), self.accessibleName(), selected or "none"
@@ -53,11 +64,17 @@ class OptionCombo(QComboBox):
         self.blockSignals(True)
         self.options.clear()
         for value, label, reason in options:
+            if headers and value in headers:
+                header = QStandardItem(headers[value])
+                header.setEnabled(False)
+                self.options.appendRow(header)
             item = QStandardItem(label)
             item.setData(value, Qt.ItemDataRole.UserRole)
             if reason is not None:
                 item.setEnabled(False)
-                item.setToolTip(reason)
+            tip = reason if reason is not None else (tips or {}).get(value)
+            if tip is not None:
+                item.setToolTip(tip)
             self.options.appendRow(item)
         index = self.findData(selected)
         if options and index < 0:
@@ -65,6 +82,10 @@ class OptionCombo(QComboBox):
                 "The chosen option %s is not offered in %s: the first option is shown.", selected, self.accessibleName()
             )
         self.setCurrentIndex(max(index, 0))
+        widths = [self.fontMetrics().horizontalAdvance(self.itemText(row)) for row in range(self.count())]
+        popup = self.view()
+        if popup is not None:
+            popup.setMinimumWidth(max(widths, default=0) + self.POPUP_MARGIN)
         self.blockSignals(False)
 
     def value(self) -> str:

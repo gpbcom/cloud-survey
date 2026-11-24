@@ -459,7 +459,8 @@ class ChartPanel(QWidget):
         """
         metrics = [axes.y, *axes.extra_y, axes.x] + ([axes.size] if axes.size else [])
         companies = [metric for metric in metrics if metric.indicator is not None]
-        if companies and len(companies) == len(metrics) - 1:
+        others = [metric for metric in metrics if metric.indicator is None]
+        if companies and all(metric.kind is MetricKind.TIME for metric in others):
             names = ", ".join(self.labels.metric_label(metric, axes.scope).lower() for metric in companies)
             self.logger.warning("Chart %s has no data: no %s stored for its companies.", self.key, names)
             return f"No {names} stored for the companies picked (crawl the companies sources, Companies menu)."

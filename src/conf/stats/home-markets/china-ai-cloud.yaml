@@ -1,0 +1,43 @@
+# What `AiCloudChinaCrawler` reads: China's large model calls on public clouds (IDC, in tokens, the vendors' own products
+# left out), AI public cloud services (IDC) and AI cloud services (Omdia, in revenue). Shares of AI usage or AI revenue, not of the cloud market.
+figures:
+- url: https://news.mydrivers.com/1/1120/1120692.htm
+  quotes: ["2024年火山引擎占比46.4%"]
+  period: '2024'
+  region: china
+  segment: ai-model-calls
+  shares: {volcano: 46.4}
+  title: "2025公有云大模型调用量 火山引擎中国第一！"
+  published: 2026-05-07
+- url: https://www.qbitai.com/2025/09/334030.html
+  quotes: ["火山引擎以49.2%的市场份额位居中国市场第一，阿里云、百度智能云分别占比27%、17%"]
+  period: 2025H1
+  region: china
+  segment: ai-model-calls
+  shares: {volcano: 49.2, alibaba: 27, baidu: 17}
+  title: "IDC：2025年上半年大模型公有云市场，火山引擎占比49.2%排名第一"
+  published: 2025-09-19
+- url: https://news.mydrivers.com/1/1120/1120692.htm
+  quotes: ["火山引擎以49.5%的份额占比位居中国第一"]
+  period: '2025'
+  region: china
+  segment: ai-model-calls
+  shares: {volcano: 49.5}
+  title: "2025公有云大模型调用量 火山引擎中国第一！"
+  published: 2026-05-07
+- url: https://cloud.ofweek.com/news/2025-09/ART-178802-8500-30671283.html
+  quotes: ["百度智能云以24.6%的市场份额与阿里云并列第一，三四名分别为腾讯云19.2%、华为云19%"]
+  period: '2024'
+  region: china
+  segment: ai-public-cloud
+  shares: {baidu: 24.6, alibaba: 24.6, tencent: 19.2, huawei: 19}
+  title: "大厂云的“定语”战争"
+  published: 2025-09-26
+- url: https://www.mycaijing.com/article/detail/556630?source_id=40
+  quotes: ["阿里云占比35.8%、火山引擎占比14.8%、华为云占比13.1%、腾讯云占比7.0%、百度智能云占比6.1%、中国电信占比5.1%"]
+  period: 2025H1
+  region: china
+  segment: ai-cloud
+  shares: {alibaba: 35.8, volcano: 14.8, huawei: 13.1, tencent: 7, baidu: 6.1, china-telecom: 5.1}
+  title: "中国AI云市场，究竟谁是“第一”？"
+  published: 2025-09-29

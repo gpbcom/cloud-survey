@@ -13,6 +13,7 @@ from pytestqt.qtbot import QtBot
 
 from analytics.companies.companies_run import CompaniesRun
 from analytics.markets.markets_collector import MarketsCollector
+from analytics.metrics.home.home_market_metrics import HomeMarketMetrics
 from analytics.metrics.trends.trend_metric_bridge import TrendMetricBridge
 from crawler.enums import CrawlSource
 from crawler.exception import CrawlerError, EmptyCrawlError
@@ -119,6 +120,7 @@ def test_a_catalogue_crawl_computes_the_provider_metrics_again(qtbot: QtBot, mon
     runner = FakeRunner({CloudProvider.SCALEWAY: ["Instances"]})
     runner.storage.refresh_metrics = AsyncMock(return_value=4)  # type: ignore[method-assign]
     monkeypatch.setattr(TrendMetricBridge, "refresh", AsyncMock(return_value=6))
+    monkeypatch.setattr(HomeMarketMetrics, "refresh", AsyncMock(return_value=0))
     worker = CrawlWorker(runner, CloudProvider.SCALEWAY)
 
     with qtbot.waitSignal(worker.succeeded) as signal:
@@ -264,6 +266,8 @@ def test_chosen_marketplaces_crawl(qtbot: QtBot, caplog: pytest.LogCaptureFixtur
 
 def test_statistics_crawl(qtbot: QtBot) -> None:
     runner = FakeRunner({})
+    runner.run_quoted_statistics = AsyncMock(return_value=None)
+    runner.run_home_market_statistics = AsyncMock(return_value=[])
     runner.run_statistics = AsyncMock(return_value=summary(DatasetKind.STATISTICS, "synergy", 12))  # type: ignore[method-assign]
     worker = CrawlWorker(runner, None, source=CrawlSource.STATISTICS)
 
@@ -344,10 +348,13 @@ def history_runner(
     monkeypatch: pytest.MonkeyPatch, products: Optional[Dict[CloudProvider, List[str]]] = None
 ) -> FakeRunner:
     runner = FakeRunner(products or {})
+    runner.run_quoted_statistics = AsyncMock(return_value=None)
+    runner.run_home_market_statistics = AsyncMock(return_value=[])
     runner.run_statistics = AsyncMock(return_value=summary(DatasetKind.STATISTICS, "synergy", 12))  # type: ignore[method-assign]
     runner.storage.refresh_metrics = AsyncMock(return_value=9)  # type: ignore[method-assign]
     monkeypatch.setattr(MarketsCollector, "write_stored_shares", AsyncMock(return_value=7))
     monkeypatch.setattr(TrendMetricBridge, "refresh", AsyncMock(return_value=3))
+    monkeypatch.setattr(HomeMarketMetrics, "refresh", AsyncMock(return_value=0))
     return runner
 
 
@@ -367,6 +374,8 @@ def test_market_history_without_new_report_derives_from_the_stored_one(
     qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     runner = history_runner(monkeypatch)
+    runner.run_quoted_statistics = AsyncMock(return_value=None)
+    runner.run_home_market_statistics = AsyncMock(return_value=[])
     runner.run_statistics = AsyncMock(side_effect=EmptyCrawlError("synergy"))  # type: ignore[method-assign]
     worker = CrawlWorker(runner, None, source=CrawlSource.STATISTICS, market_history=True)
 
@@ -378,6 +387,8 @@ def test_market_history_without_new_report_derives_from_the_stored_one(
 
 def test_statistics_crawl_without_report_fails(qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> None:
     runner = history_runner(monkeypatch)
+    runner.run_quoted_statistics = AsyncMock(return_value=None)
+    runner.run_home_market_statistics = AsyncMock(return_value=[])
     runner.run_statistics = AsyncMock(side_effect=EmptyCrawlError("synergy"))  # type: ignore[method-assign]
     worker = CrawlWorker(runner, None, source=CrawlSource.STATISTICS)
 

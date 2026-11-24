@@ -13,6 +13,7 @@ from models.cloud.enums import MarketPlayer, MarketRegion, MarketSegment
 from models.stats.exception import SharesOverflowError
 from models.stats.market_share import MarketShare
 from models.stats.provider_mention import ProviderMention
+from models.stats.provider_revenue import ProviderRevenue
 
 LEADERS: Final[FrozenSet[MarketPlayer]] = frozenset({MarketPlayer.AMAZON, MarketPlayer.MICROSOFT, MarketPlayer.GOOGLE})
 
@@ -24,12 +25,13 @@ class MarketReport(BaseModel):
         period (str): The period: a quarter (`2026Q2`), a half-year (`2025H1`) or a year (`2024`).
         region (MarketRegion): The market region.
         segment (MarketSegment): The market segment.
-        currency (str): The currency of the amounts, `USD` or `EUR`.
+        currency (str): The currency of the amounts, `USD`, `EUR` or `RUB`.
         market_size_bn (Optional[float]): The market size over the period, in billions.
         twelve_month_bn (Optional[float]): The market size over the twelve months ending with the period, in billions.
         growth_pct (Optional[float]): The year-on-year growth of the market, in percent.
         shares (List[MarketShare]): The published market shares.
         mentions (List[ProviderMention]): The providers named without a market share.
+        revenues (List[ProviderRevenue]): The revenues published per player, for a source publishing no share.
         methodology_break (bool): Whether the figures are not comparable with the previous periods (reclassification).
         source_url (str): The article publishing the figures.
         title (str): The article title.
@@ -39,12 +41,13 @@ class MarketReport(BaseModel):
     period: str = Field(pattern=r"^\d{4}(Q[1-4]|H[12])?$", description="The quarter, half-year or year.")
     region: MarketRegion = Field(description="The market region.")
     segment: MarketSegment = Field(description="The market segment.")
-    currency: str = Field(default="USD", pattern=r"^(USD|EUR)$", description="The currency of the amounts.")
+    currency: str = Field(default="USD", pattern=r"^(USD|EUR|RUB)$", description="The currency of the amounts.")
     market_size_bn: Optional[float] = Field(default=None, gt=0, description="The market size, in billions.")
     twelve_month_bn: Optional[float] = Field(default=None, gt=0, description="The twelve-month market size.")
     growth_pct: Optional[float] = Field(default=None, description="The year-on-year growth, in percent.")
     shares: List[MarketShare] = Field(default_factory=list, description="The published market shares.")
     mentions: List[ProviderMention] = Field(default_factory=list, description="The providers named without share.")
+    revenues: List[ProviderRevenue] = Field(default_factory=list, description="The revenues published per player.")
     methodology_break: bool = Field(default=False, description="Whether the figures are not comparable.")
     source_url: str = Field(pattern=r"^https?://", description="The article publishing the figures.")
     title: str = Field(min_length=1, description="The article title.")
@@ -53,6 +56,9 @@ class MarketReport(BaseModel):
     @field_validator("shares", mode="before")
     def validate_shares(cls, value: JsonValue) -> JsonValue:
         """Validate that the top-level shares (not part of an aggregate) sum to 100% at most.
+
+        A share published as a band counts its low bound: the middles of the bands of a regulator's table can sum to
+        more than 100% while the table itself is consistent.
 
         Args:
             value (JsonValue): The raw shares.
@@ -69,6 +75,8 @@ class MarketReport(BaseModel):
         for share in value:
             raw = share.model_dump() if isinstance(share, MarketShare) else share
             pct = raw.get("share_pct") if isinstance(raw, dict) else None
+            low = raw.get("share_low_pct") if isinstance(raw, dict) else None
+            pct = low if isinstance(low, (int, float)) else pct
             if isinstance(raw, dict) and raw.get("part_of") is None and isinstance(pct, (int, float)):
                 total += float(pct)
         if total > 100:
@@ -82,8 +90,12 @@ class MarketReport(BaseModel):
         otherwise the rest would include a leader.
 
         Returns:
-            Optional[MarketShare]: The computed others share, `None` when the report does not quantify the leaders.
+            Optional[MarketShare]: The others share as published when it is, else the computed one, `None` when the
+                report does not quantify the leaders.
         """
+        published = next((share for share in self.shares if share.player is MarketPlayer.OTHERS), None)
+        if published is not None:
+            return published
         players = {share.player for share in self.shares}
         if MarketPlayer.BIG_THREE not in players and not LEADERS.issubset(players):
             return None

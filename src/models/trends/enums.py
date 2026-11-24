@@ -599,6 +599,7 @@ class ChartNote(StrEnum):
         DERIVATIVE (str): The lines show the rate of change of the values, not the values.
         COMPANY_PERIODS (str): The company indicators sit at the last day of their fiscal period.
         COMPANY_ESTIMATES (str): Some company points are estimates or run-rates, drawn apart from the filed figures.
+        COMPANY_PAIRED (str): The company figures are compared over a measured x axis, their amounts in US dollars.
     """
 
     FIRST_CRAWL_DATES = "first-crawl-dates"
@@ -611,6 +612,7 @@ class ChartNote(StrEnum):
     DERIVATIVE = "derivative"
     COMPANY_PERIODS = "company-periods"
     COMPANY_ESTIMATES = "company-estimates"
+    COMPANY_PAIRED = "company-paired"
 
 
 TIME_METRICS: Final[FrozenSet[ChartMetric]] = frozenset(

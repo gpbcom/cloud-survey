@@ -17,6 +17,7 @@ from analytics.archive.survey_run import ArchiveSurveyRun
 from analytics.companies.companies_run import CompaniesRun
 from analytics.companies.exception import CompaniesAnalyticsError
 from analytics.markets.markets_collector import MarketsCollector
+from analytics.metrics.home.home_market_metrics import HomeMarketMetrics
 from analytics.metrics.metric_measurer import MetricMeasurer
 from analytics.metrics.trends.trend_metric_bridge import TrendMetricBridge
 from analytics.prices.price_collector import PriceCollector
@@ -130,13 +131,15 @@ async def crawl_marketplaces(runner: CatalogueRunner, target: str, logger: Logge
 
 
 async def crawl_statistics(runner: CatalogueRunner, logger: Logger) -> None:
-    """Crawl the cloud market statistics (Synergy Research Group) into the storage.
+    """Crawl the cloud market statistics (Synergy Research Group, and its shares CRN reports) into the storage.
 
     Args:
         runner (CatalogueRunner): The crawl runner.
         logger (Logger): The program logger.
     """
     try:
+        await runner.run_quoted_statistics()
+        await runner.run_home_market_statistics()
         summary = await runner.run_statistics()
         logger.info("The market statistics have been written (crawl %d: %d reports).", summary.crawl_id, summary.found)
     except EmptyCrawlError:
@@ -145,6 +148,27 @@ async def crawl_statistics(runner: CatalogueRunner, logger: Logger) -> None:
         logger.error("The market statistics are unavailable.")
     except Exception:
         logger.exception("The market statistics crawl failed unexpectedly.")
+
+
+async def write_cloud_shares(storage: Storage, logger: Logger) -> None:
+    """Write the `cloud` segment of the market shares from the market reports just stored.
+
+    Args:
+        storage (Storage): The open storage.
+        logger (Logger): The program logger.
+
+    Notes:
+        A failure is logged and does not fail the crawl: the reports are stored, and the next statistics crawl writes
+        the shares.
+    """
+    try:
+        catalog = await storage.catalogs.markets()
+        chronology = await storage.catalogs.chronology()
+        written = await MarketsCollector(catalog, chronology, storage, logger).write_stored_shares()
+    except (CuratedError, StorageError) as e:
+        logger.error("The cloud market shares cannot be written: %s", e)
+        return
+    logger.info("%d market shares written from the stored reports.", written)
 
 
 async def refresh_provider_metrics(storage: Storage, logger: Logger) -> None:
@@ -164,6 +188,7 @@ async def refresh_provider_metrics(storage: Storage, logger: Logger) -> None:
     try:
         written = await storage.refresh_metrics(now)
         written += await TrendMetricBridge().refresh(storage, now)
+        written += await HomeMarketMetrics().refresh(storage, now)
     except StorageError as e:
         logger.error("The provider metrics cannot be computed again after the crawl: %s", e)
         return
@@ -182,6 +207,7 @@ async def collect_metrics(runner: CatalogueRunner, storage: Storage, logger: Log
     try:
         written = await storage.refresh_metrics(now)
         written += await TrendMetricBridge(logger=logger).refresh(storage, now)
+        written += await HomeMarketMetrics(logger=logger).refresh(storage, now)
         measurer = MetricMeasurer(logger)
         for source, facts in (await runner.crawl_metrics()).items():
             written += await storage.metrics.replace_source(source, measurer.measure(source, facts, now))
@@ -591,6 +617,7 @@ async def run_source(source: CrawlSource, target: str, storage: Storage, logger:
         case CrawlSource.STATISTICS:
             logger.info("Source %s: crawling the market statistics.", source.value)
             await crawl_statistics(runner, logger)
+            await write_cloud_shares(storage, logger)
         case CrawlSource.CATALOGUE | CrawlSource.MARKETPLACE | CrawlSource.BOTH:
             logger.info("Source %s: crawling %r.", source.value, target)
             logger.debug("Target read from CRAWLER_TARGET: %s (source %s)", target, source.value)

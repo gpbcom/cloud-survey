@@ -7,7 +7,7 @@ from typing import ClassVar, Dict, FrozenSet, List, Optional, Sequence, Tuple
 # Third Party Imports.
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtGui import QResizeEvent
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 
 # First Party Imports.
 from analytics.pipeline.companies.company_links import CompanyLinks
@@ -37,6 +37,7 @@ class AxisPicker(QWidget):
 
     Attributes:
         WRAP_WIDTH (ClassVar[int]): The picker width below which the combo boxes move to a second row, in pixels.
+        X_CHARACTERS (ClassVar[int]): The width of `x_box` in characters: its list is wider, for its long options.
         axes_changed (pyqtSignal): Emitted once with the new (valid) `ChartAxes` after each user change.
         labels (ChartLabels): The names of the options.
         scope (ChartScope): Where the chart is shown.
@@ -72,11 +73,13 @@ class AxisPicker(QWidget):
         - A line chart draws every y metric ticked (`ChartAxes.extra_y` after the first one): the metrics which
           cannot be added to them (e.g. a fifth unit) replace them instead. The other charts tick one metric only.
         - On a narrow picker, the combo boxes move to a second row rather than squeezing each other.
-        - The company metrics (the company financials) are listed after the chart metrics, by family, each with its
-          explanation as tooltip. Their options (companies, period, currency) show while one of them is drawn.
+        - The company metrics (the company financials) are listed after the chart metrics in `y_box` and `x_box`, by
+          family, each with its explanation as tooltip. Their options (companies, period, currency) show while one of
+          them is on an axis.
     """
 
     WRAP_WIDTH: ClassVar[int] = 960
+    X_CHARACTERS: ClassVar[int] = 14
 
     axes_changed = pyqtSignal(object)
 
@@ -106,6 +109,8 @@ class AxisPicker(QWidget):
         self.available: Optional[FrozenSet[DatasetKind]] = None
         self.kind_bar = ChartKindBar(self.logger)
         self.y_box, self.x_box = OptionChecklist("Y axis", self.logger), OptionCombo("X axis", self.logger)
+        self.x_box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.x_box.setMinimumContentsLength(self.X_CHARACTERS)
         self.size_box, self.by_box = OptionCombo("Bubble size", self.logger), OptionCombo("Series", self.logger)
         self.facet_box = OptionCombo("Per", self.logger)
         self.company_box: Optional[CompanyOptions] = (
@@ -228,6 +233,36 @@ class AxisPicker(QWidget):
             for grouping, block in self.rules.facet_options(axes)
         ]
 
+    def _section_rank(self, option: MetricOption) -> int:
+        """Get the rank of the section of a metric option.
+
+        Args:
+            option (MetricOption): The metric and why it is blocked.
+
+        Returns:
+            int: The rank of its section in a list of metrics.
+        """
+        return self.labels.metric_section(option[0])[0]
+
+    def _sections(self, options: List[MetricOption]) -> Tuple[List[MetricOption], Dict[str, str], Dict[str, str]]:
+        """Order metric options by section.
+
+        Args:
+            options (List[MetricOption]): The metrics and why each is blocked.
+
+        Returns:
+            Tuple[List[MetricOption], Dict[str, str], Dict[str, str]]: The options by section, the title of the section
+                starting at an option and the explanation of an option, by option value.
+        """
+        ordered = sorted(options, key=self._section_rank)
+        headers: Dict[str, str] = {}
+        for metric, _ in ordered:
+            title = self.labels.metric_section(metric)[1]
+            if title and title not in headers.values():
+                headers[metric.value] = title
+        tips = {metric.value: tip for metric, _ in ordered if (tip := self.labels.metric_tip(metric))}
+        return ordered, headers, tips
+
     def _fill_y(self, axes: ChartAxes, available: Optional[FrozenSet[DatasetKind]]) -> None:
         """Show the y axis metrics: several ticked at a time for a line chart, one otherwise.
 
@@ -235,15 +270,8 @@ class AxisPicker(QWidget):
             axes (ChartAxes): The chart axes (not a matrix chart).
             available (Optional[FrozenSet[DatasetKind]]): The stored datasets, `None` when unknown.
         """
-        sections = {metric: self.labels.metric_section(metric) for metric, _ in self.rules.y_options(axes, available)}
-        ordered = sorted(self.rules.y_options(axes, available), key=lambda option: sections[option[0]][0])
+        ordered, headers, tips = self._sections(self.rules.y_options(axes, available))
         alone = dict(ordered)
-        headers: Dict[str, str] = {}
-        for metric, _ in ordered:
-            title = sections[metric][1]
-            if title and title not in headers.values():
-                headers[metric.value] = title
-        tips = {metric.value: tip for metric in alone if (tip := self.labels.metric_tip(metric))}
         if axes.chart is not ChartKind.LINE:
             self.y_box.set_options(
                 self._metric_options(list(alone.items())), [axes.y.value], headers=headers, tips=tips
@@ -285,7 +313,8 @@ class AxisPicker(QWidget):
                 return {"y": "Y", "x": "X", "size": "Size", "by": "By"}
             case _:
                 captions = {"y": "Y", "x": "X", "by": "By", "per": "Charts"}
-                if self.company_box is not None and any(metric.indicator for metric in self.rules.drawn(axes)):
+                metrics = [axes.x, *self.rules.drawn(axes)]
+                if self.company_box is not None and any(metric.indicator for metric in metrics):
                     captions["co"] = "Financials"
                 return captions
 
@@ -341,7 +370,8 @@ class AxisPicker(QWidget):
             self.by_box.set_options(cells, axes.cell.value)
         else:
             self._fill_y(axes, available)
-            self.x_box.set_options(self._metric_options(self.rules.x_options(axes, available)), axes.x.value)
+            ordered, headers, tips = self._sections(self.rules.x_options(axes, available))
+            self.x_box.set_options(self._metric_options(ordered), axes.x.value, headers=headers, tips=tips)
             sizes = self.rules.size_options(axes, available) if axes.chart is ChartKind.BUBBLE else []
             self.size_box.set_options(self._metric_options(sizes), axes.size.value if axes.size else "")
             self.by_box.set_options(self._grouping_options(self.rules.groupings(axes)), axes.series_by.value)

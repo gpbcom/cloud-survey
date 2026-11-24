@@ -24,6 +24,7 @@ class CorrelationAnalysis:
     Attributes:
         MIN_PROVIDERS (ClassVar[int]): The fewest providers a bootstrap interval is drawn from (fewer give a
             degenerate interval).
+        MIN_OBSERVATIONS (ClassVar[int]): The fewest observations a correlation is computed from.
         spearman (SpearmanCorrelation): The rank correlations.
         adjustment (BenjaminiHochberg): The false discovery rate adjustment of the criteria tested together.
         resampler (ClusterResampler): The bootstrap resamples.
@@ -36,6 +37,7 @@ class CorrelationAnalysis:
     """
 
     MIN_PROVIDERS: ClassVar[int] = 3
+    MIN_OBSERVATIONS: ClassVar[int] = 3
 
     def __init__(
         self,
@@ -84,6 +86,25 @@ class CorrelationAnalysis:
         self.logger.debug("Bootstrap interval from %d draws: %.3f to %.3f.", len(draws), low, high)
         return float(low), float(high)
 
+    def _uncorrelatable(self, name: str, x: NDArray[numpy.float64], y: NDArray[numpy.float64]) -> str:
+        """Say why a criterion cannot be correlated with the target.
+
+        Args:
+            name (str): The criterion.
+            x (NDArray[numpy.float64]): The criterion, complete.
+            y (NDArray[numpy.float64]): The target, complete.
+
+        Returns:
+            str: Its observations with the target, or which of the two is constant.
+        """
+        count = len(x)
+        self.logger.debug("%s cannot be correlated: %d observations.", name, count)
+        if count < self.MIN_OBSERVATIONS:
+            return f"{name}: {count} observations with the target, at least {self.MIN_OBSERVATIONS} are needed."
+        if numpy.ptp(x) == 0:
+            return f"{name}: the same value over its {count} observations with the target."
+        return f"{name}: the target takes the same value over these {count} observations."
+
     ############################
     # Publicly Exposed Methods #
     ############################
@@ -117,7 +138,7 @@ class CorrelationAnalysis:
                 warnings.append(
                     DriverWarning(
                         kind=DriverWarningKind.UNCORRELATABLE,
-                        message=f"{criterion.value}: fewer than 3 observations with the target, or constant.",
+                        message=self._uncorrelatable(criterion.value, x, y),
                         subjects=[criterion],
                     )
                 )

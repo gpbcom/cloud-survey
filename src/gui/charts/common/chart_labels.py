@@ -221,6 +221,9 @@ class ChartLabels:
         ChartNote.COMPANY_ESTIMATES: (
             "Dotted company points: estimates or annualized run-rates, never joined to the filed figures"
         ),
+        ChartNote.COMPANY_PAIRED: (
+            "Company figures are compared in the quarter closing their fiscal period, their amounts in US dollars"
+        ),
     }
     UNIT_SUFFIXES: ClassVar[Dict[MetricUnit, str]] = {
         MetricUnit.PERCENT: "%",
@@ -407,7 +410,7 @@ class ChartLabels:
         return f"{found.title}: {found.formula}. {found.summary}{caveat}"
 
     def metric_section(self, metric: ChartMetric) -> Tuple[int, str]:
-        """Place a metric in the y list: the chart metrics first, then the company metrics by family.
+        """Place a metric in a list of metrics: the chart metrics first, then the company metrics by family.
 
         Args:
             metric (ChartMetric): The metric.

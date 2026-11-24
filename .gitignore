@@ -21,3 +21,11 @@ output/
 
 # VS Code Counter extension output
 .VSCodeCounter/
+
+# Launch-date research working files (agents results, merged into the curated launch dates, data/curated/launches.json)
+.launch-research/
+.financial-research/
+
+# Cloud-computing literature research: harvest/tooling files and downloaded open-access PDFs
+.literature-research/
+docs/research/cloud-computing-literature/pdfs/

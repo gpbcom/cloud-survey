@@ -50,7 +50,7 @@ class IdcCrawler(BasePressCrawler):
     feed: ClassVar[MarketFeed] = MarketFeed.IDC
     share_source: ClassVar[ShareSource] = ShareSource.IDC
     catalogue_url: ClassVar[str] = "https://www.idc.com/"
-    download_delay: float = 2.0
+    download_delay: ClassVar[float] = 2.0
 
     def __init__(
         self,
@@ -128,29 +128,6 @@ class IdcCrawler(BasePressCrawler):
     # Publicly Exposed Methods #
     ############################
 
-    async def on_start(self, resuming: bool = False) -> None:
-        """Forget the releases read, unless the crawl is resumed.
-
-        Args:
-            resuming (bool): Whether the crawl is resumed from a checkpoint.
-        """
-        self.logger.debug("Starting the IDC crawl (resuming=%s).", resuming)
-        await super().on_start(resuming=resuming)
-        if not resuming:
-            self.logger.debug("Forgetting the %d releases seen by a previous crawl.", len(self.seen))
-            self.seen.clear()
-
-    async def start_requests(self) -> AsyncGenerator[Request]:
-        """Request the first page of each search of the IDC families.
-
-        Yields:
-            Request: A request per search term.
-        """
-        searches = [*dict.fromkeys(family.search for family in self._families() if family.search)]
-        self.logger.info("Searching the IDC press releases for: %s.", ", ".join(searches))
-        for search in searches:
-            yield self._page_request(search, 1)
-
     def extract_facts(self, response: Response) -> Iterator[MarketFact]:
         """Extract the shares of the releases of a page.
 
@@ -195,3 +172,26 @@ class IdcCrawler(BasePressCrawler):
             self.logger.info("IDC search %r read down to page %d.", search, page)
             return iter(())
         return iter((self._page_request(search, page + 1),))
+
+    async def on_start(self, resuming: bool = False) -> None:
+        """Forget the releases read, unless the crawl is resumed.
+
+        Args:
+            resuming (bool): Whether the crawl is resumed from a checkpoint.
+        """
+        self.logger.debug("Starting the IDC crawl (resuming=%s).", resuming)
+        await super().on_start(resuming=resuming)
+        if not resuming:
+            self.logger.debug("Forgetting the %d releases seen by a previous crawl.", len(self.seen))
+            self.seen.clear()
+
+    async def start_requests(self) -> AsyncGenerator[Request]:
+        """Request the first page of each search of the IDC families.
+
+        Yields:
+            Request: A request per search term.
+        """
+        searches = [*dict.fromkeys(family.search for family in self._families() if family.search)]
+        self.logger.info("Searching the IDC press releases for: %s.", ", ".join(searches))
+        for search in searches:
+            yield self._page_request(search, 1)

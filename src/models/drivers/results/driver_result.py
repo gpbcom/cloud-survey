@@ -7,6 +7,7 @@ from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 # First Party Imports.
+from models.drivers.dynamics.criterion_evolution import CriterionEvolution
 from models.drivers.query.driver_query import DriverQuery
 from models.drivers.results.correlation_cell import CorrelationCell
 from models.drivers.results.driver_coefficient import DriverCoefficient
@@ -25,6 +26,8 @@ class DriverResult(BaseModel):
         correlations (List[CorrelationCell]): The correlation of each criterion with the target.
         coefficients (List[DriverCoefficient]): The regression, the most important criterion first.
         warnings (List[DriverWarning]): What limits the conclusions (few observations, collinear criteria…).
+        evolution (List[CriterionEvolution]): How the correlation of each criterion evolves over the time frame, empty
+            unless the analysis is dynamic.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -37,3 +40,4 @@ class DriverResult(BaseModel):
     correlations: List[CorrelationCell] = Field(default_factory=list, description="The correlations.")
     coefficients: List[DriverCoefficient] = Field(default_factory=list, description="The regression.")
     warnings: List[DriverWarning] = Field(default_factory=list, description="What limits the conclusions.")
+    evolution: List[CriterionEvolution] = Field(default_factory=list, description="The correlations over time.")

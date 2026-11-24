@@ -3,7 +3,7 @@ from __future__ import annotations
 # Standard Library Imports.
 from dataclasses import replace
 from logging import Logger, getLogger
-from typing import ClassVar, List, Optional, Tuple
+from typing import ClassVar, Dict, List, Optional, Tuple
 
 # Third Party Imports.
 import numpy
@@ -11,11 +11,14 @@ import numpy
 # First Party Imports.
 from analytics.drivers.catalog.metric_catalog_loader import MetricCatalogLoader
 from analytics.drivers.correlation.correlation_analysis import CorrelationAnalysis
+from analytics.drivers.correlation.dynamic_correlation import DynamicCorrelation
+from analytics.drivers.diagnosis.reach_diagnosis import ReachDiagnosis
 from analytics.drivers.matrix.driver_matrix import DriverMatrix
 from analytics.drivers.matrix.driver_panel import DriverPanel
 from analytics.drivers.panel.granger_test import GrangerTest
 from analytics.drivers.panel.panel_regression import PanelRegression
 from analytics.drivers.regression.driver_regression import DriverRegression, RegressionOutcome
+from models.cloud.enums import CloudProvider
 from models.drivers.enums import DriverScope, DriverWarningKind, MetricFamily, ProviderMetric
 from models.drivers.metrics.metric_catalog import MetricCatalog
 from models.drivers.metrics.provider_metric_value import ProviderMetricValue
@@ -37,6 +40,8 @@ class DriverAnalysis:
         catalog (MetricCatalog): The definitions of the criteria and the targets.
         panel (DriverPanel): The observations, from the stored measures.
         correlations (CorrelationAnalysis): The correlations of the criteria with the target.
+        reach (ReachDiagnosis): Says why the providers and the time frame leave the target without a value.
+        dynamic (DynamicCorrelation): How these correlations evolve over the time frame (the dynamic mode).
         regression (DriverRegression): The cross-section regression and the split of its R².
         panel_regression (PanelRegression): The fixed effects regression.
         granger (GrangerTest): The lead test of each criterion (panel only).
@@ -55,12 +60,19 @@ class DriverAnalysis:
     FEW_OBSERVATIONS: ClassVar[int] = 8
     COMMON_FAMILIES: ClassVar[Tuple[MetricFamily, ...]] = (MetricFamily.SUPPLY_CONTEXT,)
 
-    def __init__(self, catalog: Optional[MetricCatalog] = None, logger: Optional[Logger] = None) -> None:
+    def __init__(
+        self,
+        catalog: Optional[MetricCatalog] = None,
+        logger: Optional[Logger] = None,
+        provider_names: Optional[Dict[CloudProvider, str]] = None,
+    ) -> None:
         """Initialize the analysis.
 
         Args:
             catalog (Optional[MetricCatalog]): The definitions, read from `conf/metrics/metrics.yaml` by default.
             logger (Optional[Logger]): The analysis logger.
+            provider_names (Optional[Dict[CloudProvider, str]]): The display name of each provider in the messages, its
+                key by default.
 
         Raises:
             MetricCatalogFileError: If the default catalogue cannot be loaded.
@@ -69,6 +81,8 @@ class DriverAnalysis:
         self.catalog = catalog if catalog else MetricCatalogLoader(self.logger).load()
         self.panel = DriverPanel(self.catalog, logger=self.logger)
         self.correlations = CorrelationAnalysis(logger=self.logger)
+        self.reach = ReachDiagnosis(self.panel, provider_names, self.logger)
+        self.dynamic = DynamicCorrelation(self.panel, self.correlations, self.reach, self.logger)
         self.regression = DriverRegression(logger=self.logger)
         self.panel_regression = PanelRegression(self.regression, logger=self.logger)
         self.granger = GrangerTest(logger=self.logger)
@@ -93,8 +107,9 @@ class DriverAnalysis:
             warnings.append(
                 DriverWarning(
                     kind=DriverWarningKind.FEW_PROVIDERS,
-                    message=f"Only {matrix.target_providers} providers measure {target}: a criterion cannot be told "
-                    "apart from the identity of a provider.",
+                    message=f"Only {matrix.target_providers} provider{'' if matrix.target_providers == 1 else 's'} "
+                    f"measure{'s' if matrix.target_providers == 1 else ''} {target}: a criterion cannot be told apart "
+                    "from the identity of a provider.",
                 )
             )
         complete = int(matrix.complete_rows().sum())
@@ -288,6 +303,46 @@ class DriverAnalysis:
                     query.seed,
                 )
 
+    def _nothing_correlated(self, query: DriverQuery, matrix: DriverMatrix, values: List[ProviderMetricValue]) -> str:
+        """Say why no criterion can be correlated with the target.
+
+        Args:
+            query (DriverQuery): The analysis.
+            matrix (DriverMatrix): Its observations, every criterion included.
+            values (List[ProviderMetricValue]): The stored measures.
+
+        Returns:
+            str: What the providers and the time frame leave out, or the observations of the target and of its best
+                criterion.
+        """
+        label = self.catalog.label(query.target)
+        head = f"No criterion can be correlated with {label}"
+        gap = self.reach.target_gap(query, values)
+        if gap is not None:
+            self.logger.debug("Nothing correlated with %s: its reach holds no value.", query.target)
+            return f"{head}. {gap}"
+        held = numpy.isfinite(matrix.y)
+        rows = int(held.sum())
+        if rows == 0:
+            self.logger.debug("Nothing correlated with %s: no observation of the target.", query.target)
+            return (
+                f"{head}: it has no yearly change for the providers and the time frame picked. A panel needs two "
+                "values of a provider a year apart."
+                if query.scope is DriverScope.PANEL
+                else f"{head}: it has no observation for the providers and the time frame picked."
+            )
+        counts = [int((held & numpy.isfinite(matrix.x[:, column])).sum()) for column in range(len(matrix.criteria))]
+        best = max(counts, default=0)
+        needed = self.correlations.MIN_OBSERVATIONS
+        self.logger.debug("Nothing correlated with %s: %d observations, %d at best.", query.target, rows, best)
+        if best < needed:
+            name = self.catalog.label(matrix.criteria[counts.index(best)]) if counts else "none"
+            return (
+                f"{head}: it has {rows} observations, and its best criterion, {name}, holds {best} with it, at least "
+                f"{needed} are needed."
+            )
+        return f"{head}: it has {rows} observations, but it or every criterion holding {needed} with it is constant."
+
     ############################
     # Publicly Exposed Methods #
     ############################
@@ -308,16 +363,15 @@ class DriverAnalysis:
         correlations = self._leads(query, matrix, correlations)
         usable = [cell.criterion for cell in correlations]
         left_out = [criterion for criterion in matrix.criteria if criterion not in usable]
+        whole = matrix
         matrix = self._usable(matrix, usable)
         matrix, sparse = self._coverable(query, matrix, correlations)
         warnings = self._caveats(query, matrix) + sparse
         if not usable:
-            history = query.scope is DriverScope.PANEL
             warnings.append(
                 DriverWarning(
                     kind=DriverWarningKind.NOTHING_CORRELATED,
-                    message="No criterion can be correlated with the target"
-                    + (": a panel needs a year of history per provider." if history else "."),
+                    message=self._nothing_correlated(query, whole, values),
                 )
             )
         if left_out and usable:
@@ -325,7 +379,7 @@ class DriverAnalysis:
                 DriverWarning(
                     kind=DriverWarningKind.LEFT_OUT,
                     message="Left out of the regression (not correlated with the target): "
-                    + ", ".join(criterion.value for criterion in left_out)
+                    + ", ".join(self.catalog.label(criterion) for criterion in left_out)
                     + ".",
                     subjects=left_out,
                 )
@@ -336,6 +390,7 @@ class DriverAnalysis:
             coefficient.model_copy(update={"granger_p": leads.get(coefficient.criterion)})
             for coefficient in coefficients
         ]
+        evolution, curves = self.dynamic.evolution(query, values) if query.dynamic else ([], [])
         complete = matrix.complete_rows()
         result = DriverResult(
             query=query,
@@ -345,7 +400,12 @@ class DriverAnalysis:
             loo_r2=fit.loo_r2 if fit is not None else None,
             correlations=correlations,
             coefficients=coefficients,
-            warnings=[*{(warning.kind, warning.message): warning for warning in warnings + found + regressed}.values()],
+            evolution=evolution,
+            warnings=[
+                *{
+                    (warning.kind, warning.message): warning for warning in warnings + found + regressed + curves
+                }.values()
+            ],
         )
         if result.warnings:
             self.logger.warning("Drivers of %s: %d warnings.", query.target, len(result.warnings))

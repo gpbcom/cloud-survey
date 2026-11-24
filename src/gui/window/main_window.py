@@ -294,6 +294,7 @@ class MainWindow(QMainWindow):
         self.crawl_source = CrawlSource.CATALOGUE
         self.crawl_with_history = False
         self.statistics: Optional[MarketStatistics] = None
+        self.chosen_statistics = self.STATISTICS_SOURCE
         self.storage_error: Optional[str] = None
         self.store = store if store else ChartStateStore(logger=self.logger)
         self.available: Optional[FrozenSet[DatasetKind]] = None
@@ -599,6 +600,7 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.research_view, "Patents && Papers")
         self.tabs.currentChanged.connect(self._on_tab_changed)
         self.statistics_view.refresh_requested.connect(self.crawl_statistics)
+        self.statistics_view.source_changed.connect(self._on_statistics_source)
         self.setCentralWidget(self.tabs)
         self.marketplace_view.copied.connect(
             lambda text: self.status_bar.showMessage("Software copied to the clipboard.", 4000)
@@ -943,6 +945,33 @@ class MainWindow(QMainWindow):
         self.marketplace_view.set_available(available)
         self.analysis_view.set_available(available)
 
+    async def _read_chosen_statistics(self, storage: Storage) -> Optional[MarketStatistics]:
+        """Read the statistics of the source chosen in the statistics view.
+
+        Args:
+            storage (Storage): The open storage.
+
+        Returns:
+            Optional[MarketStatistics]: The statistics, `None` when never crawled.
+        """
+        self.logger.debug("Reading the %s statistics.", self.chosen_statistics)
+        return await storage.statistics.read(self.chosen_statistics)
+
+    def _read_statistics(self) -> None:
+        """Read the statistics of the chosen source, shown once read."""
+        self.chosen_statistics = self.statistics_view.source()
+        self.loop.submit(self._read_chosen_statistics, self._on_statistics, self._on_storage_error)
+
+    def _on_statistics(self, statistics: Optional[MarketStatistics]) -> None:
+        """Show the stored market statistics.
+
+        Args:
+            statistics (Optional[MarketStatistics]): The statistics, `None` when never crawled.
+        """
+        self.logger.info("Market statistics read: %d reports.", len(statistics.reports) if statistics else 0)
+        self.statistics = statistics
+        self.statistics_view.set_statistics(statistics)
+
     def _on_stamps(self, stamps: List[DatasetStamp]) -> None:
         """Refresh the views of the datasets written since they were last shown (GUI thread).
 
@@ -983,21 +1012,16 @@ class MainWindow(QMainWindow):
             self.marketplace_view.refresh(self.marketplaces)
             self.marketplace_menu.set_counts({provider: stamp.size for provider, stamp in self.marketplaces.items()})
         if self._changed(DatasetKind.STATISTICS, by_kind[DatasetKind.STATISTICS]) or first:
-            self.loop.submit(
-                lambda storage: storage.statistics.read(self.STATISTICS_SOURCE),
-                self._on_statistics,
-                self._on_storage_error,
-            )
+            self._read_statistics()
 
-    def _on_statistics(self, statistics: Optional[MarketStatistics]) -> None:
-        """Show the stored market statistics.
+    def _on_statistics_source(self, source: str) -> None:
+        """Show the statistics of another source.
 
         Args:
-            statistics (Optional[MarketStatistics]): The statistics, `None` when never crawled.
+            source (str): The chosen source.
         """
-        self.logger.info("Market statistics read: %d reports.", len(statistics.reports) if statistics else 0)
-        self.statistics = statistics
-        self.statistics_view.set_statistics(statistics)
+        self.logger.info("Showing the %s statistics.", source)
+        self._read_statistics()
 
     def _on_provider_changed(self, value: str) -> None:
         """Show only the products of the selected provider.

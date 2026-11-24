@@ -11,7 +11,7 @@ from typing import ClassVar, List, Optional, Sequence, Set, Tuple
 
 # Third Party Imports.
 from PyQt6.QtCore import QEvent, QPointF, QRectF, QSize, Qt
-from PyQt6.QtGui import QColor, QHelpEvent, QMouseEvent, QPainter, QPainterPath, QPaintEvent, QPen
+from PyQt6.QtGui import QColor, QHelpEvent, QMouseEvent, QPainter, QPainterPath, QPaintEvent, QPen, QPolygonF
 from PyQt6.QtWidgets import QToolTip, QWidget
 
 # First Party Imports.
@@ -46,6 +46,8 @@ class TimeSeriesChart(QWidget):
             joined.
         GAP_FLOOR_DAYS (ClassVar[int]): The fewest days between two points that may break a line.
         PERCENT_RATE (ClassVar[str]): The unit of the rate of change of a percentage.
+        MAX_BANDS (ClassVar[int]): The most lines shown for their intervals to be drawn as bands.
+        BAND_ALPHA (ClassVar[int]): The opacity of a band (0 to 255).
         theme (Theme): The application theme.
         lines (List[ChartLine]): The lines drawn (their rate of change in derivative mode).
         dots (List[ChartDot]): The lone values drawn (none in derivative mode).
@@ -62,6 +64,8 @@ class TimeSeriesChart(QWidget):
         unit (str): The unit printed after the values, e.g. `%` or `USD`.
         log_y (bool): Whether the value axis is logarithmic.
         floor_zero (bool): Whether the value axis starts at zero (the shares).
+        value_range (Optional[Tuple[float, float]]): The value axis when fixed (a correlation), `None` to follow the
+            values. A rate of change ignores it.
         events (List[NotableEvent]): The events drawn as markers.
         chronology (Optional[Chronology]): Names the companies of the events in their tooltips.
         message (str): What the chart says when it has nothing to draw.
@@ -81,6 +85,8 @@ class TimeSeriesChart(QWidget):
         - In derivative mode each line shows its rate of change per year, the change between two consecutive points
           divided by the time between them, at the later point (`SeriesTransformer.rates`). The axis is linear and
           may go below zero, the lone values are not drawn, and a gap is never bridged.
+        - A line holding intervals draws them as a translucent band while at most `MAX_BANDS` lines are shown: more
+          would hide each other. Clicking legend entries isolates the lines to compare.
     """
 
     AXIS_WIDTH: ClassVar[int] = 72
@@ -98,6 +104,8 @@ class TimeSeriesChart(QWidget):
     GAP_FACTOR: ClassVar[float] = 2.5
     GAP_FLOOR_DAYS: ClassVar[int] = 45
     PERCENT_RATE: ClassVar[str] = "pts/yr"
+    MAX_BANDS: ClassVar[int] = 4
+    BAND_ALPHA: ClassVar[int] = 45
 
     def __init__(self, theme: Theme, logger: Optional[Logger] = None) -> None:
         """Build an empty chart.
@@ -123,6 +131,7 @@ class TimeSeriesChart(QWidget):
         self.unit = ""
         self.log_y = False
         self.floor_zero = True
+        self.value_range: Optional[Tuple[float, float]] = None
         self.events: List[NotableEvent] = []
         self.chronology: Optional[Chronology] = None
         self.message = "Loading..."
@@ -182,7 +191,8 @@ class TimeSeriesChart(QWidget):
         widest = self.gap / 365.25 if self.gap is not None else None
         rates = self.transformer.rates([(self._year(day), value) for day, value in line.points], widest=widest)
         note = f"{line.note}. Rate of change per year" if line.note else "Rate of change per year"
-        return line.model_copy(update={"points": [(days[x], rate) for x, rate in rates], "note": note})
+        points = [(days[x], rate) for x, rate in rates]
+        return line.model_copy(update={"points": points, "bounds": [], "note": note})
 
     def _apply(self) -> None:
         """Draw the values given, or their rate of change in derivative mode."""
@@ -205,6 +215,17 @@ class TimeSeriesChart(QWidget):
             List[ChartLine]: The lines drawn.
         """
         return [line for line in self.lines if line.key not in self.hidden]
+
+    def _banded(self) -> List[ChartLine]:
+        """Get the lines whose intervals are drawn.
+
+        Returns:
+            List[ChartLine]: The lines shown holding intervals, none past `MAX_BANDS` lines or on a logarithmic axis.
+        """
+        shown = self._shown()
+        if self.log_y or len(shown) > self.MAX_BANDS:
+            return []
+        return [line for line in shown if line.bounds]
 
     def _format(self, value: float) -> str:
         """Print a value with the unit of the chart.
@@ -320,8 +341,10 @@ class TimeSeriesChart(QWidget):
             x_high (float): The last year shown.
 
         Returns:
-            Tuple[float, float]: The lowest and highest values of the axis, padded.
+            Tuple[float, float]: The lowest and highest values of the axis, padded, or its fixed range.
         """
+        if self.value_range is not None and not self.derivative:
+            return self.value_range
         values = [
             value
             for line in self._shown()
@@ -329,6 +352,13 @@ class TimeSeriesChart(QWidget):
             if x_low <= self._year(day) <= x_high and (value > 0 or not self.log_y)
         ]
         values += [dot.value for dot in self.dots if x_low <= self._year(dot.day) <= x_high]
+        values += [
+            bound
+            for line in self._banded()
+            for day, low, high in line.bounds
+            if x_low <= self._year(day) <= x_high
+            for bound in (low, high)
+        ]
         if not values:
             return (1.0, 10.0) if self.log_y else (0.0, 1.0)
         low, high = min(values), max(values)
@@ -409,6 +439,30 @@ class TimeSeriesChart(QWidget):
             )
             year += step
 
+    def _paint_band(self, painter: QPainter, frame: PlotFrame, line: ChartLine, gap: float) -> None:
+        """Paint the intervals of a line as a translucent band, broken where they are far apart.
+
+        Args:
+            painter (QPainter): The painter.
+            frame (PlotFrame): The frame.
+            line (ChartLine): The line.
+            gap (float): The most days two intervals may be apart and still be joined.
+        """
+        color = QColor(line.color)
+        color.setAlpha(self.BAND_ALPHA)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(color)
+        stretch: List[Tuple[date, float, float]] = []
+        for bound in [*line.bounds, None]:
+            if bound is None or (stretch and (bound[0] - stretch[-1][0]).days > gap):
+                upper = [frame.map(self._year(day), high) for day, _, high in stretch]
+                lower = [frame.map(self._year(day), low) for day, low, _ in reversed(stretch)]
+                if len(stretch) > 1:
+                    painter.drawPolygon(QPolygonF([*upper, *lower]))
+                stretch = []
+            if bound is not None:
+                stretch.append(bound)
+
     def _paint_lines(self, painter: QPainter, frame: PlotFrame) -> None:
         """Paint the lines, broken where the points are far apart, and the dots of the lines drawn point by point.
 
@@ -419,6 +473,8 @@ class TimeSeriesChart(QWidget):
         painter.save()
         painter.setClipRect(frame.area)
         gap = self._gap_days()
+        for line in self._banded():
+            self._paint_band(painter, frame, line, gap)
         for line in self._shown():
             color = QColor(line.color)
             painter.setPen(QPen(color, 1.8, Qt.PenStyle.DashLine if line.dashed else Qt.PenStyle.SolidLine))
@@ -533,11 +589,13 @@ class TimeSeriesChart(QWidget):
             if point is None or abs(self._year(point[0]) - year) > max(reach, 0.1):
                 continue
             note = f" <span style='color:{self.theme.TEXT_MUTED}'>{html.escape(line.note)}</span>" if line.note else ""
+            bound = next((bound for bound in line.bounds if bound[0] == point[0]), None)
+            interval = f" [{self._format(bound[1])}, {self._format(bound[2])}]" if bound is not None else ""
             rows.append(
                 (
                     point[1],
                     f"<span style='color:{line.color}'>■</span> {html.escape(line.label)}: "
-                    f"<b>{self._format(point[1])}</b> ({point[0].isoformat()[:7]}){note}",
+                    f"<b>{self._format(point[1])}</b>{interval} ({point[0].isoformat()[:7]}){note}",
                 )
             )
         if not rows:
@@ -606,6 +664,17 @@ class TimeSeriesChart(QWidget):
         self.gap = days
         self._apply()
         self.logger.debug("Time chart gap set to %s days.", days)
+
+    def set_value_range(self, value_range: Optional[Tuple[float, float]]) -> None:
+        """Fix the value axis, whatever the values drawn (a rate of change ignores it).
+
+        Args:
+            value_range (Optional[Tuple[float, float]]): The lowest and highest values of the axis, `None` to follow
+                the values.
+        """
+        self.value_range = value_range
+        self.update()
+        self.logger.debug("Time chart value axis set to %s.", value_range)
 
     def set_derivative(self, derivative: bool) -> None:
         """Draw the rate of change of each line, or its values again.

@@ -55,3 +55,19 @@ class SharesOverflowError(StatsModelError):
         """
         self.total = total
         super().__init__(f"The top-level market shares sum to {total}%, more than 100%.")
+
+
+class InvalidChartSpecError(StatsModelError):
+    """Raised when the catalogue of the charts holds an invalid entry."""
+
+
+class InvalidQuotedFigureError(StatsModelError):
+    """Raised when a catalogue of figures quoted from the press holds an invalid entry."""
+
+
+class InvalidHostMappingError(StatsModelError):
+    """Raised when the catalogue of the Webhosting.info hosts holds an invalid entry."""
+
+
+class InvalidRevenueEditionError(StatsModelError):
+    """Raised when the catalogue of the CNews rankings holds an invalid entry."""

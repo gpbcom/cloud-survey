@@ -1,0 +1,41 @@
+# What `IksRussiaCrawler` reads: the shares of Russia's IaaS revenue iKS-Consulting publishes, as the press reports them.
+#
+# The 2022 figures are the preliminary ones of December 2022. Of the 2024 ones, only Cloud.ru's share is on a page which
+# answers: the rest is on ict.moscow, unreachable from here (docs/analysis/sources/home-market-cloud-shares.md).
+figures:
+- url: https://www.cnews.ru/news/top/2022-12-12_rynok_rossijskih_oblachnyh
+  quotes: ["с 25% от рынка, второе место сохраняет Cloud (бывшая SberCloud) с 17,2%, затем идет Selectel с долей рынка 9,5%, он слегка опережает МТС — у того 9,3%", "Yandex Cloud — 6,3%"]
+  period: '2022'
+  region: russia
+  segment: public-iaas
+  currency: RUB
+  shares: {rostelecom: 25, cloud-ru: 17.2, selectel: 9.5, mts: 9.3, yandex: 6.3}
+  title: "Рынок российских облачных сервисов вырос почти в полтора раза"
+  published: 2022-12-12
+- url: https://www.comnews.ru/content/231776/2024-02-28/2024-w09/1008/rynok-oblachnykh-uslug-rossii-vyros-za-2023-g-tret
+  quotes: ["заняв 27,1% этого сектора, далее следует Cloud.ru (19%) и Selectel (8,5%)"]
+  period: '2023'
+  region: russia
+  segment: public-iaas
+  currency: RUB
+  shares: {rostelecom: 27.1, cloud-ru: 19, selectel: 8.5}
+  title: "Рынок облачных услуг в России вырос за 2023 г. на треть"
+  published: 2024-02-28
+- url: https://www.comnews.ru/content/236857/2024-12-13/2024-w50/1018/cloudru-priznan-liderom-rossiyskogo-rynka-oblachnykh-servisov-itogam-2024-goda
+  quotes: ["Cloud.ru увеличил долю на рынке IaaS с 18,9% до 24,7%"]
+  period: '2024'
+  region: russia
+  segment: public-iaas
+  currency: RUB
+  shares: {cloud-ru: 24.7}
+  title: "Cloud.ru признан лидером российского рынка облачных сервисов по итогам 2024 года"
+  published: 2024-12-13
+- url: https://www.comnews.ru/content/242275/2025-11-12/2025-w46/1008/obem-rossiyskogo-oblachnogo-rynka-k-2030-g-pereydet-za-1-trln-rub
+  quotes: ["Cloud.ru с долей 29,7%, второе место занимает \"РТК-ЦОД\" - 15,7%", "Selectel (8,4%), Yandex Cloud (7,3%), MWS - 6,2%"]
+  period: '2025'
+  region: russia
+  segment: public-iaas
+  currency: RUB
+  shares: {cloud-ru: 29.7, rostelecom: 15.7, selectel: 8.4, yandex: 7.3, mts: 6.2}
+  title: "Объем российского облачного рынка к 2030 г. перейдет за 1 трлн руб."
+  published: 2025-11-12

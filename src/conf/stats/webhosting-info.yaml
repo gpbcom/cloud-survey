@@ -1,0 +1,37 @@
+# What `WebhostingInfoCrawler` reads: the "Top Hosting Companies" table of each country on Webhosting.info, as the Wayback
+# Machine archived them from 2004 to 2015.
+#
+# A share counts the domain names whose name servers belong to a host: a hosting and DNS measure, not a cloud market, the
+# only one found per provider and country. `since` and `before` mark an acquisition: a share is never credited to a later
+# owner. HiChina: Alibaba.com completed its first purchase on 2009-12-29 (ChinaTechNews). DNSPod: Tencent's purchase of
+# 2011 is from memory and unconfirmed by a source (docs/analysis/sources/home-market-cloud-shares.md).
+# The tables stop at rank 25 (two pages), so a provider below it has no figure.
+countries:
+  FR: france
+  DE: germany
+  IT: italy
+  ES: spain
+  BE: belgium
+  CH: switzerland
+  CN: china
+hosts:
+- {host: OVH.NET, player: ovhcloud}
+- {host: OVH.COM, player: ovhcloud}
+- {host: ONLINE.NET, player: scaleway}
+- {host: ARUBA.IT, player: aruba}
+- {host: ARUBADNS.NET, player: aruba}
+- {host: SEEWEB.IT, player: seeweb}
+- {host: ARSYS.ES, player: arsys}
+- {host: SKYNET.BE, player: proximus}
+- {host: BELGACOM.BE, player: proximus}
+- {host: COMBELL.NET, player: combell}
+- {host: COMBELL.BE, player: combell}
+- {host: INFOMANIAK.CH, player: infomaniak}
+- {host: INFOMANIAK.COM, player: infomaniak}
+- {host: DTAG.DE, player: deutsche-telekom}
+- {host: T-ONLINE.DE, player: deutsche-telekom}
+- {host: T-COM.DE, player: deutsche-telekom}
+- {host: HICHINA.COM, player: alibaba, since: 2009-12-29, before: hichina}
+- {host: ALIYUN.COM, player: alibaba}
+- {host: DNSPOD.NET, player: tencent, since: 2011-10-01, before: dnspod}
+- {host: DNSPOD.COM, player: tencent, since: 2011-10-01, before: dnspod}

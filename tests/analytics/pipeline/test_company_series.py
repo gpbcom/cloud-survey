@@ -165,6 +165,17 @@ class TestCompanyMetricsInTheLoader:
         assert {one.key for one in result.series} == {"ibm"}
         assert result.notes == [ChartNote.COMPANY_PERIODS, ChartNote.COMPANY_ESTIMATES]
 
+    async def test_two_company_metrics_are_paired_in_the_quarter_closing_their_period(self) -> None:
+        points = [point("ibm", 2018, 8.7e9), point("ibm", 2019, 9.0e9)]
+        chart = axes().model_copy(update={"x": ChartMetric.COMPANY_REVENUE})
+        loader = TrendLoader("synergy", links=links())
+
+        result = await loader.load(storage(points), chart, ItemQuery())
+
+        assert [(one.key, len(one.points)) for one in result.series] == [("ibm", 2)]
+        assert result.notes == [ChartNote.COMPANY_PAIRED]
+        assert all(point.label for one in result.series for point in one.points)
+
     def test_the_company_metrics(self) -> None:
         assert ChartMetric.COMPANY_NET_INCOME.indicator is CompanyIndicator.NET_INCOME
         assert ChartMetric.COMPANY_NET_INCOME.unit is MetricUnit.MONEY

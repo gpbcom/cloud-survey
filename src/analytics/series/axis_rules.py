@@ -55,8 +55,9 @@ class AxisRules:
         logger (Logger): The rules logger.
 
     Notes:
-        Every option of a scope is listed with the reason it cannot be chosen with the other options, if any: the
-        pickers show the blocked options disabled, with that reason, and never produce an invalid chart.
+        - Every option of a scope is listed with the reason it cannot be chosen with the other options, if any: the
+          pickers show the blocked options disabled, with that reason, and never produce an invalid chart.
+        - Every y metric of a scope is an x metric too, after its own x metrics.
     """
 
     KINDS: ClassVar[Dict[ChartScope, Tuple[ChartKind, ...]]] = {
@@ -83,6 +84,9 @@ class AxisRules:
             ChartMetric.LISTED,
             ChartMetric.SHARE,
             ChartMetric.MARKETPLACE_SIZE,
+            ChartMetric.ADDED,
+            ChartMetric.DELETED,
+            ChartMetric.UPDATED,
         ),
         ChartScope.MARKETPLACE: (
             ChartMetric.QUARTER,
@@ -92,6 +96,10 @@ class AxisRules:
             ChartMetric.LISTED,
             ChartMetric.SHARE,
             ChartMetric.CATALOGUE_SIZE,
+            ChartMetric.ADDED,
+            ChartMetric.DELETED,
+            ChartMetric.UPDATED,
+            ChartMetric.PUBLISHERS,
         ),
         ChartScope.ANALYSIS: (
             ChartMetric.QUARTER,
@@ -103,6 +111,13 @@ class AxisRules:
             ChartMetric.CATALOGUE_SIZE,
             ChartMetric.MARKETPLACE_SIZE,
             ChartMetric.PUBLISHERS,
+            ChartMetric.PRODUCTS_ADDED,
+            ChartMetric.PRODUCTS_DELETED,
+            ChartMetric.PRODUCTS_UPDATED,
+            ChartMetric.SOFTWARE_ADDED,
+            ChartMetric.SOFTWARE_DELETED,
+            ChartMetric.SOFTWARE_UPDATED,
+            *(metric for metric in ChartMetric if metric.indicator is not None),
         ),
     }
     Y_METRICS: ClassVar[Dict[ChartScope, Tuple[ChartMetric, ...]]] = {
@@ -339,20 +354,17 @@ class AxisRules:
         """
         return self._grouping_block(metric, axes) or self._data_block(metric, axes.scope, available)
 
-    def _time_block(self, metric: ChartMetric, axes: ChartAxes) -> Optional[OptionBlock]:
-        """Tell whether a company metric lacks its time axis.
+    def _pairs_companies(self, axes: ChartAxes) -> bool:
+        """Tell whether a chart compares the company metrics over a measured x axis.
 
         Args:
-            metric (ChartMetric): The y metric.
             axes (ChartAxes): The chart axes.
 
         Returns:
-            Optional[OptionBlock]: `NEEDS_TIME_AXIS` for a company metric over a measured x axis, `None` otherwise
-                (the crawl dates are blocked as not recorded by the crawls).
+            bool: Whether the x axis is measured and a company metric is on either axis.
         """
-        if metric.indicator is not None and axes.x.kind is not MetricKind.TIME:
-            return OptionBlock.NEEDS_TIME_AXIS
-        return None
+        metrics = (axes.x, axes.y, *axes.extra_y)
+        return axes.x.kind is not MetricKind.TIME and any(metric.indicator is not None for metric in metrics)
 
     def _unit(self, axes: ChartAxes, metric: ChartMetric) -> MetricUnit:
         """Get the unit a metric is drawn in.
@@ -387,8 +399,6 @@ class AxisRules:
             block = OptionBlock.SAME_AS_X
         elif axes.x is ChartMetric.CRAWL_DATE and not metric.from_crawls:
             block = OptionBlock.NOT_FROM_CRAWLS
-        elif self._time_block(metric, axes) is not None:
-            block = self._time_block(metric, axes)
         elif axes.transform is ValueTransform.SHARE_OF_TOTAL and not metric.additive:
             block = OptionBlock.NOT_ADDITIVE
         elif axes.facet_by is not None and (
@@ -477,6 +487,8 @@ class AxisRules:
             grouped = axes.model_copy(update={"series_by": grouping})
             blocked = grouping in self.ITEM_GROUPINGS and axes.x is ChartMetric.CRAWL_DATE
             block = OptionBlock.NOT_PER_GROUPING if blocked else self._grouping_block(axes.y, grouped)
+            if block is None and axes.x.indicator is not None:
+                block = self._grouping_block(axes.x, grouped)
             options.append((grouping, block))
         return options
 
@@ -576,8 +588,6 @@ class AxisRules:
                 block = OptionBlock.NEEDS_TIME_AXIS
             elif axes.chart is ChartKind.BUBBLE and metric.kind is MetricKind.TIME:
                 block = OptionBlock.NEEDS_NUMERIC_AXIS
-            elif companies and metric.kind is not MetricKind.TIME:
-                block = OptionBlock.NEEDS_TIME_AXIS
             elif companies and metric is ChartMetric.CRAWL_DATE:
                 block = OptionBlock.NOT_FROM_CRAWLS
             options.append((metric, block or self._metric_block(metric, axes, available)))
@@ -602,8 +612,6 @@ class AxisRules:
                 block = OptionBlock.NOT_ADDITIVE
             elif axes.x is ChartMetric.CRAWL_DATE and not metric.from_crawls:
                 block = OptionBlock.NOT_FROM_CRAWLS
-            else:
-                block = self._time_block(metric, axes)
             options.append((metric, block or self._metric_block(metric, axes, available)))
         return options
 
@@ -720,6 +728,8 @@ class AxisRules:
               and columns), the x axis, the y axis, the bubble size, the transform, the forecast, the facets and the
               other y metrics. An option which cannot be kept is replaced with the first one which can.
             - The other y metrics give way to every other option: one which cannot be drawn with them is dropped.
+            - The company amounts compared over a measured x axis are in US dollars: a scale cannot hold the amounts
+              of several currencies.
         """
         kinds = self.kinds(axes.scope)
         fixed = axes if axes.chart in kinds else axes.model_copy(update={"chart": kinds[0]})
@@ -763,6 +773,9 @@ class AxisRules:
             if repaired.facet_by is not None and facets.get(repaired.facet_by, OptionBlock.NOT_PER_GROUPING):
                 repaired = repaired.model_copy(update={"facet_by": None})
             repaired = repaired.model_copy(update={"extra_y": self._extras(repaired, available)})
+            if self._pairs_companies(repaired) and not repaired.in_usd:
+                self.logger.debug("Company amounts over a measured x axis: they are shown in US dollars.")
+                repaired = repaired.model_copy(update={"in_usd": True})
         if repaired != axes:
             self.logger.debug("Chart axes repaired: %s became %s.", axes, repaired)
         return repaired

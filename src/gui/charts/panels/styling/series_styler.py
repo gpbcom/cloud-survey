@@ -37,10 +37,30 @@ class SeriesStyler:
           currency and estimate tags of the series (e.g. `Alibaba (CNY), estimates · Revenue`).
     """
 
-    REGION_TAGS: ClassVar[Dict[MarketRegion, str]] = {MarketRegion.WORLDWIDE: "WW", MarketRegion.EUROPE: "EU"}
+    REGION_TAGS: ClassVar[Dict[MarketRegion, str]] = {
+        MarketRegion.WORLDWIDE: "WW",
+        MarketRegion.EUROPE: "EU",
+        MarketRegion.CHINA: "CN",
+        MarketRegion.RUSSIA: "RU",
+        MarketRegion.FRANCE: "FR",
+        MarketRegion.GERMANY: "DE",
+        MarketRegion.ITALY: "IT",
+        MarketRegion.SPAIN: "ES",
+        MarketRegion.BELGIUM: "BE",
+        MarketRegion.SWITZERLAND: "CH",
+        MarketRegion.LUXEMBOURG: "LU",
+        MarketRegion.NETHERLANDS: "NL",
+        MarketRegion.UNITED_KINGDOM: "GB",
+    }
     SEGMENT_TAGS: ClassVar[Dict[MarketSegment, str]] = {
         MarketSegment.CLOUD_INFRASTRUCTURE: "CIS",
         MarketSegment.PUBLIC_IAAS_PAAS: "public",
+        MarketSegment.PUBLIC_IAAS: "IaaS",
+        MarketSegment.AI_MODEL_CALLS: "model calls",
+        MarketSegment.AI_CLOUD: "AI cloud",
+        MarketSegment.HOSTED_DOMAINS: "domains",
+        MarketSegment.ALL_CLOUD: "all cloud",
+        MarketSegment.AI_PUBLIC_CLOUD: "AI public",
     }
     LINE_STYLES: ClassVar[Tuple[Qt.PenStyle, ...]] = (
         Qt.PenStyle.SolidLine,

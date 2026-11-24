@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Callable, List
 
 import pytest
@@ -17,7 +17,9 @@ from gui.statistics.view.statistics_view import StatisticsView
 from gui.theme import Theme
 from models.cloud.enums import MarketPlayer, MarketRegion, MarketSegment
 from models.stats.market_report import MarketReport
+from models.stats.market_share import MarketShare
 from models.stats.market_statistics import MarketStatistics
+from models.stats.provider_revenue import ProviderRevenue
 
 MakeReport = Callable[..., MarketReport]
 P = MarketPlayer
@@ -283,3 +285,81 @@ class TestStatisticsView:
         view.statistics = None
 
         assert view._mentions(groups).startswith("Not quantified by the source: ")
+
+
+class TestSources:
+    def home_market(self) -> MarketStatistics:
+        report = MarketReport(
+            period="2023",
+            region=MarketRegion.RUSSIA,
+            segment=MarketSegment.PUBLIC_IAAS,
+            currency="RUB",
+            revenues=[
+                ProviderRevenue(player=MarketPlayer.SELECTEL, amount_bn=10.717),
+                ProviderRevenue(player=MarketPlayer.CLOUD_RU, amount_bn=22.431),
+            ],
+            source_url="https://www.cnews.ru/reviews",
+            title="CNews",
+            published=date(2024, 6, 1),
+        )
+        return MarketStatistics(source="CNews", crawled_at=datetime(2026, 11, 4, tzinfo=UTC), reports=[report])
+
+    def test_every_source_can_be_chosen(self, qtbot: QtBot) -> None:
+        view = StatisticsView(Theme())
+        qtbot.addWidget(view)
+
+        assert view.source() == "synergy"
+        assert view.source_box.count() == len(Theme.STATISTICS_SOURCES)
+
+    def test_choosing_a_source_asks_for_it_and_checks_its_perimeter(self, qtbot: QtBot) -> None:
+        view = StatisticsView(Theme())
+        qtbot.addWidget(view)
+
+        with qtbot.waitSignal(view.source_changed) as signal:
+            view.source_box.setCurrentIndex(view.source_box.findData("cnews-russia"))
+        view.set_statistics(self.home_market())
+
+        assert signal.args == ["cnews-russia"]
+        assert view.panel.regions() == [MarketRegion.RUSSIA]
+        assert view.panel.segments() == [MarketSegment.PUBLIC_IAAS]
+        assert view.panel.periods() == ["2023"]
+
+    def test_the_revenues_of_a_source_publishing_no_share_are_listed(self, qtbot: QtBot) -> None:
+        view = StatisticsView(Theme())
+        qtbot.addWidget(view)
+        view.source_box.setCurrentIndex(view.source_box.findData("cnews-russia"))
+
+        view.set_statistics(self.home_market())
+
+        assert view.mentions_label.text() == "Revenue in 2023 (RUB bn): Cloud.ru 22.43, Selectel 10.72."
+
+    def test_the_main_source_comes_back_to_its_perimeter(self, qtbot: QtBot) -> None:
+        view = StatisticsView(Theme())
+        qtbot.addWidget(view)
+        view.source_box.setCurrentIndex(view.source_box.findData("cnews-russia"))
+        view.set_statistics(self.home_market())
+
+        view.source_box.setCurrentIndex(view.source_box.findData("synergy"))
+        view.set_statistics(self.home_market().model_copy(update={"reports": [self.world()]}))
+
+        assert view.panel.regions() == [MarketRegion.WORLDWIDE]
+
+    def test_a_published_others_share_is_not_called_computed(self, qtbot: QtBot) -> None:
+        view = StatisticsView(Theme())
+        qtbot.addWidget(view)
+        report = self.world().model_copy(update={"shares": [MarketShare(player=MarketPlayer.OTHERS, share_pct=29)]})
+
+        bar = view._bar(report, MarketPlayer.OTHERS)
+
+        assert bar is not None
+        assert (bar.label, bar.computed) == ("Others", False)
+
+    def world(self) -> MarketReport:
+        return MarketReport(
+            period="2023Q4",
+            region=MarketRegion.WORLDWIDE,
+            segment=MarketSegment.CLOUD_INFRASTRUCTURE,
+            source_url="https://www.srgresearch.com/articles",
+            title="Synergy",
+            published=date(2024, 2, 1),
+        )

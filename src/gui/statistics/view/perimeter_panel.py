@@ -166,8 +166,10 @@ class PerimeterPanel(QWidget):
         first_load = not self.player_boxes and not self.period_boxes
         for region, box in self.region_boxes.items():
             box.setEnabled(any(report.region is region for report in reports))
+            box.setVisible(box.isEnabled())
         for segment, box in self.segment_boxes.items():
             box.setEnabled(any(report.segment is segment for report in reports))
+            box.setVisible(box.isEnabled())
         self._clear(self.player_boxes)
         self._clear(self.period_boxes)
         self._drop_stretches(self.period_layout)
@@ -191,6 +193,25 @@ class PerimeterPanel(QWidget):
         self.period_layout.addStretch(1)
         self.logger.debug("Perimeter panel: %d players, %d periods.", len(players), len(keys))
         self.perimeter_changed.emit()
+
+    def reset(self, whole: bool) -> None:
+        """Forget the choices, as another source of statistics is about to be shown.
+
+        Args:
+            whole (bool): Whether every region and segment gets checked. Otherwise, the worldwide cloud infrastructure
+                services only, the perimeter of the main source.
+        """
+        self.logger.debug("Perimeter panel reset (every region and segment: %s).", whole)
+        self._clear(self.player_boxes)
+        self._clear(self.period_boxes)
+        for region, box in self.region_boxes.items():
+            box.blockSignals(True)
+            box.setChecked(whole or region is MarketRegion.WORLDWIDE)
+            box.blockSignals(False)
+        for segment, box in self.segment_boxes.items():
+            box.blockSignals(True)
+            box.setChecked(whole or segment is MarketSegment.CLOUD_INFRASTRUCTURE)
+            box.blockSignals(False)
 
     def regions(self) -> List[MarketRegion]:
         """Get the checked regions.

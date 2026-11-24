@@ -16,6 +16,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 from analytics.companies.companies_run import CompaniesRun
 from analytics.companies.exception import CompaniesAnalyticsError
 from analytics.markets.markets_collector import MarketsCollector
+from analytics.metrics.home.home_market_metrics import HomeMarketMetrics
 from analytics.metrics.trends.trend_metric_bridge import TrendMetricBridge
 from analytics.prices.price_collector import PriceCollector
 from analytics.prices.prices_run import PricesRun
@@ -75,7 +76,8 @@ class CrawlWorker(QObject):
         stored statistics, and the derivations still run on them.
         The "Parallel crawls" of the explorer (the runner's `concurrency`) sets every crawl: the providers crawled
         at the same time (catalogues, marketplaces, and prices up to `PricesSettings.CONCURRENCY_LIMIT`), the
-        markets sources, and the chains of companies sources (`CompaniesRun`). A statistics crawl reads one source.
+        markets sources, and the chains of companies sources (`CompaniesRun`).
+        A statistics crawl reads its two sources, one after the other.
     """
 
     STREAM_BATCH: ClassVar[int] = 25
@@ -221,6 +223,7 @@ class CrawlWorker(QObject):
         self.logger.debug("Computing the provider metrics again after the crawl.")
         metrics = await self.runner.storage.refresh_metrics(now)
         metrics += await TrendMetricBridge(logger=self.logger).refresh(self.runner.storage, now)
+        metrics += await HomeMarketMetrics(logger=self.logger).refresh(self.runner.storage, now)
         self.logger.info("%d provider metrics computed again.", metrics)
         return metrics
 
@@ -255,6 +258,8 @@ class CrawlWorker(QObject):
         """
         self.logger.debug("Running a statistics crawl%s.", " with its derivations" if self.market_history else "")
         try:
+            await self.runner.run_quoted_statistics()
+            await self.runner.run_home_market_statistics()
             summary = await self.runner.run_statistics()
         except EmptyCrawlError:
             if not self.market_history:

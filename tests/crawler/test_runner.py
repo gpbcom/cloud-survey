@@ -5,7 +5,7 @@ import logging
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple, Union
+from typing import Callable, Dict, List, Optional, Set, Tuple, Union
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -35,6 +35,7 @@ class FakeCrawler:
         self.launches = catalog
 
     source = "Synergy Research Group"
+    failed_pages: Set[str] = frozenset()  # type: ignore[assignment]
 
     def __init__(self, items: List[Dict[str, JsonValue]], error: Optional[Exception] = None) -> None:
         self.items = items
@@ -465,6 +466,119 @@ async def test_run_statistics(runner: CatalogueRunner, factory: MagicMock, stora
     assert statistics.source == "Synergy Research Group"
     assert received == ["2026Q2", "2026Q1"]
     factory.get_statistics.assert_called_once_with("synergy")
+
+
+def quoted_report(period: str, player: str, value: float) -> Dict[str, JsonValue]:
+    url = "https://www.crn.com/news/cloud/2026/cloud-market-share"
+    share: Dict[str, JsonValue] = {"player": player, "share_pct": value, "source_url": url}
+    return {**market_report(period), "source_url": url, "shares": [share]}
+
+
+async def test_quoted_shares_join_the_reports_already_stored(
+    runner: CatalogueRunner, factory: MagicMock, storage: Storage
+) -> None:
+    factory.get_statistics.return_value = FakeCrawler([market_report("2026Q2", 143.4)])
+    await runner.run_statistics()
+    factory.get_statistics.return_value = FakeCrawler([quoted_report("2026Q2", "oracle", 4)])
+
+    summaries = await runner.run_quoted_statistics()
+
+    assert [summary.dataset for summary in summaries] == ["crn", "synergy-charts"]
+    stored = await storage.statistics.read("synergy")
+    assert stored is not None
+    (report,) = stored.reports
+    assert report.market_size_bn == 143.4
+    assert [(share.player.value, share.share_pct) for share in report.shares] == [("oracle", 4)]
+
+
+async def test_stored_quoted_shares_join_the_next_reports(
+    runner: CatalogueRunner, factory: MagicMock, storage: Storage
+) -> None:
+    factory.get_statistics.return_value = FakeCrawler([quoted_report("2026Q2", "ibm", 1)])
+    await runner.run_quoted_statistics()
+    factory.get_statistics.return_value = FakeCrawler([market_report("2026Q2", 143.4)])
+
+    await runner.run_statistics()
+
+    stored = await storage.statistics.read("synergy")
+    assert stored is not None
+    assert [share.player.value for share in stored.reports[0].shares] == ["ibm"]
+    assert await storage.statistics.read("crn") is not None, "kept apart as well"
+
+
+async def test_home_market_reports_hold_no_synergy_share(
+    runner: CatalogueRunner, factory: MagicMock, storage: Storage
+) -> None:
+    factory.get_statistics.return_value = FakeCrawler([quoted_report("2026Q2", "oracle", 4)])
+    await runner.run_quoted_statistics()
+    factory.get_statistics.return_value = FakeCrawler([market_report("2026Q2", 143.4)])
+
+    await runner.run_statistics("idc-china")
+
+    stored = await storage.statistics.read("idc-china")
+    assert stored is not None
+    assert [report.shares for report in stored.reports] == [[]]
+
+
+async def test_a_closed_home_market_source_already_stored_is_not_read_again(
+    runner: CatalogueRunner, factory: MagicMock, storage: Storage
+) -> None:
+    factory.get_statistics.return_value = FakeCrawler([market_report("2015Q1", 1.0)])
+    await runner.run_statistics("webhosting-info")
+    factory.get_statistics.reset_mock()
+    factory.get_statistics.return_value = FakeCrawler([market_report("2026Q2", 143.4)])
+
+    summaries = await runner.run_home_market_statistics()
+
+    assert "webhosting-info" not in [summary.dataset for summary in summaries]
+    assert "webhosting-info" not in [call.args[0] for call in factory.get_statistics.call_args_list]
+
+
+async def test_a_failed_home_market_crawl_keeps_the_stored_reports(
+    runner: CatalogueRunner, factory: MagicMock, storage: Storage
+) -> None:
+    factory.get_statistics.return_value = FakeCrawler([market_report("2026Q2", 143.4)])
+    await runner.run_statistics("idc-china")
+    factory.get_statistics.return_value = FakeCrawler([])
+
+    assert await runner.run_home_market_statistics() == []
+
+    stored = await storage.statistics.read("idc-china")
+    assert stored is not None
+    assert [report.period for report in stored.reports] == ["2026Q2"]
+
+
+async def test_a_page_which_could_not_be_fetched_keeps_its_stored_report(
+    runner: CatalogueRunner, factory: MagicMock, storage: Storage
+) -> None:
+    gone, kept = market_report("2022Q1", 1.0), market_report("2022Q2", 2.0)
+    kept = {**kept, "source_url": "https://example.com/flaky"}
+    factory.get_statistics.return_value = FakeCrawler([gone, kept])
+    await runner.run_statistics("idc-china")
+    crawler = FakeCrawler([market_report("2022Q3", 3.0)])
+    crawler.failed_pages = {"https://example.com/flaky"}
+    factory.get_statistics.return_value = crawler
+
+    await runner.run_statistics("idc-china")
+
+    stored = await storage.statistics.read("idc-china")
+    assert stored is not None
+    assert [report.period for report in stored.reports] == ["2022Q2", "2022Q3"]
+
+
+async def test_a_failed_quoted_crawl_keeps_the_stored_shares(
+    runner: CatalogueRunner, factory: MagicMock, storage: Storage, caplog: pytest.LogCaptureFixture
+) -> None:
+    factory.get_statistics.return_value = FakeCrawler([quoted_report("2026Q2", "ibm", 1)])
+    await runner.run_quoted_statistics()
+    factory.get_statistics.return_value = FakeCrawler([])
+
+    assert await runner.run_quoted_statistics() == []
+
+    stored = await storage.statistics.read("crn")
+    assert stored is not None
+    assert stored.size == 1
+    assert "The crn crawl brought no share: the stored shares are kept." in caplog.messages
 
 
 async def test_empty_statistics_crawl(factory: MagicMock, caplog: pytest.LogCaptureFixture) -> None:

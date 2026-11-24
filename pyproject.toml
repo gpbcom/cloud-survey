@@ -21,6 +21,7 @@ dependencies = [
     "langgraph>=1.2.12",
     "numpy>=2.5.4",
     "pydantic>=2.13.5",
+    "pypdf>=6.21.4",
     "pyqt6>=6.11.0",
     "pyyaml>=6.0.3",
     "scipy>=1.18.1",
@@ -33,8 +34,16 @@ poc-crawler = "crawler:main"
 poc-crawler-gui = "gui.window.app:main"
 install-stack = "scripts.install_stack:main"
 migrate-db = "scripts.migrate_database:main"
+curated = "scripts.curated.curated_cli:main"
 render-chronology = "scripts.docs.render_chronology:main"
 render-markets-doc = "scripts.docs.render_markets_doc:main"
+render-companies-doc = "scripts.docs.render_companies_doc:main"
+render-compounding-doc = "scripts.docs.render_compounding_doc:main"
+render-niches-doc = "scripts.docs.render_niches_doc:main"
+render-ecosystems-doc = "scripts.docs.render_ecosystems_doc:main"
+render-price-history-doc = "scripts.docs.render_price_history_doc:main"
+render-prices-doc = "scripts.docs.render_prices_doc:main"
+benchmark-prices = "scripts.benchmark.benchmark_prices:main"
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -121,6 +130,7 @@ extend-ignore-names = [
     "sizeHint",
     "minimumSizeHint",
     "closeEvent",
+    "showEvent",
     "mouseReleaseEvent",
     "resizeEvent",
     "addItem",

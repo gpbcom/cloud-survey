@@ -826,3 +826,29 @@ async def test_archive_requests_the_older_titles(crawl_page: CrawlPage) -> None:
         "ibm-microsoft-and-google-still-playing-catch-amazon-iaaspaas-market",
         "chasing-pack-gain-market-share-q1-amazon-maintains-clear-lead",
     ]
+
+
+async def test_the_release_of_october_2026(crawl_page: CrawlPage) -> None:
+    body = (
+        "Q3 spending on cloud services jumping by an unprecedented 55% year over year to reach $168 billion. Among the "
+        "major cloud providers, Amazon maintains a strong lead in the market, while Microsoft and Google continue to "
+        "achieve substantially higher growth rates. Q3's worldwide market share for these companies was 26%, 19%, and "
+        "16%, respectively. Synergy estimates that quarterly cloud infrastructure service revenues (including IaaS, "
+        "PaaS and hosted private cloud services) were $167.7 billion, with trailing 12-month revenues reaching "
+        "$558 billion."
+    )
+
+    results = await crawl_page(
+        SynergyResearchCrawler(), article(body, dateline="Reno, NV, October 29, 2026", alt="CIS Q326")
+    )
+
+    report = report_of(results, "2026Q3")
+    assert report.published == date(2026, 10, 29), "the dateline is no longer in capitals"
+    assert report.market_size_bn == 167.7
+    assert report.twelve_month_bn == 558
+    assert report.growth_pct == 55
+    assert [(share.player.value, share.share_pct) for share in report.shares] == [
+        ("amazon", 26),
+        ("microsoft", 19),
+        ("google", 16),
+    ]

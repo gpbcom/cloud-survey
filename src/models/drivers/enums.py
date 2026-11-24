@@ -28,6 +28,13 @@ class ProviderMetric(StrEnum):
         PARITY (str): The share of the products with an equivalent at AWS, Azure or Google Cloud.
         MENTIONS (str): The Synergy Research Group articles of the quarter naming the provider.
         MARKET_SHARE (str): The share of the world cloud infrastructure market (Synergy Research Group).
+        CHINA_SHARE_IDC (str): The share of China's public IaaS market (IDC).
+        CHINA_SHARE_CANALYS (str): The share of mainland China's cloud infrastructure services (Canalys, then Omdia).
+        CHINA_SHARE_CAICT (str): The share of China's public IaaS market (CAICT).
+        CHINA_MODEL_CALL_SHARE (str): The share of China's large model calls on public clouds (IDC).
+        RUSSIA_SHARE_IKS (str): The share of Russia's IaaS revenue (iKS-Consulting).
+        RUSSIA_IAAS_REVENUE (str): The IaaS revenue in Russia, in billions of roubles (CNews).
+        HOME_HOSTED_DOMAINS_SHARE (str): The share of the domains hosted in the home country (Webhosting.info).
         REVENUE (str): The cloud infrastructure revenue: the market share times the market size.
         CLOUD_REVENUE (str): The cloud revenue an annual report or an analyst publishes.
         CAPEX (str): The capital expenditure (data centres, servers).
@@ -139,6 +146,13 @@ class ProviderMetric(StrEnum):
     PARITY = "parity"
     MENTIONS = "mentions"
     MARKET_SHARE = "market-share"
+    CHINA_SHARE_IDC = "china-share-idc"
+    CHINA_SHARE_CANALYS = "china-share-canalys"
+    CHINA_SHARE_CAICT = "china-share-caict"
+    CHINA_MODEL_CALL_SHARE = "china-model-call-share"
+    RUSSIA_SHARE_IKS = "russia-share-iks"
+    RUSSIA_IAAS_REVENUE = "russia-iaas-revenue"
+    HOME_HOSTED_DOMAINS_SHARE = "home-hosted-domains-share"
     REVENUE = "revenue"
     CLOUD_REVENUE = "cloud-revenue"
     CAPEX = "capex"
@@ -248,6 +262,7 @@ class MetricSource(StrEnum):
         FRED (str): The FRED exchange rates of the home currency (the markets crawl).
         WORLD_BANK (str): The World Bank internet users of the home country (the markets crawl).
         TRENDS (str): Computed by the trend charts' own pipeline (the series of the Analysis tab's charts).
+        HOME_MARKETS (str): Read from the stored reports of the home markets (China, Russia, Europe).
     """
 
     DERIVED = "derived"
@@ -264,6 +279,7 @@ class MetricSource(StrEnum):
     FRED = "fred"
     WORLD_BANK = "worldbank"
     TRENDS = "trends"
+    HOME_MARKETS = "home-markets"
 
 
 @unique
@@ -365,6 +381,8 @@ class DriverRole(StrEnum):
         CONTROL (str): A measure held constant in the partial correlations (e.g. the size).
         SCOPE (str): Which observations are used: the latest quarter, or every quarter (panel).
         LAG (str): How many quarters the criteria lead the target (panel only).
+        PROVIDERS (str): The providers the analysis runs on, every one by default.
+        PERIOD (str): The time frame the analysis runs on, all the data by default.
     """
 
     TARGET = "target"
@@ -372,6 +390,8 @@ class DriverRole(StrEnum):
     CONTROL = "control"
     SCOPE = "scope"
     LAG = "lag"
+    PROVIDERS = "providers"
+    PERIOD = "period"
 
 
 @unique
@@ -408,6 +428,9 @@ class DriverWarningKind(StrEnum):
         SHORT_PANEL (str): The panel holds too few providers or quarters.
         COMMON_CRITERION (str): A criterion takes the same value for every provider in a quarter (a market context).
         REDUCED_REGRESSION (str): Too few observations for every criterion: only the strongest ones are regressed.
+        FRAGILE_DATES (str): Most dates of a correlation over time rest on few observations.
+        CHANGING_SAMPLE (str): The observations of a correlation over time vary along the curve.
+        NO_CURVE (str): A criterion cannot be followed over time, its cause stated.
     """
 
     FEW_PROVIDERS = "few-providers"
@@ -424,6 +447,9 @@ class DriverWarningKind(StrEnum):
     SHORT_PANEL = "short-panel"
     COMMON_CRITERION = "common-criterion"
     REDUCED_REGRESSION = "reduced-regression"
+    FRAGILE_DATES = "fragile-dates"
+    CHANGING_SAMPLE = "changing-sample"
+    NO_CURVE = "no-curve"
 
 
 @unique
@@ -487,6 +513,7 @@ class DriverCard(StrEnum):
         COMPARISON (str): The correlations of the criteria with every target of the last run, side by side.
         RESULTS (str): Every figure of every criterion, with the guide to the columns and the legend of the roles.
         CORRELATIONS (str): The correlation of each criterion with the target.
+        EVOLUTION (str): How the correlation of each criterion evolves over the time frame (the dynamic mode).
         IMPORTANCE (str): The share of the explained variance each criterion carries.
         COEFFICIENTS (str): The standardized coefficient of each criterion, with its interval.
         SCATTER (str): The target against each criterion.
@@ -497,6 +524,7 @@ class DriverCard(StrEnum):
     COMPARISON = "comparison"
     RESULTS = "results"
     CORRELATIONS = "correlations"
+    EVOLUTION = "evolution"
     IMPORTANCE = "importance"
     COEFFICIENTS = "coefficients"
     SCATTER = "scatter"
