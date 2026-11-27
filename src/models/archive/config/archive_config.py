@@ -28,6 +28,13 @@ class ArchiveConfig(BaseModel):
         aws_key_offers (List[str]): The AWS offers shown one by one in the document (the others are summed up).
         aws_backfill_offers (List[str]): The AWS offers whose past versions are read into the price history, every
             offer of the survey when empty (the key offers first).
+        aws_backfill_key_offers_only (bool): Whether, without `aws_backfill_offers`, only the key offers are read
+            (the analyses read no other offer).
+        aws_files_at_once (int): The region files of an AWS version downloaded at the same time, by each worker.
+        aws_workers (int): The worker processes reading the region files of an AWS version together (each parses its
+            share on a processor core of its own), 1 to read them in the backfill's own process.
+        aws_request_delay_ms (int): The wait before each AWS archive file, in milliseconds (static files of
+            Amazon's CDN: the Internet Archive's `request_delay_ms` does not apply).
         aws_backfill_regions (List[str]): The regions read of each of their versions, every region of each version
             when empty.
         aws_backfill_step_months (int): The months between two versions read (the first version of each step), 0
@@ -70,6 +77,10 @@ class ArchiveConfig(BaseModel):
     )
     aws_key_offers: List[str] = Field(default_factory=list, description="The AWS offers shown one by one.")
     aws_backfill_offers: List[str] = Field(default_factory=list, description="The AWS offers backfilled.")
+    aws_backfill_key_offers_only: bool = Field(default=False, description="Whether only the key offers are read.")
+    aws_files_at_once: int = Field(default=1, ge=1, le=16, description="The AWS files downloaded at once.")
+    aws_workers: int = Field(default=1, ge=1, le=32, description="The processes reading an AWS version together.")
+    aws_request_delay_ms: int = Field(default=1500, ge=100, le=60000, description="The wait before an AWS file.")
     aws_backfill_regions: List[str] = Field(default_factory=list, description="The regions backfilled.")
     aws_backfill_step_months: int = Field(default=0, ge=0, le=24, description="The months between two versions.")
     legacy_regions: Dict[str, str] = Field(default_factory=dict, description="The codes of the former regions.")

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from decimal import Decimal
-from typing import ClassVar, Dict, FrozenSet, Optional
+from typing import ClassVar, Dict, FrozenSet, List, Optional
 
 # Third Party Imports.
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
@@ -11,17 +11,21 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 from models.cloud.enums import PriceModel, PriceTerm, PriceUnit
 from models.cloud.prices.exception import (
     InvalidConceptError,
+    InvalidFallbacksError,
     InvalidFamilyError,
     InvalidLabelError,
     InvalidMinimumsError,
     InvalidModelError,
+    InvalidOptionalError,
     InvalidOsError,
     InvalidQuantityError,
     InvalidTermError,
     InvalidUnitError,
+    InvalidUsageError,
     PriceCheckError,
 )
 from models.cloud.prices.price_field_check import PriceFieldCheck, RawValue
+from models.cloud.prices.profiles.item_usage import ItemUsage
 
 
 class UsageItem(BaseModel):
@@ -39,6 +43,12 @@ class UsageItem(BaseModel):
         os (Optional[str]): The operating system or engine required, if any.
         model (PriceModel): The pricing model wanted.
         term (PriceTerm): The commitment term wanted.
+        usage (Optional[ItemUsage]): What drives its billed quantity (instances, users, storage, runs) and its own
+            assumptions, `None` for the fixed `quantity`.
+        fallbacks (List[UsageItem]): The items replacing it, all together, at a provider without equivalent service
+            (a self-managed database on machines for a managed one), empty for none. One level: a fallback has none.
+        optional (bool): Whether the item is left out (and said so) at a provider without equivalent nor fallback,
+            rather than leaving the provider out of the comparison.
         ATTRIBUTES (ClassVar[FrozenSet[str]]): The typed attributes a minimum may name.
     """
 
@@ -56,6 +66,9 @@ class UsageItem(BaseModel):
     os: Optional[str] = Field(default=None, description="The operating system required.")
     model: PriceModel = Field(default=PriceModel.ON_DEMAND, description="The pricing model wanted.")
     term: PriceTerm = Field(default=PriceTerm.NONE, description="The commitment term wanted.")
+    usage: Optional[ItemUsage] = Field(default=None, description="What drives its billed quantity.")
+    fallbacks: List[UsageItem] = Field(default_factory=list, description="The items replacing it elsewhere.")
+    optional: bool = Field(default=False, description="Whether it is left out where it has no equivalent.")
 
     @field_validator("label", mode="before")
     def validate_label(cls, value: RawValue) -> RawValue:
@@ -223,3 +236,75 @@ class UsageItem(BaseModel):
         except PriceCheckError as e:
             raise InvalidMinimumsError(e.value, e.expected) from e
         return checked
+
+    @field_validator("fallbacks", mode="before")
+    def validate_fallbacks(cls, value: RawValue) -> RawValue:
+        """Validate the raw fallbacks: a list of items, each label once, none with fallbacks of its own.
+
+        Args:
+            value (RawValue): The raw fallbacks.
+
+        Returns:
+            RawValue: The checked fallbacks (validated by their model afterwards).
+
+        Raises:
+            InvalidFallbacksError: If it is not a list, a label is given twice, or a fallback has fallbacks.
+        """
+        if value is None:
+            return []
+        try:
+            items = cls.CHECK.items(value)
+        except PriceCheckError as e:
+            raise InvalidFallbacksError(e.value, e.expected) from e
+        labels = [
+            item.label if isinstance(item, UsageItem) else item.get("label") if isinstance(item, dict) else None
+            for item in items
+        ]
+        if len(labels) != len(set(labels)):
+            raise InvalidFallbacksError(str(labels), "each fallback label once")
+        nested = [
+            item
+            for item in items
+            if (isinstance(item, UsageItem) and item.fallbacks) or (isinstance(item, dict) and item.get("fallbacks"))
+        ]
+        if nested:
+            raise InvalidFallbacksError(str(labels), "fallbacks without fallbacks of their own")
+        return items
+
+    @field_validator("optional", mode="before")
+    def validate_optional(cls, value: RawValue) -> RawValue:
+        """Validate the raw optional flag: a flag.
+
+        Args:
+            value (RawValue): The raw optional flag.
+
+        Returns:
+            RawValue: The checked optional flag.
+
+        Raises:
+            InvalidOptionalError: If it is not a flag.
+        """
+        try:
+            return cls.CHECK.flag(value)
+        except PriceCheckError as e:
+            raise InvalidOptionalError(e.value, e.expected) from e
+
+    @field_validator("usage", mode="before")
+    def validate_usage(cls, value: RawValue) -> RawValue:
+        """Validate the raw item usage: a mapping, or nothing.
+
+        Args:
+            value (RawValue): The raw item usage.
+
+        Returns:
+            RawValue: The checked item usage (validated by its model afterwards).
+
+        Raises:
+            InvalidUsageError: If it is not a mapping, or nothing.
+        """
+        if value is None or isinstance(value, ItemUsage):
+            return value
+        try:
+            return cls.CHECK.mapping(value)
+        except PriceCheckError as e:
+            raise InvalidUsageError(e.value, e.expected) from e

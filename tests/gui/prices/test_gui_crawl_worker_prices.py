@@ -11,6 +11,7 @@ from crawler.enums import CrawlSource
 from crawler.factory import CrawlerFactory
 from crawler.runner import CatalogueRunner
 from gui.crawl_worker import CrawlWorker
+from models.archive.history.price_history_fill import PriceHistoryFill
 from models.cloud.enums import CloudProvider
 from models.cloud.prices.settings.prices_settings import PricesSettings
 
@@ -30,6 +31,29 @@ class FakeRun:
         return {provider: (0, 1) for provider in providers}
 
 
+class FakeHistory:
+    """A fill of the price history which records its providers and returns the outcome planted."""
+
+    providers: ClassVar[Optional[List[CloudProvider]]] = []
+    outcome: ClassVar[PriceHistoryFill] = PriceHistoryFill(inserted=5, ended=2, matched=3, language_model=True)
+
+    def __init__(self, runner: CatalogueRunner, logger: Optional[Logger] = None) -> None:
+        FakeHistory.providers = []
+
+    async def run(self, providers: Optional[List[CloudProvider]] = None) -> PriceHistoryFill:
+        FakeHistory.providers = providers
+        return FakeHistory.outcome
+
+
+FILLED = "price history filled: 5 archived prices read, 2 ended, 3 services matched"
+
+
+@pytest.fixture(autouse=True)
+def history(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("gui.crawl_worker.PriceHistoryRun", FakeHistory)
+    monkeypatch.setattr(FakeHistory, "outcome", PriceHistoryFill(inserted=5, ended=2, matched=3, language_model=True))
+
+
 class FakeCollector:
     """A price collector which records the providers curated."""
 
@@ -46,6 +70,7 @@ class FakeCollector:
 def fake_runner() -> MagicMock:
     runner = MagicMock()
     runner.factory.CRAWLER_MAP = CrawlerFactory.CRAWLER_MAP
+    runner.concurrency = 2
     runner.storage.prices.coverage = AsyncMock(
         return_value=[("EKS", True, False), ("Outposts", False, True), ("Ground Station", False, False)]
     )
@@ -70,7 +95,43 @@ def test_a_price_crawl_runs_the_providers_chosen(
         worker.run()
 
     assert FakeRun.providers == crawled
-    assert signal.args == [f"prices of {len(crawled)} providers crawled, {len(crawled)} rows changed"]
+    assert FakeHistory.providers == crawled, "the history of the providers crawled is filled at once"
+    assert signal.args == [f"prices of {len(crawled)} providers crawled, {len(crawled)} rows changed, then {FILLED}"]
+
+
+@pytest.mark.parametrize(("provider", "filled"), [(None, None), (AWS, [AWS])])
+def test_the_price_history_is_filled_alone(
+    qtbot: QtBot,
+    monkeypatch: pytest.MonkeyPatch,
+    provider: Optional[CloudProvider],
+    filled: Optional[List[CloudProvider]],
+) -> None:
+    monkeypatch.setattr("gui.crawl_worker.PricesRun", FakeRun)
+    FakeRun.providers = []
+    worker = CrawlWorker(fake_runner(), provider, source=CrawlSource.PRICE_HISTORY)
+
+    with qtbot.waitSignal(worker.succeeded, timeout=10_000) as signal, qtbot.assertNotEmitted(worker.warned):
+        worker.run()
+
+    assert FakeRun.providers == [], "no price crawled"
+    assert FakeHistory.providers == filled, "every provider when none is chosen"
+    assert signal.args == [FILLED]
+
+
+def test_the_failed_steps_of_the_fill_are_warned(qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    failures = ["The archive survey failed: timeout", "The service matching failed: budget spent"]
+    monkeypatch.setattr(FakeHistory, "outcome", PriceHistoryFill(failures=failures))
+    worker = CrawlWorker(fake_runner(), None, source=CrawlSource.PRICE_HISTORY)
+
+    with (
+        qtbot.waitSignal(worker.warned, timeout=10_000) as warned,
+        qtbot.waitSignal(worker.succeeded, timeout=10_000) as signal,
+    ):
+        worker.run()
+
+    assert warned.args == ["\n".join(failures)]
+    assert signal.args[0].endswith("2 steps failed")
+    assert "ANTHROPIC_API_KEY" in signal.args[0], "a fill without language model says how to get one"
 
 
 def test_the_price_coverage_is_reported(qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> None:

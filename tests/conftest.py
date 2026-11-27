@@ -17,6 +17,7 @@ from scrapling.spiders import Request, Response
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
+from conf.env_file_loader import EnvFileLoader
 from crawler.cloud.base import BaseCloudCrawler
 from crawler.companies.catalog_loader import CompaniesCatalogLoader
 from crawler.metrics.catalog_loader import CollectorCatalogLoader
@@ -92,10 +93,11 @@ def isolated_ca_bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture(autouse=True)
-def no_language_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Unset the language model keys and settings: no test ever calls a paid model."""
+def no_language_model(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Unset the language model keys and settings, and hide the project's `.env`: no test ever calls a paid model."""
     for variable in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "CRAWLER_LLM_CONFIG"):
         monkeypatch.delenv(variable, raising=False)
+    monkeypatch.setenv(EnvFileLoader.PATH_VARIABLE, str(tmp_path / "absent.env"))
 
 
 @pytest.fixture(autouse=True)

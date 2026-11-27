@@ -747,10 +747,14 @@ class HuaweiCloudCrawler(BaseCloudCrawler):
         Yields:
             ServicePrice: The prices of every plan of every resource.
         """
-        self.logger.debug("Reading the calculator prices of %s in %s.", meta.get(self.SERVICE_META), meta.get(self.REGION_META))
+        self.logger.debug(
+            "Reading the calculator prices of %s in %s.", meta.get(self.SERVICE_META), meta.get(self.REGION_META)
+        )
         region = str(meta.get(self.REGION_META) or self.GLOBAL_REGION)
         if not isinstance(product, dict):
-            self.logger.warning("The calculator answer of %s is not an object, no price read.", meta.get(self.SERVICE_META))
+            self.logger.warning(
+                "The calculator answer of %s is not an object, no price read.", meta.get(self.SERVICE_META)
+            )
         for kind, resources in (product if isinstance(product, dict) else {}).items():
             for resource in resources if isinstance(resources, list) else []:
                 if not isinstance(resource, dict):

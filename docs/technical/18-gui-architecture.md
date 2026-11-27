@@ -368,6 +368,21 @@ then runs `DriverAnalysis.run` and `DriverPanel.build` with `asyncio.to_thread`.
 (`DriverControls`, `RoleLegend`), `charts/` (`DriverBarChart`, `DriverScatterChart`, `DriverScatterGrid`) and `notes/`
 (`ColumnGuide`, `HelpChip`, `WarningBoard`).
 
+The **Prices** card ([`PricesCard`](../../src/gui/analysis/prices/prices_card.py)) holds every price of the tab, one
+mode shown at a time: Compare ([`ComparePanel`](../../src/gui/analysis/prices/compare/compare_panel.py): its
+`CompareControls` in a `CollapsibleBar`, a `TimeSeriesChart` with its legend at the side, then a `ChartDrawer` that
+folds the table and `ProviderNotes` (a ranking and a tab per provider) as two tabs behind one toggle), Evolution
+(`PriceEvolutionPanel`) and Indicators (`PricingPanel`, its views chart drawers with legends). The hint and the
+glossary button sit on the mode bar's row. In the scrolled column, `PricesCard` follows the viewport's height and
+grows the chart of the mode shown until its section is one screen tall (`CHART_HEIGHT` 420 px at least). Focus hides
+every row but the chart (`_on_focus`: the mode row, the controls, `ChartDrawer.set_focused`, and
+`ChartWindow.set_focused` for the window's header and margins). A floating button or Esc brings them back. The
+`GlossaryPane` floats over the card's right edge. Every `InfoButton` and table header shows a `DefinitionHtml`
+popover. The **Usage assumptions** panel
+([`AssumptionsDialog`](../../src/gui/analysis/prices/assumptions/assumptions_dialog.py)) edits the defaults, the
+stages, the profiles' and items' assumptions (`AssumptionsForm`, `ItemUsageTable`) and the billing rules
+(`BillingRulesTable`), previews the quantities billed, and saves to the database through the storage loop.
+
 ## Selection, export and editing
 
 | Class | Role |

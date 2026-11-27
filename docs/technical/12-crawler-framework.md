@@ -8,7 +8,7 @@ Every crawler is a [Scrapling](https://scrapling.readthedocs.io/) `Spider`. Four
 - de-duplication;
 - logging and error reporting.
 
-A provider package only implements the extraction of its pages. [`CrawlerFactory`](../../src/crawler/factory.py#L83) maps every provider and source to its class, and [`CatalogueRunner`](../../src/crawler/runner.py#L49) runs the spiders, validates their items and streams them to the storage writer. This chapter documents that framework and the checklist for adding a provider.
+A provider package only implements the extraction of its pages. [`CrawlerFactory`](../../src/crawler/factory.py#L117) maps every provider and source to its class, and [`CatalogueRunner`](../../src/crawler/runner.py#L49) runs the spiders, validates their items and streams them to the storage writer. This chapter documents that framework and the checklist for adding a provider.
 
 ## Contents
 
@@ -109,12 +109,12 @@ xychart-beta
     bar [32, 26, 1, 4]
 ```
 
-| Map in [`CrawlerFactory`](../../src/crawler/factory.py#L83) | Key | Entries | Built by |
+| Map in [`CrawlerFactory`](../../src/crawler/factory.py#L117) | Key | Entries | Built by |
 |---|---|---|---|
-| `CRAWLER_MAP` | `CloudProvider` | 32 | [`get(target)`](../../src/crawler/factory.py#L202) |
-| `MARKETPLACE_MAP` | `CloudProvider` | 26. Arsys, Proximus NXT, Seeweb, DEEP, Gigas and China Mobile Cloud have none. | [`get_marketplace(target, classifier)`](../../src/crawler/factory.py#L229) |
-| `STATISTICS_MAP` | name | 1 (`synergy`) | [`get_statistics(name)`](../../src/crawler/factory.py#L255) |
-| `METRICS_MAP` | `MetricSource` | 4 (EDGAR, Wikidata, PeeringDB, GitHub) | [`get_metrics(source, catalog)`](../../src/crawler/factory.py#L274) |
+| `CRAWLER_MAP` | `CloudProvider` | 32 | [`get(target)`](../../src/crawler/factory.py#L290) |
+| `MARKETPLACE_MAP` | `CloudProvider` | 26. Arsys, Proximus NXT, Seeweb, DEEP, Gigas and China Mobile Cloud have none. | [`get_marketplace(target, classifier)`](../../src/crawler/factory.py#L312) |
+| `STATISTICS_MAP` | name | 1 (`synergy`) | [`get_statistics(name)`](../../src/crawler/factory.py#L333) |
+| `METRICS_MAP` | `MetricSource` | 4 (EDGAR, Wikidata, PeeringDB, GitHub) | [`get_metrics(source, catalog)`](../../src/crawler/factory.py#L347) |
 
 Provider packages, one folder each under [`src/crawler/cloud/`](../../src/crawler/cloud):
 

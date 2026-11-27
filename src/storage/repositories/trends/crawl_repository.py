@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from logging import Logger, getLogger
+from logging import Logger
 from typing import ClassVar, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
@@ -14,20 +14,19 @@ from models.cloud.enums import CloudProvider
 from models.storage.crawl_summary import CrawlSummary
 from models.storage.enums import CrawlStatus, DatasetKind
 from storage.engine.database import Database
-from storage.exception import StorageReadError, StorageWriteError
+from storage.exception import StorageWriteError
 from storage.internals.crawls.crawl_id_values import CrawlIdValues
+from storage.repositories.base.repository_base import BaseRepository
 from storage.tables.base import Base
 from storage.tables.datasets.crawl_row import CrawlRow
 
 
-class CrawlRepository:
+class CrawlRepository(BaseRepository):
     """Create, read, update, delete and list the crawls, and read what each completed crawl added and deleted.
 
     Attributes:
         STATUSES (ClassVar[Tuple[CrawlStatus, ...]]): The outcomes of the crawls read.
-        database (Database): The open database.
         table (Table): The `crawls` table.
-        logger (Logger): The repository logger.
 
     Notes:
         - The imports of the former file storage are not read: they would count every item as added at once.
@@ -45,8 +44,7 @@ class CrawlRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.logger = logger if logger else getLogger(__name__)
-        self.database = database
+        super().__init__(database, logger)
         self.table = Base.metadata.tables[CrawlRow.__tablename__]
         self.logger.debug("Repository of the crawl history ready.")
 
@@ -108,14 +106,9 @@ class CrawlRepository:
         Raises:
             StorageReadError: If the crawl cannot be read.
         """
-        try:
-            async with self.database.connect() as connection:
-                row = (
-                    (await connection.execute(select(self.table).where(self.table.c.id == crawl_id))).mappings().first()
-                )
-        except SQLAlchemyError as e:
-            self.logger.error("The crawl %d cannot be read: %s", crawl_id, e)
-            raise StorageReadError("crawls", str(e)) from e
+        row = await self._fetch_first(
+            select(self.table).where(self.table.c.id == crawl_id), "crawls", "The crawl %d cannot be read", crawl_id
+        )
         if row is None:
             self.logger.debug("No crawl %d.", crawl_id)
             return None
@@ -184,13 +177,8 @@ class CrawlRepository:
                 deleted=crawl.deleted,
             )
         )
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                result = await connection.execute(statement)
-        except SQLAlchemyError as e:
-            self.logger.error("The crawl %d cannot be updated: %s", crawl.crawl_id, e)
-            raise StorageWriteError("crawls", str(e)) from e
-        found = bool(result.rowcount)
+        changed = await self._write(statement, "crawls", "The crawl %d cannot be updated", crawl.crawl_id)
+        found = bool(changed)
         if found:
             self.logger.info("Crawl %d updated.", crawl.crawl_id)
         else:
@@ -253,12 +241,7 @@ class CrawlRepository:
             statement = statement.where(table.c.kind.in_([kind.value for kind in kinds]))
         if datasets:
             statement = statement.where(table.c.dataset.in_(list(datasets)))
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The crawls cannot be listed: %s", e)
-            raise StorageReadError("crawls", str(e)) from e
+        rows = await self._fetch_mappings(statement, "crawls", "The crawls cannot be listed")
         crawls = [self._summary(row) for row in rows]
         self.logger.debug("%d crawls listed.", len(crawls))
         return crawls
@@ -284,12 +267,9 @@ class CrawlRepository:
         )
         if providers:
             statement = statement.where(columns.dataset.in_([provider.value for provider in providers]))
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The %s crawl history cannot be read: %s", kind.value, e)
-            raise StorageReadError(f"{kind.value} crawl history", str(e)) from e
+        rows = await self._fetch_mappings(
+            statement, f"{kind.value} crawl history", "The %s crawl history cannot be read", kind.value
+        )
         crawls = [self._summary(row) for row in rows]
         self.logger.debug("%d completed %s crawls read.", len(crawls), kind.value)
         return crawls

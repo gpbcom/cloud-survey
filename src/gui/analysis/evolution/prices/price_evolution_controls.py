@@ -276,7 +276,7 @@ class PriceEvolutionControls(QWidget):
         region = str(self.region_box.currentData() or "")
         return PriceEvolutionQuery(
             providers=self.picked_providers(),
-            product_ids=self.services.picked(),
+            product_ids=self.services.picked_ids(),
             category=self.category() or None,
             unit=PriceUnit(unit) if unit else None,
             regions=[region] if region else [],

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from logging import Logger, getLogger
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Sequence, Tuple
 
 # First Party Imports.
 from analytics.pricing.profiles.profile_cost_history import ProfileCostHistory
@@ -43,6 +43,16 @@ class PricingLoader:
     ############################
     # Internal Helpers Methods #
     ############################
+
+    def _regions(self) -> List[str]:
+        """Get the regions the configuration keeps, as `provider|region` pairs.
+
+        Returns:
+            List[str]: The pairs, empty for every region of every provider.
+        """
+        return [
+            f"{provider.value}|{region}" for provider, kept in self.config.compute.regions.items() for region in kept
+        ]
 
     async def _coverage(self, storage: Storage) -> List[CoverageCount]:
         """Count how each provider's live catalogue products are priced.
@@ -104,13 +114,39 @@ class PricingLoader:
     # Publicly Exposed Methods #
     ############################
 
-    async def load(self, storage: Storage, profile: Optional[UsageProfile] = None) -> PricingData:
+    async def compute_regions(self, storage: Storage) -> List[Tuple[CloudProvider, str, int]]:
+        """List the regions of the current compute prices, those the compute index can keep.
+
+        Args:
+            storage (Storage): The open storage.
+
+        Returns:
+            List[Tuple[CloudProvider, str, int]]: The provider, the region and its machines priced, by provider, the
+                most priced region first (the providers left out of `CloudProvider` are skipped).
+
+        Raises:
+            StorageReadError: If the database cannot be read.
+        """
+        known = {provider.value: provider for provider in CloudProvider}
+        rows = await PriceSeriesQueries(storage.database, self.logger).compute_regions(
+            self.config.compute.systems, self.config.compute.excluded
+        )
+        regions = [(known[provider], region, count) for provider, region, count in rows if provider in known]
+        self.logger.debug("%d compute regions of %d providers.", len(regions), len({row[0] for row in regions}))
+        return regions
+
+    async def load(
+        self, storage: Storage, profile: Optional[UsageProfile] = None, regions: Optional[Sequence[str]] = None
+    ) -> PricingData:
         """Read the coverage, the monthly compute and egress prices, the changes and the free tiers.
 
         Args:
             storage (Storage): The open storage.
             profile (Optional[UsageProfile]): A usage profile whose monthly cost at each provider replaces the compute
                 prices (the index, blocs, reactions and backtest follow it), `None` for the compute prices.
+            regions (Optional[Sequence[str]]): The only regions of the compute prices, as `provider|region` pairs (a
+                provider named keeps only its named regions, the others every region), `None` for those of the
+                configuration (`compute.regions`), empty for every region.
 
         Returns:
             PricingData: What the analysis measures.
@@ -135,11 +171,7 @@ class PricingLoader:
                 for provider, month, _, price, machines in await queries.compute(
                     self.config.compute.systems,
                     self.config.compute.excluded,
-                    [
-                        f"{provider.value}|{region}"
-                        for provider, kept in self.config.compute.regions.items()
-                        for region in kept
-                    ],
+                    list(regions) if regions is not None else self._regions(),
                     self.config.first_month,
                 )
             ]

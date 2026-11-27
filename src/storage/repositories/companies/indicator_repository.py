@@ -2,11 +2,11 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from datetime import date
-from logging import Logger, getLogger
+from logging import Logger
 from typing import ClassVar, Dict, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
-from sqlalchemy import Table, delete, func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -14,27 +14,23 @@ from sqlalchemy.exc import SQLAlchemyError
 from models.companies.enums import CompanyIndicator, FinancialGranularity
 from models.companies.values.indicator_value import IndicatorValue
 from storage.engine.database import Database
-from storage.exception import StorageReadError, StorageWriteError
-from storage.mappers.row_store import RowStore
+from storage.exception import StorageWriteError
+from storage.internals.rows.row_key import RowKey
+from storage.repositories.base.table_repository_base import TableRepository
 from storage.repositories.companies.internals.indicators.indicator_point_key import IndicatorPointKey
 from storage.repositories.companies.internals.indicators.indicator_point_update import IndicatorPointUpdate
 from storage.repositories.companies.internals.indicators.indicator_point_values import IndicatorPointValues
-from storage.tables.base import Base
 from storage.tables.companies.financials.company_indicator_row import CompanyIndicatorRow
 
 type IndicatorKey = Tuple[str, str, date, str]
 type CoverageKey = Tuple[str, str, str]
 
 
-class CompanyIndicatorRepository:
+class CompanyIndicatorRepository(TableRepository[IndicatorValue, str, CompanyIndicator, date, FinancialGranularity]):
     """Read and write the time series of the companies' indicators.
 
     Attributes:
         CHUNK (ClassVar[int]): The rows written per statement.
-        database (Database): The open database.
-        table (Table): The `company_indicators` table.
-        rows (RowStore[IndicatorValue]): The single-point operations on the table.
-        logger (Optional[Logger]): The repository logger.
 
     Notes:
         The indicators are derived from the stored statements, prices, patents and papers: a run replaces the
@@ -50,11 +46,7 @@ class CompanyIndicatorRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.database = database
-        self.logger = logger if logger else getLogger(__name__)
-        self.table: Table = Base.metadata.tables[CompanyIndicatorRow.__tablename__]
-        self.rows = RowStore(database, self.table, IndicatorValue, "company indicator point")
-        self.logger.debug("Repository of the company indicators ready.")
+        super().__init__(database, CompanyIndicatorRow.__tablename__, IndicatorValue, "company indicator point")
 
     ############################
     # Internal Helpers Methods #
@@ -87,85 +79,27 @@ class CompanyIndicatorRepository:
             for value in unique.values()
         ]
 
+    def _key(
+        self, company: str, indicator: CompanyIndicator, period_end: date, granularity: FinancialGranularity
+    ) -> RowKey:
+        """Build the primary key of a row from its key fields.
+
+        Args:
+            company (str): The company.
+            indicator (CompanyIndicator): The indicator.
+            period_end (date): The last day of the period.
+            granularity (FinancialGranularity): The period length.
+
+        Returns:
+            RowKey: The value of every primary key column.
+        """
+        return IndicatorPointKey(
+            company=company, indicator=indicator.value, period_end=period_end, granularity=granularity.value
+        )
+
     ############################
     # Publicly Exposed Methods #
     ############################
-
-    async def create(self, value: IndicatorValue) -> IndicatorValue:
-        """Insert one indicator point.
-
-        Args:
-            value (IndicatorValue): The point.
-
-        Returns:
-            IndicatorValue: The point, as stored.
-
-        Raises:
-            StorageWriteError: If a point has the same company, indicator, period end and granularity.
-        """
-        self.logger.debug("Creating a %s point of %s.", value.indicator.value, value.company)
-        return await self.rows.create(value)
-
-    async def read(
-        self, company: str, indicator: CompanyIndicator, period_end: date, granularity: FinancialGranularity
-    ) -> Optional[IndicatorValue]:
-        """Read one indicator point.
-
-        Args:
-            company (str): The company.
-            indicator (CompanyIndicator): The indicator.
-            period_end (date): The last day of the period.
-            granularity (FinancialGranularity): The period length.
-
-        Returns:
-            Optional[IndicatorValue]: The point, `None` when there is none.
-
-        Raises:
-            StorageReadError: If the point cannot be read.
-        """
-        return await self.rows.read(
-            IndicatorPointKey(
-                company=company, indicator=indicator.value, period_end=period_end, granularity=granularity.value
-            )
-        )
-
-    async def update(self, value: IndicatorValue) -> bool:
-        """Replace one indicator point (that of the same company, indicator, period end and granularity).
-
-        Args:
-            value (IndicatorValue): The point.
-
-        Returns:
-            bool: Whether the point existed (none is created otherwise).
-
-        Raises:
-            StorageWriteError: If the point cannot be written.
-        """
-        self.logger.debug("Updating a %s point of %s.", value.indicator.value, value.company)
-        return await self.rows.update(value)
-
-    async def delete(
-        self, company: str, indicator: CompanyIndicator, period_end: date, granularity: FinancialGranularity
-    ) -> bool:
-        """Delete one indicator point.
-
-        Args:
-            company (str): The company.
-            indicator (CompanyIndicator): The indicator.
-            period_end (date): The last day of the period.
-            granularity (FinancialGranularity): The period length.
-
-        Returns:
-            bool: Whether a point was deleted.
-
-        Raises:
-            StorageWriteError: If the point cannot be deleted.
-        """
-        return await self.rows.delete(
-            IndicatorPointKey(
-                company=company, indicator=indicator.value, period_end=period_end, granularity=granularity.value
-            )
-        )
 
     async def replace(
         self, companies: Sequence[str], indicators: Sequence[CompanyIndicator], values: Sequence[IndicatorValue]
@@ -248,12 +182,9 @@ class CompanyIndicatorRepository:
         )
         if granularity is not None:
             statement = statement.where(table.c.granularity == granularity.value)
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The %s series of %s cannot be read: %s", indicator.value, company, e)
-            raise StorageReadError("company indicators", str(e)) from e
+        rows = await self._fetch_mappings(
+            statement, "company indicators", "The %s series of %s cannot be read", indicator.value, company
+        )
         points = [IndicatorValue(**{key: row[key] for key in IndicatorValue.model_fields}) for row in rows]
         self.logger.debug("%d points of the %s series of %s read.", len(points), indicator.value, company)
         return points
@@ -293,12 +224,13 @@ class CompanyIndicatorRepository:
         if granularities:
             statement = statement.where(table.c.granularity.in_([item.value for item in granularities]))
         statement = statement.offset(offset).limit(limit)
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The %s series of %d companies cannot be read: %s", indicator.value, len(companies), e)
-            raise StorageReadError("company indicators", str(e)) from e
+        rows = await self._fetch_mappings(
+            statement,
+            "company indicators",
+            "The %s series of %d companies cannot be read",
+            indicator.value,
+            len(companies),
+        )
         points = [IndicatorValue(**{key: row[key] for key in IndicatorValue.model_fields}) for row in rows]
         if not points:
             self.logger.info("No %s point stored for %s.", indicator.value, ", ".join(companies))
@@ -328,12 +260,7 @@ class CompanyIndicatorRepository:
             .distinct(table.c.company, table.c.indicator, table.c.granularity)
             .order_by(table.c.company, table.c.indicator, table.c.granularity, table.c.period_end.desc())
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The latest indicator points cannot be read: %s", e)
-            raise StorageReadError("company indicators", str(e)) from e
+        rows = await self._fetch_mappings(statement, "company indicators", "The latest indicator points cannot be read")
         points = [IndicatorValue(**{key: row[key] for key in IndicatorValue.model_fields}) for row in rows]
         self.logger.debug("%d latest indicator points read.", len(points))
         return points
@@ -357,12 +284,9 @@ class CompanyIndicatorRepository:
             func.max(table.c.period_end),
             func.count(),
         ).group_by(table.c.company, table.c.indicator, table.c.granularity)
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).all()
-        except SQLAlchemyError as e:
-            self.logger.error("The coverage of the company indicators cannot be read: %s", e)
-            raise StorageReadError("company indicators", str(e)) from e
+        rows = await self._fetch_rows(
+            statement, "company indicators", "The coverage of the company indicators cannot be read"
+        )
         spans = {(str(row[0]), str(row[1]), str(row[2])): (row[3], row[4], int(row[5])) for row in rows}
         self.logger.debug("%d indicator series stored.", len(spans))
         return spans

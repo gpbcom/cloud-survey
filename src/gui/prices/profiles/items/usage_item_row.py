@@ -27,6 +27,9 @@ class UsageItemRow:
         VCPU_MAXIMUM (ClassVar[int]): The largest vCPU minimum.
         MEMORY_MAXIMUM (ClassVar[float]): The largest memory minimum, in GiB.
         STORAGE_MAXIMUM (ClassVar[int]): The largest storage minimum, in GiB.
+        KEPT (ClassVar[Tuple[str, ...]]): The fields of an item the row does not edit, written back as loaded (its
+            usage drivers, its fallbacks and its optional flag: edited in the usage assumptions panel or the file).
+        kept (Dict[str, JsonValue]): Those fields of the item loaded.
         label (QLineEdit): What the item stands for.
         concept (ConceptPicker): The service concept priced.
         family (QComboBox): The price family priced instead, if any.
@@ -53,6 +56,8 @@ class UsageItemRow:
     VCPU_MAXIMUM: ClassVar[int] = 4096
     MEMORY_MAXIMUM: ClassVar[float] = 65536.0
     STORAGE_MAXIMUM: ClassVar[int] = 10_000_000
+
+    KEPT: ClassVar[Tuple[str, ...]] = ("usage", "fallbacks", "optional")
 
     def __init__(
         self,
@@ -98,6 +103,7 @@ class UsageItemRow:
         self.os = self._choices([(self.ANY, None)] + [(system, system) for system in systems])
         self.model = self._choices([(model.value, model.value) for model in PriceModel])
         self.term = self._choices([(term.value, term.value) for term in PriceTerm])
+        self.kept: Dict[str, JsonValue] = {}
         self.logger.debug("Editors of a usage item built.")
 
     ############################
@@ -204,13 +210,15 @@ class UsageItemRow:
         self._pick(self.os, values.get("os"))
         self._pick(self.model, values.get("model") or PriceModel.ON_DEMAND.value)
         self._pick(self.term, values.get("term") or PriceTerm.NONE.value)
-        self.logger.debug("Usage item %r shown.", values.get("label"))
+        self.kept = {name: values[name] for name in self.KEPT if values.get(name) not in (None, [], False)}
+        self.logger.debug("Usage item %r shown (%d fields kept as loaded).", values.get("label"), len(self.kept))
 
     def raw(self) -> Dict[str, JsonValue]:
         """Read the item typed, to be validated by `UsageItem`.
 
         Returns:
-            Dict[str, JsonValue]: The raw item: the minimums set only (above 0), the empty choices `None`.
+            Dict[str, JsonValue]: The raw item: the minimums set only (above 0), the empty choices `None`, the fields
+                the row does not edit as loaded (`KEPT`).
         """
         minimums: Dict[str, JsonValue] = {}
         if self.vcpu.value():
@@ -229,5 +237,6 @@ class UsageItemRow:
             "os": self.os.currentData(),
             "model": self.model.currentData(),
             "term": self.term.currentData(),
+            **self.kept,
         }
         return values

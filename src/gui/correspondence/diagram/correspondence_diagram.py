@@ -373,7 +373,9 @@ class CorrespondenceDiagram(QWidget):
                     for provider in layout.columns
                 ]
                 writer.writerow([concept.name, group.title, *cells])
-        self.logger.info("Correspondence CSV written: %d rows, %d provider columns.", len(layout.rows), len(layout.columns))
+        self.logger.info(
+            "Correspondence CSV written: %d rows, %d provider columns.", len(layout.rows), len(layout.columns)
+        )
         return buffer.getvalue()
 
     def sizeHint(self) -> QSize:

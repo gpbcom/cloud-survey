@@ -50,8 +50,8 @@ def test_run_passes_the_profile_picked_to_the_computation(panel: PricingPanel) -
     panel.run()
 
     first, second = (call.args[0] for call in submit.call_args_list)
-    assert first.args == (panel.config, None), "the compute basket without profile"
-    assert second.args == (panel.config, picked[0])
+    assert first.args == (panel.config, None, None), "the compute basket without profile, every region"
+    assert second.args == (panel.config, picked[0], None)
     assert second.func == panel._compute
     assert "Web shop" in panel.summary.text()
     assert panel.generation == 2

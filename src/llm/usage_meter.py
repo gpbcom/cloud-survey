@@ -23,9 +23,9 @@ class UsageMeter:
         logger (Logger): The meter logger.
 
     Notes:
-        The LangChain usage counts every input token, 
+        The LangChain usage counts every input token,
         the cached ones included (`input_token_details` tells the cache
-        reads and writes): the uncached tokens are priced at the 
+        reads and writes): the uncached tokens are priced at the
         input rate, the cache reads at the cache rate and the
         cache writes at 1.25 times the input rate.
     """
@@ -33,7 +33,7 @@ class UsageMeter:
     MILLION: ClassVar[Decimal] = Decimal(1000000)
     CACHE_WRITE_FACTOR: ClassVar[Decimal] = Decimal("1.25")
 
-    def __init__(self, budget: LLMBudgetConfig, logger: Optional[Logger] = None) -> None:  # noqa: E501
+    def __init__(self, budget: LLMBudgetConfig, logger: Optional[Logger] = None) -> None:
         """Initialize the meter.
 
         Args:
@@ -47,7 +47,7 @@ class UsageMeter:
     # Publicly Exposed Methods #
     ############################
 
-    def tokens(self, usage: Optional[Mapping[str, UsageValue]]) -> Tuple[int, int, int, int]:  # noqa: E501
+    def tokens(self, usage: Optional[Mapping[str, UsageValue]]) -> Tuple[int, int, int, int]:
         """Read the token counts of a call.
 
         Args:
@@ -61,11 +61,11 @@ class UsageMeter:
             self.logger.warning("The answer carries no token usage: the call is recorded at no cost.")
             return 0, 0, 0, 0
         details = usage.get("input_token_details")
-        cache_read = int(details.get("cache_read", 0) or 0) if isinstance(details, Mapping) else 0  # noqa: E501  
-        cache_write = int(details.get("cache_creation", 0) or 0) if isinstance(details, Mapping) else 0  # noqa: E501
+        cache_read = int(details.get("cache_read", 0) or 0) if isinstance(details, Mapping) else 0
+        cache_write = int(details.get("cache_creation", 0) or 0) if isinstance(details, Mapping) else 0
         total_input = usage.get("input_tokens")
         output = usage.get("output_tokens")
-        uncached = max(int(total_input or 0) - cache_read - cache_write, 0) if isinstance(total_input, int) else 0  # noqa: E501
+        uncached = max(int(total_input or 0) - cache_read - cache_write, 0) if isinstance(total_input, int) else 0
         output_tokens = int(output or 0) if isinstance(output, int) else 0
         self.logger.debug(
             "Tokens used: %d uncached input, %d output, %d cache reads, %d cache writes.",
@@ -76,7 +76,7 @@ class UsageMeter:
         )
         return uncached, output_tokens, cache_read, cache_write
 
-    def cost(self, cfg: LLMConfiguration, usage: Optional[Mapping[str, UsageValue]]) -> Decimal:  # noqa: E501
+    def cost(self, cfg: LLMConfiguration, usage: Optional[Mapping[str, UsageValue]]) -> Decimal:
         """Price a call.
 
         Args:
@@ -89,11 +89,11 @@ class UsageMeter:
         uncached, output, cache_read, cache_write = self.tokens(usage)
         cost = (
             Decimal(uncached) * cfg.input_rate_per_million
-            + Decimal(cache_write) * cfg.input_rate_per_million * self.CACHE_WRITE_FACTOR # noqa: E501
+            + Decimal(cache_write) * cfg.input_rate_per_million * self.CACHE_WRITE_FACTOR
             + Decimal(cache_read) * cfg.cache_read_rate()
             + Decimal(output) * cfg.output_rate_per_million
         ) / self.MILLION
-        self.logger.debug("Call of %s priced %.6f (%d in, %d out).", cfg.model_name, cost, uncached, output)  # noqa: E501
+        self.logger.debug("Call of %s priced %.6f (%d in, %d out).", cfg.model_name, cost, uncached, output)
         return cost
 
     def check(self, spent: Decimal) -> None:
@@ -109,7 +109,7 @@ class UsageMeter:
             return
         if self.budget.enforce:
             self.logger.error(
-                "The language model budget is spent: %.4f of %.2f %s.", spent, self.budget.ceiling, self.budget.currency  # noqa: E501
+                "The language model budget is spent: %.4f of %.2f %s.", spent, self.budget.ceiling, self.budget.currency
             )
             raise LLMBudgetExceededError(spent, self.budget.ceiling, self.budget.currency)
         self.logger.warning(

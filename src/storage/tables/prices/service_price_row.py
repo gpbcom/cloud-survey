@@ -34,7 +34,8 @@ class ServicePriceRow(PriceColumns, Base):
         candidates by typed attribute) are partial on the current rows too. The prices of a service link are
         found by `ix_service_prices_link` (provider, service, source, product detail, model and unit, so a sample
         of the on-demand prices of a unit reads no other row), the unpriced statements
-        by the small `ix_service_prices_unpriced`.
+        by the small `ix_service_prices_unpriced`. The backfill's merges find the archived rows of a snapshot's
+        services and regions by `ix_service_prices_archived_scope`, partial on the closed rows.
     """
 
     __tablename__ = StorageTable.SERVICE_PRICES
@@ -99,6 +100,14 @@ class ServicePriceRow(PriceColumns, Base):
             "provider",
             "compare_key",
             postgresql_where=text("compare_key <> '' AND source_kind IN ('wayback', 'commoncrawl')"),
+        ),
+        Index(
+            "ix_service_prices_archived_scope",
+            "provider",
+            "service",
+            "region",
+            "valid_from",
+            postgresql_where=text("valid_to IS NOT NULL"),
         ),
     )
 

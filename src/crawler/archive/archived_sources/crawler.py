@@ -545,7 +545,9 @@ class ArchivedSourceCrawler(WaybackPriceCrawler):
         service = str(response.meta.get(WaybackPriceMeta.SERVICE) or original)
         day = self._day(timestamp)
         if day is None:
-            self.logger.warning("The replayed capture %s has a malformed timestamp %r, skipping it.", response.url, timestamp)
+            self.logger.warning(
+                "The replayed capture %s has a malformed timestamp %r, skipping it.", response.url, timestamp
+            )
             return
         chain = str(response.url)
         self.captures += 1

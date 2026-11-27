@@ -157,7 +157,10 @@ class CompoundingDocRenderer:
         if shares:
             rows = [row for row in rows if any(cell not in ("", "-") for cell in row[1:])]
         self.logger.debug(
-            "Yearly %s table of %d providers and %d years printed.", "shares" if shares else "sizes", len(providers), len(rows)
+            "Yearly %s table of %d providers and %d years printed.",
+            "shares" if shares else "sizes",
+            len(providers),
+            len(rows),
         )
         return self._table(["Year", *(self._provider(provider) for provider in providers)], rows)
 

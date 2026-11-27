@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from logging import Logger, getLogger
+from logging import Logger
 from typing import List, Optional, Sequence, Set, Tuple
 
 # Third Party Imports.
@@ -16,19 +16,18 @@ from models.storage.enums import DatasetKind
 from storage.engine.database import Database
 from storage.engine.dataset_lock import DatasetLock
 from storage.exception import StorageReadError, StorageWriteError
+from storage.repositories.base.repository_base import BaseRepository
 from storage.repositories.internals.datasets.dataset_values import DatasetValues
 from storage.tables.base import ITEM_REVISION, Base
 from storage.tables.datasets.dataset_row import DatasetRow
 
 
-class DatasetRepository:
+class DatasetRepository(BaseRepository):
     """Create, read, update, delete and list the state of the stored datasets: cheap enough to be polled.
 
     Attributes:
-        database (Database): The open database.
         table (Table): The datasets table.
         lock (DatasetLock): The locks of the running crawls.
-        logger (Logger): The repository logger.
 
     Notes:
         A dataset is in progress while its crawl holds its
@@ -46,9 +45,8 @@ class DatasetRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.database = database
+        super().__init__(database, logger)
         self.table: Table = Base.metadata.tables[DatasetRow.__tablename__]
-        self.logger = logger if logger else getLogger(__name__)
         self.lock = DatasetLock()
         self.logger.debug("Dataset repository ready.")
 
@@ -101,13 +99,10 @@ class DatasetRepository:
                 label=stamp.label, crawled_at=stamp.crawled_at, size=stamp.size, revision=ITEM_REVISION.next_value()
             )
         )
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                result = await connection.execute(statement)
-        except SQLAlchemyError as e:
-            self.logger.error("The %s %s cannot be updated: %s", stamp.dataset, stamp.kind.value, e)
-            raise StorageWriteError("datasets", str(e)) from e
-        found = bool(result.rowcount)
+        changed = await self._write(
+            statement, "datasets", "The %s %s cannot be updated", stamp.dataset, stamp.kind.value
+        )
+        found = bool(changed)
         if found:
             self.logger.info("Dataset %s %s updated.", stamp.dataset, stamp.kind.value)
         else:
@@ -128,15 +123,14 @@ class DatasetRepository:
             StorageWriteError: If the dataset cannot be deleted (e.g. its items still refer to it).
         """
         table = self.table
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                result = await connection.execute(
-                    delete(table).where(table.c.kind == kind.value, table.c.dataset == dataset)
-                )
-        except SQLAlchemyError as e:
-            self.logger.error("The %s %s cannot be deleted: %s", dataset, kind.value, e)
-            raise StorageWriteError("datasets", str(e)) from e
-        found = bool(result.rowcount)
+        changed = await self._write(
+            delete(table).where(table.c.kind == kind.value, table.c.dataset == dataset),
+            "datasets",
+            "The %s %s cannot be deleted",
+            dataset,
+            kind.value,
+        )
+        found = bool(changed)
         if found:
             self.logger.info("Dataset %s %s deleted.", dataset, kind.value)
         else:

@@ -43,6 +43,7 @@ render-niches-doc = "scripts.docs.render_niches_doc:main"
 render-ecosystems-doc = "scripts.docs.render_ecosystems_doc:main"
 render-price-history-doc = "scripts.docs.render_price_history_doc:main"
 render-prices-doc = "scripts.docs.render_prices_doc:main"
+render-credibility-doc = "scripts.docs.credibility.render_credibility_doc:main"
 benchmark-prices = "scripts.benchmark.benchmark_prices:main"
 
 [build-system]

@@ -7,12 +7,12 @@ from datetime import UTC, datetime
 from logging import Logger, getLogger
 from typing import ClassVar, Dict, FrozenSet, List, Optional, Sequence, Union
 
-from pydantic import JsonValue, ValidationError
-
 # Third Party Imports.
+from pydantic import JsonValue  # isort: skip
 from PyQt6.QtCore import QObject, pyqtSignal
 
 # First Party Imports.
+from analytics.archive.price_history_run import PriceHistoryRun
 from analytics.companies.companies_run import CompaniesRun
 from analytics.companies.exception import CompaniesAnalyticsError
 from analytics.markets.markets_collector import MarketsCollector
@@ -20,10 +20,10 @@ from analytics.metrics.home.home_market_metrics import HomeMarketMetrics
 from analytics.metrics.trends.trend_metric_bridge import TrendMetricBridge
 from analytics.prices.price_collector import PriceCollector
 from analytics.prices.prices_run import PricesRun
+from analytics.prices.prices_settings_reader import PricesSettingsReader
 from crawler.enums import CrawlSource
 from crawler.exception import CrawlerError, EmptyCrawlError
 from crawler.runner import CatalogueRunner
-from curated.bundle.settings_reader import SettingsReader
 from curated.exception import CuratedError
 from models.cloud.enums import CloudProvider, Country
 from models.cloud.prices.settings.prices_settings import PricesSettings
@@ -48,6 +48,8 @@ class CrawlWorker(QObject):
             (each naming its kind) and the rows written.
         succeeded (pyqtSignal): Emitted at the end of a successful crawl, with a summary.
         failed (pyqtSignal): Emitted when the crawl failed, with the reason.
+        warned (pyqtSignal): Emitted when steps of a successful crawl failed (the fill of the price history), with
+            the reasons.
         stopped (pyqtSignal): Emitted once the crawl is over, whatever its outcome.
         runner (CatalogueRunner): The runner crawling the catalogues into the store.
         provider (Optional[CloudProvider]): The crawled cloud provider, `None` for several of them.
@@ -78,6 +80,9 @@ class CrawlWorker(QObject):
         at the same time (catalogues, marketplaces, and prices up to `PricesSettings.CONCURRENCY_LIMIT`), the
         markets sources, and the chains of companies sources (`CompaniesRun`).
         A statistics crawl reads its two sources, one after the other.
+        A price crawl is followed at once, in the same thread, by the fill of the price history of its providers
+        (`PriceHistoryRun`: the archive survey of the missing targets, the backfill, the service matching), which
+        `CrawlSource.PRICE_HISTORY` runs alone for every provider.
     """
 
     STREAM_BATCH: ClassVar[int] = 25
@@ -96,6 +101,7 @@ class CrawlWorker(QObject):
     company_batch = pyqtSignal(str, list, int)
     succeeded = pyqtSignal(str)
     failed = pyqtSignal(str)
+    warned = pyqtSignal(str)
     stopped = pyqtSignal()
 
     def __init__(
@@ -160,6 +166,61 @@ class CrawlWorker(QObject):
         """
         self.counts[provider] = self.counts.get(provider, 0) + 1
         self.product_crawled.emit(provider.value, self.counts[provider])
+
+    def _price_providers(self) -> List[CloudProvider]:
+        """Get the providers whose prices are crawled or reported.
+
+        Returns:
+            List[CloudProvider]: The provider chosen, those chosen, or every provider with a crawler.
+        """
+        known = list(self.runner.factory.CRAWLER_MAP)
+        if self.provider is not None:
+            if self.provider not in known:
+                self.logger.warning("The provider %s has no price crawler.", self.provider.value)
+                return []
+            return [self.provider]
+        if self.providers is not None:
+            kept = [provider for provider in self.providers if provider in known]
+            self.logger.debug("%d of the %d providers chosen have a price crawler.", len(kept), len(self.providers))
+            return kept
+        self.logger.debug("Every provider with a price crawler is chosen: %d providers.", len(known))
+        return known
+
+    def _prices_settings(self) -> PricesSettings:
+        """Read the resource caps of the price crawl (the `prices` block of `conf/settings.yaml`).
+
+        Returns:
+            PricesSettings: The settings, the defaults when the block cannot be read.
+
+        Notes:
+            The providers read at the same time are the explorer's "Parallel crawls", up to
+            `PricesSettings.CONCURRENCY_LIMIT`.
+        """
+        settings = PricesSettingsReader(self.logger).read()
+        concurrency = min(self.runner.concurrency, PricesSettings.CONCURRENCY_LIMIT)
+        if concurrency < self.runner.concurrency:
+            self.logger.warning(
+                "%d parallel crawls asked: the prices are read %d providers at a time at most.",
+                self.runner.concurrency,
+                concurrency,
+            )
+        self.logger.debug(
+            "Prices settings read: %d ms between requests, %d providers at a time.",
+            settings.request_delay_ms,
+            concurrency,
+        )
+        return settings.model_copy(update={"max_concurrency": concurrency})
+
+    def _on_company_batch(self, feed: CompanyFeed, items: List[Dict[str, JsonValue]], rows: int) -> None:
+        """Hand a batch of companies facts written to the GUI.
+
+        Args:
+            feed (CompanyFeed): The source of the batch.
+            items (List[Dict[str, JsonValue]]): The facts, each naming its kind.
+            rows (int): The rows written.
+        """
+        self.logger.debug("Companies batch of %s handed to the GUI: %d facts, %d rows.", feed.value, len(items), rows)
+        self.company_batch.emit(feed.value, list(items), rows)
 
     async def _crawl_marketplaces(self) -> str:
         """Run a marketplace crawl.
@@ -332,54 +393,6 @@ class CrawlWorker(QObject):
         self.logger.info("%d markets rows written.", written)
         return f"{written} markets rows written from {', '.join(feed.value for feed in feeds)}"
 
-    def _price_providers(self) -> List[CloudProvider]:
-        """Get the providers whose prices are crawled or reported.
-
-        Returns:
-            List[CloudProvider]: The provider chosen, those chosen, or every provider with a crawler.
-        """
-        known = list(self.runner.factory.CRAWLER_MAP)
-        if self.provider is not None:
-            if self.provider not in known:
-                self.logger.warning("The provider %s has no price crawler.", self.provider.value)
-                return []
-            return [self.provider]
-        if self.providers is not None:
-            kept = [provider for provider in self.providers if provider in known]
-            self.logger.debug("%d of the %d providers chosen have a price crawler.", len(kept), len(self.providers))
-            return kept
-        self.logger.debug("Every provider with a price crawler is chosen: %d providers.", len(known))
-        return known
-
-    def _prices_settings(self) -> PricesSettings:
-        """Read the resource caps of the price crawl (the `prices` block of `conf/settings.yaml`).
-
-        Returns:
-            PricesSettings: The settings, the defaults when the block cannot be read.
-
-        Notes:
-            The providers read at the same time are the explorer's "Parallel crawls", up to
-            `PricesSettings.CONCURRENCY_LIMIT`.
-        """
-        try:
-            settings = PricesSettings.model_validate(SettingsReader(logger=self.logger).block("prices"))
-        except (CuratedError, ValidationError) as e:
-            self.logger.error("The prices settings cannot be read, the defaults are used: %s", e)
-            settings = PricesSettings()
-        concurrency = min(self.runner.concurrency, PricesSettings.CONCURRENCY_LIMIT)
-        if concurrency < self.runner.concurrency:
-            self.logger.warning(
-                "%d parallel crawls asked: the prices are read %d providers at a time at most.",
-                self.runner.concurrency,
-                concurrency,
-            )
-        self.logger.debug(
-            "Prices settings read: %d ms between requests, %d providers at a time.",
-            settings.request_delay_ms,
-            concurrency,
-        )
-        return settings.model_copy(update={"max_concurrency": concurrency})
-
     async def _crawl_prices(self) -> str:
         """Run a price crawl of the providers chosen (as `CRAWLER_SOURCE=prices`), within the resource caps.
 
@@ -399,6 +412,31 @@ class CrawlWorker(QObject):
         if not changed:
             self.logger.warning("No price changed in %d providers.", len(results))
         return f"prices of {len(results)} providers crawled, {changed} rows changed"
+
+    async def _fill_price_history(self, providers: Optional[List[CloudProvider]]) -> str:
+        """Fill the price history: survey the archives, read the archived past prices, then match the services.
+
+        Args:
+            providers (Optional[List[CloudProvider]]): Only these providers, every one when `None`.
+
+        Returns:
+            str: The fill summary.
+
+        Notes:
+            The steps that failed are emitted (`warned`): the summary only counts them.
+        """
+        fill = await PriceHistoryRun(self.runner, self.logger).run(providers)
+        matched = (
+            f"{fill.matched} services matched"
+            if fill.language_model
+            else "no service matched (set the language model's API key, e.g. ANTHROPIC_API_KEY, to price the profiles)"
+        )
+        summary = f"price history filled: {fill.inserted} archived prices read, {fill.ended} ended, {matched}"
+        if fill.failures:
+            self.logger.warning("%d steps of the price history fill failed.", len(fill.failures))
+            self.warned.emit("\n".join(fill.failures))
+            return f"{summary}, {len(fill.failures)} steps failed"
+        return summary
 
     async def _report_price_coverage(self) -> str:
         """Apply the curated price coverage, then report how the catalogue products are priced.
@@ -433,17 +471,6 @@ class CrawlWorker(QObject):
             f"price coverage: {live} live products, {priced} priced, {unpriced} stated unpriced, {missing} missing"
             + (" (see the logs)" if missing else "")
         )
-
-    def _on_company_batch(self, feed: CompanyFeed, items: List[Dict[str, JsonValue]], rows: int) -> None:
-        """Hand a batch of companies facts written to the GUI.
-
-        Args:
-            feed (CompanyFeed): The source of the batch.
-            items (List[Dict[str, JsonValue]]): The facts, each naming its kind.
-            rows (int): The rows written.
-        """
-        self.logger.debug("Companies batch of %s handed to the GUI: %d facts, %d rows.", feed.value, len(items), rows)
-        self.company_batch.emit(feed.value, list(items), rows)
 
     async def _crawl_companies(self) -> str:
         """Run a companies crawl: each source picked, then the indicator series derived.
@@ -504,8 +531,14 @@ class CrawlWorker(QObject):
                 self.logger.info("Background crawl of %d companies sources.", len(self.company_feeds))
                 return await self._crawl_companies()
             case CrawlSource.PRICES:
-                self.logger.info("Background crawl of the prices.")
-                return await self._crawl_prices()
+                self.logger.info("Background crawl of the prices, then the fill of their history.")
+                prices = await self._crawl_prices()
+                providers = self._price_providers()
+                return f"{prices}, then {await self._fill_price_history(providers)}" if providers else prices
+            case CrawlSource.PRICE_HISTORY:
+                self.logger.info("Background fill of the price history.")
+                every = self.provider is None and self.providers is None
+                return await self._fill_price_history(None if every else self._price_providers())
             case CrawlSource.PRICE_COVERAGE:
                 self.logger.info("Background report of the price coverage.")
                 return await self._report_price_coverage()

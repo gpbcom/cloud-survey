@@ -402,7 +402,11 @@ class ChinaMobileCloudCrawler(BaseCloudCrawler):
             product = self._template_product(response)
             if product is not None and (template_item := self._stream(product)) is not None:
                 yield template_item
-            self.logger.debug("Done with the template product page %s (product %s).", response.url, "found" if product is not None else "missing")
+            self.logger.debug(
+                "Done with the template product page %s (product %s).",
+                response.url,
+                "found" if product is not None else "missing",
+            )
             return
         async for item in super().parse(response):
             yield item

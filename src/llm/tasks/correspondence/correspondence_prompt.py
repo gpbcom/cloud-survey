@@ -2,13 +2,10 @@ from __future__ import annotations
 
 # Standard Library Imports.
 import json
-from logging import Logger, getLogger
-from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Union
 
 # First Party Imports.
-from conf import TAXONOMY_PROMPTS_PATH
-from llm.tasks.taxonomy_prompt import TaxonomyPrompt
+from llm.base.base_prompt import BasePrompt
 from models.correspondence.rows.bucket_service import BucketService
 from models.correspondence.rows.concept_row import ConceptRow
 from models.taxonomy.nodes.taxonomy import Taxonomy
@@ -16,31 +13,13 @@ from models.taxonomy.nodes.taxonomy import Taxonomy
 type PromptValue = Optional[Union[str, int, List[str], List[Dict[str, Union[str, int]]]]]
 
 
-class CorrespondencePrompt:
-    """Write the prompts of the service correspondences: the stable instructions, then one category of services.
-
-    Attributes:
-        instructions (str): The system prompt of the task (`service_correspondence` of `conf/taxonomy/prompts.yaml`).
-        logger (Logger): The writer logger.
+class CorrespondencePrompt(BasePrompt):
+    """Write the prompts of the service correspondences: the instructions, then one category of services.
 
     Notes:
-        The system prompt holds the instructions only, the same for every call (cached by the provider): the
-        category, its concepts and its services go in the user message, as JSON.
+        The system prompt holds the instructions only (`service_correspondence` of `conf/taxonomy/prompts.yaml`), the
+        same for every call: the category, its concepts and its services go in the user message, as JSON.
     """
-
-    def __init__(self, path: Path = TAXONOMY_PROMPTS_PATH, logger: Optional[Logger] = None) -> None:
-        """Read the instructions.
-
-        Args:
-            path (Path): The prompts file.
-            logger (Optional[Logger]): The writer logger.
-
-        Raises:
-            LLMConfigurationFileError: If the prompts cannot be read.
-        """
-        self.logger = logger if logger else getLogger(__name__)
-        self.instructions = TaxonomyPrompt(path, self.logger).prompts.service_correspondence
-        self.logger.debug("Service correspondence prompt read from %s.", path)
 
     ############################
     # Internal Helpers Methods #
@@ -65,14 +44,6 @@ class CorrespondencePrompt:
     ############################
     # Publicly Exposed Methods #
     ############################
-
-    def system(self) -> str:
-        """Get the system prompt.
-
-        Returns:
-            str: The instructions of the task.
-        """
-        return self.instructions
 
     def batch(
         self, taxonomy: Taxonomy, slug: str, concepts: Sequence[ConceptRow], services: Sequence[BucketService]

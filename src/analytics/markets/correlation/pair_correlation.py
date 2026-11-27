@@ -252,7 +252,7 @@ class PairCorrelation:
         first_leads, second_leads = self.granger.p_value(y, x, past), self.granger.p_value(x, y, past)
         self.logger.debug(
             "%d lags correlated over %d consecutive %ss, "  # noqa: E501
-            "Granger first->second p=%s, second->first p=%s.",  
+            "Granger first->second p=%s, second->first p=%s.",
             len(tested),
             len(run),
             granularity.value,

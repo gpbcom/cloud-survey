@@ -1,21 +1,17 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from logging import Logger, getLogger
-from typing import ClassVar, Dict, List, Optional, Tuple, Type
+from logging import Logger
+from typing import ClassVar, Dict, List, Optional, Tuple
 
 # Third Party Imports.
-import anthropic
-import openai
-from langchain_core.exceptions import LangChainException
-from langchain_core.messages import BaseMessage, HumanMessage
-from pydantic import ValidationError
+from langchain_core.messages import BaseMessage
+
+from llm.base.base_task import BaseLLMTask
 
 # First Party Imports.
 from llm.chat_model_factory import ChatModelFactory
-from llm.exception import LLMResponseError
 from llm.tasks.taxonomy_prompt import TaxonomyPrompt
-from llm.usage_meter import UsageMeter
 from models.cloud.categorized_item import CategorizedItem
 from models.cloud.enums import CloudProvider
 from models.configuration.llm.enums import LLMTask
@@ -28,18 +24,8 @@ from storage.repositories.item_repository import ItemRepository
 from storage.storage import Storage
 
 
-class ItemClassifier:
+class ItemClassifier(BaseLLMTask[CategorizationBatch, TaxonomyPrompt, Optional[CloudProvider], Optional[int]]):
     """File the items nothing else categorized (`other`) under taxonomy categories, with the language model.
-
-    Attributes:
-        TASK (ClassVar[LLMTask]): The routing task of the calls.
-        CALL_ERRORS (ClassVar[Tuple[Type[Exception], ...]]): The errors of a call which skip its batch (logged).
-        storage (Storage): The open storage.
-        settings (LLMSettings): The language model settings.
-        factory (ChatModelFactory): The builder of the chat models.
-        prompt (TaxonomyPrompt): The writer of the prompts.
-        meter (UsageMeter): The pricer of the calls, keeping them under the budget.
-        logger (Logger): The classifier logger.
 
     Notes:
         - This is the fifth rung of the categorization:
@@ -51,13 +37,7 @@ class ItemClassifier:
     """
 
     TASK: ClassVar[LLMTask] = LLMTask.ITEM_CLASSIFICATION
-    CALL_ERRORS: ClassVar[Tuple[Type[Exception], ...]] = (
-        anthropic.APIError,
-        openai.APIError,
-        LangChainException,
-        ValidationError,
-        LLMResponseError,
-    )
+    UNCONFIGURED: ClassVar[str] = "the items stay unclassified"
 
     def __init__(
         self,
@@ -76,45 +56,15 @@ class ItemClassifier:
             prompt (Optional[TaxonomyPrompt]): The writer of the prompts, of the project prompts by default.
             logger (Optional[Logger]): The classifier logger.
         """
-        self.logger = logger if logger else getLogger(__name__)
-        self.storage = storage
-        self.settings = settings
-        self.factory = factory if factory else ChatModelFactory()
-        self.prompt = prompt if prompt else TaxonomyPrompt()
-        self.meter = UsageMeter(settings.llm_budget)
-        self.logger.debug("Item classifier ready: %d items per call.", settings.batch_size)
+        super().__init__(
+            storage, settings, CategorizationBatch, prompt if prompt else TaxonomyPrompt(), factory, logger
+        )
 
     ############################
     # Internal Helpers Methods #
     ############################
 
-    async def _call(self, cfg: LLMConfiguration, messages: List[BaseMessage]) -> CategorizationBatch:  
-        """Send a batch, record its usage and read the answer.
-
-        Args:
-            cfg (LLMConfiguration): The model.
-            messages (List[BaseMessage]): The system prompt and the batch.
-
-        Returns:
-            CategorizationBatch: The answer.
-
-        Raises:
-            LLMResponseError: If the answer is not of the expected shape.
-        """
-        result = await self.factory.structured(cfg, CategorizationBatch).ainvoke(messages)
-        raw = result.get("raw") if isinstance(result, dict) else None
-        usage = getattr(raw, "usage_metadata", None)
-        currency = self.settings.llm_budget.currency
-        cost, tokens = self.meter.cost(cfg, usage), self.meter.tokens(usage)
-        await self.storage.llm_usage.record(self.TASK.value, cfg.provider.value, cfg.model_name, tokens, cost, currency)
-        parsed = result.get("parsed") if isinstance(result, dict) else None
-        if not isinstance(parsed, CategorizationBatch):
-            error = result.get("parsing_error") if isinstance(result, dict) else None
-            self.logger.error("The item classification answer cannot be read: %s", error)
-            raise LLMResponseError(self.TASK.value, f"unexpected answer ({error})")
-        return parsed
-
-    def _categories(self, answer: CategorizationBatch, taxonomy: Taxonomy) -> Dict[int, Tuple[List[str], List[str]]]:  # noqa: E501
+    def _categories(self, answer: CategorizationBatch, taxonomy: Taxonomy) -> Dict[int, Tuple[List[str], List[str]]]:
         """Keep the known categories of each answer, with their domains.
 
         Args:
@@ -162,31 +112,47 @@ class ItemClassifier:
         """
         after, batches, changed = 0, 0, 0
         while limit is None or batches < limit:
-            self.meter.check(await self.storage.llm_usage.spent(self.settings.llm_budget.currency))
+            await self._check_budget()
             items: List[StoredItem[T]] = await repository.unclassified_batch(self.settings.batch_size, after, provider)
             if not items:
                 break
             after, batches = items[-1].id, batches + 1
             batch = [(stored.id, stored.provider.value, stored.item) for stored in items]
-            try:
-                answer = await self._call(cfg, [system, HumanMessage(content=self.prompt.items(batch))])
-            except self.CALL_ERRORS as e:
-                self.logger.warning("A batch of %d %s items is not classified: %s", len(items), repository.kind, e)
+            answer = await self._ask(cfg, system, self.prompt.items(batch), f"{len(items)} {repository.kind} items")
+            if isinstance(answer, Exception):
+                # The items stay under `other`: a later run sends them again.
                 continue
             changed += await repository.apply_llm_categories(self._categories(answer, taxonomy))
+        return changed
+
+    async def _work(
+        self,
+        cfg: LLMConfiguration,
+        taxonomy: Taxonomy,
+        system: BaseMessage,
+        provider: Optional[CloudProvider],
+        limit: Optional[int],
+    ) -> int:
+        """Classify the unclassified products, then software.
+
+        Args:
+            cfg (LLMConfiguration): The model.
+            taxonomy (Taxonomy): The stored taxonomy.
+            system (BaseMessage): The system prompt.
+            provider (Optional[CloudProvider]): Only the items of a provider, every provider when `None`.
+            limit (Optional[int]): The largest number of batches sent per kind of items, all of them when `None`.
+
+        Returns:
+            int: The number of items filed under categories.
+        """
+        changed = await self._classify(cfg, self.storage.catalogues, taxonomy, system, provider, limit)
+        changed += await self._classify(cfg, self.storage.marketplaces, taxonomy, system, provider, limit)
+        self.logger.info("Item classification over: %d items categorized by the language model.", changed)
         return changed
 
     ############################
     # Publicly Exposed Methods #
     ############################
-
-    def is_configured(self) -> bool:
-        """Tell whether a model classifies the items.
-
-        Returns:
-            bool: Whether the task has a model with its API key.
-        """
-        return self.settings.is_configured(self.TASK)
 
     async def run(self, provider: Optional[CloudProvider] = None, limit: Optional[int] = None) -> int:
         """Classify the unclassified products and software.
@@ -201,14 +167,6 @@ class ItemClassifier:
 
         Raises:
             LLMBudgetExceededError: If the budget is spent (the items classified so far are kept).
+            LLMAccountError: If the provider refuses the account (the items classified so far are kept).
         """
-        cfg = self.settings.configuration(self.TASK)
-        if cfg is None:
-            self.logger.info("No language model classifies the items: they stay unclassified.")
-            return 0
-        taxonomy = await self.storage.taxonomy.list()
-        system = self.factory.system_message(cfg, self.prompt.system(self.TASK, taxonomy))
-        changed = await self._classify(cfg, self.storage.catalogues, taxonomy, system, provider, limit)
-        changed += await self._classify(cfg, self.storage.marketplaces, taxonomy, system, provider, limit)
-        self.logger.info("Item classification over: %d items categorized by the language model.", changed)
-        return changed
+        return await super().run(provider, limit)

@@ -15,6 +15,7 @@ from storage.engine.database import Database
 from storage.exception import StorageReadError
 from storage.internals.statements.sql_parameters import SqlParameters
 from storage.repositories.pricing.internals.series.compute_price_parameters import ComputePriceParameters
+from storage.repositories.pricing.internals.series.compute_region_parameters import ComputeRegionParameters
 from storage.repositories.pricing.internals.series.egress_price_parameters import EgressPriceParameters
 from storage.repositories.pricing.internals.series.price_change_parameters import PriceChangeParameters
 
@@ -29,7 +30,11 @@ class PriceSeriesQueries:
 
     Attributes:
         SERIAL (ClassVar[str]): The statement keeping a series query on one worker (within the resource caps).
+        COMPUTE_ROWS (ClassVar[str]): The SQL condition of a row (`p`) of the compute prices: an on-demand hourly price
+            of a plain virtual machine with a vCPU count, of the operating systems and services kept.
         COMPUTE (ClassVar[str]): The median on-demand price of a vCPU-hour, by provider and month end.
+        COMPUTE_REGIONS (ClassVar[str]): The regions of the current compute prices, by provider, the most priced
+            first.
         EGRESS_ATTRIBUTE (ClassVar[str]): The condition of the `{index}`-th attribute pattern of an egress rule.
         EGRESS (ClassVar[str]): The first paid tier of egress by region and month end, the rule's `{clauses}` added.
         CHANGES (ClassVar[str]): The price changes by provider and month.
@@ -60,16 +65,23 @@ class PriceSeriesQueries:
         "p.currency AND f.day <= m.month_end ORDER BY f.day DESC LIMIT 1) END"
     )
     SERIAL: ClassVar[str] = "SET LOCAL max_parallel_workers_per_gather = 0"
+    COMPUTE_ROWS: ClassVar[str] = (
+        "p.vcpu > 0 AND p.unit = 'hour' AND p.model = 'on-demand' AND p.price > 0 "
+        "AND (p.os IS NULL OR lower(p.os) = ANY(:systems)) AND NOT p.service ILIKE ANY(:excluded) "
+        "AND (p.provider <> 'amazon-web-services' OR "
+        "(coalesce(p.attributes ->> 'operation', p.attributes ->> 'Operation') = 'RunInstances' "
+        "AND coalesce(p.attributes ->> 'Tenancy', 'Shared') = 'Shared'))"
+    )
     COMPUTE: ClassVar[str] = (
         "SELECT p.provider, m.month_end, 'USD', percentile_cont(0.5) WITHIN GROUP "
         "(ORDER BY p.price / p.vcpu * (" + USD_PER_UNIT + ")), count(*) FROM service_prices AS p " + MONTH_ENDS + " "
-        "WHERE p.vcpu > 0 AND p.unit = 'hour' AND p.model = 'on-demand' AND p.price > 0 "
-        "AND (p.os IS NULL OR lower(p.os) = ANY(:systems)) AND m.month_end >= :since "
-        "AND NOT p.service ILIKE ANY(:excluded) AND (NOT p.provider = ANY(:limited) "
-        "OR p.provider || '|' || p.region = ANY(:regions)) AND (p.provider <> 'amazon-web-services' OR "
-        "(coalesce(p.attributes ->> 'operation', p.attributes ->> 'Operation') = 'RunInstances' "
-        "AND coalesce(p.attributes ->> 'Tenancy', 'Shared') = 'Shared')) "
+        "WHERE " + COMPUTE_ROWS + " AND m.month_end >= :since AND (NOT p.provider = ANY(:limited) "
+        "OR p.provider || '|' || p.region = ANY(:regions)) "
         "AND (" + USD_PER_UNIT + ") IS NOT NULL GROUP BY p.provider, m.month_end ORDER BY 1, 2"
+    )
+    COMPUTE_REGIONS: ClassVar[str] = (
+        "SELECT p.provider, p.region, count(*) FROM service_prices AS p WHERE p.valid_to IS NULL "
+        "AND p.region IS NOT NULL AND " + COMPUTE_ROWS + " GROUP BY 1, 2 ORDER BY 1, 3 DESC, 2"
     )
     EGRESS_ATTRIBUTE: ClassVar[str] = (
         "AND p.attributes ->> (CAST(:attributes AS text[]))[{index}] ILIKE (CAST(:patterns AS text[]))[{index}]"
@@ -189,6 +201,25 @@ class PriceSeriesQueries:
             (str(row[0]), self._day(row[1]), str(row[2]), self._number(row[3]), int(self._number(row[4])))
             for row in rows
         ]
+
+    async def compute_regions(self, systems: Sequence[str], excluded: Sequence[str]) -> List[Tuple[str, str, int]]:
+        """List the regions of the current compute prices of each provider (those the compute series can keep).
+
+        Args:
+            systems (Sequence[str]): The operating systems kept (lower case), a row without system kept too.
+            excluded (Sequence[str]): The service name patterns left out (`ILIKE`).
+
+        Returns:
+            List[Tuple[str, str, int]]: The provider, the region and its machines priced, by provider, the most priced
+                region first.
+        """
+        rows = await self._rows(
+            self.COMPUTE_REGIONS,
+            ComputeRegionParameters(systems=[system.lower() for system in systems], excluded=list(excluded)),
+            "compute regions",
+        )
+        self.logger.info("Compute regions read: %d regions.", len(rows))
+        return [(str(row[0]), str(row[1]), int(self._number(row[2]))) for row in rows]
 
     async def egress(
         self, provider: str, services: Sequence[str], attributes: Dict[str, str], since: date

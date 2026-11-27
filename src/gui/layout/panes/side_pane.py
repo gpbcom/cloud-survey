@@ -85,7 +85,7 @@ class SidePane(FoldingPane):
         Returns:
             int: The width of the strip holding the toggle, in pixels.
         """
-        return max(self.strip.sizeHint().width(), self.toggle.sizeHint().width()) + 4   # noqa: E501
+        return max(self.strip.sizeHint().width(), self.toggle.sizeHint().width()) + 4  # noqa: E501
 
     def _apply(self, folded: bool) -> None:
         """Show the panel, or only the strip.

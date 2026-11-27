@@ -3,7 +3,7 @@ from __future__ import annotations
 # Standard Library Imports.
 import logging
 from datetime import datetime
-from typing import ClassVar, Dict, Optional, Tuple
+from typing import ClassVar, Dict, List, Optional, Tuple
 
 # Third Party Imports.
 from PyQt6.QtCore import QPointF, QRectF, Qt
@@ -29,6 +29,7 @@ from models.cloud.enums import (
 from models.correspondence.enums import CardinalityClass
 from models.drivers.enums import DriverRole, WarningSeverity
 from models.history.catalog.company import Company
+from models.pricing.enums import IndicatorTone
 
 
 class Theme:
@@ -76,6 +77,10 @@ class Theme:
         DRIVER_POSITIVE (ClassVar[str]): A criterion going with the rise (significant).
         DRIVER_NEGATIVE (ClassVar[str]): A criterion going against the rise (significant).
         DRIVER_FAINT (ClassVar[str]): A criterion whose correlation is not significant.
+        TONE_COLORS (ClassVar[Dict[IndicatorTone, str]]): The colour of each reading of a price indicator (good for
+            the buyer, neutral, caution, bad).
+        TERM_COLORS (ClassVar[List[str]]): The colours of the terms of an indicator's formula, in order (bright on the
+            dark surface, told apart by colour-blind readers).
         DRIVER_ROLE_COLORS (ClassVar[Dict[DriverRole, str]]): The colour of each role of the driver analysis (the
             legend chips, the scatter axes). The criteria share the colour of the importance bars.
         DRIVER_CURVE_COLORS (ClassVar[Tuple[str, ...]]): The colours of the curves of the criteria, one per position
@@ -393,6 +398,13 @@ class Theme:
     DRIVER_POSITIVE: ClassVar[str] = "#3fb950"
     DRIVER_NEGATIVE: ClassVar[str] = "#f85149"
     DRIVER_FAINT: ClassVar[str] = "#4a5568"
+    TONE_COLORS: ClassVar[Dict[IndicatorTone, str]] = {
+        IndicatorTone.GOOD: "#3fb950",
+        IndicatorTone.NEUTRAL: "#9aa4b2",
+        IndicatorTone.CAUTION: "#e3a008",
+        IndicatorTone.BAD: "#f85149",
+    }
+    TERM_COLORS: ClassVar[List[str]] = ["#56b4e9", "#e69f00", "#cc79a7", "#3fb9a8", "#f0e442", "#ff8c69"]
     DRIVER_ROLE_COLORS: ClassVar[Dict[DriverRole, str]] = {
         DriverRole.TARGET: "#f0883e",
         DriverRole.CRITERION: "#4f8cff",

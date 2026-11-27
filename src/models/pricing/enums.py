@@ -100,6 +100,8 @@ class PricingControl(StrEnum):
 
     Attributes:
         RUN (str): Read the price history and compute every indicator and dynamic.
+        HISTORY (str): Fill the price history: survey the archives, read the archived past prices, match the services.
+        COMPUTE_REGIONS (str): The only regions of the compute prices the analysis keeps, every region by default.
         PROVIDERS (str): The providers of the price evolution chart.
         CATEGORY (str): The category of the services offered, and of the provider lines.
         SERVICES (str): The services drawn.
@@ -114,6 +116,8 @@ class PricingControl(StrEnum):
     """
 
     RUN = "run"
+    HISTORY = "history"
+    COMPUTE_REGIONS = "compute-regions"
     PROVIDERS = "evolution-providers"
     CATEGORY = "evolution-category"
     SERVICES = "evolution-services"
@@ -316,3 +320,380 @@ class PricingFinding(StrEnum):
     REACTIONS = "reactions"
     EVENTS = "events"
     BACKTEST = "backtest"
+
+
+@unique
+class PricesMode(StrEnum):
+    """Enums representing the modes of the Prices card, one shown at a time.
+
+    Attributes:
+        COMPARE (str): Compare the providers: per use case, per equivalent services or over a growth scenario.
+        EVOLUTION (str): The prices of providers and services over the stored history.
+        INDICATORS (str): The price indicators and dynamics (index, changes, lead-lag, Data Act, back-test).
+    """
+
+    COMPARE = "compare"
+    EVOLUTION = "evolution"
+    INDICATORS = "indicators"
+
+
+@unique
+class CompareMode(StrEnum):
+    """Enums representing what the providers are compared on.
+
+    Attributes:
+        PROFILE (str): A use case written as a usage profile: its monthly cost at each provider.
+        CATEGORY (str): A use case written as a taxonomy category: the median price of its services.
+        EQUIVALENTS (str): The equivalent services of the services picked (the correspondences).
+        GROWTH (str): A company growing from start-up to large corporation, over a timeline.
+        OPTIMISE (str): The best set of services of a use case at each provider, and its ranked alternatives.
+    """
+
+    PROFILE = "profile"
+    CATEGORY = "category"
+    EQUIVALENTS = "equivalents"
+    GROWTH = "growth"
+    OPTIMISE = "optimise"
+
+
+@unique
+class PriceValueMode(StrEnum):
+    """Enums representing how the compared prices are drawn.
+
+    Attributes:
+        ABSOLUTE (str): The prices themselves, in US dollars.
+        REFERENCE_INDEX (str): Each price over the reference provider's price of the same month, times 100.
+    """
+
+    ABSOLUTE = "absolute"
+    REFERENCE_INDEX = "reference-index"
+
+
+@unique
+class RegionAggregate(StrEnum):
+    """Enums representing how the prices of a provider's regions make one value.
+
+    Attributes:
+        MEDIAN (str): The median of the regions.
+        CHEAPEST (str): The cheapest region.
+        MEAN (str): The mean of the regions.
+        DEAREST (str): The dearest region.
+        BY_REGION (str): No aggregate: a value per region.
+    """
+
+    MEDIAN = "median"
+    CHEAPEST = "cheapest"
+    MEAN = "mean"
+    DEAREST = "dearest"
+    BY_REGION = "by-region"
+
+
+@unique
+class ResidencyRule(StrEnum):
+    """Enums representing where a company's data may be hosted, from its location.
+
+    Attributes:
+        ANYWHERE (str): Every region (the location picks nothing).
+        NEAREST (str): The region nearest to the company (latency), wherever it is.
+        JURISDICTION (str): The regions under the company's jurisdiction (the European Union, or its country).
+        COUNTRY (str): The regions of the company's country only.
+    """
+
+    ANYWHERE = "anywhere"
+    NEAREST = "nearest"
+    JURISDICTION = "jurisdiction"
+    COUNTRY = "country"
+
+
+@unique
+class Redundancy(StrEnum):
+    """Enums representing how redundant a deployment is, which multiplies its cost.
+
+    Attributes:
+        SINGLE_ZONE (str): One availability zone.
+        MULTI_ZONE (str): Several availability zones of one region (it needs a region with that many zones).
+        MULTI_REGION (str): Two regions allowed by the residency rule (it needs a second one).
+    """
+
+    SINGLE_ZONE = "single-zone"
+    MULTI_ZONE = "multi-zone"
+    MULTI_REGION = "multi-region"
+
+
+@unique
+class WorldArea(StrEnum):
+    """Enums representing the areas of the world the regions are grouped in.
+
+    Attributes:
+        EUROPE (str): Europe.
+        NORTH_AMERICA (str): North America.
+        SOUTH_AMERICA (str): Latin America.
+        ASIA_PACIFIC (str): Asia and the Pacific, China excluded.
+        CHINA (str): Mainland China.
+        MIDDLE_EAST (str): The Middle East.
+        AFRICA (str): Africa.
+        OCEANIA (str): Australia and New Zealand.
+        RUSSIA (str): Russia and Central Asia.
+    """
+
+    EUROPE = "europe"
+    NORTH_AMERICA = "north-america"
+    SOUTH_AMERICA = "south-america"
+    ASIA_PACIFIC = "asia-pacific"
+    CHINA = "china"
+    MIDDLE_EAST = "middle-east"
+    AFRICA = "africa"
+    OCEANIA = "oceania"
+    RUSSIA = "russia"
+
+
+@unique
+class IndicatorTone(StrEnum):
+    """Enums representing how a value of an indicator reads, which colours it.
+
+    Attributes:
+        GOOD (str): Favourable to the buyer (cheaper, falling, a forecast beating the benchmark).
+        NEUTRAL (str): Neither (on par, no significant link).
+        CAUTION (str): Worth a look (slightly dearer, a weak link).
+        BAD (str): Unfavourable to the buyer (dearer, rising).
+    """
+
+    GOOD = "good"
+    NEUTRAL = "neutral"
+    CAUTION = "caution"
+    BAD = "bad"
+
+
+@unique
+class GrowthGap(StrEnum):
+    """Enums representing why a provider has no cost in a month of a growth scenario.
+
+    Attributes:
+        NOT_LAUNCHED (str): A service of the stage was not launched yet at the provider.
+        REGION_NOT_OPEN (str): No region allowed by the residency rule was open yet.
+        NOT_ARCHIVED (str): The service existed, but no price of that month is stored.
+        NOT_PRICED (str): An item of the stage has no price at the provider.
+        NOT_ELIGIBLE (str): No region of the provider meets the residency rule or the redundancy.
+    """
+
+    NOT_LAUNCHED = "not-launched"
+    REGION_NOT_OPEN = "region-not-open"
+    NOT_ARCHIVED = "not-archived"
+    NOT_PRICED = "not-priced"
+    NOT_ELIGIBLE = "not-eligible"
+
+
+@unique
+class PriceIndicator(StrEnum):
+    """Enums representing the price indicators defined in the glossary of the Prices card (`conf/help.yaml`).
+
+    Attributes:
+        PRICED (str): The share of the catalogue with a public price.
+        QUOTE (str): The share of the catalogue without public price.
+        COMPUTE (str): The median on-demand price of a vCPU-hour.
+        EGRESS (str): The median first paid tier of internet egress.
+        FREE_TIERS (str): The free tiers and trials.
+        INDEX (str): The compute index, 100 at the provider's first month.
+        INCREASES (str): The prices raised in a month.
+        DECREASES (str): The prices lowered in a month.
+        MEDIAN_CHANGE (str): The median relative change of the prices changed in a month.
+        LAG (str): The lag of the strongest correlation of two providers' price changes.
+        RHO (str): The Spearman correlation at that lag.
+        LEADS (str): The Granger p-value of one provider leading another.
+        EU_CHANGE (str): The log change of the EU regions' egress price across a rule.
+        OTHER_CHANGE (str): The same for the other regions.
+        EFFECT (str): The EU effect of a rule (difference in differences).
+        NAIVE (str): The error of the naive forecast.
+        DRIFT (str): The error of the drift forecast.
+        RATIO (str): The drift error over the naive error.
+        REFERENCE_INDEX (str): A price over the reference provider's price of the same month, times 100.
+        WORKLOAD_COST (str): The monthly cost of a usage profile.
+        CATEGORY_MEDIAN (str): The median price of the services of a category.
+        CUMULATIVE_COST (str): The total spent since the founding of a growth scenario.
+        FREE_SAVED (str): What the free tiers and credits saved over a growth scenario.
+        REGION_DISTANCE (str): How far the region priced is from the company.
+        CONFIGURATION_GAP (str): How much dearer a configuration of a use case's services is than the best one.
+
+    Notes:
+        The values of the indicators of the tables are those of their `PricingColumn`, so that a column finds its
+        definition.
+    """
+
+    PRICED = "priced"
+    QUOTE = "quote"
+    COMPUTE = "compute"
+    EGRESS = "egress"
+    FREE_TIERS = "free-tiers"
+    INDEX = "index"
+    INCREASES = "increases"
+    DECREASES = "decreases"
+    MEDIAN_CHANGE = "median-change"
+    LAG = "lag"
+    RHO = "rho"
+    LEADS = "leads"
+    EU_CHANGE = "eu-change"
+    OTHER_CHANGE = "other-change"
+    EFFECT = "effect"
+    NAIVE = "naive"
+    DRIFT = "drift"
+    RATIO = "ratio"
+    REFERENCE_INDEX = "reference-index"
+    WORKLOAD_COST = "workload-cost"
+    CATEGORY_MEDIAN = "category-median"
+    CUMULATIVE_COST = "cumulative-cost"
+    FREE_SAVED = "free-saved"
+    REGION_DISTANCE = "region-distance"
+    CONFIGURATION_GAP = "configuration-gap"
+
+
+@unique
+class CostPeriod(StrEnum):
+    """Enums representing the period a workload cost is stated per.
+
+    Attributes:
+        MONTH (str): US dollars per month.
+        YEAR (str): US dollars per year: the sum of twelve months (of each company year in a growth scenario).
+    """
+
+    MONTH = "month"
+    YEAR = "year"
+
+
+@unique
+class CompareControl(StrEnum):
+    """Enums representing the controls of the Prices card (its modes, and the Compare mode's pickers).
+
+    Attributes:
+        MODE_COMPARE (str): The Compare mode.
+        MODE_EVOLUTION (str): The Evolution mode.
+        MODE_INDICATORS (str): The Indicators mode.
+        GLOSSARY (str): Open or close the glossary of the indicators.
+        FOCUS (str): Show the chart alone, every row of controls hidden until brought back.
+        MODE (str): What the providers are compared on.
+        PROFILE (str): The use case written as a usage profile.
+        CATEGORY (str): The use case written as a taxonomy category.
+        SERVICES (str): The services whose equivalents are compared.
+        SCENARIO (str): The growth scenario.
+        FOUNDED (str): The month the company of the scenario is founded.
+        PARTIAL (str): Whether the items without price are left out of a cost.
+        ASSUMPTIONS (str): Open the usage assumptions panel.
+        PROVIDERS (str): The providers compared.
+        COUNTRY (str): Where the company is.
+        RESIDENCY (str): Where its data may be hosted.
+        REDUNDANCY (str): How redundant the deployment is.
+        OVERRIDES (str): The regions picked per provider, replacing the location.
+        AGGREGATE (str): How a provider's regions make one value.
+        VALUE_MODE (str): Absolute prices or the reference index.
+        REFERENCE (str): The provider at 100.
+        PERIOD (str): US dollars per month or per year.
+        DRAW (str): Draw the comparison.
+        METHOD (str): How the best set of services is searched (Optimise).
+        ALTERNATIVES (str): The ranked configurations shown after the best one (Optimise).
+        COMMITMENTS (str): Whether reserved, savings-plan and commitment prices may be picked (Optimise).
+        CO_LOCATE (str): Whether every item of a configuration sits in one region (Optimise).
+    """
+
+    MODE_COMPARE = "mode-compare"
+    MODE_EVOLUTION = "mode-evolution"
+    MODE_INDICATORS = "mode-indicators"
+    GLOSSARY = "glossary"
+    FOCUS = "focus"
+    MODE = "compare-mode"
+    PROFILE = "compare-profile"
+    CATEGORY = "compare-category"
+    SERVICES = "compare-services"
+    SCENARIO = "compare-scenario"
+    FOUNDED = "compare-founded"
+    PARTIAL = "compare-partial"
+    ASSUMPTIONS = "compare-assumptions"
+    PROVIDERS = "compare-providers"
+    COUNTRY = "compare-country"
+    RESIDENCY = "compare-residency"
+    REDUNDANCY = "compare-redundancy"
+    OVERRIDES = "compare-overrides"
+    AGGREGATE = "compare-aggregate"
+    VALUE_MODE = "compare-value-mode"
+    REFERENCE = "compare-reference"
+    PERIOD = "compare-period"
+    DRAW = "compare-draw"
+    METHOD = "compare-method"
+    ALTERNATIVES = "compare-alternatives"
+    COMMITMENTS = "compare-commitments"
+    CO_LOCATE = "compare-co-locate"
+
+
+@unique
+class ReferenceMethod(StrEnum):
+    """Enums representing how a reference cost of a use case was obtained.
+
+    Attributes:
+        RECOMPUTED (str): Recomputed from the provider's official public price list.
+        PUBLISHED (str): A published estimate of a comparable workload (a third party, a provider's example).
+    """
+
+    RECOMPUTED = "recomputed-official-prices"
+    PUBLISHED = "published-estimate"
+
+
+@unique
+class Comparability(StrEnum):
+    """Enums representing how close a reference workload is to the use case.
+
+    Attributes:
+        EXACT (str): The same items, units and quantities.
+        CLOSE (str): An item priced in another unit, or a close equivalent.
+        LOOSE (str): Items missing or of another kind: an order of magnitude only.
+    """
+
+    EXACT = "exact"
+    CLOSE = "close"
+    LOOSE = "loose"
+
+
+@unique
+class CredibilityVerdict(StrEnum):
+    """Enums representing how close the simulated cost is to a reference.
+
+    Attributes:
+        AGREES (str): Within 10 % of the reference.
+        NEAR (str): Within 25 %.
+        DIVERGES (str): Further than 25 %.
+        NOT_SIMULATED (str): The simulator prices no cost (an item without price, a region not stored).
+    """
+
+    AGREES = "agrees"
+    NEAR = "near"
+    DIVERGES = "diverges"
+    NOT_SIMULATED = "not-simulated"
+
+
+@unique
+class OptimisationMethod(StrEnum):
+    """Enums representing how the best set of services of a use case is searched at a provider.
+
+    Attributes:
+        SEPARABLE (str): Each item its cheapest offer, the next configurations ranked exactly (k-best sums).
+        MILP (str): A mixed-integer linear programme: instances packed by vCPU and memory, commitments, one region.
+    """
+
+    SEPARABLE = "separable"
+    MILP = "milp"
+
+
+@unique
+class ConfigurationKind(StrEnum):
+    """Enums representing what a configuration of a use case's services stands for.
+
+    Attributes:
+        BEST (str): The cheapest configuration found.
+        ALTERNATIVE (str): A next-cheapest configuration (ranked).
+        MEDIAN (str): The median offer of each item (a typical pick).
+        P90 (str): The 90th-percentile offer of each item (a poor pick).
+        DEAREST (str): The dearest compliant offer of each item (an upper bound).
+    """
+
+    BEST = "best"
+    ALTERNATIVE = "alternative"
+    MEDIAN = "median"
+    P90 = "p90"
+    DEAREST = "dearest"

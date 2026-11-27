@@ -59,8 +59,8 @@ class TaxonomyEditor(QWidget):
 
     edited = pyqtSignal()
     message = pyqtSignal(str)
- 
-    def __init__(self, theme: Theme, loop: StorageLoop, cache: TaxonomyCache, logger: Optional[Logger] = None) -> None:   # noqa: E501
+
+    def __init__(self, theme: Theme, loop: StorageLoop, cache: TaxonomyCache, logger: Optional[Logger] = None) -> None:  # noqa: E501
         """Build the tab from the cached taxonomy.
 
         Args:
@@ -133,7 +133,7 @@ class TaxonomyEditor(QWidget):
         selected: Optional[QTreeWidgetItem] = None
         taxonomy = self.cache.taxonomy
         for domain in taxonomy.domains():
-            domain_item = QTreeWidgetItem(self.tree, [domain.name_en, f"{self.counts.get(domain.slug, 0):,}"])   # noqa: E501
+            domain_item = QTreeWidgetItem(self.tree, [domain.name_en, f"{self.counts.get(domain.slug, 0):,}"])  # noqa: E501
             domain_item.setData(0, Qt.ItemDataRole.UserRole, domain.slug)
             domain_item.setToolTip(0, domain.description_en)
             selected = domain_item if domain.slug == current else selected
@@ -183,7 +183,7 @@ class TaxonomyEditor(QWidget):
         Args:
             changed (int): The number of items categorized again.
         """
-        self.logger.info("Taxonomy edit written: %d items categorized again.", changed)   # noqa: E501
+        self.logger.info("Taxonomy edit written: %d items categorized again.", changed)  # noqa: E501
         self.message.emit(f"Saved: {changed:,} items categorized again.")
         self._load()
         self.edited.emit()
@@ -203,7 +203,7 @@ class TaxonomyEditor(QWidget):
         """
         await storage.seeder.seed()
         counts = await storage.catalogues.category_counts(ItemQuery())
-        for slug, count in (await storage.marketplaces.category_counts(ItemQuery())).items():   # noqa: E501
+        for slug, count in (await storage.marketplaces.category_counts(ItemQuery())).items():  # noqa: E501
             counts[slug] = counts.get(slug, 0) + count
         return counts
 
@@ -222,7 +222,7 @@ class TaxonomyEditor(QWidget):
         await storage.taxonomy.update(slug, *names)
         return 0
 
-    async def _hide_job(self, storage: Storage, slug: str, hidden: bool) -> int:   # noqa: E501
+    async def _hide_job(self, storage: Storage, slug: str, hidden: bool) -> int:  # noqa: E501
         """Hide a node or show it again (storage thread).
 
         Args:
@@ -304,7 +304,7 @@ class TaxonomyEditor(QWidget):
         """Move the selected category under the chosen domain."""
         slug, parent = self._current(), self.move_box.currentData()
         if slug is None or not parent or not self.cache.taxonomy.is_category(slug):
-            self.message.emit("Choose a category to move under another domain.")     # noqa: E501
+            self.message.emit("Choose a category to move under another domain.")  # noqa: E501
             return
         self.message.emit("Moving the category…")
         self.loop.submit(lambda storage: self._move_job(storage, slug, str(parent)), self._on_done, self._on_error)  # noqa: E501
@@ -313,7 +313,7 @@ class TaxonomyEditor(QWidget):
         """Merge the selected node into the chosen one."""
         slug, target = self._current(), self.merge_box.currentData()
         if slug is None or not target or slug == target:
-            self.message.emit("Choose another node to merge the selected one into.")   # noqa: E501
+            self.message.emit("Choose another node to merge the selected one into.")  # noqa: E501
             return
         self.message.emit("Merging the nodes…")
         self.loop.submit(lambda storage: self._merge_job(storage, slug, str(target)), self._on_done, self._on_error)  # noqa: E501

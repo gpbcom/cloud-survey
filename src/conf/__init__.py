@@ -12,6 +12,8 @@ TAXONOMY_SEED_PATH: Final[Path] = TAXONOMY_DIR / "taxonomy.yaml"
 LABEL_SEED_PATH: Final[Path] = TAXONOMY_DIR / "label-seed.yaml"
 TAXONOMY_PROMPTS_PATH: Final[Path] = TAXONOMY_DIR / "prompts.yaml"
 LLM_CONFIG_PATH: Final[Path] = CONF_DIR / "llm.yaml"
+# The secrets of the project (the API keys), never committed: read into the environment at start (`EnvFileLoader`).
+ENV_FILE_PATH: Final[Path] = CONF_DIR.parents[1] / ".env"
 SETTINGS_PATH: Final[Path] = CONF_DIR / "settings.yaml"
 HELP_PATH: Final[Path] = CONF_DIR / "help.yaml"
 CURATED_DIR: Final[Path] = CONF_DIR.parents[1] / "data" / "curated"
@@ -37,6 +39,9 @@ PRICE_ARCHIVE_SURVEY_PATH: Final[Path] = CONF_DIR / "prices" / "archive-survey.y
 PRICE_HISTORY_PATH: Final[Path] = CONF_DIR / "prices" / "history.yaml"
 PRICE_COMPARISON_PATH: Final[Path] = CONF_DIR / "prices" / "comparison.yaml"
 PRICE_BENCHMARK_PATH: Final[Path] = CONF_DIR / "prices" / "benchmark.yaml"
+PRICE_REGIONS_PATH: Final[Path] = CONF_DIR / "prices" / "regions.yaml"
+USAGE_ASSUMPTIONS_PATH: Final[Path] = CONF_DIR / "prices" / "usage-assumptions.yaml"
+GROWTH_SCENARIOS_PATH: Final[Path] = CONF_DIR / "prices" / "growth-scenarios.yaml"
 COMPOUNDING_DOC_PATH: Final[Path] = (
     CONF_DIR.parents[1] / "docs" / "analysis" / "service-capability-compounding-results.md"
 )
@@ -46,5 +51,6 @@ NICHES_DOC_PATH: Final[Path] = (
 ECOSYSTEMS_DOC_PATH: Final[Path] = NICHES_DOC_PATH
 PRICE_HISTORY_DOC_PATH: Final[Path] = CONF_DIR.parents[1] / "docs" / "technical" / "22-price-sources.md"
 PRICING_DOC_PATH: Final[Path] = CONF_DIR.parents[1] / "docs" / "analysis" / "price-history.md"
+CREDIBILITY_DOC_PATH: Final[Path] = CONF_DIR.parents[1] / "docs" / "analysis" / "simulator-credibility.md"
 PRICE_BENCHMARK_DOC_PATH: Final[Path] = CONF_DIR.parents[1] / "docs" / "analysis" / "price-benchmark.md"
 CONTRIBUTION_DOC_PATH: Final[Path] = CONF_DIR.parents[1] / "docs" / "analysis" / "project-contribution.md"

@@ -120,9 +120,7 @@ class ColumnPicker(QWidget):
         held = held or list(self.providers)
         missing = CorrespondenceQuery.MIN_COLUMNS - len(held)
         if missing > 0:
-            self.logger.warning(
-                "Only %d providers hold a catalogue: %d empty columns are added.", len(held), missing
-            )
+            self.logger.warning("Only %d providers hold a catalogue: %d empty columns are added.", len(held), missing)
             held += [provider for provider in self.providers if provider not in held][:missing]
         ranked = self._ranked(held)
         return [provider for bloc in GeoBloc for provider in ranked if provider.bloc is bloc]

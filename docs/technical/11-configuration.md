@@ -40,7 +40,7 @@ In `__main__`, [`src/main.py`](../../src/main.py) calls [`setup_logging()`](../.
 [`main()`](../../src/main.py#L192):
 1. reads `CRAWLER_SOURCE` (casefolded, default `catalogue`) and checks it against [`CrawlSource`](../../src/crawler/enums.py);
 2. reads `CRAWLER_TARGET`, which is required for `catalogue`, `marketplace` and `both` only;
-3. opens `async with Storage()` and calls [`run_source()`](../../src/main.py#L152). That function builds a [`CatalogueRunner`](../../src/crawler/runner.py#L49) with a [`CrawlerFactory`](../../src/crawler/factory.py#L83) and dispatches with `match`/`case`.
+3. opens `async with Storage()` and calls [`run_source()`](../../src/main.py#L152). That function builds a [`CatalogueRunner`](../../src/crawler/runner.py#L49) with a [`CrawlerFactory`](../../src/crawler/factory.py#L117) and dispatches with `match`/`case`.
 
 ```mermaid
 flowchart TD
@@ -124,6 +124,10 @@ All paths are constants of [`src/conf/__init__.py`](../../src/conf/__init__.py).
 | [`metrics/collectors.yaml`](../../src/conf/metrics/collectors.yaml) | `METRIC_COLLECTORS_PATH` | `CollectorCatalog` | where each provider is found (CIK, Wikidata, ASNs, repositories) |
 | [`metrics/manual-metrics.yaml`](../../src/conf/metrics/manual-metrics.yaml) | `MANUAL_METRICS_PATH` | [`ManualMetricLoader`](../../src/storage/repositories/metrics/manual_metric_loader.py) | values typed by hand, each with its source URL (currently `values: []`) |
 | [`metrics/drivers-help.yaml`](../../src/conf/metrics/drivers-help.yaml) | `DRIVERS_HELP_PATH` | GUI help of the drivers | roles, warnings, column guide |
+| [`prices/regions.yaml`](../../src/conf/prices/regions.yaml) | `PRICE_REGIONS_PATH` | [`RegionCatalog`](../../src/models/pricing/location/region_catalog.py) via [`PricingFileLoader`](../../src/analytics/pricing/file_loader.py) | the countries (business centre, jurisdiction, area), the providers' regions (country, city, coordinates, zones, opening year), their area codes and global sites, and the city or country guesses of unknown codes |
+| [`prices/usage-assumptions.yaml`](../../src/conf/prices/usage-assumptions.yaml) | `USAGE_ASSUMPTIONS_PATH` | [`AssumptionSet`](../../src/models/pricing/assumptions/assumption_set.py) via [`AssumptionsStore`](../../src/analytics/pricing/costing/assumptions_store.py) | the shipped usage assumptions (defaults, company stages) and billing rules, seeding the `usage_assumptions` table |
+| [`prices/growth-scenarios.yaml`](../../src/conf/prices/growth-scenarios.yaml) | `GROWTH_SCENARIOS_PATH` | [`GrowthCatalog`](../../src/models/pricing/growth/growth_catalog.py) | the growth scenarios (stages, ramps, horizon), the redundancy factors, the credit currencies |
+| [`help.yaml`](../../src/conf/help.yaml) `pricing.indicators` | `HELP_PATH` | [`PricingHelp.indicators`](../../src/models/pricing/help/pricing_help.py) | the glossary of the Prices card: each indicator's formula and terms, meaning, reading, scale, example and pitfalls (a test checks every `PriceIndicator` is defined) |
 
 ## llm.yaml
 

@@ -129,7 +129,9 @@ class EntryPanel:
         if late:
             self.logger.debug("%s: %d products added after %d left out.", provider.value, late, last)
         if uncategorised:
-            self.logger.debug("%s: %d product categories outside the kept domains ignored.", provider.value, uncategorised)
+            self.logger.debug(
+                "%s: %d product categories outside the kept domains ignored.", provider.value, uncategorised
+            )
         self.logger.debug(
             "%s timeline %d to %d: %d products, %d held at the start.", provider.value, first, last, len(products), held
         )

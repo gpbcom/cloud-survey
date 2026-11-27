@@ -215,7 +215,9 @@ class CorrespondenceFilters(QWidget):
         """
         for kind, button in self.class_buttons.items():
             button.setText(f"{kind.value}  {counts.get(kind, 0):,}")
-        self.logger.debug("Class counts shown: %s.", ", ".join(f"{kind.value} {count}" for kind, count in counts.items()))
+        self.logger.debug(
+            "Class counts shown: %s.", ", ".join(f"{kind.value} {count}" for kind, count in counts.items())
+        )
 
     def set_mode(self, mode: ViewMode) -> None:
         """Choose what the rows stand for (e.g. the taxonomy categories while the AI matched nothing yet).

@@ -1,20 +1,21 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from logging import Logger, getLogger
+from logging import Logger
 from typing import ClassVar, List, Mapping, Optional, Sequence, Tuple
 
 # Third Party Imports.
 from sqlalchemy import Table, func, select, update
-from sqlalchemy.exc import SQLAlchemyError
 
 # First Party Imports.
 from models.cloud.enums import PriceOrigin
 from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.stored.stored_free_tier import StoredFreeTier
 from storage.engine.database import Database
-from storage.exception import StorageReadError, StorageWriteError
-from storage.mappers.row_store import RowStore, RowValue
+from storage.exception import StorageReadError
+from storage.internals.rows.row_key import RowKey
+from storage.mappers.row_store import RowValue
+from storage.repositories.base.table_repository_base import TableRepository
 from storage.repositories.internals.keys.id_key import IdKey
 from storage.repositories.prices.internals.history.history_revision import HistoryRevision
 from storage.repositories.prices.price_records import PriceRecords
@@ -24,18 +25,14 @@ from storage.tables.prices.free_tier_row import FreeTierRow
 from storage.tables.prices.staging.free_tier_stage_row import FreeTierStageRow
 
 
-class FreeTierRepository:
+class FreeTierRepository(TableRepository[StoredFreeTier, int]):
     """Create, read, update, delete and list the free offers of the cloud providers, and merge the price crawls.
 
     Attributes:
         ORDER (ClassVar[Tuple[str, ...]]): The columns the offers are listed by.
-        database (Database): The open database.
-        table (Table): The `free_tiers` table.
         stage_table (Table): Its staging table.
-        rows (RowStore[StoredFreeTier]): The single-row operations.
         records (PriceRecords): Writes the offers as copied rows, with their fingerprint.
         merger (StagedMerge): Merges the offers of a crawl.
-        logger (Logger): The repository logger.
 
     Notes:
         As the prices: a crawl stages then merges its offers, keeping their history, and a person changes an offer
@@ -51,95 +48,31 @@ class FreeTierRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.logger = logger if logger else getLogger(__name__)
-        self.database = database
-        self.table: Table = Base.metadata.tables[FreeTierRow.__tablename__]
+        super().__init__(database, FreeTierRow.__tablename__, StoredFreeTier, "free tier", logger)
         self.stage_table: Table = Base.metadata.tables[FreeTierStageRow.__tablename__]
-        self.rows = RowStore(database, self.table, StoredFreeTier, "free tier")
         self.records = PriceRecords()
         self.merger = StagedMerge(
             database, self.table, self.stage_table, "free_key", PriceRecords.FREE_COLUMNS, "free tier"
         )
-        self.logger.debug("Repository of the free tiers ready.")
+
+    ############################
+    # Internal Helpers Methods #
+    ############################
+
+    def _key(self, tier_id: int) -> RowKey:
+        """Build the primary key of a row from its key fields.
+
+        Args:
+            tier_id (int): Its identifier.
+
+        Returns:
+            RowKey: The value of every primary key column.
+        """
+        return IdKey(id=tier_id)
 
     ############################
     # Publicly Exposed Methods #
     ############################
-
-    async def create(self, value: StoredFreeTier) -> StoredFreeTier:
-        """Insert a free offer.
-
-        Args:
-            value (StoredFreeTier): The offer, its identifier left empty.
-
-        Returns:
-            StoredFreeTier: The offer, as stored.
-
-        Raises:
-            StorageWriteError: If a current offer of the same key exists or the row cannot be written.
-        """
-        self.logger.debug("Creating a free tier.")
-        created = await self.rows.create(value)
-        self.logger.info("Free tier created.")
-        return created
-
-    async def read(self, tier_id: int) -> Optional[StoredFreeTier]:
-        """Read a free offer row.
-
-        Args:
-            tier_id (int): Its identifier.
-
-        Returns:
-            Optional[StoredFreeTier]: The row, `None` when there is none.
-
-        Raises:
-            StorageReadError: If it cannot be read.
-        """
-        self.logger.debug("Reading the free tier %d.", tier_id)
-        found = await self.rows.read(IdKey(id=tier_id))
-        if found is None:
-            self.logger.warning("No free tier %d.", tier_id)
-        return found
-
-    async def update(self, value: StoredFreeTier) -> bool:
-        """Replace a free offer row, without keeping the former one.
-
-        Args:
-            value (StoredFreeTier): The row.
-
-        Returns:
-            bool: Whether it existed.
-
-        Raises:
-            StorageWriteError: If it cannot be written.
-        """
-        self.logger.debug("Updating the free tier %d.", value.id)
-        updated = await self.rows.update(value)
-        if updated:
-            self.logger.info("Free tier %d updated.", value.id)
-        else:
-            self.logger.warning("No free tier %d to update.", value.id)
-        return updated
-
-    async def delete(self, tier_id: int) -> bool:
-        """Remove a free offer row, with no trace in the history (see `close`).
-
-        Args:
-            tier_id (int): Its identifier.
-
-        Returns:
-            bool: Whether there was one.
-
-        Raises:
-            StorageWriteError: If it cannot be removed.
-        """
-        self.logger.debug("Deleting the free tier %d.", tier_id)
-        deleted = await self.rows.delete(IdKey(id=tier_id))
-        if deleted:
-            self.logger.info("Free tier %d deleted.", tier_id)
-        else:
-            self.logger.warning("No free tier %d to delete.", tier_id)
-        return deleted
 
     async def list(
         self,
@@ -173,12 +106,7 @@ class FreeTierRepository:
                 statement = statement.where(self.table.c[name].in_(list(values)))
         if limit is not None:
             statement = statement.limit(limit)
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The free tiers cannot be listed: %s", e)
-            raise StorageReadError("free tiers", str(e)) from e
+        rows = await self._fetch_mappings(statement, "free tiers", "The free tiers cannot be listed")
         tiers = [StoredFreeTier.model_validate(dict(row)) for row in rows]
         self.logger.debug("%d free tiers listed from %d.", len(tiers), offset)
         return tiers
@@ -254,12 +182,7 @@ class FreeTierRepository:
             .where(self.table.c.id == tier_id, self.table.c.valid_to.is_(None))
             .values(valid_to=func.now(), edited=True)
         )
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                closed = (await connection.execute(statement)).rowcount > 0
-        except SQLAlchemyError as e:
-            self.logger.error("The free tier %d cannot be closed: %s", tier_id, e)
-            raise StorageWriteError("free tier", str(e)) from e
+        closed = await self._write(statement, "free tier", "The free tier %d cannot be closed", tier_id) > 0
         if not closed:
             self.logger.warning("No current free tier %d to close.", tier_id)
         self.logger.info("Free tier %d closed by a person.", tier_id)
@@ -297,12 +220,7 @@ class FreeTierRepository:
             )
             .values(valid_to=func.now())
         )
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                await connection.execute(close)
-        except SQLAlchemyError as e:
-            self.logger.error("The free tier %s cannot be revised: %s", value.free_key, e)
-            raise StorageWriteError("free tier", str(e)) from e
+        await self._write(close, "free tier", "The free tier %s cannot be revised", value.free_key)
         created = await self.rows.create(revised)
         self.logger.info("Free tier %s revised by a person.", value.free_key)
         return created

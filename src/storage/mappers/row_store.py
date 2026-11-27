@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from enum import Enum
 from logging import Logger, getLogger
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional, Sequence, Union
 
 # Third Party Imports.
 from pydantic import BaseModel, JsonValue, ValidationError
@@ -30,6 +30,7 @@ class RowStore[Model: BaseModel]:
         model (type[Model]): The model of a row (its fields named as the table's columns).
         label (str): What a row is, in the logs and the errors, e.g. `company financial line`.
         keys (List[str]): The primary key columns of the table.
+        order (List[str]): The columns the rows are listed by (the primary key by default).
         logger (Logger): The store logger.
 
     Notes:
@@ -45,7 +46,13 @@ class RowStore[Model: BaseModel]:
     """
 
     def __init__(
-        self, database: Database, table: Table, model: type[Model], label: str, logger: Optional[Logger] = None
+        self,
+        database: Database,
+        table: Table,
+        model: type[Model],
+        label: str,
+        logger: Optional[Logger] = None,
+        order: Optional[Sequence[str]] = None,
     ) -> None:
         """Initialize the store.
 
@@ -55,6 +62,7 @@ class RowStore[Model: BaseModel]:
             model (type[Model]): The model of a row.
             label (str): What a row is.
             logger (Optional[Logger]): The store logger.
+            order (Optional[Sequence[str]]): The columns the rows are listed by, the primary key by default.
         """
         self.logger = logger if logger else getLogger(__name__)
         self.database = database
@@ -62,6 +70,7 @@ class RowStore[Model: BaseModel]:
         self.model = model
         self.label = label
         self.keys: List[str] = [column.name for column in table.primary_key.columns]
+        self.order: List[str] = list(order) if order else list(self.keys)
         self.logger.debug("Row store of the %s rows ready (key %s).", table.name, ", ".join(self.keys))
 
     ############################
@@ -299,7 +308,7 @@ class RowStore[Model: BaseModel]:
         offset: int = 0,
         limit: Optional[int] = None,
     ) -> List[Model]:
-        """List rows, in the order of their primary key.
+        """List rows, in their order (`order`, the primary key by default).
 
         Args:
             filters (Optional[RowFilter]): For each column, the list of the values kept (a column given no value
@@ -313,7 +322,7 @@ class RowStore[Model: BaseModel]:
         Raises:
             StorageReadError: If a filter names an unknown column, gives no list, or the rows cannot be read.
         """
-        statement = select(self.table).order_by(*(self.table.c[name] for name in self.keys)).offset(offset)
+        statement = select(self.table).order_by(*(self.table.c[name] for name in self.order)).offset(offset)
         for name, values in (filters or RowFilter()).items():
             if name not in self.table.columns:
                 self.logger.error("The %s rows have no column %r to filter on.", self.label, name)

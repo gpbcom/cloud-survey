@@ -30,6 +30,7 @@ class PricingReport(BaseModel):
         reactions (List[Reaction]): The lead and lag of every pair of long enough indexes.
         events (List[EventEffect]): The egress effect of each dated rule, per provider.
         backtests (List[Backtest]): The forecasts of each long enough index.
+        profile (Optional[str]): The usage profile whose monthly cost replaced the compute prices, `None` for none.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -42,6 +43,7 @@ class PricingReport(BaseModel):
     reactions: List[Reaction] = Field(default_factory=list, description="The lead and lag of the pairs.")
     events: List[EventEffect] = Field(default_factory=list, description="The egress effects of the rules.")
     backtests: List[Backtest] = Field(default_factory=list, description="The forecast back-tests.")
+    profile: Optional[str] = Field(default=None, max_length=120, description="The usage profile priced.")
 
     ############################
     # Publicly Exposed Methods #

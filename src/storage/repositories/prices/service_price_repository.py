@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from datetime import datetime
-from logging import Logger, getLogger
+from logging import Logger
 from typing import ClassVar, List, Mapping, Optional, Sequence, Set, Tuple
 
 # Third Party Imports.
@@ -14,8 +14,10 @@ from models.cloud.enums import PriceOrigin
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.stored.stored_price import StoredPrice
 from storage.engine.database import Database
-from storage.exception import StorageReadError, StorageWriteError
-from storage.mappers.row_store import RowStore, RowValue
+from storage.exception import StorageReadError
+from storage.internals.rows.row_key import RowKey
+from storage.mappers.row_store import RowValue
+from storage.repositories.base.table_repository_base import TableRepository
 from storage.repositories.internals.keys.id_key import IdKey
 from storage.repositories.internals.keys.provider_parameters import ProviderParameters
 from storage.repositories.prices.history.history_merge import HistoryMerge
@@ -32,7 +34,7 @@ from storage.tables.prices.service_price_row import ServicePriceRow
 from storage.tables.prices.staging.service_price_stage_row import ServicePriceStageRow
 
 
-class ServicePriceRepository:
+class ServicePriceRepository(TableRepository[StoredPrice, int]):
     """Create, read, update, delete and list the prices of the cloud services, and merge the price crawls.
 
     Attributes:
@@ -50,14 +52,10 @@ class ServicePriceRepository:
         LINK_ROWS (ClassVar[str]): Links the current crawled prices of a provider to the product of the first pattern
             they match.
         UNLINK_ROWS (ClassVar[str]): Clears the row links of the current crawled prices of a provider (no pattern left).
-        database (Database): The open database.
-        table (Table): The `service_prices` table.
         stage_table (Table): Its staging table.
         links (Table): The `price_links` table (the products of the priced services).
-        rows (RowStore[StoredPrice]): The single-row operations.
         records (PriceRecords): Writes the prices as copied rows, with their fingerprint.
         merger (StagedMerge): Merges the prices of a crawl.
-        logger (Logger): The repository logger.
 
     Notes:
         - A crawl stages its prices by batches (`stage`), then merges them at its end (`merge`): the changed prices
@@ -126,18 +124,14 @@ class ServicePriceRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.logger = logger if logger else getLogger(__name__)
-        self.database = database
-        self.table: Table = Base.metadata.tables[ServicePriceRow.__tablename__]
+        super().__init__(database, ServicePriceRow.__tablename__, StoredPrice, "service price", logger)
         self.stage_table: Table = Base.metadata.tables[ServicePriceStageRow.__tablename__]
         self.links: Table = Base.metadata.tables[PriceLinkRow.__tablename__]
-        self.rows = RowStore(database, self.table, StoredPrice, "service price")
         self.records = PriceRecords()
         self.merger = StagedMerge(
             database, self.table, self.stage_table, "sku_key", PriceRecords.PRICE_COLUMNS, "service price"
         )
         self.history_merge = HistoryMerge(database, self.table, self.stage_table, PriceRecords.PRICE_COLUMNS)
-        self.logger.debug("Repository of the service prices ready.")
 
     ############################
     # Internal Helpers Methods #
@@ -163,12 +157,9 @@ class ServicePriceRepository:
         statement = select(
             self.links.c.provider, self.links.c.service, self.links.c.source_url, self.links.c.detail
         ).where(self.links.c.product_id.in_(ids))
-        try:
-            async with self.database.connect() as connection:
-                keys = (await connection.execute(statement)).all()
-        except SQLAlchemyError as e:
-            self.logger.error("The price links of the products %s cannot be read: %s", ids, e)
-            raise StorageReadError("price links", str(e)) from e
+        keys = await self._fetch_rows(
+            statement, "price links", "The price links of the products %s cannot be read", ids
+        )
         own = self.table.c.product_id.in_(ids)
         if not keys:
             self.logger.debug("No service is linked to the products %s: their row links only.", ids)
@@ -212,84 +203,20 @@ class ServicePriceRepository:
                 clauses.append(self.table.c[name].in_(list(values)))
         return clauses
 
+    def _key(self, price_id: int) -> RowKey:
+        """Build the primary key of a row from its key fields.
+
+        Args:
+            price_id (int): Its identifier.
+
+        Returns:
+            RowKey: The value of every primary key column.
+        """
+        return IdKey(id=price_id)
+
     ############################
     # Publicly Exposed Methods #
     ############################
-
-    async def create(self, value: StoredPrice) -> StoredPrice:
-        """Insert a price (typed by a person, or a row restored).
-
-        Args:
-            value (StoredPrice): The price, its identifier left empty.
-
-        Returns:
-            StoredPrice: The price, as stored (its identifier and validity start filled).
-
-        Raises:
-            StorageWriteError: If a current price of the same key exists or the row cannot be written.
-        """
-        self.logger.debug("Creating a service price.")
-        created = await self.rows.create(value)
-        self.logger.info("Service price created.")
-        return created
-
-    async def read(self, price_id: int) -> Optional[StoredPrice]:
-        """Read a price row.
-
-        Args:
-            price_id (int): Its identifier.
-
-        Returns:
-            Optional[StoredPrice]: The row, `None` when there is none.
-
-        Raises:
-            StorageReadError: If it cannot be read.
-        """
-        self.logger.debug("Reading the service price %d.", price_id)
-        found = await self.rows.read(IdKey(id=price_id))
-        if found is None:
-            self.logger.warning("No service price %d.", price_id)
-        return found
-
-    async def update(self, value: StoredPrice) -> bool:
-        """Replace a price row (that of the same identifier), without keeping the former one.
-
-        Args:
-            value (StoredPrice): The row.
-
-        Returns:
-            bool: Whether it existed.
-
-        Raises:
-            StorageWriteError: If it cannot be written.
-        """
-        self.logger.debug("Updating the service price %d.", value.id)
-        updated = await self.rows.update(value)
-        if updated:
-            self.logger.info("Service price %d updated.", value.id)
-        else:
-            self.logger.warning("No service price %d to update.", value.id)
-        return updated
-
-    async def delete(self, price_id: int) -> bool:
-        """Remove a price row, with no trace in the history (see `close` to end a crawled price).
-
-        Args:
-            price_id (int): Its identifier.
-
-        Returns:
-            bool: Whether there was one.
-
-        Raises:
-            StorageWriteError: If it cannot be removed.
-        """
-        self.logger.debug("Deleting the service price %d.", price_id)
-        deleted = await self.rows.delete(IdKey(id=price_id))
-        if deleted:
-            self.logger.info("Service price %d deleted.", price_id)
-        else:
-            self.logger.warning("No service price %d to delete.", price_id)
-        return deleted
 
     async def list(
         self,
@@ -318,12 +245,7 @@ class ServicePriceRepository:
         statement = statement.where(*await self._clauses(filters))
         if limit is not None:
             statement = statement.limit(limit)
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The service prices cannot be listed: %s", e)
-            raise StorageReadError("service prices", str(e)) from e
+        rows = await self._fetch_mappings(statement, "service prices", "The service prices cannot be listed")
         prices = [StoredPrice.model_validate(dict(row)) for row in rows]
         self.logger.debug("%d service prices listed from %d.", len(prices), offset)
         return prices
@@ -535,12 +457,7 @@ class ServicePriceRepository:
             .where(self.table.c.id == price_id, self.table.c.valid_to.is_(None))
             .values(valid_to=func.now(), edited=True)
         )
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                closed = (await connection.execute(statement)).rowcount > 0
-        except SQLAlchemyError as e:
-            self.logger.error("The service price %d cannot be closed: %s", price_id, e)
-            raise StorageWriteError("service price", str(e)) from e
+        closed = await self._write(statement, "service price", "The service price %d cannot be closed", price_id) > 0
         if not closed:
             self.logger.warning("No current service price %d to close.", price_id)
         self.logger.info("Service price %d closed by a person.", price_id)
@@ -578,12 +495,7 @@ class ServicePriceRepository:
             )
             .values(valid_to=func.now())
         )
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                await connection.execute(close)
-        except SQLAlchemyError as e:
-            self.logger.error("The service price %s cannot be revised: %s", value.sku_key, e)
-            raise StorageWriteError("service price", str(e)) from e
+        await self._write(close, "service price", "The service price %s cannot be revised", value.sku_key)
         created = await self.rows.create(revised)
         self.logger.info("Service price %s revised by a person.", value.sku_key)
         return created
@@ -606,12 +518,9 @@ class ServicePriceRepository:
             .where(self.table.c.provider == provider, self.table.c.sku_key == sku_key)
             .order_by(self.table.c.valid_from)
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The history of %s %s cannot be read: %s", provider, sku_key, e)
-            raise StorageReadError("service prices", str(e)) from e
+        rows = await self._fetch_mappings(
+            statement, "service prices", "The history of %s %s cannot be read", provider, sku_key
+        )
         return [StoredPrice.model_validate(dict(row)) for row in rows]
 
     async def churn(self, provider: str, since: datetime) -> Tuple[int, int]:
@@ -753,12 +662,13 @@ class ServicePriceRepository:
         if links:
             parameters["patterns"] = [pattern for pattern, _ in links]
             parameters["products"] = [product for _, product in links]
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                changed = (await connection.execute(statement, parameters)).rowcount
-        except SQLAlchemyError as e:
-            self.logger.error("The prices of %s cannot be linked by their row: %s", provider, e)
-            raise StorageWriteError("service prices", str(e)) from e
+        changed = await self._write(
+            statement,
+            "service prices",
+            "The prices of %s cannot be linked by their row",
+            provider,
+            parameters=parameters,
+        )
         if changed and not links:
             self.logger.warning(
                 "%d %s prices lost the product of their row: no row link names them.", changed, provider

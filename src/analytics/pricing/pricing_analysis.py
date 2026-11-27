@@ -68,6 +68,7 @@ class PricingAnalysis:
             reactions=dynamics.reactions(index),
             events=EgressEventStudy(self.config).effects(data.egress),
             backtests=dynamics.backtests(index),
+            profile=data.profile,
         )
         if not report.providers:
             self.logger.warning("No price indicator measured: crawl the prices first.")

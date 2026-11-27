@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from logging import Logger, getLogger
+from logging import Logger
 from typing import ClassVar, Dict, List, Optional, Sequence
 
 # Third Party Imports.
@@ -18,6 +18,7 @@ from models.trends.matrix.metric_matrix import MetricMatrix
 from storage.engine.database import Database
 from storage.exception import StorageReadError
 from storage.mappers.item_query_builder import ItemQueryBuilder
+from storage.repositories.base.repository_base import BaseRepository
 from storage.repositories.trends.internals.queries.include_deleted_update import IncludeDeletedUpdate
 from storage.repositories.trends.stored_items import StoredItems, StoredTrendItem, TrendItem, TrendPage
 from storage.repositories.trends.trend_statements import TrendStatements
@@ -29,19 +30,17 @@ from storage.tables.items.software_row import SoftwareRow
 CellRow = Row[str, str, int]
 
 
-class MatrixRepository:
+class MatrixRepository(BaseRepository):
     """Read the matrices of the listed items (counts per row and column grouping), and CRUDL the items counted.
 
     Attributes:
         LIMIT (ClassVar[int]): The default largest number of rows and columns kept, the largest first.
         NO_PUBLISHER (ClassVar[str]): The publisher of a product (a catalogue has none).
-        database (Database): The open database.
         items (StoredItems): The counted items (the CRUDL operations of the repository).
         statements (TrendStatements): The statement builder of the software table.
         builder (ItemQueryBuilder): The filter builder of the software table.
         product_statements (TrendStatements): The statement builder of the products table.
         product_builder (ItemQueryBuilder): The filter builder of the products table.
-        logger (Logger): The repository logger.
 
     Notes:
         - The cells count the software, or the catalogue products (`kind`), which have no publisher.
@@ -62,8 +61,7 @@ class MatrixRepository:
             items (StoredItems): The counted items, whose CRUDL operations the repository exposes.
             logger (Optional[Logger]): The repository logger.
         """
-        self.logger = logger if logger else getLogger(__name__)
-        self.database = database
+        super().__init__(database, logger)
         self.items = items
         tables = Base.metadata.tables
         software = tables[SoftwareRow.__tablename__]
@@ -386,12 +384,7 @@ class MatrixRepository:
             .where(table.c.publisher.is_not(None), func.trim(table.c.publisher) != "")
             .order_by(table.c.provider, table.c.id)
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).all()
-        except SQLAlchemyError as e:
-            self.logger.error("The marketplace publishers cannot be read: %s", e)
-            raise StorageReadError("marketplace publishers", str(e)) from e
+        rows = await self._fetch_rows(statement, "marketplace publishers", "The marketplace publishers cannot be read")
         listings = [
             MarketplaceListing(
                 provider=CloudProvider(provider),

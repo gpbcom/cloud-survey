@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from logging import Logger, getLogger
-from typing import ClassVar, List, Optional, Tuple
+from typing import ClassVar, List, Optional, Tuple, Union
 
 # Third Party Imports.
 from sqlalchemy import text
@@ -15,11 +15,18 @@ from storage.engine.database import Database
 from storage.exception import StorageReadError
 from storage.repositories.prices.analysis.price_analysis_queries import PriceAnalysisQueries
 from storage.repositories.prices.links.price_link_repository import PriceLinkRepository
+from storage.repositories.pricing.internals.catalog.provider_scope_parameters import ProviderScopeParameters
 from storage.repositories.pricing.internals.profiles.concept_scope_parameters import ConceptScopeParameters
 from storage.repositories.pricing.internals.profiles.item_cost_parameters import ItemCostParameters
+from storage.repositories.pricing.internals.profiles.offer_candidate_parameters import OfferCandidateParameters
 from storage.repositories.pricing.price_series_queries import PriceSeriesQueries
 
+type CostValue = Optional[Union[str, date, datetime, Decimal]]
 type ItemCost = Tuple[str, date, Decimal]
+type ItemRegionCost = Tuple[str, str, date, Decimal]
+type ConceptProduct = Tuple[str, str, Optional[date]]
+type StoredRegion = Tuple[str, str, int]
+type OfferRow = Tuple[str, str, str, str, str, Optional[float], Optional[float], Optional[float], str, str, float]
 
 
 class ProfileCostQueries:
@@ -38,6 +45,19 @@ class ProfileCostQueries:
         SCANNED_COST (ClassVar[str]): `COST` of the candidates found by scanning the current prices of `:providers`
             in the units and models read, kept when they price `:products` (every price when empty): the fastest
             for a compute item, whose typed minimums narrow the scan.
+        REGIONAL_LINKED_COST (ClassVar[str]): `LINKED_COST` per region: the cheapest candidates of each provider and
+            region, the cost of each provider, region and month end.
+        REGIONAL_SCANNED_COST (ClassVar[str]): `SCANNED_COST` per region.
+        STORED_REGIONS (ClassVar[str]): The regions of the current prices of `:providers` and their prices, the most
+            priced first (`global` for a price of every region).
+        OFFER_CANDIDATES (ClassVar[str]): The current offers an item may use, matched by capability: a price of a
+            product of the item's concept (by its row or its service), of a product in one of the concept's taxonomy
+            categories, or (at a provider without product of the concept) of one of its price families, in a unit
+            converted to the item's, its pricing models and terms, minimums and operating system met, a commitment
+            without upfront payment only (a partial or full upfront row prices only the hourly part), the
+            `:cheapest` cheapest per provider, region and model.
+        CONCEPT_PRODUCT_NAMES (ClassVar[str]): The provider, name and launch (added date) of the products of the
+            concept named `:concept` at `:providers` (the free tiers and the launch dates of a growth scenario).
         timeout_s (int): The longest a query may run, in seconds.
         database (Database): The open database.
         logger (Logger): The queries logger.
@@ -100,6 +120,74 @@ class ProfileCostQueries:
         + COST
     )
 
+    REGIONAL_LINKED_COST: ClassVar[str] = (
+        LINKED_COST.replace("sp.provider, sp.sku_key,", "sp.provider, sp.region, sp.sku_key,")
+        .replace(
+            "SELECT provider, sku_key FROM (SELECT provider, sku_key, row_number() OVER (PARTITION BY provider ",
+            "SELECT provider, region, sku_key FROM (SELECT provider, region, sku_key, row_number() OVER "
+            "(PARTITION BY provider, region ",
+        )
+        .replace("SELECT p.provider, m.month_end,", "SELECT p.provider, p.region, m.month_end,")
+        .replace("GROUP BY 1, 2 ORDER BY 1, 2", "GROUP BY 1, 2, 3 ORDER BY 1, 2, 3")
+    )
+    REGIONAL_SCANNED_COST: ClassVar[str] = (
+        SCANNED_COST.replace("sp.provider, sp.sku_key,", "sp.provider, sp.region, sp.sku_key,")
+        .replace(
+            "SELECT provider, sku_key FROM (SELECT provider, sku_key, row_number() OVER (PARTITION BY provider ",
+            "SELECT provider, region, sku_key FROM (SELECT provider, region, sku_key, row_number() OVER "
+            "(PARTITION BY provider, region ",
+        )
+        .replace("SELECT p.provider, m.month_end,", "SELECT p.provider, p.region, m.month_end,")
+        .replace("GROUP BY 1, 2 ORDER BY 1, 2", "GROUP BY 1, 2, 3 ORDER BY 1, 2, 3")
+    )
+    STORED_REGIONS: ClassVar[str] = (
+        "SELECT provider, coalesce(region, 'global'), count(*) FROM service_prices WHERE valid_to IS NULL "
+        "AND provider = ANY(CAST(:providers AS text[])) GROUP BY 1, 2 ORDER BY 1, 3 DESC"
+    )
+    OFFER_CANDIDATES: ClassVar[str] = (
+        CONVERSIONS + "members AS (SELECT p.id, p.service_categories FROM service_concepts AS sc "
+        "JOIN concept_members AS cm ON cm.concept_id = sc.id JOIN products AS p ON p.id = cm.product_id "
+        "WHERE CAST(:concept AS text) IS NOT NULL AND lower(sc.name) = lower(CAST(:concept AS text)) "
+        "AND NOT cm.excluded AND p.deleted_at IS NULL), "
+        "categories AS (SELECT DISTINCT unnest(service_categories) AS slug FROM members), "
+        "covered AS (SELECT DISTINCT p.provider FROM members AS m JOIN products AS p ON p.id = m.id), "
+        "families AS (SELECT DISTINCT lower(sp.family) AS family FROM service_prices AS sp "
+        "WHERE sp.product_id IN (SELECT id FROM members) AND sp.valid_to IS NULL AND sp.family IS NOT NULL "
+        "UNION SELECT lower(CAST(:family AS text)) WHERE CAST(:family AS text) IS NOT NULL), "
+        "offers AS (SELECT sp.provider, coalesce(sp.region, 'global') AS region, sp.sku_key, sp.service, "
+        "coalesce(sp.instance_type, sp.family, sp.service) AS offer, sp.vcpu, sp.memory_gib, sp.storage_gib, "
+        "sp.model, sp.term, sp.price / sp.unit_factor * c.factor * (CASE WHEN sp.currency = 'USD' THEN 1 ELSE "
+        "(SELECT f.usd_per_unit FROM fx_rates AS f WHERE f.currency = sp.currency ORDER BY f.day DESC LIMIT 1) END) "
+        "AS usd FROM service_prices AS sp JOIN conversions AS c ON c.unit = sp.unit "
+        "LEFT JOIN products AS pr ON pr.id = sp.product_id "
+        "WHERE sp.valid_to IS NULL AND sp.price > 0 AND sp.unit_factor > 0 AND sp.tier_start = 0 "
+        "AND sp.provider = ANY(CAST(:providers AS text[])) AND sp.model = ANY(CAST(:models AS text[])) "
+        "AND sp.term = ANY(CAST(:terms AS text[])) "
+        "AND coalesce(sp.attributes ->> 'PurchaseOption', 'No Upfront') = 'No Upfront' "
+        "AND (CAST(:vcpu AS numeric) IS NULL OR sp.vcpu >= CAST(:vcpu AS numeric)) "
+        "AND (CAST(:memory_gib AS numeric) IS NULL OR sp.memory_gib >= CAST(:memory_gib AS numeric)) "
+        "AND (CAST(:storage_gib AS numeric) IS NULL OR sp.storage_gib >= CAST(:storage_gib AS numeric)) "
+        "AND (CAST(:os AS text) IS NULL OR sp.os IS NULL OR sp.os ILIKE CAST(:os AS text)) "
+        "AND (cardinality(CAST(:regions AS text[])) = 0 OR sp.region = ANY(CAST(:regions AS text[])) "
+        "OR sp.region = 'global') "
+        "AND (sp.product_id IN (SELECT id FROM members) "
+        "OR pr.service_categories && ARRAY(SELECT slug FROM categories) "
+        "OR (lower(sp.family) IN (SELECT family FROM families) AND sp.provider NOT IN (SELECT provider FROM covered)) "
+        "OR (sp.product_id IS NULL AND (sp.provider, sp.service, sp.source_url, "
+        "coalesce(sp.attributes ->> 'productName', '')) IN (SELECT pl.provider, pl.service, pl.source_url, pl.detail "
+        "FROM price_links AS pl WHERE pl.product_id IN (SELECT id FROM members))))), "
+        "ranked AS (SELECT *, row_number() OVER (PARTITION BY provider, region, model ORDER BY usd) AS rank "
+        "FROM offers WHERE usd IS NOT NULL) "
+        "SELECT provider, region, sku_key, service, offer, vcpu, memory_gib, storage_gib, model, term, usd "
+        "FROM ranked WHERE rank <= :cheapest ORDER BY provider, region, usd"
+    )
+    CONCEPT_PRODUCT_NAMES: ClassVar[str] = (
+        "SELECT p.provider, p.name, p.added_at FROM service_concepts AS sc "
+        "JOIN concept_members AS cm ON cm.concept_id = sc.id JOIN products AS p ON p.id = cm.product_id "
+        "WHERE lower(sc.name) = lower(:concept) AND p.provider = ANY(CAST(:providers AS text[])) "
+        "AND NOT cm.excluded AND p.deleted_at IS NULL ORDER BY p.provider, p.added_at"
+    )
+
     def __init__(self, database: Database, timeout_s: int = 180, logger: Optional[Logger] = None) -> None:
         """Initialize the queries.
 
@@ -111,6 +199,51 @@ class ProfileCostQueries:
         self.logger = logger if logger else getLogger(__name__)
         self.database = database
         self.timeout_s = max(1, int(timeout_s))
+
+    ############################
+    # Internal Helpers Methods #
+    ############################
+
+    def _day(self, value: CostValue) -> date:
+        """Read a day of a row.
+
+        Args:
+            value (CostValue): The day, as the driver returns it (a date, a moment or its text).
+
+        Returns:
+            date: The day.
+
+        Raises:
+            StorageReadError: If the row holds no day.
+        """
+        if value is None:
+            self.logger.error("A monthly item cost row holds no month.")
+            raise StorageReadError("monthly item costs", "a cost row holds no month")
+        if isinstance(value, datetime):
+            return value.date()
+        return value if isinstance(value, date) else date.fromisoformat(str(value)[:10])
+
+    async def _rows(self, statement: str, parameters: ItemCostParameters) -> List[Tuple[CostValue, ...]]:
+        """Run a cost statement, within the time limit and on one worker.
+
+        Args:
+            statement (str): The statement.
+            parameters (ItemCostParameters): Its parameters.
+
+        Returns:
+            List[Tuple[CostValue, ...]]: Its rows.
+
+        Raises:
+            StorageReadError: If they cannot be read (or the query runs too long).
+        """
+        try:
+            async with self.database.connect() as connection:
+                await connection.execute(text(self.TIMEOUT.format(milliseconds=self.timeout_s * 1000)))
+                await connection.execute(text(self.SERIAL))
+                return [tuple(row) for row in (await connection.execute(text(statement), parameters)).all()]
+        except SQLAlchemyError as e:
+            self.logger.error("The monthly item costs cannot be read: %s", e)
+            raise StorageReadError("monthly item costs", str(e)) from e
 
     ############################
     # Publicly Exposed Methods #
@@ -159,25 +292,138 @@ class ProfileCostQueries:
         Raises:
             StorageReadError: If they cannot be read (or the query runs too long).
         """
-        try:
-            async with self.database.connect() as connection:
-                await connection.execute(text(self.TIMEOUT.format(milliseconds=self.timeout_s * 1000)))
-                await connection.execute(text(self.SERIAL))
-                statement = self.SCANNED_COST if scanned else self.LINKED_COST
-                rows = (await connection.execute(text(statement), parameters)).all()
-        except SQLAlchemyError as e:
-            self.logger.error("The monthly item costs cannot be read: %s", e)
-            raise StorageReadError("monthly item costs", str(e)) from e
+        rows = await self._rows(self.SCANNED_COST if scanned else self.LINKED_COST, parameters)
         costs: List[ItemCost] = [
-            (
-                str(row[0]),
-                row[1] if isinstance(row[1], date) else date.fromisoformat(str(row[1])),
-                Decimal(str(row[2])),
-            )
-            for row in rows
-            if row[2] is not None
+            (str(row[0]), self._day(row[1]), Decimal(str(row[2]))) for row in rows if row[2] is not None
         ]
         if len(costs) < len(rows):
             self.logger.warning("%d monthly item costs without exchange rate left out.", len(rows) - len(costs))
         self.logger.info("%d monthly item costs read over %d providers.", len(costs), len(parameters["providers"]))
         return costs
+
+    async def item_region_costs(self, parameters: ItemCostParameters, scanned: bool) -> List[ItemRegionCost]:
+        """Read the monthly cheapest price of an item at some providers, region by region.
+
+        Args:
+            parameters (ItemCostParameters): The item's candidates and the first month.
+            scanned (bool): Whether the candidates are found by a scan of the current prices.
+
+        Returns:
+            List[ItemRegionCost]: Each provider, region (`global` for a price of every region), month end and
+                cheapest price in US dollars per unit of the item, oldest first.
+
+        Raises:
+            StorageReadError: If they cannot be read (or the query runs too long).
+        """
+        rows = await self._rows(self.REGIONAL_SCANNED_COST if scanned else self.REGIONAL_LINKED_COST, parameters)
+        costs: List[ItemRegionCost] = [
+            (str(row[0]), str(row[1] or "global"), self._day(row[2]), Decimal(str(row[3])))
+            for row in rows
+            if row[3] is not None
+        ]
+        if len(costs) < len(rows):
+            self.logger.warning("%d monthly item costs without exchange rate left out.", len(rows) - len(costs))
+        self.logger.info(
+            "%d monthly item region costs read over %d providers.", len(costs), len(parameters["providers"])
+        )
+        return costs
+
+    async def concept_product_names(self, concept: str, providers: List[str]) -> List[ConceptProduct]:
+        """List the products of a concept at some providers, with their launch.
+
+        Args:
+            concept (str): The concept's name (its case ignored).
+            providers (List[str]): The providers.
+
+        Returns:
+            List[ConceptProduct]: The provider, name and launch (`None` when unknown) of each product, by provider
+                and launch.
+
+        Raises:
+            StorageReadError: If they cannot be read.
+        """
+        try:
+            async with self.database.connect() as connection:
+                rows = (
+                    await connection.execute(
+                        text(self.CONCEPT_PRODUCT_NAMES),
+                        ConceptScopeParameters(concept=concept, providers=list(providers)),
+                    )
+                ).all()
+        except SQLAlchemyError as e:
+            self.logger.error("The products of the concept %r cannot be read: %s", concept, e)
+            raise StorageReadError("concept products", str(e)) from e
+        self.logger.debug("%d products of the concept %r read.", len(rows), concept)
+        return [(str(row[0]), str(row[1]), self._day(row[2]) if row[2] is not None else None) for row in rows]
+
+    async def stored_regions(self, providers: List[str]) -> List[StoredRegion]:
+        """List the regions of the current prices of some providers.
+
+        Args:
+            providers (List[str]): The providers.
+
+        Returns:
+            List[StoredRegion]: The provider, region (`global` for a price of every region) and prices of each region,
+                by provider, the most priced first.
+
+        Raises:
+            StorageReadError: If they cannot be read.
+        """
+        try:
+            async with self.database.connect() as connection:
+                await connection.execute(text(self.TIMEOUT.format(milliseconds=self.timeout_s * 1000)))
+                rows = (
+                    await connection.execute(
+                        text(self.STORED_REGIONS), ProviderScopeParameters(providers=list(providers))
+                    )
+                ).all()
+        except SQLAlchemyError as e:
+            self.logger.error("The stored regions cannot be read: %s", e)
+            raise StorageReadError("stored regions", str(e)) from e
+        regions: List[StoredRegion] = [(str(row[0]), str(row[1]), int(row[2])) for row in rows]
+        self.logger.info("%d stored regions of %d providers read.", len(regions), len({row[0] for row in regions}))
+        return regions
+
+    async def offer_candidates(self, parameters: OfferCandidateParameters) -> List[OfferRow]:
+        """Read the current offers an item may use, matched by capability.
+
+        Args:
+            parameters (OfferCandidateParameters): The item's requirements and the providers and regions read.
+
+        Returns:
+            List[OfferRow]: Each offer's provider, region, price key, service, name, vCPUs, memory, storage, pricing
+                model, term and price in US dollars per unit of the item, by provider, region and price.
+
+        Raises:
+            StorageReadError: If they cannot be read (or the query runs too long).
+        """
+        try:
+            async with self.database.connect() as connection:
+                await connection.execute(text(self.TIMEOUT.format(milliseconds=self.timeout_s * 1000)))
+                rows = (await connection.execute(text(self.OFFER_CANDIDATES), parameters)).all()
+        except SQLAlchemyError as e:
+            self.logger.error("The offer candidates cannot be read: %s", e)
+            raise StorageReadError("offer candidates", str(e)) from e
+        offers: List[OfferRow] = [
+            (
+                str(row[0]),
+                str(row[1]),
+                str(row[2]),
+                str(row[3]),
+                str(row[4]),
+                float(row[5]) if row[5] is not None else None,
+                float(row[6]) if row[6] is not None else None,
+                float(row[7]) if row[7] is not None else None,
+                str(row[8]),
+                str(row[9]),
+                float(row[10]),
+            )
+            for row in rows
+        ]
+        self.logger.info(
+            "%d offer candidates read for the concept %r at %d providers.",
+            len(offers),
+            parameters["concept"],
+            len(parameters["providers"]),
+        )
+        return offers

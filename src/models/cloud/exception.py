@@ -182,4 +182,3 @@ class DuplicateLaunchEntryError(CloudModelError):
         """
         self.crawler, self.name = crawler, name
         super().__init__(f"The {crawler} product {name!r} is listed twice in the launch dates catalogue.")
-

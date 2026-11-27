@@ -180,7 +180,7 @@ class ProductTableModel(PagedTableModel[CloudProduct, ProductRow]):
                 return f"Updated: {updated}"
             case self.NAME if product.deleted_at:
                 return f"{product.name}\nDeleted: {self.theme.date_description(product.deleted_at)}"
-            case self.CATEGORIES:  
+            case self.CATEGORIES:
                 return "\n".join(self.taxonomy.path(slug) for slug in product.service_categories)  # noqa: E501
             case self.LABELS:
                 return ", ".join(product.catalogue_categories)
@@ -264,7 +264,10 @@ class ProductTableModel(PagedTableModel[CloudProduct, ProductRow]):
         return 0 if parent is not None and parent.isValid() else len(self.HEADERS)  # noqa: E501
 
     def headerData(
-        self, section: int, orientation: Qt.Orientation, role: int = Qt.ItemDataRole.DisplayRole  # noqa: E501
+        self,
+        section: int,
+        orientation: Qt.Orientation,
+        role: int = Qt.ItemDataRole.DisplayRole,  # noqa: E501
     ) -> Optional[str]:
         """Get a column header (Qt override).
 

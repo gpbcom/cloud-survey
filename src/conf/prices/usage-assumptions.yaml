@@ -1,0 +1,56 @@
+# The usage assumptions turning the items of the usage profiles into billed quantities (Prices card > Compare, and its
+# "Usage assumptions" panel). They live in the database (table usage_assumptions): this file seeds it, and writes it
+# again when it changes while nobody edited the set; a person's edits are kept until "Restore defaults".
+#
+# The assumptions are layered: `defaults`, then the company stage of the profile (`stages`), then the profile's own,
+# then the item's own (Prices > Usage profiles), each overriding the one before. An assumption left out keeps the
+# value of the level below.
+#   hours_per_day          the hours a day an instance runs (24 always on)
+#   active_days            the days a month it runs (30.4167 every day: 24 × 30.4167 = the 730 hours a month billed)
+#   uptime                 the share of those hours it actually runs (1 always, 0.3 a batch fleet)
+#   scale                  a factor multiplying the instance counts and the fixed quantities
+#   users                  the active users (the count of the items driven by users without their own count)
+#   requests_per_user_day  the requests a user makes a day (the rate of the request items without their own)
+#   egress_gib_per_user    the GiB sent to a user a month (the rate of the egress items without their own)
+#   storage_growth         the share the data stored grows each month (0.05 is 5 %)
+#   run_minutes            the length of a run of a job driven by runs (rounded up to the billing increment)
+#
+# billing: how each provider bills the time of a run, the first rule matching an item at a provider wins (its
+# `pattern` is a regular expression matched without case in the item's concept, family, operating system and label).
+#   increment_s  the increment a run is rounded up to, in seconds (1 per second, 60 per minute, 3600 per hour)
+#   minimum_s    the least time billed per run, in seconds
+# A provider without rule is billed continuously (per second, no minimum). The rules are those the providers announce
+# for their on-demand virtual machines: check them before relying on short runs.
+
+defaults:
+  hours_per_day: 24
+  active_days: 30.4167
+  uptime: 1
+  scale: 1
+  users: 0
+  requests_per_user_day: 0
+  egress_gib_per_user: 0
+  storage_growth: 0
+  run_minutes: 60
+
+stages:
+  startup: {users: 2000, requests_per_user_day: 50, egress_gib_per_user: 0.05, storage_growth: 0.08}
+  scale-up: {users: 100000, requests_per_user_day: 80, egress_gib_per_user: 0.2, storage_growth: 0.05}
+  sme: {users: 500, requests_per_user_day: 30, egress_gib_per_user: 0.1, storage_growth: 0.02}
+  mid-market: {users: 250000, requests_per_user_day: 60, egress_gib_per_user: 0.2, storage_growth: 0.03}
+  large-enterprise: {users: 5000000, requests_per_user_day: 100, egress_gib_per_user: 0.3, storage_growth: 0.03}
+  public-sector: {users: 1000000, requests_per_user_day: 20, egress_gib_per_user: 0.1, storage_growth: 0.02}
+
+billing:
+  - {provider: amazon-web-services, increment_s: 1, minimum_s: 60, note: "EC2 Linux, Windows, RHEL and Ubuntu: per second, 60 s minimum."}
+  - {provider: google-cloud-platform, increment_s: 1, minimum_s: 60, note: "Compute Engine: per second, 1 minute minimum."}
+  - {provider: microsoft-azure, increment_s: 1, minimum_s: 60, note: "Virtual Machines: per second, 1 minute minimum."}
+  - {provider: oracle-cloud, increment_s: 1, minimum_s: 60, note: "Compute: per second, 1 minute minimum."}
+  - {provider: ibm-cloud, increment_s: 1, minimum_s: 60, note: "VPC virtual servers: per second, 1 minute minimum."}
+  - {provider: alibaba-cloud, increment_s: 1, minimum_s: 60, note: "ECS pay-as-you-go: per second."}
+  - {provider: huawei-cloud, increment_s: 1, minimum_s: 60, note: "ECS pay-per-use: per second, settled hourly."}
+  - {provider: tencent-cloud, increment_s: 1, minimum_s: 0, note: "CVM pay-as-you-go: per second."}
+  - {provider: exoscale, increment_s: 1, minimum_s: 0, note: "Compute: per second."}
+  - {provider: scaleway, increment_s: 60, minimum_s: 60, note: "Instances: per minute."}
+  - {provider: ovh-cloud, increment_s: 3600, minimum_s: 3600, note: "Public Cloud instances: per hour started."}
+  - {increment_s: 3600, minimum_s: 3600, note: "Any other provider: per hour started (conservative)."}

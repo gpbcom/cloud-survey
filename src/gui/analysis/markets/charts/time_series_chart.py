@@ -32,12 +32,13 @@ class TimeSeriesChart(QWidget):
     Attributes:
         AXIS_WIDTH (ClassVar[int]): The narrowest value axis, left of the plot (wider for longer labels).
         STRIP_ROW (ClassVar[int]): The height of a row of event labels, above the legend.
-        STRIP_ROWS (ClassVar[int]): The rows of event labels.
+        STRIP_ROWS (ClassVar[int]): The rows of event labels (none reserved without event).
         LEGEND_ROW (ClassVar[int]): The height of a row of the legend.
         LEGEND_ROWS (ClassVar[int]): The rows of the legend shown before its other entries fold into `+N more`.
         MORE_KEY (ClassVar[str]): The key of the legend entry unfolding (or folding) the legend.
         AXIS_HEIGHT (ClassVar[int]): The height of the year axis, below the plot.
         RIGHT (ClassVar[int]): The margin right of the plot.
+        SIDE_WIDTH (ClassVar[int]): The widest legend column, right of the plot (`legend_side`).
         PLOT_HEIGHT (ClassVar[int]): The preferred height of the plot.
         TICK_SPACING (ClassVar[int]): The fewest pixels between two year ticks.
         YEAR_STEPS (ClassVar[Tuple[int, ...]]): The year steps the axis chooses from.
@@ -71,6 +72,8 @@ class TimeSeriesChart(QWidget):
         message (str): What the chart says when it has nothing to draw.
         legend (List[Tuple[QRectF, str]]): The legend entries of the last paint, for the mouse.
         legend_open (bool): Whether the whole legend is shown (unfolded by its `+N more` entry).
+        legend_side (bool): Whether the legend is a column right of the plot (the plot then takes the whole height),
+            else rows above it.
         dot_hits (List[Tuple[QPointF, ChartDot]]): The dots of the last paint, for the mouse.
         markers (EventMarkers): Paints the event markers (shared with the leaders chart).
         zoom (ChartZoom): Zooms the years (drag, Ctrl+wheel), reset by a double-click or Escape.
@@ -97,6 +100,7 @@ class TimeSeriesChart(QWidget):
     MORE_KEY: ClassVar[str] = "legend:more"
     AXIS_HEIGHT: ClassVar[int] = 24
     RIGHT: ClassVar[int] = 16
+    SIDE_WIDTH: ClassVar[int] = 240
     PLOT_HEIGHT: ClassVar[int] = 300
     TICK_SPACING: ClassVar[int] = 56
     YEAR_STEPS: ClassVar[Tuple[int, ...]] = (1, 2, 5, 10, 20)
@@ -137,6 +141,7 @@ class TimeSeriesChart(QWidget):
         self.message = "Loading..."
         self.legend: List[Tuple[QRectF, str]] = []
         self.legend_open = False
+        self.legend_side = False
         self.dot_hits: List[Tuple[QPointF, ChartDot]] = []
         self.markers = EventMarkers(theme, self.logger)
         self.zoom = ChartZoom(self, zoom_y=False, logger=self.logger)
@@ -266,6 +271,48 @@ class TimeSeriesChart(QWidget):
         widest = max(metrics.horizontalAdvance(self._format(value) + "00") for value in (min(values), max(values)))
         return max(self.AXIS_WIDTH, widest + 6)
 
+    def _strip_height(self) -> int:
+        """Get the height of the strip of event labels above the plot.
+
+        Returns:
+            int: The rows of labels, 0 without event (the plot then takes their height).
+        """
+        return self.STRIP_ROW * self.STRIP_ROWS if self.events else 0
+
+    def _side_width(self) -> int:
+        """Get the width of the legend column (`legend_side`), 0 for a legend in rows.
+
+        Returns:
+            int: The width, the widest label's at most `SIDE_WIDTH`.
+        """
+        if not self.legend_side or not self.lines:
+            return 0
+        metrics = self.fontMetrics()
+        return min(self.SIDE_WIDTH, max(metrics.horizontalAdvance(line.label) for line in self.lines) + 34)
+
+    def _side_layout(self, top: float) -> Tuple[List[Tuple[QRectF, ChartLine]], Optional[Tuple[QRectF, str]]]:
+        """Lay the legend entries out in a column right of the plot, folded past the height of the chart.
+
+        Args:
+            top (float): The top of the column.
+
+        Returns:
+            Tuple[List[Tuple[QRectF, ChartLine]], Optional[Tuple[QRectF, str]]]: The box of each line's entry shown,
+                and the box and text of the entry unfolding (or folding) the legend, `None` when it all fits.
+        """
+        width = self._side_width()
+        x = float(self.width() - width)
+        fits = max(int((self.height() - top - self.AXIS_HEIGHT) // self.LEGEND_ROW) - 1, 1)
+        shown = self.lines if self.legend_open or len(self.lines) <= fits + 1 else self.lines[:fits]
+        boxes = [
+            (QRectF(x, top + index * self.LEGEND_ROW, width - 4, self.LEGEND_ROW - 2), line)
+            for index, line in enumerate(shown)
+        ]
+        if len(shown) == len(self.lines) and not self.legend_open:
+            return boxes, None
+        label = "Fewer" if self.legend_open else f"+{len(self.lines) - len(shown)} more"
+        return boxes, (QRectF(x, top + len(shown) * self.LEGEND_ROW, width - 4, self.LEGEND_ROW - 2), label)
+
     def _legend_layout(self) -> Tuple[List[Tuple[QRectF, ChartLine]], Optional[Tuple[QRectF, str]]]:
         """Lay the legend entries out in rows, below the event strip, folded past `LEGEND_ROWS` rows.
 
@@ -274,7 +321,9 @@ class TimeSeriesChart(QWidget):
                 and the box and text of the entry unfolding (or folding) the legend, `None` when it all fits.
         """
         metrics = self.fontMetrics()
-        top = self.STRIP_ROW * self.STRIP_ROWS + 6
+        top = self._strip_height() + 6
+        if self.legend_side:
+            return self._side_layout(float(top))
         left = self._axis_width()
         right = self.width() - self.RIGHT
         x, y, row = float(left), float(top), 1
@@ -313,10 +362,10 @@ class TimeSeriesChart(QWidget):
         """
         boxes, more = self._legend_layout()
         bottoms = [box.bottom() for box, _ in boxes] + ([more[0].bottom()] if more else [])
-        legend_bottom = max(bottoms) if bottoms else float(self.STRIP_ROW * self.STRIP_ROWS)
+        legend_bottom = max(bottoms) if bottoms and not self.legend_side else float(self._strip_height())
         top = legend_bottom + 8
         left = self._axis_width()
-        width = max(self.width() - left - self.RIGHT, 80)
+        width = max(self.width() - left - self.RIGHT - self._side_width(), 80)
         height = max(self.height() - top - self.AXIS_HEIGHT, 60)
         return QRectF(left, top, width, height)
 
@@ -469,6 +518,10 @@ class TimeSeriesChart(QWidget):
         Args:
             painter (QPainter): The painter.
             frame (PlotFrame): The frame.
+
+        Notes:
+            A point with no neighbour to join (a line of one month, or one cut off by gaps) is drawn as a dot: a path
+            of one point draws nothing.
         """
         painter.save()
         painter.setClipRect(frame.area)
@@ -479,28 +532,25 @@ class TimeSeriesChart(QWidget):
             color = QColor(line.color)
             painter.setPen(QPen(color, 1.8, Qt.PenStyle.DashLine if line.dashed else Qt.PenStyle.SolidLine))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            path = QPainterPath()
-            started = False
+            segments: List[List[QPointF]] = []
+            broken = True
             previous: Optional[date] = None
             for day, value in line.points:
                 if self.log_y and value <= 0:
-                    started = False
+                    broken = True
                     continue
-                point = frame.map(self._year(day), value)
-                if previous is not None and (day - previous).days > gap:
-                    started = False
-                previous = day
-                if started:
-                    path.lineTo(point)
-                else:
-                    path.moveTo(point)
-                    started = True
+                if broken or (previous is not None and (day - previous).days > gap):
+                    segments.append([])
+                broken, previous = False, day
+                segments[-1].append(frame.map(self._year(day), value))
+            path = QPainterPath()
+            for segment in segments:
+                path.addPolygon(QPolygonF(segment))
             painter.drawPath(path)
-            if line.dots:
-                painter.setBrush(color)
-                for day, value in line.points:
-                    if value > 0 or not self.log_y:
-                        painter.drawEllipse(frame.map(self._year(day), value), 3.0, 3.0)
+            painter.setBrush(color)
+            dots = [point for segment in segments for point in segment] if line.dots else []
+            for point in dots or [segment[0] for segment in segments if len(segment) == 1]:
+                painter.drawEllipse(point, 3.0, 3.0)
         painter.restore()
 
     def _paint_dots(self, painter: QPainter, frame: PlotFrame) -> None:
@@ -685,6 +735,15 @@ class TimeSeriesChart(QWidget):
         self.derivative = derivative
         self._apply()
         self.logger.debug("Time chart in %s mode.", "derivative" if derivative else "values")
+
+    def set_legend_side(self, side: bool) -> None:
+        """Put the legend in a column right of the plot, or in rows above it.
+
+        Args:
+            side (bool): Whether the legend is a column (the plot then takes the whole height).
+        """
+        self.legend_side = side
+        self.update()
 
     def sizeHint(self) -> QSize:
         """Get the preferred size (Qt override).

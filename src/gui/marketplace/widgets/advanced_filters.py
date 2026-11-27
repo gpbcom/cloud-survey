@@ -78,7 +78,7 @@ class AdvancedSoftwareFilters(QFrame):
 
     changed = pyqtSignal()
 
-    def __init__(self, theme: Theme, logger: Optional[Logger] = None, software_fields: bool = True) -> None:   # noqa: E501
+    def __init__(self, theme: Theme, logger: Optional[Logger] = None, software_fields: bool = True) -> None:  # noqa: E501
         """Build the panel, every filter cleared.
 
         Args:
@@ -100,10 +100,10 @@ class AdvancedSoftwareFilters(QFrame):
         self.publisher_box.setToolTip("The publisher: type a name, or pick one of the most frequent ones")
         self.source_label_box = SourceLabelPicker(self.logger)
         self.audience_box = self._audience_box()
-        self.added_after_box, self.added_before_box = self._date_box(), self._date_box()   # noqa: E501
-        self.updated_after_box, self.updated_before_box = self._date_box(), self._date_box()   # noqa: E501
-        self.deleted_after_box, self.deleted_before_box = self._date_box(), self._date_box()   # noqa: E501
-        self.added_source_box, self.updated_source_box = self._source_box(), self._source_box()   # noqa: E501
+        self.added_after_box, self.added_before_box = self._date_box(), self._date_box()  # noqa: E501
+        self.updated_after_box, self.updated_before_box = self._date_box(), self._date_box()  # noqa: E501
+        self.deleted_after_box, self.deleted_before_box = self._date_box(), self._date_box()  # noqa: E501
+        self.added_source_box, self.updated_source_box = self._source_box(), self._source_box()  # noqa: E501
         self.precision_box = self._precision_box()
         self.reset_button = QPushButton("Reset")
         self.reset_button.setToolTip("Clear every filter of this panel")
@@ -196,7 +196,7 @@ class AdvancedSoftwareFilters(QFrame):
         choices += [(f"⚠ {self.theme.CAVEAT_LABELS[caveat]}", (None, (caveat,))) for caveat in DateCaveat]
         for label, choice in choices:
             box.addItem(label, choice)
-        self.logger.debug("Date precision filter built: %d choices.", len(choices))   # noqa: E501
+        self.logger.debug("Date precision filter built: %d choices.", len(choices))  # noqa: E501
         return box
 
     def _audience_box(self) -> QComboBox:
@@ -248,19 +248,19 @@ class AdvancedSoftwareFilters(QFrame):
             texts.addWidget(box)
         pickers = FlowLayout(gap=12, logger=self.logger)
         if self.software_fields:
-            pickers.addWidget(self._group(QLabel("Publisher"), self.publisher_box))   # noqa: E501
+            pickers.addWidget(self._group(QLabel("Publisher"), self.publisher_box))  # noqa: E501
         else:
             self.publisher_box.setParent(self)
             self.publisher_box.setVisible(False)
-        pickers.addWidget(self._group(QLabel("Source label"), self.source_label_box))   # noqa: E501
-        pickers.addWidget(self._group(QLabel("Audience"), self.audience_box)) 
+        pickers.addWidget(self._group(QLabel("Source label"), self.source_label_box))  # noqa: E501
+        pickers.addWidget(self._group(QLabel("Audience"), self.audience_box))
         dates = FlowLayout(gap=12, logger=self.logger)
         for label, after, before, extra in (
-            ("Added from", self.added_after_box, self.added_before_box, self.added_source_box),   # noqa: E501
+            ("Added from", self.added_after_box, self.added_before_box, self.added_source_box),  # noqa: E501
             ("Updated from", self.updated_after_box, self.updated_before_box, self.updated_source_box),
-            ("Deleted from", self.deleted_after_box, self.deleted_before_box, self.precision_box),   # noqa: E501
+            ("Deleted from", self.deleted_after_box, self.deleted_before_box, self.precision_box),  # noqa: E501
         ):
-            dates.addWidget(self._group(QLabel(label), after, QLabel("to"), before, extra))   # noqa: E501
+            dates.addWidget(self._group(QLabel(label), after, QLabel("to"), before, extra))  # noqa: E501
         dates.addWidget(self.reset_button)
         for line in (texts, pickers, dates):
             layout.addLayout(line)
@@ -308,7 +308,7 @@ class AdvancedSoftwareFilters(QFrame):
         self.logger.debug("Date bound %s read: %s.", chosen.toString("yyyy-MM-dd"), bound)
         return bound.astimezone(UTC)
 
-    def _date_filter(self, after: QDateEdit, before: QDateEdit, source: Optional[QComboBox]) -> DateFilter:   # noqa: E501
+    def _date_filter(self, after: QDateEdit, before: QDateEdit, source: Optional[QComboBox]) -> DateFilter:  # noqa: E501
         """Read the filter of a date.
 
         Args:
@@ -341,7 +341,7 @@ class AdvancedSoftwareFilters(QFrame):
             facets (SoftwareFacets): The counts of the listed
                 software (see `MarketplaceRepository.facets`).
         """
-        publishers = sorted(facets.by_publisher.items(), key=lambda entry: entry[0].casefold())   # noqa: E501
+        publishers = sorted(facets.by_publisher.items(), key=lambda entry: entry[0].casefold())  # noqa: E501
         self._fill_picker(self.publisher_box, [(publisher, [publisher]) for publisher, _ in publishers])
         completer = QCompleter([publisher for publisher, _ in publishers], self.publisher_box)
         completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
@@ -372,17 +372,17 @@ class AdvancedSoftwareFilters(QFrame):
             can filter the table.
         """
         if item_filter is not ItemFilter.PUBLISHERS:
-            self.logger.debug("The filter %s is not one of the panel.", item_filter.value)   # noqa: E501
+            self.logger.debug("The filter %s is not one of the panel.", item_filter.value)  # noqa: E501
             return False
         box = self.publisher_box
         wanted = [value]
         index = box.findData(wanted)
         if index < 0:
-            self.logger.debug("Adding %r to the %s picker.", value, item_filter.value)   # noqa: E501
+            self.logger.debug("Adding %r to the %s picker.", value, item_filter.value)  # noqa: E501
             box.addItem(value, wanted)
             index = box.count() - 1
         box.setCurrentIndex(index)
-        self.logger.info("Advanced filter %s set to %r.", item_filter.value, value)   # noqa: E501
+        self.logger.info("Advanced filter %s set to %r.", item_filter.value, value)  # noqa: E501
         return True
 
     def active_count(self) -> int:
@@ -408,7 +408,7 @@ class AdvancedSoftwareFilters(QFrame):
         ]
         publisher = self.publisher_box.currentText().strip() not in ("", self.PICKER_ANY)
         count = sum(bool(text.strip()) for text in texts) + int(publisher) + int(self.source_label_box.is_filtering())
-        count += sum(box.currentIndex() > 0 for box in boxes) + sum(box.date() != self.NO_DATE for box in dates)   # noqa: E501
+        count += sum(box.currentIndex() > 0 for box in boxes) + sum(box.date() != self.NO_DATE for box in dates)  # noqa: E501
         self.logger.debug("%d advanced filters set.", count)
         return count
 
@@ -422,24 +422,24 @@ class AdvancedSoftwareFilters(QFrame):
             ItemQuery: The query with the filters of the panel.
         """
         publisher = self.publisher_box.currentText().strip()
-        audiences: Optional[List[SoftwareAudience]] = self.audience_box.currentData()   # noqa: E501
+        audiences: Optional[List[SoftwareAudience]] = self.audience_box.currentData()  # noqa: E501
         approximate, caveats = self.precision_box.currentData()
         filtered = query.model_copy(
             update={
                 "name": self.name_box.text().strip() or None,
                 "description": self.description_box.text().strip() or None,
                 "url": self.url_box.text().strip() or None,
-                "publishers": [publisher] if publisher and publisher != self.PICKER_ANY else [],   # noqa: E501
+                "publishers": [publisher] if publisher and publisher != self.PICKER_ANY else [],  # noqa: E501
                 "source_labels": self.source_label_box.picked(),
                 "audiences": list(audiences or []),
-                "added": self._date_filter(self.added_after_box, self.added_before_box, self.added_source_box),   # noqa: E501
-                "updated": self._date_filter(self.updated_after_box, self.updated_before_box, self.updated_source_box),   # noqa: E501
-                "deleted": self._date_filter(self.deleted_after_box, self.deleted_before_box, None),   # noqa: E501
+                "added": self._date_filter(self.added_after_box, self.added_before_box, self.added_source_box),  # noqa: E501
+                "updated": self._date_filter(self.updated_after_box, self.updated_before_box, self.updated_source_box),  # noqa: E501
+                "deleted": self._date_filter(self.deleted_after_box, self.deleted_before_box, None),  # noqa: E501
                 "approximate": approximate,
                 "caveats": list(caveats),
             }
         )
-        self.logger.debug("Advanced filters applied: %d set.", self.active_count())   # noqa: E501
+        self.logger.debug("Advanced filters applied: %d set.", self.active_count())  # noqa: E501
         return filtered
 
     def reset(self) -> None:

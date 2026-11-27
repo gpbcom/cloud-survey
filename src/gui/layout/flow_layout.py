@@ -53,7 +53,7 @@ class FlowLayout(QLayout):
             bool: Whether its widget expands horizontally.
         """
         widget = item.widget()
-        return widget is not None and bool(widget.sizePolicy().expandingDirections() & Qt.Orientation.Horizontal) # noqa: E501
+        return widget is not None and bool(widget.sizePolicy().expandingDirections() & Qt.Orientation.Horizontal)  # noqa: E501
 
     def _place_line(self, line: List[QLayoutItem], left: int, top: int, width: int, height: int) -> None:
         """Give the items of a line their geometry, the room left shared between the expanding ones.

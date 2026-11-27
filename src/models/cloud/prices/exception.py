@@ -932,3 +932,163 @@ class InvalidEmployeesError(PriceFieldError):
     """
 
     FIELD: ClassVar[str] = "company size"
+
+
+class InvalidHoursPerDayError(PriceFieldError):
+    """Raised when the `hours_per_day` of a usage assumption or an item usage is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "hours a day"
+
+
+class InvalidActiveDaysError(PriceFieldError):
+    """Raised when the `active_days` of a usage assumption or an item usage is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "active days a month"
+
+
+class InvalidUptimeError(PriceFieldError):
+    """Raised when the `uptime` of a usage assumption or an item usage is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "uptime"
+
+
+class InvalidScaleError(PriceFieldError):
+    """Raised when the `scale` of a usage assumption or an item usage is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "scale factor"
+
+
+class InvalidUsersError(PriceFieldError):
+    """Raised when the `users` of a usage assumption or an item usage is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "active users"
+
+
+class InvalidRequestsPerUserError(PriceFieldError):
+    """Raised when the `requests_per_user_day` of a usage assumption or an item usage is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "requests per user and day"
+
+
+class InvalidEgressPerUserError(PriceFieldError):
+    """Raised when the `egress_gib_per_user` of a usage assumption or an item usage is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "egress per user"
+
+
+class InvalidStorageGrowthError(PriceFieldError):
+    """Raised when the `storage_growth` of a usage assumption or an item usage is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "monthly storage growth"
+
+
+class InvalidRunMinutesError(PriceFieldError):
+    """Raised when the `run_minutes` of a usage assumption or an item usage is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "run length"
+
+
+class InvalidDriverError(PriceFieldError):
+    """Raised when the `driver` of a usage assumption or an item usage is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "usage driver"
+
+
+class InvalidDriverCountError(PriceFieldError):
+    """Raised when the `count` of a usage assumption or an item usage is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "driver count"
+
+
+class InvalidDriverRateError(PriceFieldError):
+    """Raised when the `rate` of a usage assumption or an item usage is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "driver rate"
+
+
+class InvalidAssumptionsError(PriceFieldError):
+    """Raised when the `assumptions` of a usage assumption or an item usage is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "usage assumptions"
+
+
+class InvalidUsageError(PriceFieldError):
+    """Raised when the `usage` of a usage assumption or an item usage is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "item usage"
+
+
+class InvalidFallbacksError(PriceFieldError):
+    """Raised when the `fallbacks` of a usage item is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "item fallbacks"
+
+
+class InvalidOptionalError(PriceFieldError):
+    """Raised when the `optional` of a usage item is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "optional flag"

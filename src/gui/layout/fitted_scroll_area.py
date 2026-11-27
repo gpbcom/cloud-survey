@@ -21,7 +21,7 @@ class FittedScrollArea(QScrollArea):
         natural height of its widget (e.g. one row per bar), and
         scrolls below `scroll_height`: a widget shorter than that
         keeps its own height. It fits again whenever its
-        widget asks for a new geometry (its rows changed), so that 
+        widget asks for a new geometry (its rows changed), so that
         the extra room goes to the other charts of the
         column rather than below a short chart.
     """

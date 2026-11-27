@@ -9,10 +9,8 @@ from pathlib import Path
 from typing import Final, List, Tuple
 
 # Third Party Imports.
-from pydantic import ValidationError
-
-from analytics.archive.backfill_run import ArchiveBackfillRun
 from analytics.archive.exception import ArchiveError
+from analytics.archive.price_history_run import PriceHistoryRun
 from analytics.archive.survey_run import ArchiveSurveyRun
 from analytics.companies.companies_run import CompaniesRun
 from analytics.companies.exception import CompaniesAnalyticsError
@@ -22,20 +20,21 @@ from analytics.metrics.metric_measurer import MetricMeasurer
 from analytics.metrics.trends.trend_metric_bridge import TrendMetricBridge
 from analytics.prices.price_collector import PriceCollector
 from analytics.prices.prices_run import PricesRun
+from analytics.prices.prices_settings_reader import PricesSettingsReader
 
 # First Party Imports.
 from analytics.pricing.comparison.comparison_fill import ComparisonFill
 from analytics.pricing.exception import PricingError
+from conf.env_file_loader import EnvFileLoader
 from crawler.enums import CrawlSource
 from crawler.exception import CrawlerError, EmptyCrawlError
 from crawler.factory import CrawlerFactory
 from crawler.runner import CatalogueRunner
-from curated.bundle.settings_reader import SettingsReader
 from curated.exception import CuratedError
 from llm.exception import LLMError
 from logger import setup_logging
+from models.archive.enums import BackfillArchive
 from models.cloud.enums import CloudProvider
-from models.cloud.prices.settings.prices_settings import PricesSettings
 from models.companies.enums import CompanyFeed
 from models.markets.crawl_scope import CrawlScope
 from models.markets.enums import MarketFeed
@@ -48,10 +47,7 @@ from storage.storage import Storage
 ALL_TARGETS: Final[str] = "all"
 MISSING_TARGETS: Final[str] = "missing"
 AWS_VERSIONS_TARGET: Final[str] = "aws-versions"
-AWS_ARCHIVE_TARGET: Final[str] = "aws"
-WAYBACK_TARGET: Final[str] = "wayback"
-SOURCES_TARGET: Final[str] = "sources"
-COMMON_CRAWL_TARGET: Final[str] = "common-crawl"
+COMMON_CRAWL_TARGET: Final[str] = BackfillArchive.COMMON_CRAWL.value
 SOURCES: Final[Tuple[str, ...]] = tuple(CrawlSource)
 IMPORT_DIR_VARIABLE: Final[str] = "CRAWLER_IMPORT_DIR"
 IMPORT_REPLACE_VARIABLE: Final[str] = "CRAWLER_IMPORT_REPLACE"
@@ -60,6 +56,49 @@ MARKETS_AREAS_VARIABLE: Final[str] = "MARKETS_AREAS"
 MARKETS_LISTINGS_VARIABLE: Final[str] = "MARKETS_LISTINGS"
 MARKETS_SINCE_VARIABLE: Final[str] = "MARKETS_SINCE"
 COMPANIES_VARIABLE: Final[str] = "COMPANIES"
+
+
+def market_feeds(target: str, logger: Logger) -> List[MarketFeed]:
+    """Read the markets sources of a run from `CRAWLER_TARGET`.
+
+    Args:
+        target (str): The target: empty or `all` for every source, else sources separated by commas.
+        logger (Logger): The program logger.
+
+    Returns:
+        List[MarketFeed]: The sources, in the order a full crawl runs them (the World Bank weights join StatCounter,
+            the union estimates need them).
+    """
+    names = {name.strip().casefold() for name in target.split(",") if name.strip()}
+    if not names or ALL_TARGETS in names:
+        return list(CrawlerFactory.MARKETS_MAP)
+    unknown = sorted(names - {feed.value for feed in MarketFeed})
+    if unknown:
+        logger.warning("Unknown markets sources ignored: %s (expected %s).", ", ".join(unknown), ", ".join(MarketFeed))
+    if MarketFeed.STATCOUNTER in names:
+        names.add(MarketFeed.WORLD_BANK)
+    return [feed for feed in CrawlerFactory.MARKETS_MAP if feed.value in names]
+
+
+def company_feeds(target: str, logger: Logger) -> List[CompanyFeed]:
+    """Read the companies sources of a run from `CRAWLER_TARGET`.
+
+    Args:
+        target (str): The target: empty or `all` for every source, else sources separated by commas.
+        logger (Logger): The program logger.
+
+    Returns:
+        List[CompanyFeed]: The sources, in the order a full crawl runs them (the patent pages after the search).
+    """
+    names = {name.strip().casefold() for name in target.split(",") if name.strip()}
+    every = [*CrawlerFactory.COMPANIES_MAP, *CompaniesRun.LOCAL_FEEDS]
+    if not names or ALL_TARGETS in names:
+        return [feed for feed in every if feed not in CompaniesRun.ON_DEMAND_FEEDS]
+    unknown = sorted(names - {feed.value for feed in CompanyFeed})
+    if unknown:
+        expected = ", ".join(CompanyFeed)
+        logger.warning("Unknown companies sources ignored: %s (expected %s).", ", ".join(unknown), expected)
+    return [feed for feed in every if feed.value in names]
 
 
 async def crawl_catalogues(runner: CatalogueRunner, target: str, logger: Logger) -> None:
@@ -217,28 +256,6 @@ async def collect_metrics(runner: CatalogueRunner, storage: Storage, logger: Log
     logger.info("%d provider metrics computed again.", written)
 
 
-def market_feeds(target: str, logger: Logger) -> List[MarketFeed]:
-    """Read the markets sources of a run from `CRAWLER_TARGET`.
-
-    Args:
-        target (str): The target: empty or `all` for every source, else sources separated by commas.
-        logger (Logger): The program logger.
-
-    Returns:
-        List[MarketFeed]: The sources, in the order a full crawl runs them (the World Bank weights join StatCounter,
-            the union estimates need them).
-    """
-    names = {name.strip().casefold() for name in target.split(",") if name.strip()}
-    if not names or ALL_TARGETS in names:
-        return list(CrawlerFactory.MARKETS_MAP)
-    unknown = sorted(names - {feed.value for feed in MarketFeed})
-    if unknown:
-        logger.warning("Unknown markets sources ignored: %s (expected %s).", ", ".join(unknown), ", ".join(MarketFeed))
-    if MarketFeed.STATCOUNTER in names:
-        names.add(MarketFeed.WORLD_BANK)
-    return [feed for feed in CrawlerFactory.MARKETS_MAP if feed.value in names]
-
-
 async def collect_markets(runner: CatalogueRunner, storage: Storage, target: str, logger: Logger) -> None:
     """Crawl the market shares, stock prices and exchange rates, measure them and write them.
 
@@ -278,27 +295,6 @@ async def collect_markets(runner: CatalogueRunner, storage: Storage, target: str
         logger.error("The markets data are unavailable.")
         return
     logger.info("Markets crawl over: %d rows written from %s.", written, ", ".join(feed.value for feed in feeds))
-
-
-def company_feeds(target: str, logger: Logger) -> List[CompanyFeed]:
-    """Read the companies sources of a run from `CRAWLER_TARGET`.
-
-    Args:
-        target (str): The target: empty or `all` for every source, else sources separated by commas.
-        logger (Logger): The program logger.
-
-    Returns:
-        List[CompanyFeed]: The sources, in the order a full crawl runs them (the patent pages after the search).
-    """
-    names = {name.strip().casefold() for name in target.split(",") if name.strip()}
-    every = [*CrawlerFactory.COMPANIES_MAP, *CompaniesRun.LOCAL_FEEDS]
-    if not names or ALL_TARGETS in names:
-        return [feed for feed in every if feed not in CompaniesRun.ON_DEMAND_FEEDS]
-    unknown = sorted(names - {feed.value for feed in CompanyFeed})
-    if unknown:
-        expected = ", ".join(CompanyFeed)
-        logger.warning("Unknown companies sources ignored: %s (expected %s).", ", ".join(unknown), expected)
-    return [feed for feed in every if feed.value in names]
 
 
 async def collect_companies(runner: CatalogueRunner, target: str, logger: Logger) -> None:
@@ -344,28 +340,6 @@ async def import_json(storage: Storage, logger: Logger) -> None:
     logger.info("%d files imported (%d items) from %s.", len(imported), sum(imported.values()), folder)
 
 
-def read_prices_settings(logger: Logger) -> PricesSettings:
-    """Read the resource caps of the price crawl (the `prices` block of `conf/settings.yaml`).
-
-    Args:
-        logger (Logger): The program logger.
-
-    Returns:
-        PricesSettings: The settings, the defaults when the block cannot be read.
-    """
-    try:
-        settings = PricesSettings.model_validate(SettingsReader(logger=logger).block("prices"))
-    except (CuratedError, ValidationError) as e:
-        logger.error("The prices settings cannot be read, the defaults are used: %s", e)
-        return PricesSettings()
-    logger.debug(
-        "Prices settings read: %d ms between requests, merges up to %d s.",
-        settings.request_delay_ms,
-        settings.merge_timeout_s,
-    )
-    return settings
-
-
 async def collect_prices(runner: CatalogueRunner, target: str, logger: Logger) -> None:
     """Crawl the prices and free offers of the target providers (or `all` of them), within the resource caps.
 
@@ -387,7 +361,7 @@ async def collect_prices(runner: CatalogueRunner, target: str, logger: Logger) -
         if unknown:
             logger.warning("Unknown providers ignored: %s (known: %s).", ", ".join(unknown), ", ".join(sorted(known)))
         providers = [known[name] for name in sorted(names & set(known))]
-    settings = read_prices_settings(logger)
+    settings = PricesSettingsReader(logger).read()
     logger.info("Crawling the prices of %d providers.", len(providers))
     results = await PricesRun(runner, settings, logger).run(providers)
     changed = sum(closed + inserted for closed, inserted in results.values())
@@ -487,11 +461,11 @@ async def survey_price_archive(target: str, logger: Logger) -> None:
     logger.info("Archive survey written: %d targets of %d providers.", len(survey.rows), len(survey.providers()))
 
 
-async def backfill_price_history(storage: Storage, target: str, logger: Logger) -> None:
+async def backfill_price_history(runner: CatalogueRunner, target: str, logger: Logger) -> None:
     """Read the archived past prices into the price history (`CRAWLER_TARGET`: the archives and providers read).
 
     Args:
-        storage (Storage): The open storage.
+        runner (CatalogueRunner): The crawl runner (its storage is open).
         target (str): The archives read, separated by commas: `aws` (the AWS Price List archive), `wayback` (the
             Internet Archive captures of the pricing pages), `sources` (the Internet Archive captures of the live
             price sources, replayed by the live crawlers), `common-crawl` (the Common Crawl captures of both), of
@@ -501,36 +475,28 @@ async def backfill_price_history(storage: Storage, target: str, logger: Logger) 
 
     Notes:
         It resumes where it stopped: the versions and captures already read are recorded as price sources. Survey
-        the archives first (`CRAWLER_SOURCE=price-history-survey`).
+        the archives first (`CRAWLER_SOURCE=price-history-survey`). The GUI's "Fill the price history" runs the
+        survey of the missing targets, then this backfill and the service matching at once (`PriceHistoryRun`).
+        The archives are read a lane per host at once: AWS, the Internet Archive (`wayback`, then `sources`),
+        Common Crawl.
     """
     names = {name.strip().casefold() for name in target.split(",") if name.strip()}
     providers = [provider for provider in CloudProvider if provider.value in names]
-    archives = names & {AWS_ARCHIVE_TARGET, WAYBACK_TARGET, SOURCES_TARGET, COMMON_CRAWL_TARGET}
-    every = not names or ALL_TARGETS in names or not archives
-    run = ArchiveBackfillRun(storage, logger=logger)
-    changed = 0
-    try:
-        if AWS_ARCHIVE_TARGET in names or (every and (not providers or CloudProvider.AWS in providers)):
-            ended, inserted = await run.aws()
-            logger.info("AWS price history: %d rows ended, %d inserted.", ended, inserted)
-            changed += ended + inserted
-        if every or WAYBACK_TARGET in names:
-            ended, inserted = await run.wayback(providers or None)
-            logger.info("Internet Archive price history: %d rows ended, %d inserted.", ended, inserted)
-            changed += ended + inserted
-        if every or SOURCES_TARGET in names:
-            ended, inserted = await run.sources(providers or None)
-            logger.info("Archived price sources history: %d rows ended, %d inserted.", ended, inserted)
-            changed += ended + inserted
-        if every or COMMON_CRAWL_TARGET in names:
-            ended, inserted = await run.common_crawl(providers or None)
-            logger.info("Common Crawl price history: %d rows ended, %d inserted.", ended, inserted)
-            changed += ended + inserted
-        logger.debug("%d price rows ended or inserted by the backfill.", changed)
-        compared = await ComparisonFill(storage, logger=logger).fill(changed=changed)
-        logger.info("%d prices compared after the backfill.", compared)
-    except (ArchiveError, CrawlerError, StorageError, PricingError) as e:
-        logger.error("The price history backfill failed: %s", e)
+    archives = {archive for archive in BackfillArchive if archive.value in names}
+    if not names or ALL_TARGETS in names or not archives:
+        archives |= set(BackfillArchive)
+        if providers and CloudProvider.AWS not in providers and BackfillArchive.AWS.value not in names:
+            archives.discard(BackfillArchive.AWS)
+    fill = await PriceHistoryRun(runner, logger).backfill(providers, archives)
+    for failure in fill.failures:
+        logger.error(failure)
+    logger.info(
+        "Price history backfilled: %d rows ended, %d inserted, %d prices compared, %d archives failed.",
+        fill.ended,
+        fill.inserted,
+        fill.compared,
+        len(fill.failures),
+    )
 
 
 async def compare_price_keys(storage: Storage, target: str, logger: Logger) -> None:
@@ -604,7 +570,7 @@ async def run_source(source: CrawlSource, target: str, storage: Storage, logger:
             await survey_price_archive(target, logger)
         case CrawlSource.PRICE_HISTORY:
             logger.info("Source %s: backfilling the price history of %r.", source.value, target)
-            await backfill_price_history(storage, target, logger)
+            await backfill_price_history(runner, target, logger)
         case CrawlSource.PRICE_COMPARE_KEYS:
             logger.info("Source %s: computing the price compare keys of %r.", source.value, target)
             await compare_price_keys(storage, target, logger)
@@ -667,6 +633,7 @@ async def main() -> None:
     """
     logger: Logger = getLogger(__name__)
     logger.info("Starting the crawler.")
+    EnvFileLoader(logger).load()
     raw = os.getenv("CRAWLER_SOURCE", CrawlSource.CATALOGUE).strip().casefold() or CrawlSource.CATALOGUE
     if raw not in SOURCES:
         logger.error("Unknown crawl source %r: CRAWLER_SOURCE must be one of %s.", raw, ", ".join(SOURCES))
@@ -679,9 +646,7 @@ async def main() -> None:
     try:
         storage_settings = StorageSettingsReader().read()
         if source in (CrawlSource.PRICES, CrawlSource.PRICE_COVERAGE, CrawlSource.PRICE_HISTORY):
-            timeout = max(storage_settings.command_timeout_s, read_prices_settings(logger).merge_timeout_s)
-            storage_settings = storage_settings.model_copy(update={"command_timeout_s": timeout})
-            logger.info("The price statements may run %d s.", timeout)
+            storage_settings = PricesSettingsReader(logger).storage(storage_settings)
         async with Storage(storage_settings) as storage:
             await run_source(source, target, storage, logger)
     except StorageError as e:

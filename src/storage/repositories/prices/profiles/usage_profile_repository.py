@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from logging import Logger, getLogger
+from logging import Logger
 from typing import ClassVar, List, Optional
 
 # Third Party Imports.
@@ -16,12 +16,13 @@ from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.internals.names.name_key import NameKey
 from storage.mappers.row_store import RowStore
+from storage.repositories.base.repository_base import BaseRepository
 from storage.repositories.prices.profiles.internals.profiles.profile_page_parameters import ProfilePageParameters
 from storage.tables.base import Base
 from storage.tables.prices.usage_profile_row import UsageProfileRow
 
 
-class UsageProfileRepository:
+class UsageProfileRepository(BaseRepository):
     """Create, read, update, delete and list the workloads whose cost is compared across the providers.
 
     Attributes:
@@ -35,10 +36,8 @@ class UsageProfileRepository:
             the number restored.
         CLEAR_QUOTES (ClassVar[str]): The SQL removing the cached quotes of a profile.
         CONCEPTS (ClassVar[str]): The SQL of the names of the service concepts an item may price.
-        database (Database): The open database.
         table (Table): The `usage_profiles` table.
         rows (RowStore[UsageProfile]): The single-row operations.
-        logger (Logger): The repository logger.
 
     Notes:
         - A shipped profile (origin `crawler`, from `conf/prices/usage-profiles.yaml`) deleted by a person is only
@@ -77,8 +76,7 @@ class UsageProfileRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.logger = logger if logger else getLogger(__name__)
-        self.database = database
+        super().__init__(database, logger)
         self.table: Table = Base.metadata.tables[UsageProfileRow.__tablename__]
         self.rows = RowStore(database, self.table, UsageProfile, "usage profile")
         self.logger.debug("Repository of the usage profiles ready.")
@@ -105,7 +103,7 @@ class UsageProfileRepository:
             self.logger.error("The stored usage profile %s does not validate: %s", row.get("name"), e)
             raise StorageReadError("usage profile", str(e)) from e
 
-    async def _write(self, sql: str, key: NameKey) -> int:
+    async def _write_profile(self, sql: str, key: NameKey) -> int:
         """Run a write of one profile, then clear its cached quotes, in one transaction.
 
         Args:
@@ -145,7 +143,7 @@ class UsageProfileRepository:
             StorageWriteError: If a listed profile has that name or it cannot be written.
         """
         self.logger.debug("Creating the usage profile %s.", value.name)
-        if await self._write(self.PURGE, NameKey(name=value.name)):
+        if await self._write_profile(self.PURGE, NameKey(name=value.name)):
             self.logger.info("The deleted shipped usage profile %s is replaced by a new one.", value.name)
         created = await self.rows.create(value)
         self.logger.info("Usage profile %s created.", value.name)
@@ -164,12 +162,9 @@ class UsageProfileRepository:
             StorageReadError: If it cannot be read.
         """
         self.logger.debug("Reading the usage profile %s.", name)
-        try:
-            async with self.database.connect() as connection:
-                row = (await connection.execute(text(self.READ), NameKey(name=name))).mappings().first()
-        except SQLAlchemyError as e:
-            self.logger.error("The usage profile %s cannot be read: %s", name, e)
-            raise StorageReadError("usage profile", str(e)) from e
+        row = await self._fetch_first(
+            text(self.READ), "usage profile", "The usage profile %s cannot be read", name, parameters=NameKey(name=name)
+        )
         if row is None:
             self.logger.warning("No usage profile %s.", name)
             return None
@@ -193,7 +188,7 @@ class UsageProfileRepository:
             self.logger.warning("No usage profile %s to update.", value.name)
             return False
         updated = await self.rows.update(value)
-        await self._write(self.CLEAR_QUOTES, NameKey(name=value.name))
+        await self._write_profile(self.CLEAR_QUOTES, NameKey(name=value.name))
         self.logger.info("Usage profile %s updated.", value.name)
         return updated
 
@@ -211,10 +206,10 @@ class UsageProfileRepository:
         """
         self.logger.debug("Deleting the usage profile %s.", name)
         key = NameKey(name=name)
-        if await self._write(self.SOFT_DELETE, key):
+        if await self._write_profile(self.SOFT_DELETE, key):
             self.logger.info("Shipped usage profile %s marked deleted (restorable).", name)
             return True
-        deleted = bool(await self._write(self.HARD_DELETE, key))
+        deleted = bool(await self._write_profile(self.HARD_DELETE, key))
         if deleted:
             self.logger.info("Usage profile %s deleted.", name)
         else:

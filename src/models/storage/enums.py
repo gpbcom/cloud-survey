@@ -121,6 +121,8 @@ class StorageTable(StrEnum):
         FREE_TIER_STAGE (str): The free offers a running price crawl read, waiting to be merged (unlogged).
         PRICE_SOURCES (str): The price sources as last read (their version, for the incremental crawls).
         USAGE_PROFILES (str): The workloads whose cost is compared across the providers.
+        USAGE_ASSUMPTIONS (str): The usage assumptions and billing rules the workloads are costed under.
+        COST_REFERENCES (str): The reference costs of the use cases from credible public sources.
         PRICE_QUOTES (str): The monthly cost of each workload at each provider and region (a cache).
         PRICE_LINKS (str): The catalogue product of each priced service (service, source and product detail).
     """
@@ -174,6 +176,8 @@ class StorageTable(StrEnum):
     FREE_TIER_STAGE = "free_tier_stage"
     PRICE_SOURCES = "price_sources"
     USAGE_PROFILES = "usage_profiles"
+    USAGE_ASSUMPTIONS = "usage_assumptions"
+    COST_REFERENCES = "cost_references"
     PRICE_QUOTES = "price_quotes"
     PRICE_LINKS = "price_links"
 

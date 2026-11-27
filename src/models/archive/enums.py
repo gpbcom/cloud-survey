@@ -61,3 +61,20 @@ class ArchiveName(StrEnum):
 
     WAYBACK = "wayback"
     COMMON_CRAWL = "common-crawl"
+
+
+@unique
+class BackfillArchive(StrEnum):
+    """Enums representing the archives the price history backfill reads (`CRAWLER_TARGET` of the backfill).
+
+    Attributes:
+        AWS (str): The AWS Price List archive (every version of the offers).
+        WAYBACK (str): The Internet Archive captures of the pricing pages.
+        SOURCES (str): The Internet Archive captures of the live price sources, replayed by the live crawlers.
+        COMMON_CRAWL (str): The Common Crawl captures of the pricing pages and of the live price sources.
+    """
+
+    AWS = "aws"
+    WAYBACK = "wayback"
+    SOURCES = "sources"
+    COMMON_CRAWL = "common-crawl"

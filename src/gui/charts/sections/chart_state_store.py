@@ -21,6 +21,8 @@ class ChartStateStore:
         expanded_states (Dict[str, bool]): The expanded state of each chart key, without persistent settings.
         saved_axes (Dict[str, ChartAxes]): The axes of each chart key, without persistent settings.
         selected_views (Dict[str, str]): The view shown by each card with views, without persistent settings.
+        row_limits (Dict[str, int]): The number of rows each ranked chart shows (0 for every row), without
+            persistent settings.
         logger (Logger): The store logger.
 
     Notes:
@@ -44,6 +46,7 @@ class ChartStateStore:
         self.expanded_states: Dict[str, bool] = {}
         self.saved_axes: Dict[str, ChartAxes] = {}
         self.selected_views: Dict[str, str] = {}
+        self.row_limits: Dict[str, int] = {}
 
     ############################
     # Publicly Exposed Methods #
@@ -150,3 +153,33 @@ class ChartStateStore:
             self.selected_views[key] = view
         else:
             self.settings.setValue(f"{key}/view", view)
+
+    def row_limit(self, key: str) -> Optional[int]:
+        """Get how many rows a ranked chart showed last.
+
+        Args:
+            key (str): The chart key.
+
+        Returns:
+            Optional[int]: The number of rows, `None` for every row (a chart never limited).
+        """
+        if self.settings is None:
+            limit = self.row_limits.get(key, 0)
+        else:
+            value = self.settings.value(f"{key}/rows", 0)
+            limit = int(str(value)) if str(value).isdigit() else 0
+        self.logger.debug("Chart %s shows %s rows.", key, limit or "all its")
+        return limit or None
+
+    def set_row_limit(self, key: str, limit: Optional[int]) -> None:
+        """Remember how many rows a ranked chart shows.
+
+        Args:
+            key (str): The chart key.
+            limit (Optional[int]): The number of rows, `None` for every row.
+        """
+        self.logger.debug("Chart %s set to show %s rows.", key, limit or "all its")
+        if self.settings is None:
+            self.row_limits[key] = limit or 0
+        else:
+            self.settings.setValue(f"{key}/rows", limit or 0)

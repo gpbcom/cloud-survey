@@ -2,12 +2,12 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from datetime import datetime
-from logging import Logger, getLogger
-from typing import ClassVar, Dict, List, Optional, Sequence, Set, Tuple, Union, cast
+from logging import Logger
+from typing import ClassVar, Dict, Optional, Sequence, Set, Tuple, Union, cast
 
 # Third Party Imports.
 from pydantic import BaseModel, JsonValue
-from sqlalchemy import ColumnElement, Table, func, select
+from sqlalchemy import ColumnElement, Table, func
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -15,8 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 # First Party Imports.
 from models.curated.enums import CuratedFile
 from storage.engine.database import Database
-from storage.exception import StorageReadError, StorageWriteError
-from storage.internals.rows.row_filter import RowFilter
+from storage.exception import StorageWriteError
 from storage.internals.rows.row_key import RowKey
 from storage.mappers.row_store import RowStore, RowValue
 from storage.repositories.curated.curated_state_repository import CuratedStateRepository
@@ -25,27 +24,21 @@ type CuratedValue = Union[JsonValue, datetime]
 type CuratedColumn = Union[str, int, bool, datetime, JsonValue]
 
 
-class CuratedRows[Model: BaseModel]:
-    """Create, read, update, delete, list and upsert the rows of one curated table, each row a model.
+class CuratedRows[Model: BaseModel](RowStore[Model]):
+    """The rows of one curated table, each row a model: a row store whose writes mark the bundle files changed.
 
     Attributes:
         CHUNK (ClassVar[int]): The rows written per statement.
-        database (Database): The open database.
-        table (Table): The table.
-        model (type[Model]): The model of a row.
-        label (str): What a row is, in the logs and the errors.
         files (Dict[str, CuratedFile]): The bundle file of a row, by the prefix of the value of its `file_column`
             (the only file under `""` when `file_column` is `None`).
         file_column (Optional[str]): The column naming the bundle file of a row (the records of two files).
-        order (List[str]): The columns the rows are listed by (their position last).
         state (CuratedStateRepository): The revisions of the bundle files, incremented by every write.
-        rows (RowStore[Model]): The single-row operations.
-        logger (Logger): The rows logger.
 
     Notes:
         - A row a person changed (`edited`) is never overwritten by an upsert (a reseed), unless asked.
         - Every write increments the revision of the bundle file of its rows, so that the catalogues read from the
           database are read again.
+        - The rows are listed by their `order` columns (their position last).
     """
 
     CHUNK: ClassVar[int] = 1000
@@ -76,16 +69,10 @@ class CuratedRows[Model: BaseModel]:
             file_column (Optional[str]): The column naming the bundle file of a row.
             logger (Optional[Logger]): The rows logger.
         """
-        self.logger = logger if logger else getLogger(__name__)
-        self.database = database
-        self.table = table
-        self.model = model
-        self.label = label
+        super().__init__(database, table, model, label, logger, order)
         self.files: Dict[str, CuratedFile] = dict(files)
         self.file_column = file_column
-        self.order = list(order)
         self.state = state
-        self.rows = RowStore(database, table, model, label, self.logger)
         self.logger.debug("Curated rows of %s ready.", table.name)
 
     ############################
@@ -133,8 +120,8 @@ class CuratedRows[Model: BaseModel]:
         raw = value.model_dump()[self.file_column]
         return str(raw) if raw is not None else None
 
-    def _row(self, value: Model) -> Dict[str, CuratedValue]:
-        """Write a model as a row of the table (its fields that are columns).
+    def _upserted(self, value: Model) -> Dict[str, CuratedValue]:
+        """Write a model as a row of an upsert: its fields that are columns, every row with the same columns.
 
         Args:
             value (Model): The model.
@@ -156,21 +143,20 @@ class CuratedRows[Model: BaseModel]:
         Returns:
             int: The rows written.
         """
-        keys = [column.name for column in self.table.primary_key.columns]
-        rows = [self._row(value) for value in values]
+        rows = [self._upserted(value) for value in values]
         written = 0
         for start in range(0, len(rows), self.CHUNK):
             inserted = upsert(self.table).values(rows[start : start + self.CHUNK])
             excluded = inserted.excluded
             updated: Dict[str, ColumnElement[CuratedColumn]] = {
-                name: excluded[name] for name in rows[0] if name not in keys and name != "updated_at"
+                name: excluded[name] for name in rows[0] if name not in self.keys and name != "updated_at"
             }
             updated["updated_at"] = cast(ColumnElement[CuratedColumn], func.now())
             statement = inserted.on_conflict_do_update(
-                index_elements=[self.table.c[name] for name in keys],
+                index_elements=[self.table.c[name] for name in self.keys],
                 set_=updated,
                 where=None if replace_edited else ~self.table.c.edited,
-            ).returning(self.table.c[keys[0]])
+            ).returning(self.table.c[self.keys[0]])
             written += len((await connection.execute(statement)).all())
         return written
 
@@ -178,11 +164,12 @@ class CuratedRows[Model: BaseModel]:
     # Publicly Exposed Methods #
     ############################
 
-    async def create(self, value: Model) -> Model:
-        """Insert a row.
+    async def create(self, value: Model, extra: Optional[RowKey] = None) -> Model:
+        """Insert a row, marking its bundle file changed.
 
         Args:
             value (Model): The row.
+            extra (Optional[RowKey]): The columns the model lacks.
 
         Returns:
             Model: The row, as stored.
@@ -190,29 +177,16 @@ class CuratedRows[Model: BaseModel]:
         Raises:
             StorageWriteError: If the row exists or cannot be written.
         """
-        created = await self.rows.create(value)
+        created = await super().create(value, extra)
         await self._bump([self._raw(value)])
         return created
 
-    async def read(self, key: RowKey) -> Optional[Model]:
-        """Read a row.
-
-        Args:
-            key (RowKey): Its primary key.
-
-        Returns:
-            Optional[Model]: The row, `None` when there is none.
-
-        Raises:
-            StorageReadError: If the row cannot be read.
-        """
-        return await self.rows.read(key)
-
-    async def update(self, value: Model) -> bool:
-        """Replace a row (that of the same primary key).
+    async def update(self, value: Model, extra: Optional[RowKey] = None) -> bool:
+        """Replace a row (that of the same primary key), marking its bundle file changed.
 
         Args:
             value (Model): The row.
+            extra (Optional[RowKey]): The columns the model lacks.
 
         Returns:
             bool: Whether the row existed (none is created otherwise).
@@ -220,13 +194,13 @@ class CuratedRows[Model: BaseModel]:
         Raises:
             StorageWriteError: If the row cannot be written.
         """
-        found = await self.rows.update(value)
+        found = await super().update(value, extra)
         if found:
             await self._bump([self._raw(value)])
         return found
 
     async def delete(self, key: RowKey) -> bool:
-        """Remove a row.
+        """Remove a row, marking its bundle file changed.
 
         Args:
             key (RowKey): Its primary key.
@@ -237,45 +211,11 @@ class CuratedRows[Model: BaseModel]:
         Raises:
             StorageWriteError: If the row cannot be removed.
         """
-        found = await self.rows.delete(key)
+        found = await super().delete(key)
         if found:
             raw = key.get(self.file_column) if self.file_column else None
             await self._bump([str(raw) if raw is not None else None])
         return found
-
-    async def list(self, filters: Optional[RowFilter] = None) -> List[Model]:
-        """List the rows in their order.
-
-        Args:
-            filters (Optional[RowFilter]): For each column, the list of the values kept (a column given no value
-                keeps every row).
-
-        Returns:
-            List[Model]: The rows, by the order columns.
-
-        Raises:
-            StorageReadError: If a filter names an unknown column, gives no list, or the rows cannot be read.
-        """
-        statement = select(self.table).order_by(*(self.table.c[name] for name in self.order))
-        for name, values in (filters or RowFilter()).items():
-            if name not in self.table.columns:
-                self.logger.error("The %s rows have no column %r to filter on.", self.label, name)
-                raise StorageReadError(self.label, f"no column {name!r}")
-            if not isinstance(values, list):
-                self.logger.error("The %s filter of %r is not a list of values.", self.label, name)
-                raise StorageReadError(self.label, f"the filter of {name!r} is not a list")
-            if values:
-                statement = statement.where(self.table.c[name].in_(values))
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The %s rows cannot be listed: %s", self.label, e)
-            raise StorageReadError(self.label, str(e)) from e
-        fields = self.model.model_fields
-        models = [self.model.model_validate({name: row[name] for name in fields if name in row}) for row in rows]
-        self.logger.debug("%d %s rows listed.", len(models), self.label)
-        return models
 
     async def upsert(
         self, values: Sequence[Model], replace_edited: bool = False, connection: Optional[AsyncConnection] = None

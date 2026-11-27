@@ -797,6 +797,25 @@ class FreeOfferOrigin(StrEnum):
 
 
 @unique
+class UsageDriver(StrEnum):
+    """Enums representing what drives the billed quantity of an item of a usage profile.
+
+    Attributes:
+        FIXED (str): The quantity per month as written.
+        INSTANCES (str): Instances running: their count times the hours a day, the days a month and the uptime.
+        USERS (str): Users: their count times a rate per user and day, times the days a month.
+        STORAGE (str): Data stored: the GiB stored, growing by a share each month.
+        RUNS (str): Runs of a job: their count a month times their length, rounded up to the billing increment.
+    """
+
+    FIXED = "fixed"
+    INSTANCES = "instances"
+    USERS = "users"
+    STORAGE = "storage"
+    RUNS = "runs"
+
+
+@unique
 class CompanySegment(StrEnum):
     """Enums representing the kind of organization a usage profile stands for, by size and sector.
 

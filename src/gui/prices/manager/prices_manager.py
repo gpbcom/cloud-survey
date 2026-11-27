@@ -57,7 +57,7 @@ class PricesManager(QDialog):
         self.tabs = QTabWidget()
         self.views: Dict[StorageTable, PriceTableView] = {}
         self.status_label = QLabel(
-            "Changes are written to the database at once: "   # noqa: E501
+            "Changes are written to the database at once: "  # noqa: E501
             "a price changed by hand is never replaced by a crawl."
         )
         self.status_label.setObjectName("muted")

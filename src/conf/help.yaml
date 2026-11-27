@@ -1522,6 +1522,12 @@ pricing:
     - key: run
       title: Run
       text: "Read the price coverage, the free tiers and the whole stored price history (the archived past included), then measure every indicator and dynamic. It runs in the background and reads the price table once per series (about a minute)."
+    - key: compute-regions
+      title: Regions
+      text: "The only regions of the compute prices the analysis keeps (the compute column, the index, the blocs, the reactions and the back-tests). Nothing picked keeps every region of every provider; a provider with regions picked keeps only those, the others every region. The list is read from the stored prices when it opens. Run the analysis again after a change."
+    - key: history
+      title: Fill the price history
+      text: "Survey the archive targets not surveyed yet, then read the archived past prices of every provider while matching the services with the language model, which the usage profiles are priced from (only with its API key, e.g. ANTHROPIC_API_KEY). The archives are read at the same time, one per host: the AWS Price List versions, the Internet Archive captures (pages, then price sources) and the Common Crawl captures. Every price crawl ends with it for its providers. The first fill takes hours, the next ones read only what was archived since. Run the analysis again afterwards."
     - key: evolution-providers
       title: Providers
       text: "The providers drawn. Without a service picked, each provider makes a line: the median of its services of the category. With equivalents, the providers whose equivalent services are added (every provider when all are picked)."
@@ -1555,6 +1561,87 @@ pricing:
     - key: profile
       title: Usage profile
       text: "Price a workload instead of services: the monthly cost of the profile at each provider (the sum of each item's quantity times its cheapest compliant price of the month, first tier, free tiers not applied), over the stored history. In the Price history cards, the index, blocs, reactions and backtest follow the profile's cost instead of the compute basket. Manage the profiles in Prices > Usage profiles."
+    - key: mode-compare
+      title: Compare
+      text: "Compare the providers on a use case (a usage profile or a category), on equivalent services, or over a company's growth from start-up to large corporation, where the company is (its country, residency rule and redundancy)."
+    - key: mode-evolution
+      title: Evolution
+      text: "The prices of providers and services over the stored history, the archived past included, with the equivalent services of the other providers."
+    - key: mode-indicators
+      title: Indicators
+      text: "The price indicators and dynamics: transparency, compute and egress prices, free tiers, the compute index, the price changes, the lead-lag between providers, the EU Data Act and the forecast back-tests."
+    - key: glossary
+      title: Glossary
+      text: "Open the glossary of every indicator: its formula, how to read and use it, its scale, an example and its pitfalls. Every ⓘ and table header opens it on its indicator."
+    - key: focus
+      title: Focus
+      text: "Show the chart alone: the mode bar, the controls, the table toggle and, widened, the window's header are hidden. The ⤡ button on the chart or Esc brings them back."
+    - key: compare-mode
+      title: Compare on
+      text: "Use case (profile): the cost of a usage profile at each provider. Use case (category): the median price of a category's services. Equivalent services: the services picked and their equivalents at the other providers. Growth scenario: a company's cost month by month from its founding."
+    - key: compare-profile
+      title: Use case
+      text: "The usage profile costed (Prices > Usage profiles): each item billed under the usage assumptions (instances, users, storage, runs) at its cheapest compliant price in the regions chosen."
+    - key: compare-category
+      title: Category
+      text: "The taxonomy category compared: each provider's line is the monthly median of its services of the category."
+    - key: compare-services
+      title: Services
+      text: "The services whose equivalents at the other providers are compared (the stored correspondences)."
+    - key: compare-scenario
+      title: Growth scenario
+      text: "The stages of the company's life, each running a usage profile (conf/prices/growth-scenarios.yaml): the cost moves from one to the next over a ramp."
+    - key: compare-founded
+      title: Founded
+      text: "The month the company is founded. Before today, each month is priced at the stored prices of that month, and a service not launched yet (or a region not open yet) has no cost; after today, the latest prices apply (dashed)."
+    - key: compare-partial
+      title: Partial costs
+      text: "Leave out the items without price instead of the provider: its cost is then partial (said in the notes), cheaper only because something is missing."
+    - key: compare-assumptions
+      title: Usage assumptions…
+      text: "Open the usage assumptions: the global defaults, those of each company stage, of each use-case profile and of each item (hours a day, uptime, users, requests, egress, storage growth, run length), and the billing rules of each provider (per second, per minute, per hour, minimum charge)."
+    - key: compare-providers
+      title: Providers
+      text: "The providers compared, every provider with prices when none is picked."
+    - key: compare-country
+      title: Company location
+      text: "The country of the company: each provider's regions are chosen from it with the residency rule. No location keeps every region."
+    - key: compare-residency
+      title: Residency
+      text: "Nearest: the region nearest to the company (latency). Jurisdiction: the regions under its jurisdiction only (the European Union, or its country). Country: the regions of its country only. A provider without a region allowed is named in the notes."
+    - key: compare-redundancy
+      title: Redundancy
+      text: "Single zone; multi-zone (a region with two zones at least, the cost multiplied by the redundancy factor); multi-region (two regions allowed, the cost multiplied likewise). The factors are in conf/prices/growth-scenarios.yaml."
+    - key: compare-overrides
+      title: Regions
+      text: "Pick the regions of a provider yourself: they replace those of the company location for that provider."
+    - key: compare-aggregate
+      title: Regions as one
+      text: "How a provider's regions chosen make one value each month: their median, the cheapest, their mean or the dearest. By region keeps a line per region."
+    - key: compare-value-mode
+      title: Values
+      text: "Absolute: US dollars (per month or year for a workload, per unit for a category). Reference index: each value over the reference provider's of the same month, times 100."
+    - key: compare-reference
+      title: Reference
+      text: "The provider at 100 in the reference index: below 100 cheaper than it, above dearer."
+    - key: compare-period
+      title: Period
+      text: "US dollars per month, or per year: the sum of twelve months (the storage growing), each company year from the founding in a growth scenario, the credits included."
+    - key: compare-draw
+      title: Compare
+      text: "Read the prices and draw the comparison. It runs in the background (a growth scenario reads every stage's prices: a minute or two)."
+    - key: compare-method
+      title: Method
+      text: "Ranked (separable): each item its cheapest offer, then the next configurations ranked exactly. Programme (MILP): the machines packed into whole instances of any shape meeting their vCPUs and memory, the commitments weighed, every item in one region; solved by HiGHS, the next configurations excluding each one found."
+    - key: compare-alternatives
+      title: Alternatives
+      text: "How many ranked configurations to show after the best one, each with how much dearer it is."
+    - key: compare-commitments
+      title: Commitments
+      text: "Let the programme pick reserved, savings-plan and commitment prices (without upfront payment) for the machines: a committed instance is billed every hour of the month, so it is picked only where the usage pays for it."
+    - key: compare-co-locate
+      title: One region
+      text: "Keep every item of a configuration in one region (the traffic between them stays local); a price named global fits any region."
   reasons:
     - key: other-unit
       title: No price in the unit compared
@@ -1715,3 +1802,359 @@ pricing:
     - key: backtest
       title: Forecast back-test
       text: "The drift forecast beats the naive benchmark for {better} of {total} compute indexes (ratio below 1)."
+
+  # The definition of each indicator of the Prices card: its formula (its terms coloured alike in the formula and in
+  # their explanation), what it measures, how to read and use it, its interpretation scale (the colours of the
+  # tables: good for the buyer, neutral, caution, bad), an example and its pitfalls. Every PriceIndicator value needs
+  # one (a test checks it). A scale lists its bands by increasing bound (`upto`, excluded), the last without bound.
+  indicators:
+    - key: priced
+      title: Price transparency
+      formula: "T = P_pub / P_live"
+      terms:
+        - {symbol: P_pub, meaning: "the live catalogue products with a public price (free included)"}
+        - {symbol: P_live, meaning: "the live catalogue products of the provider"}
+      meaning: "How much of a provider's catalogue you can price without asking a salesperson."
+      reading: "The higher, the more of a workload you can cost from public prices alone. Use it before trusting a comparison: a provider at 40 % may look cheap only because its dear services have no public price."
+      scale:
+        - {upto: 0.5, tone: bad, label: "Most of the catalogue is priced on quote"}
+        - {upto: 0.8, tone: caution, label: "A good part has no public price"}
+        - {tone: good, label: "Mostly public prices"}
+      example: "AWS at 92 %: 920 of 1,000 live products have a public price."
+      pitfalls: "A product priced only as 'free' counts as priced. The share says nothing about the level of the prices."
+    - key: quote
+      title: Without public price
+      formula: "Q = P_quote / P_live"
+      terms:
+        - {symbol: P_quote, meaning: "the products stated without public price (quote, included in another, not public)"}
+        - {symbol: P_live, meaning: "the live catalogue products of the provider"}
+      meaning: "The share of the catalogue you can only price by asking."
+      reading: "The lower the better for a comparison. Above 30 %, expect negotiation (and opaque discounts) to decide the bill."
+      scale:
+        - {upto: 0.1, tone: good, label: "Almost everything is public"}
+        - {upto: 0.3, tone: caution, label: "Some services need a quote"}
+        - {tone: bad, label: "Much of it needs a quote"}
+      example: "12 % at an enterprise-focused provider: its managed databases are sold on quote."
+      pitfalls: "Products whose price is simply not crawled are neither priced nor quoted: the two shares need not add up to 100 %."
+    - key: compute
+      title: vCPU-hour price
+      formula: "C = median(p_m / v_m)"
+      terms:
+        - {symbol: p_m, meaning: "the on-demand hourly price of a plain Linux machine m, in US dollars at the month's rate"}
+        - {symbol: v_m, meaning: "its vCPUs"}
+      meaning: "What one vCPU costs for an hour, the median over a provider's plain virtual machines."
+      reading: "Compare providers at a glance on general-purpose compute. Lower is cheaper. For a real workload, use Compare > Use case: the machines you need may sit far from the median."
+      scale:
+        - {upto: 0.02, tone: good, label: "Below 2 cents a vCPU-hour"}
+        - {upto: 0.04, tone: neutral, label: "Market level"}
+        - {upto: 0.06, tone: caution, label: "Dearer than most"}
+        - {tone: bad, label: "Premium compute"}
+      example: "0.035 USD: a 4-vCPU machine costs about 0.14 USD an hour, 102 USD a month always on."
+      pitfalls: "The median mixes every region and family: a provider with many large, memory-heavy machines reads dearer. Bare metal, GPUs and dedicated hosts are left out."
+    - key: egress
+      title: Egress per GiB
+      formula: "E = median_r(e_r)"
+      terms:
+        - {symbol: e_r, meaning: "the first paid tier of internet egress in region r, in US dollars per GiB"}
+      meaning: "What sending one GiB out to the internet costs, the median over a provider's regions."
+      reading: "Egress decides the bill of media, APIs and data exports, and the cost of leaving a provider. Lower is better; 0 means free egress (often within a quota)."
+      scale:
+        - {upto: 0.02, tone: good, label: "Cheap or free egress"}
+        - {upto: 0.06, tone: neutral, label: "Moderate"}
+        - {upto: 0.1, tone: caution, label: "Hyperscaler level"}
+        - {tone: bad, label: "Dear egress"}
+      example: "0.09 USD per GiB: 10 TiB sent a month costs about 920 USD."
+      pitfalls: "Only the first paid tier is read: large volumes pay less per GiB. Free monthly allowances are not deducted here."
+    - key: free-tiers
+      title: Free tiers
+      formula: "F = count(free offers)"
+      terms:
+        - {symbol: F, meaning: "the live always-free quotas, trials and sign-up credits of the provider"}
+      meaning: "How many free offers a provider lists."
+      reading: "Matters most for a start-up: the growth scenario applies them month by month. A count, not a value: one 300 USD credit can be worth more than twenty small quotas."
+      scale:
+        - {upto: 1, tone: caution, label: "No free offer"}
+        - {upto: 5, tone: neutral, label: "A few offers"}
+        - {tone: good, label: "A broad free tier"}
+      example: "24 offers, among them 750 machine-hours a month for a year and a 200 USD credit."
+      pitfalls: "Offers without a stated quantity cannot be costed: they count here but save nothing in a scenario."
+    - key: index
+      title: Compute index
+      formula: "I_t = 100 × C_t / C_0"
+      terms:
+        - {symbol: I_t, meaning: "the index of month t"}
+        - {symbol: C_t, meaning: "the median vCPU-hour price (or the usage profile's cost) of month t"}
+        - {symbol: C_0, meaning: "the same at the provider's first month"}
+      meaning: "How a provider's own prices moved since its first stored month."
+      reading: "Below 100 the provider got cheaper, above it dearer. Compare the slopes, not the levels: every provider starts at 100. To compare levels, use the reference index."
+      scale:
+        - {upto: 90, tone: good, label: "Cheaper than at its start"}
+        - {upto: 110, tone: neutral, label: "About the same"}
+        - {upto: 130, tone: caution, label: "Dearer"}
+        - {tone: bad, label: "Much dearer"}
+      example: "82 in 2026 from 100 in 2016: 18 % cheaper over ten years."
+      pitfalls: "It moves with the machines offered as well as with their prices: launching large machines lifts the median. The like-for-like lines of the Evolution mode follow the same items instead."
+    - key: increases
+      title: Price increases
+      formula: "N_up = count(p_t > p_t-1)"
+      terms:
+        - {symbol: N_up, meaning: "the prices raised in the month"}
+        - {symbol: p_t, meaning: "a stored price of a key at month t"}
+      meaning: "How many stored prices a provider raised in a month."
+      reading: "Spikes show list-price increases (inflation, currency, energy). Read it with the decreases: a provider changing many prices both ways is re-pricing, not inflating."
+      scale: []
+      example: "312 increases in March 2023: the euro price list moved with the exchange rate."
+      pitfalls: "A key reset (marked) is a change of keys by the crawler, not of prices: its months are not comparable."
+    - key: decreases
+      title: Price decreases
+      formula: "N_down = count(p_t < p_t-1)"
+      terms:
+        - {symbol: N_down, meaning: "the prices lowered in the month"}
+        - {symbol: p_t, meaning: "a stored price of a key at month t"}
+      meaning: "How many stored prices a provider lowered in a month."
+      reading: "Spikes show price cuts, often answering a rival (see Reactions). Many decreases in a quiet market are a competitive signal."
+      scale: []
+      example: "1,040 decreases in one month: a new machine generation priced below the old one."
+      pitfalls: "As for the increases, a key reset is not a price change."
+    - key: median-change
+      title: Median change
+      formula: "M_t = median(p_t / p_t-1 − 1)"
+      terms:
+        - {symbol: M_t, meaning: "the median relative change of the month"}
+        - {symbol: p_t, meaning: "a price changed at month t"}
+      meaning: "How large the typical change of a month is, over the prices changed."
+      reading: "Negative: the changes were cuts; positive: increases. Its size tells a 1 % currency adjustment from a 30 % price cut."
+      scale:
+        - {upto: -0.05, tone: good, label: "Marked cuts"}
+        - {upto: 0.05, tone: neutral, label: "Small adjustments"}
+        - {tone: bad, label: "Marked increases"}
+      example: "-12 %: the prices changed that month fell by 12 % (median)."
+      pitfalls: "Only the prices that changed count: a month with one cut of 50 % reads -50 % for the whole provider."
+    - key: lag
+      title: Lead-lag (months)
+      formula: "L = argmax_k |ρ(Δa_t, Δb_t+k)|"
+      terms:
+        - {symbol: L, meaning: "the lag, in months, of the strongest correlation"}
+        - {symbol: Δa_t, meaning: "the monthly log change of the first provider's index"}
+        - {symbol: Δb_t+k, meaning: "that of the second provider, k months later"}
+      meaning: "How many months the second provider's price moves follow the first's."
+      reading: "Positive: the second follows the first (the first leads the market); negative: the reverse; 0: they move together. Read it with ρ and the Granger p: a lag with a weak correlation means nothing."
+      scale: []
+      example: "Lag 3 between AWS and Azure: Azure's changes come about three months after AWS's."
+      pitfalls: "Correlation, not causation: both may answer a third cause (hardware generations, currency)."
+    - key: rho
+      title: Correlation ρ
+      formula: "ρ = spearman(Δa_t, Δb_t+L)"
+      terms:
+        - {symbol: ρ, meaning: "the Spearman rank correlation, from -1 to 1"}
+        - {symbol: Δa_t, meaning: "the monthly log change of the first provider's index"}
+        - {symbol: Δb_t+L, meaning: "that of the second provider at the lag"}
+      meaning: "How closely two providers' price changes move together at their lead-lag."
+      reading: "Near 1 they move in step (a follower market, less price competition); near 0 they price independently; negative, they move apart."
+      scale:
+        - {upto: -0.3, tone: caution, label: "They move apart"}
+        - {upto: 0.3, tone: neutral, label: "No link"}
+        - {upto: 0.6, tone: caution, label: "A moderate link"}
+        - {tone: bad, label: "They price in step"}
+      example: "ρ = 0.72 at lag 2: the second provider's moves mirror the first's two months later."
+      pitfalls: "Few changing months make ρ unstable: check the Months column (24 at least)."
+    - key: leads
+      title: Granger p-value
+      formula: "p = F-test(Δb_t | Δb_t-k, Δa_t-k)"
+      terms:
+        - {symbol: p, meaning: "the p-value that the past of the first provider adds nothing to forecast the second"}
+        - {symbol: Δa_t-k, meaning: "the first provider's past changes"}
+        - {symbol: Δb_t-k, meaning: "the second provider's own past changes"}
+      meaning: "Whether one provider's past price changes help forecast another's (a lead), first leading second then the reverse."
+      reading: "Below 0.05: a statistically significant lead. Both below 0.05: a feedback loop. Both above: no evidence of a lead."
+      scale:
+        - {upto: 0.01, tone: caution, label: "Strong evidence of a lead"}
+        - {upto: 0.05, tone: caution, label: "A lead at 5 %"}
+        - {upto: 0.1, tone: neutral, label: "Weak evidence"}
+        - {tone: neutral, label: "No lead"}
+      example: "0.003 then 0.41: the first provider leads the second, not the reverse."
+      pitfalls: "Many pairs are tested: one in twenty passes at 5 % by chance. Prefer the q-value when it is shown."
+    - key: eu-change
+      title: EU regions change
+      formula: "ΔEU = mean(log e_after) − mean(log e_before)"
+      terms:
+        - {symbol: ΔEU, meaning: "the change of the EU regions' egress price across the rule"}
+        - {symbol: e_after, meaning: "an EU region's egress price in the months after the rule"}
+        - {symbol: e_before, meaning: "the same in the months before"}
+      meaning: "How much the EU regions' egress prices moved around an EU Data Act date."
+      reading: "Negative: the EU egress got cheaper after the rule. Compare with the other regions (the EU effect) before crediting the rule."
+      scale:
+        - {upto: -0.05, tone: good, label: "Cheaper after"}
+        - {upto: 0.05, tone: neutral, label: "Unchanged"}
+        - {tone: bad, label: "Dearer after"}
+      example: "-0.18: about 16 % cheaper (e^-0.18 = 0.84)."
+      pitfalls: "Log points: -0.18 is not -18 %. Few regions priced on both sides make it noisy."
+    - key: other-change
+      title: Other regions change
+      formula: "ΔRoW = mean(log e_after) − mean(log e_before)"
+      terms:
+        - {symbol: ΔRoW, meaning: "the change of the provider's other regions' egress price across the rule"}
+        - {symbol: e_after, meaning: "a non-EU region's egress price in the months after the rule"}
+        - {symbol: e_before, meaning: "the same in the months before"}
+      meaning: "The same change for the provider's regions outside the EU: the control group."
+      reading: "If it moved as much as the EU regions, the rule is not what moved the prices."
+      scale:
+        - {upto: -0.05, tone: good, label: "Cheaper after"}
+        - {upto: 0.05, tone: neutral, label: "Unchanged"}
+        - {tone: bad, label: "Dearer after"}
+      example: "-0.02: the other regions barely moved."
+      pitfalls: "A provider cutting egress worldwide on the same date shows no EU effect, rightly."
+    - key: effect
+      title: EU effect
+      formula: "D = ΔEU − ΔRoW"
+      terms:
+        - {symbol: D, meaning: "the difference in differences"}
+        - {symbol: ΔEU, meaning: "the EU regions' change across the rule"}
+        - {symbol: ΔRoW, meaning: "the other regions' change across the rule"}
+      meaning: "How much more the EU egress prices moved than the rest of the provider's regions: the effect attributed to the rule."
+      reading: "Negative: the rule lowered the EU prices only (the switching charges falling, as the Data Act asks). Near 0: no EU-specific effect."
+      scale:
+        - {upto: -0.05, tone: good, label: "The rule lowered EU prices"}
+        - {upto: 0.05, tone: neutral, label: "No EU-specific effect"}
+        - {tone: bad, label: "EU prices rose relatively"}
+      example: "D = -0.16: the EU regions became about 15 % cheaper relative to the others."
+      pitfalls: "A difference in differences assumes the two groups would have moved alike without the rule."
+    - key: naive
+      title: Naive error
+      formula: "E_naive = mean|log I_t+1 − log I_t|"
+      terms:
+        - {symbol: E_naive, meaning: "the mean absolute error of the naive forecast, in log points"}
+        - {symbol: I_t, meaning: "the compute index of month t (next month forecast as this month)"}
+      meaning: "How wrong 'next month as this month' is, on average."
+      reading: "The benchmark every forecast must beat. Small: the prices are stable month to month."
+      scale:
+        - {upto: 0.02, tone: good, label: "Stable prices"}
+        - {upto: 0.05, tone: neutral, label: "Some movement"}
+        - {tone: caution, label: "Volatile prices"}
+      example: "0.012: the index moves about 1.2 % a month."
+      pitfalls: "Log points: 0.012 is about 1.2 %."
+    - key: drift
+      title: Drift error
+      formula: "E_drift = mean|log I_t+1 − (log I_t + μ_t)|"
+      terms:
+        - {symbol: E_drift, meaning: "the mean absolute error of the drift forecast"}
+        - {symbol: I_t, meaning: "the compute index of month t"}
+        - {symbol: μ_t, meaning: "the mean past monthly log change up to month t"}
+      meaning: "How wrong 'this month plus the usual trend' is, on average."
+      reading: "Compare with the naive error (the ratio): a drift that beats it means the prices follow a steady trend you can plan with."
+      scale:
+        - {upto: 0.02, tone: good, label: "Predictable"}
+        - {upto: 0.05, tone: neutral, label: "Some error"}
+        - {tone: caution, label: "Hard to forecast"}
+      example: "0.009 against a naive 0.012: the trend helps."
+      pitfalls: "A trend broken by one big cut makes the drift worse than naive for months."
+    - key: ratio
+      title: Forecast ratio
+      formula: "R = E_drift / E_naive"
+      terms:
+        - {symbol: R, meaning: "the error ratio"}
+        - {symbol: E_drift, meaning: "the drift forecast's error"}
+        - {symbol: E_naive, meaning: "the naive forecast's error"}
+      meaning: "Whether the provider's price trend is steady enough to forecast."
+      reading: "Below 1: the drift beats the benchmark, budget with the trend. Above 1: assume today's prices."
+      scale:
+        - {upto: 0.95, tone: good, label: "The trend forecasts better"}
+        - {upto: 1.05, tone: neutral, label: "On par with naive"}
+        - {tone: bad, label: "Naive forecasts better"}
+      example: "0.75: the drift forecast is 25 % more accurate than the naive one."
+      pitfalls: "Needs 24 months at least (min_months): short indexes are left out."
+    - key: reference-index
+      title: Reference index
+      formula: "X_p,t = 100 × V_p,t / V_ref,t"
+      terms:
+        - {symbol: "X_p,t", meaning: "the index of provider p at month t"}
+        - {symbol: "V_p,t", meaning: "the value compared of provider p (a workload cost, a median price) at month t"}
+        - {symbol: "V_ref,t", meaning: "the same for the reference provider picked"}
+      meaning: "Every provider's price relative to a reference provider, month by month, the reference at 100."
+      reading: "Below 100 cheaper than the reference, above dearer: 80 is 20 % cheaper, 125 is 25 % dearer. The line of a provider moving towards 100 is closing the gap."
+      scale:
+        - {upto: 90, tone: good, label: "Over 10 % cheaper than the reference"}
+        - {upto: 98, tone: good, label: "Slightly cheaper"}
+        - {upto: 102, tone: neutral, label: "On par (±2 %)"}
+        - {upto: 125, tone: caution, label: "Up to 25 % dearer"}
+        - {tone: bad, label: "Over 25 % dearer"}
+      example: "Scaleway at 62 with AWS = 100: the same workload costs 38 % less at Scaleway."
+      pitfalls: "A month the reference has no price is left out. The index inherits the assumptions of the value compared (regions, redundancy, usage)."
+    - key: workload-cost
+      title: Workload cost
+      formula: "W = Σ_i max(0, q_i − f_i) × u_i × R"
+      terms:
+        - {symbol: q_i, meaning: "the quantity of item i billed (its driver times the usage assumptions, rounded by the billing rule)"}
+        - {symbol: f_i, meaning: "its free quota (always-free; trials in a growth scenario)"}
+        - {symbol: u_i, meaning: "its cheapest compliant price of the month in the regions chosen, in US dollars per unit"}
+        - {symbol: R, meaning: "the redundancy factor (multi-zone, multi-region)"}
+      meaning: "What a use case costs at a provider, per month or per year (twelve months, the storage growing)."
+      reading: "The absolute amount to budget. Compare providers on the same use case, location and assumptions; open the table for the item breakdown and the regions chosen."
+      scale: []
+      example: "Small web application at 148 USD a month: 146 USD of servers, 2 USD of storage."
+      pitfalls: "A provider missing one item's price has no cost (unless partial costs are on, then it is cheaper only because something is missing)."
+    - key: category-median
+      title: Category median
+      formula: "M = median_s(p_s)"
+      terms:
+        - {symbol: p_s, meaning: "the like-for-like monthly price of service s of the category, in US dollars per unit"}
+      meaning: "The typical price of a provider's services of a category (a use case written as a category)."
+      reading: "A quick view of a provider's price level in a category, per unit (hour, GiB-month...)."
+      scale: []
+      example: "Managed databases at 0.21 USD an hour, median of 40 services."
+      pitfalls: "The mix of services differs by provider: a provider offering only large instances reads dearer. Use a usage profile for a like-for-like workload."
+    - key: cumulative-cost
+      title: Cumulative cost
+      formula: "S_T = Σ_t≤T W_t − credits"
+      terms:
+        - {symbol: S_T, meaning: "the total spent from the founding to month T"}
+        - {symbol: W_t, meaning: "the cost of month t of the growth scenario"}
+        - {symbol: credits, meaning: "the sign-up credit used up to month T"}
+      meaning: "The total a growing company would have spent at a provider since its founding."
+      reading: "The provider whose line ends lowest was the cheapest over the company's life. Crossing lines show a provider cheap for a start-up but dear at scale (or the reverse)."
+      scale: []
+      example: "312,000 USD over eight years, of which 300 USD paid by the sign-up credit."
+      pitfalls: "Months without cost (a service not launched, no price archived) add nothing: compare totals over the months every provider covers."
+    - key: free-saved
+      title: Free tiers saved
+      formula: "F_s = Σ_t (quota_t + credit_t)"
+      terms:
+        - {symbol: quota_t, meaning: "what the free quotas saved in month t"}
+        - {symbol: credit_t, meaning: "what the sign-up credit paid in month t"}
+      meaning: "What the free offers saved a company over a growth scenario."
+      reading: "Large for a start-up, negligible at scale: it tells whether a free tier should weigh in the choice."
+      scale: []
+      example: "1,850 USD: a 300 USD credit and a year of 750 free machine-hours a month."
+      pitfalls: "Only offers with a stated quantity, on a product of the item's concept, in a convertible unit, apply."
+    - key: region-distance
+      title: Region distance
+      formula: "d = 2r × asin(√hav(φ, λ))"
+      terms:
+        - {symbol: d, meaning: "the great-circle distance from the company to the region, in km"}
+        - {symbol: r, meaning: "the Earth's radius, 6,371 km"}
+        - {symbol: "φ, λ", meaning: "the latitudes and longitudes of the company (its country's business centre) and the region"}
+      meaning: "How far the region priced is from the company."
+      reading: "A proxy of latency: under 1,000 km is typically below 20 ms round trip. Pick the residency rule (country, jurisdiction) when the law matters more than latency."
+      scale:
+        - {upto: 1000, tone: good, label: "Nearby (low latency)"}
+        - {upto: 3000, tone: neutral, label: "Same continent"}
+        - {upto: 6000, tone: caution, label: "Far"}
+        - {tone: bad, label: "Another continent"}
+      example: "eu-west-3 (Paris, 0 km) for a French company; eu-central-1 (Frankfurt, 890 km) from Warsaw."
+      pitfalls: "The company is placed at its country's business centre: a company in Marseille is 660 km from Paris."
+    - key: configuration-gap
+      title: Configuration gap
+      formula: "G = C_k / C_best − 1"
+      terms:
+        - {symbol: G, meaning: "the gap of a configuration"}
+        - {symbol: C_k, meaning: "the monthly cost of the configuration (ranked, median, 90th-percentile or dearest pick)"}
+        - {symbol: C_best, meaning: "the monthly cost of the best configuration found at the provider"}
+      meaning: "How much dearer a configuration of a use case's services is than the best one at the same provider: what choosing badly costs."
+      reading: "The ranked alternatives close to 0 are near-ties (pick on other grounds: support, sovereignty, habits). A large median gap says the provider's catalogue punishes careless choices: optimise before comparing providers."
+      scale:
+        - {upto: 0.05, tone: good, label: "A near-tie with the best"}
+        - {upto: 0.25, tone: neutral, label: "Somewhat dearer"}
+        - {upto: 1, tone: caution, label: "Up to twice the best"}
+        - {tone: bad, label: "Over twice the best"}
+      example: "Startup MVP SaaS at AWS: best $48.42 a month (reserved), the median pick $432.98, a gap of +794 %."
+      pitfalls: "The dearest compliant pick is an upper bound, not a realistic choice: it may take a GPU machine for a web server. List prices only: the free tiers and the volume tiers past the first are not applied."

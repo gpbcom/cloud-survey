@@ -1289,3 +1289,5 @@ Zero trust access (SASE)
 Zero trust application access
 Zero trust packet routing
 eKYC identity verification
+Managed document database
+Block storage volumes

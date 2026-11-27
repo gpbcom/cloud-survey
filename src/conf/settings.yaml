@@ -43,13 +43,13 @@ markets:
 # a large price list (AWS EC2 is 300 MB of CSV per region) is streamed to disk and parsed row by row, its prices
 # written by batches, and the crawl slows down rather than grow past its memory cap.
 prices:
-  max_memory_mb: 1024         # the memory the crawl process may use: above it, its batches shrink
+  max_memory_mb: 4094         # the memory the crawl process may use: above it, its batches shrink
   max_concurrency: 4          # the providers read at the same time
   max_requests_per_host: 2    # the requests in flight to one host
   batch_rows: 10000           # the prices written at once
   max_disk_mb: 4096           # the disk the downloaded price files may take at once
   download_dir: ""            # where they are downloaded, the system temporary directory when empty
-  request_delay_ms: 2000      # the wait between two price requests (polite reading: robots.txt is not obeyed)
+  request_delay_ms: 1000      # the wait between two price requests (polite reading: robots.txt is not obeyed)
   merge_timeout_s: 3600       # the longest a statement of the price crawl may run (a large merge writes millions of rows)
 
 # How the statement lines are mapped: XBRL concepts, Google Finance positions, EX-27 schedule tags.

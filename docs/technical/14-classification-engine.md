@@ -57,7 +57,7 @@ flowchart TD
 
 Notes on the cascade:
 - **Label links** are the stored `label_links`, not the rules. A person or the model may have changed them. A label's group includes its aliases (same English-name key, or merged via `canonical_id`), and a node excluded by any member of the group is dropped.
-- **The LLM answer** is written later by [`ItemClassifier`](../../src/llm/tasks/item_classifier.py#L31), through [`apply_llm_categories`](../../src/storage/repositories/item_repository.py#L1111). That method only touches rows still filed under `other` and not set by a person. The answer survives until the item's content (its fingerprint) changes.
+- **The LLM answer** is written later by [`ItemClassifier`](../../src/llm/tasks/item_classifier.py#L26), through [`apply_llm_categories`](../../src/storage/repositories/item_repository.py#L1111). That method only touches rows still filed under `other` and not set by a person. The answer survives until the item's content (its fingerprint) changes.
 
 ## Inside the rules: SoftwareClassifier
 

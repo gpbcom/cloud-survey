@@ -27,14 +27,15 @@ class ChartSection(QFrame):
         widen_button (Optional[QToolButton]): Opens the chart in its own window (`None` for a table or controls).
         placeholder (QLabel): Shown instead of the chart while it is in its own window.
         chart_window (Optional[ChartWindow]): The window of the chart while it is open.
+        header (QHBoxLayout): The header of the card (the toggle, the tools and the widen button).
         content (QVBoxLayout): The layout of the card (the header, the subtitle and the chart).
         logger (Logger): The section logger.
 
     Notes:
         - The toggle takes the keyboard focus: Space or Enter expands and collapses the section.
         - The expanded state is remembered by the store, from one session to the next.
-        - "Widen" moves the chart into its own large window (its tooltips kept), closed by its × button or Escape:
-          the chart then goes back to its card.
+        - "Widen" moves the chart and its header tools into their own large window (the tooltips kept), closed by
+          its × button or Escape: they then go back to their card.
     """
 
     toggled = pyqtSignal(str, bool)
@@ -74,6 +75,7 @@ class ChartSection(QFrame):
         self.subtitle.setObjectName("chartSubtitle")
         self.subtitle.setWordWrap(True)
         header = QHBoxLayout()
+        self.header = header
         header.setSpacing(8)
         header.addWidget(self.toggle)
         header.addStretch(1)
@@ -127,7 +129,7 @@ class ChartSection(QFrame):
         self.body.setVisible(expanded or self.chart_window is not None)
         self.subtitle.setVisible(expanded and bool(self.subtitle.text()))
         if self.tools is not None:
-            self.tools.setVisible(expanded)
+            self.tools.setVisible(expanded or self.chart_window is not None)
         if self.widen_button is not None:
             self.widen_button.setVisible(expanded)
         if self.chart_window is not None:
@@ -142,6 +144,8 @@ class ChartSection(QFrame):
         self.chart_window = None
         body = window.release()
         self.content.replaceWidget(self.placeholder, body)
+        if self.tools is not None:
+            self.header.insertWidget(self.header.indexOf(self.widen_button), self.tools)
         self.placeholder.hide()
         self._apply(self.toggle.isChecked())
         window.deleteLater()
@@ -207,7 +211,7 @@ class ChartSection(QFrame):
             return self.chart_window
         self.content.replaceWidget(self.body, self.placeholder)
         self.placeholder.show()
-        self.chart_window = ChartWindow(self.title(), self.body, self.logger)
+        self.chart_window = ChartWindow(self.title(), self.body, self.tools, self.logger)
         self.chart_window.closed.connect(self._on_window_closed)
         self.chart_window.show()
         self.logger.info("Chart %s opened in its own window.", self.key)

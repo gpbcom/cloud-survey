@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from logging import Logger, getLogger
-from typing import ClassVar, Optional
+from typing import ClassVar, Optional, Tuple
 
 # Third Party Imports.
 from PyQt6.QtCore import Qt, pyqtSignal
@@ -15,32 +15,41 @@ class ChartWindow(QDialog):
 
     Attributes:
         SCREEN_SHARE (ClassVar[float]): The share of the screen the window takes when it opens.
+        MARGINS (ClassVar[Tuple[int, int, int, int]]): The margins around the header and the chart (none focused).
         closed (pyqtSignal): Emitted once the window is closed (its chart goes back to its card).
         body (QWidget): The chart shown.
+        tools (Optional[QWidget]): The header tools of the chart (ready-made charts, export, rows shown), `None` for
+            none.
         title_label (QLabel): The title of the chart.
         close_button (QToolButton): Closes the window (as Escape does).
         logger (Logger): The window logger.
 
     Notes:
-        The chart itself moves into the window (its data, zoom and tooltips kept), and back into its card once the
-        window is closed by its × button, by Escape or by the title bar.
+        - The chart itself moves into the window (its data, zoom and tooltips kept) with its header tools, and back
+          into its card once the window is closed by its × button, by Escape or by the title bar.
+        - The chart is anchored at the top: a chart capped at its rows (a few bars) leaves the room below it empty
+          rather than floating in the middle of the window.
     """
 
     SCREEN_SHARE: ClassVar[float] = 0.92
+    MARGINS: ClassVar[Tuple[int, int, int, int]] = (12, 10, 12, 12)
 
     closed = pyqtSignal()
 
-    def __init__(self, title: str, body: QWidget, logger: Optional[Logger] = None) -> None:
+    def __init__(
+        self, title: str, body: QWidget, tools: Optional[QWidget] = None, logger: Optional[Logger] = None
+    ) -> None:
         """Build the window around a chart.
 
         Args:
             title (str): The title of the chart.
             body (QWidget): The chart, taken from its card.
+            tools (Optional[QWidget]): The header tools of the chart, taken from its card, `None` for none.
             logger (Optional[Logger]): The window logger.
         """
         super().__init__()
         self.logger = logger if logger else getLogger(__name__)
-        self.body = body
+        self.body, self.tools = body, tools
         self.setWindowTitle(title)
         self.setWindowFlags(
             Qt.WindowType.Window
@@ -58,12 +67,17 @@ class ChartWindow(QDialog):
         header = QHBoxLayout()
         header.addWidget(self.title_label)
         header.addStretch(1)
+        if tools is not None:
+            header.addWidget(tools)
+            tools.show()
         header.addWidget(self.close_button)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 10, 12, 12)
+        layout.setContentsMargins(*self.MARGINS)
         layout.setSpacing(8)
         layout.addLayout(header)
         layout.addWidget(body, 1)
+        # Takes the room a capped chart leaves: the chart stays at the top, a growing chart still fills the window.
+        layout.addStretch(0)
         body.show()
         self.close_button.clicked.connect(self.reject)
         self.finished.connect(self._on_finished)
@@ -92,15 +106,31 @@ class ChartWindow(QDialog):
     # Publicly Exposed Methods #
     ############################
 
+    def set_focused(self, focused: bool) -> None:
+        """Show the chart alone (its header and margins hidden), or with its header back.
+
+        Args:
+            focused (bool): Whether only the chart is shown (the chart then offers its own way back).
+        """
+        for widget in (self.title_label, self.close_button, self.tools):
+            if widget is not None:
+                widget.setVisible(not focused)
+        layout = self.layout()
+        if layout is not None:
+            layout.setContentsMargins(*((0, 0, 0, 0) if focused else self.MARGINS))
+        self.logger.debug("Chart window %r %s.", self.windowTitle(), "focused" if focused else "unfocused")
+
     def release(self) -> QWidget:
-        """Give the chart back (before it returns to its card).
+        """Give the chart and its header tools back (before they return to its card).
 
         Returns:
-            QWidget: The chart, out of the window layout.
+            QWidget: The chart, out of the window layout (its tools, if any, out of the header).
         """
         layout = self.layout()
         if layout is not None:
             layout.removeWidget(self.body)
+            if self.tools is not None:
+                layout.removeWidget(self.tools)
         else:
             self.logger.warning("The chart window %r has no layout to release its chart from.", self.windowTitle())
         self.logger.debug("Chart released from the window %r.", self.windowTitle())

@@ -124,6 +124,19 @@ Columns shared by `products` and `software` ([`ItemColumns`](../../src/storage/t
 | `source_label_ids[]` | bigint[] | the item's source labels (GIN indexed) |
 | `categories_source`, `categories_fingerprint` | varchar, bytea | `rules`, `llm` or `user`, and the content the model categorized |
 
+### Price comparison tables
+
+| Table / column | Primary key | Content | Migration |
+|---|---|---|---|
+| `usage_profiles.assumptions` | (column) | a use-case profile's own usage assumptions (JSONB, `NULL` for its company stage's); its items' drivers live in `items` | 0029 |
+| `cost_references` | `reference_key` | the reference costs of the use cases (recomputed from official price lists, or published estimates): profile, provider, region, monthly USD, items and sources (JSONB), comparability. Imported by `render-credibility-doc --import` | 0031 |
+| `usage_assumptions` | `name` (`current`) | the usage assumptions in force: `defaults`, `stages`, `billing` (JSONB), `origin`, `edited`. Seeded from `conf/prices/usage-assumptions.yaml`, written again while nobody edited it ([`AssumptionsStore`](../../src/analytics/pricing/costing/assumptions_store.py)); a person's set is kept until restored. No price or assumption is kept in a file. | 0030 |
+
+[`ProfileCostQueries`](../../src/storage/repositories/pricing/profile_cost_queries.py) reads the monthly cheapest
+price of an item per provider, or per provider **and region** (`item_region_costs`), the stored region codes
+(`stored_regions`), the concepts' products with their launch (`concept_product_names`) and every offer an item may
+use, matched by capability (`offer_candidates`, the Optimise mode).
+
 ## Entity-relationship diagram
 
 Solid lines are foreign keys. Dotted lines are logical links, held in array columns without a foreign key.
@@ -458,6 +471,9 @@ timeline
     2026-10-20 : 0008 provider metrics : provider_metrics
     2026-10-23 : 0009 markets : market_shares, stock_prices, fx_rates
                : 0010 market shares keyed by granularity
+    2026-11-27 : 0029 usage profile assumptions
+               : 0030 usage assumptions (and billing rules) in the database
+               : 0031 cost references of the use cases
 ```
 
 The chain is linear. [`DatabaseMigrator`](../../scripts/migrate_database.py#L33) builds the Alembic configuration in code, with no `alembic.ini`. [`env.py`](../../scripts/migrations/env.py) runs either:

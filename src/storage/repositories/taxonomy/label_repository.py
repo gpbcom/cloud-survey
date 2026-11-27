@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from datetime import timedelta
-from logging import Logger, getLogger
+from logging import Logger
 from typing import ClassVar, Dict, List, Optional, Sequence, Set, Tuple
 
 # Third Party Imports.
@@ -37,6 +37,7 @@ from models.taxonomy.labels.source_label import SourceLabel
 from models.taxonomy.llm.label_translation import LabelTranslation
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
+from storage.repositories.base.repository_base import BaseRepository
 from storage.repositories.internals.links.exclusion_update import ExclusionUpdate
 from storage.repositories.taxonomy.internals.labels.label_status_change import LabelStatusChange
 from storage.repositories.taxonomy.internals.labels.source_label_values import SourceLabelValues
@@ -53,12 +54,11 @@ from storage.tables.taxonomy.source_label_row import SourceLabelRow
 from taxonomy.label_normalizer import LabelNormalizer
 
 
-class LabelRepository:
+class LabelRepository(BaseRepository):
     """Create, read, update, delete and list the source labels, with their links to the taxonomy and sightings.
 
     Attributes:
         RULE_STATUS_SOURCES (ClassVar[Tuple[str, ...]]): The status sources the rules may overwrite.
-        database (Database): The open database.
         taxonomy (TaxonomyRepository): The taxonomy, whose revision every edit increments.
         labels (Table): The `source_labels` table.
         links (Table): The `label_links` table.
@@ -66,7 +66,6 @@ class LabelRepository:
         items (Tuple[Table, ...]): The items tables (products and software), counting the items of each label.
         normalizer (LabelNormalizer): The normalizer of the English names.
         classifier (Optional[SoftwareClassifier]): The classifier of the project rules, read when a label is renamed.
-        logger (Logger): The repository logger.
 
     Notes:
         - The rule links of a label are those of its text and of its English name (see
@@ -90,9 +89,8 @@ class LabelRepository:
             taxonomy (TaxonomyRepository): The taxonomy, whose revision every edit increments.
             logger (Optional[Logger]): The repository logger.
         """
-        self.database = database
+        super().__init__(database, logger)
         self.taxonomy = taxonomy
-        self.logger = logger if logger else getLogger(__name__)
         tables = Base.metadata.tables
         self.labels: Table = tables[SourceLabelRow.__tablename__]
         self.links: Table = tables[LabelLinkRow.__tablename__]
@@ -394,12 +392,9 @@ class LabelRepository:
             self.labels.c.status,
             self.labels.c.canonical_id,
         ]
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(select(*columns).order_by(self.labels.c.id))).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The source labels cannot be read: %s", e)
-            raise StorageReadError("source labels", str(e)) from e
+        rows = await self._fetch_mappings(
+            select(*columns).order_by(self.labels.c.id), "source labels", "The source labels cannot be read"
+        )
         labels = [SourceLabel.model_validate(dict(row)) for row in rows]
         self.logger.debug("%d source labels read.", len(labels))
         return labels
@@ -854,16 +849,13 @@ class LabelRepository:
             StorageWriteError: If the labels cannot be released.
         """
         ordered = sorted(set(label_ids))
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                await connection.execute(
-                    update(self.labels)
-                    .where(self.labels.c.id == any_(bindparam("ids", ordered, type_=ARRAY(BigInteger))))
-                    .values(llm_claimed_at=None, llm_error=error[:2000])
-                )
-        except SQLAlchemyError as e:
-            self.logger.error("The claimed labels cannot be released: %s", e)
-            raise StorageWriteError("claimed labels", str(e)) from e
+        await self._write(
+            update(self.labels)
+            .where(self.labels.c.id == any_(bindparam("ids", ordered, type_=ARRAY(BigInteger))))
+            .values(llm_claimed_at=None, llm_error=error[:2000]),
+            "claimed labels",
+            "The claimed labels cannot be released",
+        )
         self.logger.warning("%d labels released after a failed call: %s", len(ordered), error)
 
     async def seen_at(self, label_ids: Sequence[int]) -> Dict[int, List[str]]:
@@ -881,12 +873,9 @@ class LabelRepository:
         statement = select(self.sightings.c.label_id, self.sightings.c.provider).where(
             self.sightings.c.label_id.in_(list(label_ids))
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).all()
-        except SQLAlchemyError as e:
-            self.logger.error("The sightings of %d labels cannot be read: %s", len(label_ids), e)
-            raise StorageReadError("label sightings", str(e)) from e
+        rows = await self._fetch_rows(
+            statement, "label sightings", "The sightings of %d labels cannot be read", len(label_ids)
+        )
         seen: Dict[int, Set[str]] = {}
         for label_id, provider in rows:
             seen.setdefault(int(label_id), set()).add(str(provider))

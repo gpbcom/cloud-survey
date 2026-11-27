@@ -4,6 +4,8 @@ import json
 from decimal import Decimal
 from typing import Dict, List, Optional, Tuple, Type, Union
 
+import anthropic
+import httpx
 import pytest
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.runnables import Runnable, RunnableLambda
@@ -12,10 +14,11 @@ from sqlalchemy import text
 
 from conftest import build_product, seed_catalogue
 from llm.chat_model_factory import ChatModelFactory
-from llm.exception import LLMBudgetExceededError
+from llm.exception import LLMAccountError, LLMBudgetExceededError
 from llm.tasks.correspondence.correspondence_prompt import CorrespondencePrompt
 from llm.tasks.correspondence.service_matcher import ServiceMatcher
 from models.cloud.enums import CloudProvider
+from models.configuration.llm.enums import LLMTask
 from models.configuration.llm.llm_settings import LLMSettings
 from models.configuration.llm.model.llm_configuration import LLMConfiguration
 from models.correspondence.llm.concept_batch import ConceptBatch
@@ -35,10 +38,17 @@ CATALOGUES: Dict[CloudProvider, List[Tuple[str, str]]] = {
 class FakeFactory(ChatModelFactory):
     """A chat model factory filing the services by name instead of calling a provider."""
 
-    def __init__(self, concepts: Dict[str, str], broken: bool = False, forget: Optional[str] = None) -> None:
+    def __init__(
+        self,
+        concepts: Dict[str, str],
+        broken: bool = False,
+        forget: Optional[str] = None,
+        refusal: Optional[anthropic.APIStatusError] = None,
+    ) -> None:
         super().__init__()
         self.concepts = concepts
         self.broken = broken
+        self.refusal = refusal
         self.forget = forget
         self.calls: List[Tuple[str, List[str], List[str]]] = []
 
@@ -48,6 +58,8 @@ class FakeFactory(ChatModelFactory):
         self.calls.append(
             (str(payload["category"]), services, [str(concept["name"]) for concept in payload["concepts"]])
         )
+        if self.refusal is not None:
+            raise self.refusal
         raw = AIMessage(content="", usage_metadata=USAGE)
         if self.broken:
             return {"raw": raw, "parsed": None, "parsing_error": "not JSON"}
@@ -154,6 +166,33 @@ class TestServiceMatcher:
             "SELECT llm_error FROM correspondence_checks JOIN products ON products.id = product_id WHERE name = 'GKE'",
         ) == ("no answer for the service")
 
+    @pytest.mark.parametrize(
+        ("error", "status", "message"),
+        [
+            (anthropic.AuthenticationError, 401, "invalid x-api-key"),
+            (anthropic.BadRequestError, 400, "Your credit balance is too low to access the Anthropic API."),
+        ],
+    )
+    async def test_a_refused_account_stops_the_matching_and_spends_no_attempt(
+        self,
+        storage: Storage,
+        monkeypatch: pytest.MonkeyPatch,
+        error: Type[anthropic.APIStatusError],
+        status: int,
+        message: str,
+    ) -> None:
+        await file_products(storage)
+        request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+        factory = FakeFactory(
+            CONCEPTS, refusal=error(message, response=httpx.Response(status, request=request), body=None)
+        )
+
+        with pytest.raises(LLMAccountError, match=message):
+            await ServiceMatcher(storage, settings(monkeypatch), factory=factory).run()
+
+        assert len(factory.calls) == 1, "the first refusal stops the run"
+        assert await scalar(storage, "SELECT count(*) FROM correspondence_checks") == 0, "no attempt is spent"
+
     async def test_nothing_is_sent_without_a_model_or_a_budget(
         self, storage: Storage, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -181,5 +220,5 @@ class TestServiceMatcher:
 def test_the_prompt_sends_the_category_its_concepts_and_its_services() -> None:
     prompt = CorrespondencePrompt()
 
-    assert "service concept" in prompt.system()
-    assert "concept_id" in prompt.system()
+    assert "service concept" in prompt.instructions(LLMTask.SERVICE_CORRESPONDENCE)
+    assert "concept_id" in prompt.instructions(LLMTask.SERVICE_CORRESPONDENCE)

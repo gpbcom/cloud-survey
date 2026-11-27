@@ -397,7 +397,11 @@ class BaiduAICloudCrawler(BaseCloudCrawler):
         flavor, region, months = meta.get(self.FLAVOR_META), meta.get(self.REGION_META), meta.get(self.MONTHS_META)
         amount = paid.get(BaiduPriceField.PRICE) if isinstance(paid, dict) else None
         if not isinstance(paid, dict) or not isinstance(flavor, dict) or not isinstance(amount, (int, float)):
-            self.logger.warning("The Baidu price answer for %s in %s carries no usable price, skipping it.", flavor.get(BaiduPriceField.SPEC) if isinstance(flavor, dict) else None, region)
+            self.logger.warning(
+                "The Baidu price answer for %s in %s carries no usable price, skipping it.",
+                flavor.get(BaiduPriceField.SPEC) if isinstance(flavor, dict) else None,
+                region,
+            )
             return None
         price = Decimal(str(amount))
         listed = paid.get(BaiduPriceField.CATALOG_PRICE)

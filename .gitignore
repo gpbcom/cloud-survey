@@ -29,3 +29,6 @@ output/
 # Cloud-computing literature research: harvest/tooling files and downloaded open-access PDFs
 .literature-research/
 docs/research/cloud-computing-literature/pdfs/
+
+# Secrets: the API keys of the language model (.env, read at start)
+.env

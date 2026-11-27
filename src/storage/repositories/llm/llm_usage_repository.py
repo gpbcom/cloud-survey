@@ -2,33 +2,26 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from decimal import Decimal
-from logging import Logger, getLogger
+from logging import Logger
 from typing import List, Optional, Tuple
 
 # Third Party Imports.
-from sqlalchemy import Table, func, insert, select
+from sqlalchemy import func, insert, select
 from sqlalchemy.exc import SQLAlchemyError
 
 # First Party Imports.
 from models.storage.usage.llm_call import LlmCall
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
-from storage.mappers.row_store import RowStore
+from storage.internals.rows.row_key import RowKey
+from storage.repositories.base.table_repository_base import TableRepository
 from storage.repositories.internals.keys.id_key import IdKey
 from storage.repositories.llm.internals.calls.task_filter import TaskFilter
-from storage.tables.base import Base
 from storage.tables.llm.llm_usage_row import LlmUsageRow
 
 
-class LlmUsageRepository:
-    """Record the language model calls and what they cost, for the budget and the Categories manager.
-
-    Attributes:
-        database (Database): The open database.
-        table (Table): The `llm_usage` table.
-        rows (RowStore[LlmCall]): The single-call operations on the table.
-        logger (Logger): The repository logger.
-    """
+class LlmUsageRepository(TableRepository[LlmCall, int]):
+    """Record the language model calls and what they cost, for the budget and the Categories manager."""
 
     def __init__(self, database: Database, logger: Optional[Logger] = None) -> None:
         """Initialize the repository.
@@ -37,44 +30,26 @@ class LlmUsageRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.database = database
-        self.logger = logger if logger else getLogger(__name__)
-        self.table: Table = Base.metadata.tables[LlmUsageRow.__tablename__]
-        self.rows = RowStore(database, self.table, LlmCall, "language model call", self.logger)
-        self.logger.debug("Repository of the language model usage ready.")
+        super().__init__(database, LlmUsageRow.__tablename__, LlmCall, "language model call", logger)
 
     ############################
-    # Publicly Exposed Methods #
+    # Internal Helpers Methods #
     ############################
 
-    async def create(self, call: LlmCall) -> LlmCall:
-        """Insert one call.
-
-        Args:
-            call (LlmCall): The call (its identifier and time left empty: the database gives them).
-
-        Returns:
-            LlmCall: The call, as stored.
-
-        Raises:
-            StorageWriteError: If the call cannot be written.
-        """
-        self.logger.debug("Creating a %s call to %s.", call.task, call.model)
-        return await self.rows.create(call)
-
-    async def read(self, call_id: int) -> Optional[LlmCall]:
-        """Read one call.
+    def _key(self, call_id: int) -> RowKey:
+        """Build the primary key of a row from its key fields.
 
         Args:
             call_id (int): The identifier of the call.
 
         Returns:
-            Optional[LlmCall]: The call, `None` when there is none.
-
-        Raises:
-            StorageReadError: If the call cannot be read.
+            RowKey: The value of every primary key column.
         """
-        return await self.rows.read(IdKey(id=call_id))
+        return IdKey(id=call_id)
+
+    ############################
+    # Publicly Exposed Methods #
+    ############################
 
     async def update(self, call: LlmCall) -> bool:
         """Replace one call (that of the same identifier).
@@ -92,20 +67,6 @@ class LlmUsageRepository:
             self.logger.error("A %s call to %s without identifier cannot be updated.", call.task, call.model)
             raise StorageWriteError("language model usage", "the call to update has no identifier")
         return await self.rows.update(call)
-
-    async def delete(self, call_id: int) -> bool:
-        """Delete one call.
-
-        Args:
-            call_id (int): The identifier of the call.
-
-        Returns:
-            bool: Whether a call was deleted.
-
-        Raises:
-            StorageWriteError: If the call cannot be deleted.
-        """
-        return await self.rows.delete(IdKey(id=call_id))
 
     async def list(
         self, tasks: Optional[List[str]] = None, offset: int = 0, limit: Optional[int] = None
@@ -148,24 +109,23 @@ class LlmUsageRepository:
             StorageWriteError: If the call cannot be recorded.
         """
         uncached, output, cache_read, cache_write = tokens
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                await connection.execute(
-                    insert(self.table).values(
-                        task=task,
-                        provider=provider,
-                        model=model,
-                        input_tokens=uncached,
-                        output_tokens=output,
-                        cache_read_tokens=cache_read,
-                        cache_write_tokens=cache_write,
-                        cost=cost,
-                        currency=currency,
-                    )
-                )
-        except SQLAlchemyError as e:
-            self.logger.error("The %s call to %s cannot be recorded: %s", task, model, e)
-            raise StorageWriteError("language model usage", str(e)) from e
+        await self._write(
+            insert(self.table).values(
+                task=task,
+                provider=provider,
+                model=model,
+                input_tokens=uncached,
+                output_tokens=output,
+                cache_read_tokens=cache_read,
+                cache_write_tokens=cache_write,
+                cost=cost,
+                currency=currency,
+            ),
+            "language model usage",
+            "The %s call to %s cannot be recorded",
+            task,
+            model,
+        )
         self.logger.info("%s call to %s recorded: %.6f %s.", task, model, cost, currency)
 
     async def spent(self, currency: str) -> Decimal:

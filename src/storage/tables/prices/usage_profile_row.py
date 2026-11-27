@@ -26,6 +26,8 @@ class UsageProfileRow(Base):
         items (Mapped[JsonValue]): Its consumptions per month, as JSON.
         origin (Mapped[str]): Who wrote it.
         edited (Mapped[bool]): Whether a person changed it.
+        assumptions (Mapped[Optional[JsonValue]]): Its own usage assumptions, as JSON, `None` for those of its company
+            stage.
         deleted_at (Mapped[Optional[datetime]]): When a person deleted it, for a shipped profile (kept so that the
             next start does not write it again), `None` while it is listed.
     """
@@ -39,4 +41,5 @@ class UsageProfileRow(Base):
     items: Mapped[JsonValue] = mapped_column(JSONB, nullable=False)
     origin: Mapped[str] = mapped_column(String(12), server_default="user")
     edited: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    assumptions: Mapped[Optional[JsonValue]] = mapped_column(JSONB)
     deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))

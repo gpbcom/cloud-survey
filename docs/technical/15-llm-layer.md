@@ -32,12 +32,15 @@ The layer is plain [LangChain](https://python.langchain.com/) (`ChatAnthropic`, 
 | [`LLMSettings`](../../src/models/configuration/llm/llm_settings.py#L16) | `models/configuration/llm/` | `llm`, `llm_routing`, `llm_budget`, `batch_size` (1–200, default 50), `after_crawl` |
 | [`LLMRoutingConfig`](../../src/models/configuration/llm/routing/llm_routing_config.py#L16) | `models/configuration/llm/routing/` | profiles, default profile, task routes, [`resolve()`](../../src/models/configuration/llm/routing/llm_routing_config.py#L67) |
 | [`LLMConfiguration`](../../src/models/configuration/llm/model/llm_configuration.py#L15) | `models/configuration/llm/model/` | provider, model, key (a `SecretStr` read from the named variable), limits, prices |
+| [`BaseFactory`](../../src/llm/base/base_factory.py#L16) | `llm/base/` | the base of the factories, generic over its key, its product and its builders' arguments: finds the builder of a key, refuses a missing one with the factory's error (also the base of `CrawlerFactory`) |
 | [`ChatModelFactory`](../../src/llm/chat_model_factory.py#L23) | `llm/chat_model_factory.py` | builds the LangChain chat model, structured output, cached system prompt |
 | [`UsageMeter`](../../src/llm/usage_meter.py#L16) | `llm/usage_meter.py` | token counts, cost, budget check |
-| [`LabelTranslator`](../../src/llm/tasks/label_translator.py#L27) | `llm/tasks/` | task `label_translation` |
-| [`ItemClassifier`](../../src/llm/tasks/item_classifier.py#L31) | `llm/tasks/` | task `item_classification` |
-| [`ServiceMatcher`](../../src/llm/tasks/correspondence/service_matcher.py#L28) | `llm/tasks/correspondence/` | task `service_correspondence` |
-| [`TaxonomyPrompt`](../../src/llm/tasks/taxonomy_prompt.py#L25), [`CorrespondencePrompt`](../../src/llm/tasks/correspondence/correspondence_prompt.py#L19) | prompts | system prompts from [`prompts.yaml`](../../src/conf/taxonomy/prompts.yaml), plus the user messages of each batch |
+| [`BaseLLMTask`](../../src/llm/base/base_task.py#L31) | `llm/base/` | the base of the tasks, generic over its answer, its prompt writer and its run arguments: `run`, `is_configured`, budget check, calls, usage records |
+| [`LabelTranslator`](../../src/llm/tasks/label_translator.py#L22) | `llm/tasks/` | task `label_translation` |
+| [`ItemClassifier`](../../src/llm/tasks/item_classifier.py#L26) | `llm/tasks/` | task `item_classification` |
+| [`ServiceMatcher`](../../src/llm/tasks/correspondence/service_matcher.py#L23) | `llm/tasks/correspondence/` | task `service_correspondence` |
+| [`BasePrompt`](../../src/llm/base/base_prompt.py#L20) | `llm/base/` | reads [`prompts.yaml`](../../src/conf/taxonomy/prompts.yaml) once, gives each task its instructions |
+| [`TaxonomyPrompt`](../../src/llm/tasks/taxonomy_prompt.py#L17), [`CorrespondencePrompt`](../../src/llm/tasks/correspondence/correspondence_prompt.py#L16) | prompts | system prompts from [`prompts.yaml`](../../src/conf/taxonomy/prompts.yaml), plus the user messages of each batch |
 | [`LlmUsageRepository`](../../src/storage/repositories/llm/llm_usage_repository.py#L19) | storage | `record` and `spent` |
 
 ## Settings and routing
@@ -90,20 +93,20 @@ Cache reads cost `cache_read_rate_per_million`, which defaults to a tenth of the
 
 ## Building the chat model
 
-[`ChatModelFactory.make(cfg)`](../../src/llm/chat_model_factory.py#L116):
+[`ChatModelFactory.make(cfg)`](../../src/llm/chat_model_factory.py#L128):
 
 | Provider | Model rule | Parameters sent |
 |---|---|---|
-| `anthropic` ([`_anthropic`](../../src/llm/chat_model_factory.py#L64)) | name starts with one of `ADAPTIVE_PREFIXES` (`claude-fable-`, `claude-mythos-`, `claude-opus-5`, `claude-sonnet-5`, `claude-haiku-5`, `claude-opus-4-7`, `claude-opus-4-8`) | `effort`, never `temperature` (the current models reject it with a 400) |
+| `anthropic` ([`_anthropic`](../../src/llm/chat_model_factory.py#L76)) | name starts with one of `ADAPTIVE_PREFIXES` (`claude-fable-`, `claude-mythos-`, `claude-opus-5`, `claude-sonnet-5`, `claude-haiku-5`, `claude-opus-4-7`, `claude-opus-4-8`) | `effort`, never `temperature` (the current models reject it with a 400) |
 | `anthropic` | older models | `temperature`. `effort` is ignored with a warning. |
-| `openai` ([`_openai`](../../src/llm/chat_model_factory.py#L87)) | `o*` and `gpt-5*` | `reasoning_effort`, with `xhigh` and `max` clamped to `high`. Parallel tool calls are disabled. |
+| `openai` ([`_openai`](../../src/llm/chat_model_factory.py#L99)) | `o*` and `gpt-5*` | `reasoning_effort`, with `xhigh` and `max` clamped to `high`. Parallel tool calls are disabled. |
 
-Structured answers come from [`structured(cfg, schema)`](../../src/llm/chat_model_factory.py#L138), which calls `.with_structured_output(schema, method=…, include_raw=True)`:
+Structured answers come from [`structured(cfg, schema)`](../../src/llm/chat_model_factory.py#L143), which calls `.with_structured_output(schema, method=…, include_raw=True)`:
 - `method="json_schema"` for Anthropic. Claude [structured outputs](https://docs.anthropic.com/en/docs/build-with-claude/structured-outputs) are used, because the current models refuse forced tool use.
 - `method="function_calling"` for OpenAI.
 - The result is `{raw, parsed, parsing_error}`. The task reads `usage_metadata` from `raw`, and raises `LLMResponseError` when `parsed` is not the expected schema.
 
-The system prompt is made by [`system_message`](../../src/llm/chat_model_factory.py#L155):
+The system prompt is made by [`system_message`](../../src/llm/chat_model_factory.py#L160):
 - For Anthropic it carries `cache_control: {"type": "ephemeral"}` ([prompt caching](https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching)).
 - The taxonomy (every slug with its English name and description) is appended to the translation and classification prompts. Those prompts are therefore identical from one call to the next, and only the batch changes.
 
@@ -128,14 +131,14 @@ cost = ( uncached_input × input_rate
 
 | Task | Class | Batch source | Concurrency control | Answer schema |
 |---|---|---|---|---|
-| `label_translation` | [`LabelTranslator`](../../src/llm/tasks/label_translator.py#L27) | [`claim_pending(batch_size)`](../../src/storage/repositories/taxonomy/label_repository.py#L590) | `FOR UPDATE SKIP LOCKED` row claims | [`TranslationBatch`](../../src/models/taxonomy/llm/translation_batch.py) / [`LabelTranslation`](../../src/models/taxonomy/llm/label_translation.py) |
-| `item_classification` | [`ItemClassifier`](../../src/llm/tasks/item_classifier.py#L31) | [`unclassified_batch(batch_size, after_id, provider)`](../../src/storage/repositories/item_repository.py#L1080): items under `other`, keyset-paged by id, products then software | a guarded update (`'other' = ANY(service_categories)` and not set by a person) | [`CategorizationBatch`](../../src/models/taxonomy/llm/categorization_batch.py) / [`ItemCategorization`](../../src/models/taxonomy/llm/item_categorization.py) |
-| `service_correspondence` | [`ServiceMatcher`](../../src/llm/tasks/correspondence/service_matcher.py#L28) | [`pending_buckets(provider)`](../../src/storage/repositories/correspondence/correspondence_repository.py#L573), then [`bucket(slug, 60)`](../../src/storage/repositories/correspondence/correspondence_repository.py#L600) | session advisory lock `(6, crc32(slug))` per category | [`ConceptBatch`](../../src/models/correspondence/llm/concept_batch.py) / [`ConceptAnswer`](../../src/models/correspondence/llm/concept_answer.py) / [`MemberAnswer`](../../src/models/correspondence/llm/member_answer.py) |
+| `label_translation` | [`LabelTranslator`](../../src/llm/tasks/label_translator.py#L22) | [`claim_pending(batch_size)`](../../src/storage/repositories/taxonomy/label_repository.py#L590) | `FOR UPDATE SKIP LOCKED` row claims | [`TranslationBatch`](../../src/models/taxonomy/llm/translation_batch.py) / [`LabelTranslation`](../../src/models/taxonomy/llm/label_translation.py) |
+| `item_classification` | [`ItemClassifier`](../../src/llm/tasks/item_classifier.py#L26) | [`unclassified_batch(batch_size, after_id, provider)`](../../src/storage/repositories/item_repository.py#L1080): items under `other`, keyset-paged by id, products then software | a guarded update (`'other' = ANY(service_categories)` and not set by a person) | [`CategorizationBatch`](../../src/models/taxonomy/llm/categorization_batch.py) / [`ItemCategorization`](../../src/models/taxonomy/llm/item_categorization.py) |
+| `service_correspondence` | [`ServiceMatcher`](../../src/llm/tasks/correspondence/service_matcher.py#L23) | [`pending_buckets(provider)`](../../src/storage/repositories/correspondence/correspondence_repository.py#L573), then [`bucket(slug, 60)`](../../src/storage/repositories/correspondence/correspondence_repository.py#L600) | session advisory lock `(6, crc32(slug))` per category | [`ConceptBatch`](../../src/models/correspondence/llm/concept_batch.py) / [`ConceptAnswer`](../../src/models/correspondence/llm/concept_answer.py) / [`MemberAnswer`](../../src/models/correspondence/llm/member_answer.py) |
 
-Each task follows the same `_call` pattern:
-1. `structured(cfg, Schema).ainvoke([system, human])`;
-2. price the call and record it;
-3. check the parsed answer.
+Each task is a [`BaseLLMTask[Answer, Prompt, *Scope]`](../../src/llm/base/base_task.py#L31): `Answer` is its answer schema, `Prompt` its prompt writer, and `Scope` the types of its `run` arguments (e.g. `BaseLLMTask[TranslationBatch, TaxonomyPrompt, Optional[int]]`). The base holds everything the tasks share:
+1. [`run`](../../src/llm/base/base_task.py#L175) reads the model (returns 0 when none is configured), the taxonomy and the cached system prompt, then hands them to the task's `_work`, which sends the batches;
+2. [`_call`](../../src/llm/base/base_task.py#L99) sends `structured(cfg, Answer).ainvoke([system, human])`, prices and records the call, and checks the parsed answer;
+3. [`_ask`](../../src/llm/base/base_task.py#L125) returns the error of a failed call, so that the task leaves its batch for a later run, and raises `LLMAccountError` when the provider refuses the account.
 
 The errors caught per batch (`CALL_ERRORS`) are `anthropic.APIError`, `openai.APIError`, `LangChainException`, Pydantic `ValidationError` and `LLMResponseError`.
 
@@ -176,9 +179,9 @@ A claim sets `llm_claimed_at = now()` and increments `llm_attempts`. After 3 fai
 
 ## Item classification
 
-[`ItemClassifier.run(provider)`](../../src/llm/tasks/item_classifier.py#L184) pages the items filed under `other`, first the catalogue products and then the marketplace software:
+[`ItemClassifier.run(provider)`](../../src/llm/tasks/item_classifier.py#L156) pages the items filed under `other`, first the catalogue products and then the marketplace software:
 - Each item is sent with its id, provider, name, description (cut to 600 characters, `TaxonomyPrompt.DESCRIPTION_LIMIT`) and labels.
-- [`_categories`](../../src/llm/tasks/item_classifier.py#L116) keeps the answered slugs that are existing categories other than `other`, and derives their domains.
+- [`_categories`](../../src/llm/tasks/item_classifier.py#L66) keeps the answered slugs that are existing categories other than `other`, and derives their domains.
 - [`apply_llm_categories`](../../src/storage/repositories/item_repository.py#L1111) writes `categories_source = 'llm'` and `categories_fingerprint = fingerprint`. The [cascade](14-classification-engine.md) keeps that answer until the content changes.
 - A failed batch is skipped (`continue`), and there is **no attempt counter**: the next run sends the same items again.
 

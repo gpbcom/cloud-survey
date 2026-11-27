@@ -25,9 +25,7 @@ def upgrade() -> None:
     """Apply the migration."""
     op.add_column(
         "products",
-        sa.Column(
-            "catalogue_categories", postgresql.ARRAY(sa.Text()), server_default=sa.text("'{}'"), nullable=False
-        ),
+        sa.Column("catalogue_categories", postgresql.ARRAY(sa.Text()), server_default=sa.text("'{}'"), nullable=False),
     )
     op.create_index(
         "ix_products_catalogue_categories",

@@ -5,7 +5,7 @@ import logging
 import threading
 from collections.abc import AsyncIterator, Iterator
 from functools import partial
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Set, Tuple
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -46,6 +46,7 @@ class FakeCrawler:
         self.launches = catalog
 
     source = "Synergy Research Group"
+    failed_pages: Set[str] = frozenset()  # type: ignore[assignment]
 
     def __init__(
         self, item: Dict[str, JsonValue], error: Optional[Exception] = None, gate: Optional[threading.Event] = None
@@ -659,17 +660,36 @@ def test_the_toolbar_list_and_button_crawl_the_chosen_markets_source(
     ]
 
 
-def test_the_markets_button_is_disabled_while_crawling(
-    make_window: Callable[[Optional[MagicMock]], MainWindow],
+@pytest.mark.parametrize("widget", ["markets_button", "marketplace_button", "marketplace_menu"])
+def test_the_crawl_buttons_are_disabled_while_crawling(
+    make_window: Callable[[Optional[MagicMock]], MainWindow], widget: str
 ) -> None:
     window = make_window(None)
 
     window._set_crawling(True, "Crawling")
-    disabled = not window.markets_button.isEnabled()
+    disabled = not getattr(window, widget).isEnabled()
     window._set_crawling(False, "Idle")
 
     assert disabled
-    assert window.markets_button.isEnabled()
+    assert getattr(window, widget).isEnabled()
+
+
+def test_the_price_history_button_fills_the_history_and_waits_for_the_crawl(
+    make_window: Callable[[Optional[MagicMock]], MainWindow], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window = make_window(None)
+    start = MagicMock()
+    monkeypatch.setattr(window, "_start_crawl", start)
+    button = window.analysis_view.pricing.history_button
+
+    button.click()
+    window._set_crawling(True, "Crawling")
+    disabled = not button.isEnabled()
+    window._set_crawling(False, "Idle")
+
+    start.assert_called_once_with(None, None, CrawlSource.PRICE_HISTORY)
+    assert disabled
+    assert button.isEnabled()
 
 
 def test_the_markets_menu_crawls_the_cloud_market_history_and_the_compounding_sources(
@@ -786,7 +806,9 @@ class TestCuratedCatalogues:
             company.model_copy(update={"label": "Big Blue"}) if company.key == "ibm" else company
             for company in bundled.chronology.companies
         ]
-        edited = bundled.model_copy(update={"chronology": bundled.chronology.model_copy(update={"companies": companies})})
+        edited = bundled.model_copy(
+            update={"chronology": bundled.chronology.model_copy(update={"companies": companies})}
+        )
         analysis, research = window.analysis_view, window.research_view
 
         window._on_curated(bundled)

@@ -11,6 +11,8 @@ from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import QApplication
 
 # First Party Imports.
+from analytics.prices.prices_settings_reader import PricesSettingsReader
+from conf.env_file_loader import EnvFileLoader
 from crawler.runner import CatalogueRunner
 from gui.charts.sections.chart_state_store import ChartStateStore
 from gui.storage_bridge.storage_loop import StorageLoop
@@ -26,6 +28,11 @@ logger: Logger = getLogger(__name__)
 # was removed from the desktop schemas (e.g. `antialiasing` in recent GNOME releases). The application draws its own
 # look (Fusion style, palette, stylesheet): Qt's built-in generic theme is enough, unless the user chose another one.
 PLATFORM_THEME: Final[str] = "generic"
+# On a Wayland desktop without server-side decorations (GNOME), Qt draws the title bar itself. Its GNOME look
+# (`adwaita`) reads the buttons to show from the desktop portal, which refuses a process running under another group
+# (`newgrp docker`): the title bar then has no close, minimize or maximize button. Qt's own title bar (`bradient`)
+# always draws them, unless the user chose another decoration. Other desktops and X11 ignore the variable.
+WAYLAND_DECORATION: Final[str] = "bradient"
 # The chart states (expanded sections, chosen axes) are remembered in the user's settings: organization, file name.
 CHART_SETTINGS: Final[Tuple[str, str]] = ("poc-crawler", "charts")
 
@@ -41,18 +48,27 @@ def main() -> int:
     """
     setup_logging()
     logger.info("Starting the %s.", MainWindow.TITLE)
+    EnvFileLoader(logger).load()
     os.environ.setdefault("QT_QPA_PLATFORMTHEME", PLATFORM_THEME)
-    logger.debug("Qt platform theme: %s.", os.environ["QT_QPA_PLATFORMTHEME"])
+    os.environ.setdefault("QT_WAYLAND_DECORATION", WAYLAND_DECORATION)
+    logger.debug(
+        "Qt platform theme: %s, Wayland decoration: %s.",
+        os.environ["QT_QPA_PLATFORMTHEME"],
+        os.environ["QT_WAYLAND_DECORATION"],
+    )
     instance = QApplication.instance()
     app = instance if isinstance(instance, QApplication) else QApplication(sys.argv)
     app.setApplicationName(MainWindow.TITLE)
     theme = Theme()
     theme.apply(app)
     settings = StorageSettingsReader().read()
+    # The crawls' storage lets a statement run as long as a price merge may (linking AWS's prices takes minutes);
+    # the window's reads keep the short timeout.
+    crawl_settings = PricesSettingsReader(logger).storage(settings)
     charts = QSettings(QSettings.Format.IniFormat, QSettings.Scope.UserScope, CHART_SETTINGS[0], CHART_SETTINGS[1])
     store = ChartStateStore(charts)
     window = MainWindow(
-        StorageLoop(Storage(settings)), CatalogueRunner(storage=Storage(settings)), theme=theme, store=store
+        StorageLoop(Storage(settings)), CatalogueRunner(storage=Storage(crawl_settings)), theme=theme, store=store
     )
     window.show()
     code = app.exec()

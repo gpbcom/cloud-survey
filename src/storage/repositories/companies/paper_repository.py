@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from datetime import datetime
-from logging import Logger, getLogger
+from logging import Logger
 from typing import ClassVar, Dict, List, Optional, Sequence, Set, Tuple, cast
 
 # Third Party Imports.
@@ -24,6 +24,7 @@ from models.storage.records.record_query import RecordQuery
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.mappers.record_pager import RecordPager, RecordValue
+from storage.repositories.base.repository_base import BaseRepository
 from storage.repositories.companies.internals.companies.company_scope_parameters import CompanyScopeParameters
 from storage.repositories.companies.internals.papers.paper_author_values import PaperAuthorValues
 from storage.repositories.companies.internals.papers.paper_company_values import PaperCompanyValues
@@ -43,7 +44,7 @@ from storage.tables.companies.papers.researcher_profile_row import ResearcherPro
 type YearKey = Tuple[str, CompanyIndicator, int]
 
 
-class PaperRepository:
+class PaperRepository(BaseRepository):
     """Create, read, update, delete and list the research papers, with their authors, and the researchers' profiles.
 
     Attributes:
@@ -53,12 +54,10 @@ class PaperRepository:
         CONFIRM_BY_PAPERS (ClassVar[str]): The statement confirming the researchers by their stored papers.
         STALE_SHARES (ClassVar[str]): The query counting each company's links a search did not find again.
         ORPHANS (ClassVar[str]): The query of the papers linked to no company.
-        database (Database): The open database.
         papers (Table): The `research_papers` table.
         companies (Table): The `paper_companies` table.
         authors (Table): The `paper_authors` table.
         researchers (Table): The `researcher_profiles` table.
-        logger (Logger): The repository logger.
         pager (RecordPager): The reader of the pages of the Patents & Papers tab.
 
     Notes:
@@ -113,8 +112,7 @@ class PaperRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.database = database
-        self.logger = logger if logger else getLogger(__name__)
+        super().__init__(database)
         tables = Base.metadata.tables
         self.papers: Table = tables[ResearchPaperRow.__tablename__]
         self.companies: Table = tables[PaperCompanyRow.__tablename__]

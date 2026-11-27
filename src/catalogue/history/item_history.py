@@ -87,7 +87,7 @@ class ItemHistory[T: DatedItem]:
     # Publicly Exposed Methods #
     ############################
 
-    def date(self, item: T, previous: Optional[ItemState], crawled_at: datetime, baseline: bool) -> T:   # noqa: E501
+    def date(self, item: T, previous: Optional[ItemState], crawled_at: datetime, baseline: bool) -> T:  # noqa: E501
         """Date a crawled item from the state of its previous version.
 
         Args:
@@ -101,24 +101,24 @@ class ItemHistory[T: DatedItem]:
             T: The item with its dates.
         """
         added_at, added_from, added_caveat = (
-            (item.added_at, DateSource.WEBSITE, item.added_caveat) if item.added_at else (None, None, None)   # noqa: E501
-        ) 
+            (item.added_at, DateSource.WEBSITE, item.added_caveat) if item.added_at else (None, None, None)  # noqa: E501
+        )
         updated_at, updated_from, updated_caveat = (
-            (item.updated_at, DateSource.WEBSITE, item.updated_caveat) if item.updated_at else (None, None, None)   # noqa: E501
+            (item.updated_at, DateSource.WEBSITE, item.updated_caveat) if item.updated_at else (None, None, None)  # noqa: E501
         )
         if previous is None:
             if added_at is None and baseline:
                 added_at, added_from = crawled_at, DateSource.CRAWL
         else:
             if added_at is None:
-                added_at, added_from, added_caveat = previous.added_at, previous.added_from, previous.added_caveat   # noqa: E501
-            changed = previous.is_deleted or previous.fingerprint != item.fingerprint_hash()   # noqa: E501
+                added_at, added_from, added_caveat = previous.added_at, previous.added_from, previous.added_caveat  # noqa: E501
+            changed = previous.is_deleted or previous.fingerprint != item.fingerprint_hash()  # noqa: E501
             if updated_at is None:
                 if changed:
                     updated_at, updated_from = crawled_at, DateSource.CRAWL
                 else:
-                    updated_at, updated_from = previous.updated_at, previous.updated_from   # noqa: E501
-                    updated_caveat = previous.updated_caveat   # noqa: E501
+                    updated_at, updated_from = previous.updated_at, previous.updated_from  # noqa: E501
+                    updated_caveat = previous.updated_caveat  # noqa: E501
         dates = {
             "added_at": added_at,
             "added_from": added_from,
@@ -144,7 +144,7 @@ class ItemHistory[T: DatedItem]:
         deleting = final and found >= listed * self.DELETION_RATIO
         if final and not deleting:
             self.logger.warning(
-                "The %s crawl found %d items out of %d listed before: "   # noqa: E501
+                "The %s crawl found %d items out of %d listed before: "  # noqa: E501
                 "it looks partial, nothing is marked deleted.",
                 self.label,
                 found,
@@ -153,7 +153,11 @@ class ItemHistory[T: DatedItem]:
         return deleting
 
     def merge(
-        self, previous: Optional[Sequence[T]], current: Sequence[T], crawled_at: datetime, final: bool = True   # noqa: E501
+        self,
+        previous: Optional[Sequence[T]],
+        current: Sequence[T],
+        crawled_at: datetime,
+        final: bool = True,  # noqa: E501
     ) -> List[T]:
         """Date the crawled items, and keep the previous ones missing from the crawl as deleted.
 
@@ -182,7 +186,7 @@ class ItemHistory[T: DatedItem]:
         for item in current:
             position = self._match(item, index, used)
             before = known[position] if position is not None else None
-            dated = self.date(item, before.state() if before else None, crawled_at, previous is not None)   # noqa: E501
+            dated = self.date(item, before.state() if before else None, crawled_at, previous is not None)  # noqa: E501
             added += before is None and previous is not None
             updated += before is not None and dated.updated_at == crawled_at
             merged.append(dated)

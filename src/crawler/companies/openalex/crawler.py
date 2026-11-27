@@ -131,7 +131,9 @@ class OpenAlexCrawler(BaseCompanyCrawler):
             str: The URL.
         """
         query = dict(parameters)
-        self.logger.debug("Building the OpenAlex URL of %s (%d keys, mailto %s).", path, len(self.keys), bool(self.mailto))
+        self.logger.debug(
+            "Building the OpenAlex URL of %s (%d keys, mailto %s).", path, len(self.keys), bool(self.mailto)
+        )
         if self.keys:
             query[self.KEY_PARAMETER] = self.keys[self.key_index]
         elif self.mailto:

@@ -33,6 +33,7 @@ class PricingDocRenderer:
     SCOPE: ClassVar[str] = "scope"
     RUN: ClassVar[str] = "run"
     PROVIDERS: ClassVar[str] = "providers"
+    GLOSSARY: ClassVar[str] = "glossary"
     MISSING: ClassVar[str] = "-"
 
     def __init__(self, config: PricingConfig, help_texts: PricingHelp, logger: Optional[Logger] = None) -> None:
@@ -142,6 +143,41 @@ class PricingDocRenderer:
                 f"- **Reactions and back-tests:** indexes of at least {self.config.min_months} months.",
             ]
         )
+
+    def glossary(self) -> str:
+        """Print the definition of every indicator (the glossary of the Prices card).
+
+        Returns:
+            str: The block: per indicator, its formula, terms, meaning, reading, scale, example and pitfalls.
+        """
+        parts: List[str] = []
+        for definition in self.help.indicators:
+            terms = "; ".join(f"`{term.symbol}` {term.meaning}" for term in definition.terms)
+            bounds: List[str] = []
+            low: Optional[float] = None
+            for band in definition.scale:
+                if band.upto is None:
+                    span = f"≥ {low:g}" if low is not None else "any value"
+                else:
+                    span = f"< {band.upto:g}" if low is None else f"{low:g} to {band.upto:g}"
+                bounds.append(f"{span}: {band.label} ({band.tone.value})")
+                low = band.upto
+            lines = [
+                f"#### {definition.title}",
+                "",
+                f"`{definition.formula}`, where {terms}." if terms else f"`{definition.formula}`.",
+                "",
+                f"{definition.meaning} **How to read it:** {definition.reading}",
+            ]
+            if bounds:
+                lines += ["", "Scale: " + "; ".join(bounds) + "."]
+            if definition.example:
+                lines += ["", f"*Example:* {definition.example}"]
+            if definition.pitfalls:
+                lines += ["", f"*Pitfalls:* {definition.pitfalls}"]
+            parts.append("\n".join(lines))
+        self.logger.debug("Glossary printed: %d indicators.", len(self.help.indicators))
+        return "\n\n".join(parts)
 
     def run_stamp(self, report: PricingReport, day: date) -> str:
         """Print when and with what the results were computed.
@@ -432,6 +468,6 @@ class PricingDocRenderer:
         """Get the names of every block.
 
         Returns:
-            List[str]: The scope, the run stamp, then one block per card.
+            List[str]: The scope, the glossary, the run stamp, then one block per card.
         """
-        return [self.SCOPE, self.RUN, *(self.block(card) for card in PricingCard)]
+        return [self.SCOPE, self.GLOSSARY, self.RUN, *(self.block(card) for card in PricingCard)]

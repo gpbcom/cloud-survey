@@ -278,7 +278,7 @@ class PriceEvolutionPanel(QWidget):
     def _load_regions(self) -> None:
         """Read the regions of the services picked."""
         number = self._next("regions")
-        ids = self.controls.services.picked()
+        ids = self.controls.services.picked_ids()
         self.loop.submit(
             partial(self._read_regions, ids, self.controls.on_demand_box.isChecked()),
             partial(self._on_regions, number),

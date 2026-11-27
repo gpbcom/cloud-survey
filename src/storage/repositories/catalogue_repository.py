@@ -15,7 +15,7 @@ from models.cloud.products.catalogue import CloudCatalogue
 from models.cloud.products.product import CloudProduct
 from models.storage.enums import DatasetKind
 from storage.engine.database import Database
-from storage.exception import StorageReadError, StorageWriteError
+from storage.exception import StorageWriteError
 from storage.mappers.item_mapper import ItemMapper
 from storage.repositories.internals.products.launch_date_parameters import LaunchDateParameters
 from storage.repositories.item_repository import ItemRepository
@@ -92,12 +92,9 @@ class CatalogueRepository(ItemRepository[CloudProduct]):
         statement = select(table.c.id, table.c.name).where(
             table.c.provider == provider.value, table.c.deleted_at.is_(None)
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).all()
-        except SQLAlchemyError as e:
-            self.logger.error("The %s product names cannot be read: %s", provider.value, e)
-            raise StorageReadError(f"{provider.value} product names", str(e)) from e
+        rows = await self._fetch_rows(
+            statement, f"{provider.value} product names", "The %s product names cannot be read", provider.value
+        )
         self.logger.debug("%d live %s products read.", len(rows), provider.value)
         return {int(item_id): str(name) for item_id, name in rows}
 
@@ -117,12 +114,9 @@ class CatalogueRepository(ItemRepository[CloudProduct]):
         statement = select(table.c.id, table.c.name, table.c.url).where(
             table.c.provider == provider.value, table.c.deleted_at.is_(None)
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).all()
-        except SQLAlchemyError as e:
-            self.logger.error("The %s product pages cannot be read: %s", provider.value, e)
-            raise StorageReadError(f"{provider.value} product pages", str(e)) from e
+        rows = await self._fetch_rows(
+            statement, f"{provider.value} product pages", "The %s product pages cannot be read", provider.value
+        )
         self.logger.debug("%d live %s product pages read.", len(rows), provider.value)
         return {int(item_id): (str(name), str(url) if url else None) for item_id, name, url in rows}
 

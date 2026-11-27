@@ -333,7 +333,9 @@ class SelectelCrawler(BaseCloudCrawler):
         """
         if not isinstance(servers, list):
             self.logger.warning("The dedicated server answer is not a list, no price read.")
-        self.logger.debug("Reading the prices of %d dedicated servers.", len(servers) if isinstance(servers, list) else 0)
+        self.logger.debug(
+            "Reading the prices of %d dedicated servers.", len(servers) if isinstance(servers, list) else 0
+        )
         for server in servers if isinstance(servers, list) else []:
             cpu = self._field(server, SelectelPriceField.CPU)
             count, cores = (

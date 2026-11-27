@@ -356,45 +356,6 @@ class AWSCrawler(BaseCloudCrawler):
         headline = self._clean_text(self._as_text(fields.get(AwsWhatsNewField.HEADLINE))).casefold()
         return products, headline, date
 
-    async def _read_whats_new(self) -> Dict[str, datetime]:
-        """Read What's New year after year, page after page: the first announcement of each product tag.
-
-        Returns:
-            Dict[str, datetime]: The first announcement of each product tag (the headlines are kept apart), empty
-                when the source cannot be read.
-        """
-        launches: Dict[str, datetime] = {}
-        read = 0
-        for year in range(self.WHATS_NEW_START.year, datetime.now(UTC).year + 1):
-            for page in range(self.WHATS_NEW_MAX_PAGES):
-                query = {
-                    **self.WHATS_NEW_QUERY,
-                    AwsDirectoryParameter.TAG_ID: self.WHATS_NEW_YEAR_TAG.format(year=year),
-                    AwsDirectoryParameter.PAGE: str(page),
-                }
-                response = await self._fetch_launch_page(self.API_URL, query)
-                if response is None:
-                    self.logger.warning(
-                        "The What's New page %d of %d cannot be read: that year stops there.", page, year
-                    )
-                    break
-                entries = self._as_object(self._json_body(response)).get(AwsDirectoryField.ITEMS)
-                entries = entries if isinstance(entries, list) else []
-                for entry in entries:
-                    announcement = self._announcement(self._as_object(entry))
-                    if announcement is None:
-                        continue
-                    products, headline, date = announcement
-                    for tag in products:
-                        launches[tag] = min(date, launches.get(tag, date))
-                    self.headlines.append((headline, date))
-                read += len(entries)
-                if len(entries) < self.WHATS_NEW_PAGE_SIZE:
-                    break
-        self.headlines.sort(key=lambda pair: pair[1])
-        self.logger.info("%d What's New announcements read: %d product tags.", read, len(launches))
-        return launches
-
     def _product_tags(self, product: CloudProduct, alias: Optional[str]) -> Set[str]:
         """Get the What's New product tags a product may have.
 
@@ -414,35 +375,6 @@ class AWSCrawler(BaseCloudCrawler):
         self.logger.debug("Built %d tag candidates for %s.", len(tags), product.name)
         return {tag for tag in tags if tag}
 
-    async def _launch_source(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
-        """Read the launch of a product from its first What's New announcement.
-
-        Args:
-            product (CloudProduct): The product, undated or dated by its year only.
-
-        Returns:
-            Optional[Tuple[datetime, DateCaveat]]: The launch and its caveat, `None` when no announcement is tagged
-                with the product nor names it in its headline. The earlier of the first tagged announcement and the
-                first headline naming it wins (a product first tagged before `TAGGED_SINCE` by the headlines only).
-        """
-        if self.whats_new is None:
-            self.whats_new = await self._read_whats_new()
-        alias = self.launch_aliases.get(self._name_key(product.name))
-        tagged = [self.whats_new[tag] for tag in self._product_tags(product, alias) if tag in self.whats_new]
-        dates = (
-            [date for date in tagged if date >= self.TAGGED_SINCE]
-            if len(tagged) and min(tagged) >= self.TAGGED_SINCE
-            else []
-        )
-        names = [name.casefold() for name in (product.name.split("(")[0].strip(), alias) if name]
-        patterns = [re.compile(rf"(?<![\w-]){re.escape(name)}(?![\w-])") for name in names]
-        named = next((date for headline, date in self.headlines if any(p.search(headline) for p in patterns)), None)
-        found = min([*dates, *([named] if named is not None else [])], default=None)
-        if found is None:
-            self.logger.debug("No What's New announcement names %r.", product.name)
-            return None
-        return self._announced(found)
-
     def _url_key(self, url: str) -> str:
         """Compare a service documentation with the product page of the same slug.
 
@@ -458,25 +390,6 @@ class AWSCrawler(BaseCloudCrawler):
         if link.netloc == self.DOCS_HOST and slug:
             return f"aws.amazon.com/{slug}"
         return super()._url_key(url)
-
-    async def _abort(self, route: Route) -> None:
-        """Abort a browser request.
-
-        Args:
-            route (Route): The intercepted browser request.
-        """
-        await route.abort()
-
-    async def _keep_server_rendered_list(self, page: Page) -> None:
-        """Block the documentation page script, before navigation, so that its full list is kept.
-
-        Args:
-            page (Page): The browser page.
-        """
-        self.logger.debug(
-            "Blocking the %s documentation script %s to keep the full list.", self.name, self.DOCS_APP_SCRIPT
-        )
-        await page.route(self.DOCS_APP_SCRIPT, self._abort)
 
     def _complement_request(self, url: str) -> Request:
         """Build the documentation home page request, without the script hiding its full list.
@@ -888,47 +801,6 @@ class AWSCrawler(BaseCloudCrawler):
         }
         return self._price_fact(fields)
 
-    async def _file_prices(
-        self, url: str, offer: str, region: str, source: str, savings: bool = False
-    ) -> AsyncGenerator[ServicePrice]:
-        """Stream the prices of a CSV price file, row by row.
-
-        Args:
-            url (str): The versioned file.
-            offer (str): Its offer.
-            region (str): Its region.
-            source (str): Its stable URL (the source of its prices).
-            savings (bool): Whether it is a savings plan file (rates of discounted usages).
-
-        Yields:
-            ServicePrice: The price of each row.
-
-        Raises:
-            PriceDownloadError: If the file cannot be downloaded.
-        """
-        header: Optional[List[str]] = None
-        pending = ""
-        async for line in self._stream_lines(url):
-            pending = f"{pending}\n{line}" if pending else line
-            if pending.count('"') % 2:
-                continue
-            cells = next(csv.reader([pending]), [])
-            pending = ""
-            if header is None:
-                if cells and cells[0] == AwsPriceColumn.SKU:
-                    header = cells
-                continue
-            if len(cells) != len(header):
-                continue
-            row = dict(zip(header, cells, strict=True))
-            fact = (
-                self._savings_row_price(row, region, source) if savings else self._row_price(row, offer, region, source)
-            )
-            if fact is not None:
-                yield fact
-        if header is None:
-            self.logger.warning("The AWS price file %s has no header row.", url)
-
     def _free_lines(self, fragment: JsonValue) -> List[str]:
         """Split the HTML fragment of a free tier card back into its text lines.
 
@@ -1086,6 +958,134 @@ class AWSCrawler(BaseCloudCrawler):
         self._record_price_source(self.FREE_PAGE_URL, 1)
         self.logger.info("%s sign-up credit read from the free tier page %s.", self.name, self.FREE_PAGE_URL)
         yield offer
+
+    async def _read_whats_new(self) -> Dict[str, datetime]:
+        """Read What's New year after year, page after page: the first announcement of each product tag.
+
+        Returns:
+            Dict[str, datetime]: The first announcement of each product tag (the headlines are kept apart), empty
+                when the source cannot be read.
+        """
+        launches: Dict[str, datetime] = {}
+        read = 0
+        for year in range(self.WHATS_NEW_START.year, datetime.now(UTC).year + 1):
+            for page in range(self.WHATS_NEW_MAX_PAGES):
+                query = {
+                    **self.WHATS_NEW_QUERY,
+                    AwsDirectoryParameter.TAG_ID: self.WHATS_NEW_YEAR_TAG.format(year=year),
+                    AwsDirectoryParameter.PAGE: str(page),
+                }
+                response = await self._fetch_launch_page(self.API_URL, query)
+                if response is None:
+                    self.logger.warning(
+                        "The What's New page %d of %d cannot be read: that year stops there.", page, year
+                    )
+                    break
+                entries = self._as_object(self._json_body(response)).get(AwsDirectoryField.ITEMS)
+                entries = entries if isinstance(entries, list) else []
+                for entry in entries:
+                    announcement = self._announcement(self._as_object(entry))
+                    if announcement is None:
+                        continue
+                    products, headline, date = announcement
+                    for tag in products:
+                        launches[tag] = min(date, launches.get(tag, date))
+                    self.headlines.append((headline, date))
+                read += len(entries)
+                if len(entries) < self.WHATS_NEW_PAGE_SIZE:
+                    break
+        self.headlines.sort(key=lambda pair: pair[1])
+        self.logger.info("%d What's New announcements read: %d product tags.", read, len(launches))
+        return launches
+
+    async def _launch_source(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
+        """Read the launch of a product from its first What's New announcement.
+
+        Args:
+            product (CloudProduct): The product, undated or dated by its year only.
+
+        Returns:
+            Optional[Tuple[datetime, DateCaveat]]: The launch and its caveat, `None` when no announcement is tagged
+                with the product nor names it in its headline. The earlier of the first tagged announcement and the
+                first headline naming it wins (a product first tagged before `TAGGED_SINCE` by the headlines only).
+        """
+        if self.whats_new is None:
+            self.whats_new = await self._read_whats_new()
+        alias = self.launch_aliases.get(self._name_key(product.name))
+        tagged = [self.whats_new[tag] for tag in self._product_tags(product, alias) if tag in self.whats_new]
+        dates = (
+            [date for date in tagged if date >= self.TAGGED_SINCE]
+            if len(tagged) and min(tagged) >= self.TAGGED_SINCE
+            else []
+        )
+        names = [name.casefold() for name in (product.name.split("(")[0].strip(), alias) if name]
+        patterns = [re.compile(rf"(?<![\w-]){re.escape(name)}(?![\w-])") for name in names]
+        named = next((date for headline, date in self.headlines if any(p.search(headline) for p in patterns)), None)
+        found = min([*dates, *([named] if named is not None else [])], default=None)
+        if found is None:
+            self.logger.debug("No What's New announcement names %r.", product.name)
+            return None
+        return self._announced(found)
+
+    async def _abort(self, route: Route) -> None:
+        """Abort a browser request.
+
+        Args:
+            route (Route): The intercepted browser request.
+        """
+        await route.abort()
+
+    async def _keep_server_rendered_list(self, page: Page) -> None:
+        """Block the documentation page script, before navigation, so that its full list is kept.
+
+        Args:
+            page (Page): The browser page.
+        """
+        self.logger.debug(
+            "Blocking the %s documentation script %s to keep the full list.", self.name, self.DOCS_APP_SCRIPT
+        )
+        await page.route(self.DOCS_APP_SCRIPT, self._abort)
+
+    async def _file_prices(
+        self, url: str, offer: str, region: str, source: str, savings: bool = False
+    ) -> AsyncGenerator[ServicePrice]:
+        """Stream the prices of a CSV price file, row by row.
+
+        Args:
+            url (str): The versioned file.
+            offer (str): Its offer.
+            region (str): Its region.
+            source (str): Its stable URL (the source of its prices).
+            savings (bool): Whether it is a savings plan file (rates of discounted usages).
+
+        Yields:
+            ServicePrice: The price of each row.
+
+        Raises:
+            PriceDownloadError: If the file cannot be downloaded.
+        """
+        header: Optional[List[str]] = None
+        pending = ""
+        async for line in self._stream_lines(url):
+            pending = f"{pending}\n{line}" if pending else line
+            if pending.count('"') % 2:
+                continue
+            cells = next(csv.reader([pending]), [])
+            pending = ""
+            if header is None:
+                if cells and cells[0] == AwsPriceColumn.SKU:
+                    header = cells
+                continue
+            if len(cells) != len(header):
+                continue
+            row = dict(zip(header, cells, strict=True))
+            fact = (
+                self._savings_row_price(row, region, source) if savings else self._row_price(row, offer, region, source)
+            )
+            if fact is not None:
+                yield fact
+        if header is None:
+            self.logger.warning("The AWS price file %s has no header row.", url)
 
     async def _price_requests(self) -> AsyncGenerator[Request]:
         """Request the offer index of the Price List bulk API, then the free tier directory and page.

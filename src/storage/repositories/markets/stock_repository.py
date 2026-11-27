@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from datetime import date
-from logging import Logger, getLogger
+from logging import Logger
 from typing import Dict, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
@@ -14,9 +14,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from models.markets.enums import MarketFeed
 from models.markets.facts.price_point import PricePoint
 from storage.engine.database import Database
-from storage.exception import StorageReadError, StorageWriteError
+from storage.exception import StorageWriteError
 from storage.internals.sources.source_values import SourceValues
 from storage.mappers.row_store import RowStore
+from storage.repositories.base.repository_base import BaseRepository
 from storage.repositories.markets.internals.stocks.stock_price_key import StockPriceKey
 from storage.repositories.markets.internals.stocks.stock_price_update import StockPriceUpdate
 from storage.repositories.markets.internals.stocks.stock_price_values import StockPriceValues
@@ -24,15 +25,13 @@ from storage.tables.base import Base
 from storage.tables.markets.stock_price_row import StockPriceRow
 
 
-class StockPriceRepository:
+class StockPriceRepository(BaseRepository):
     """Read and write the closing prices of the listings.
 
     Attributes:
         CHUNK (int): The rows written per statement.
-        database (Database): The open database.
         table (Table): The `stock_prices` table.
         rows (RowStore[PricePoint]): The single-price operations on the table.
-        logger (Logger): The repository logger.
 
     Notes:
         A price is identified by its listing, day and source: a crawl rewrites the days it read (the last week
@@ -48,8 +47,7 @@ class StockPriceRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.database = database
-        self.logger = logger if logger else getLogger(__name__)
+        super().__init__(database, logger)
         self.table: Table = Base.metadata.tables[StockPriceRow.__tablename__]
         self.rows = RowStore(database, self.table, PricePoint, "stock price", self.logger)
         self.logger.debug("Repository of the stock prices ready.")
@@ -112,12 +110,7 @@ class StockPriceRepository:
         """
         table = self.table
         statement = select(table).where(table.c.listing == listing, table.c.day == day, table.c.source == source.value)
-        try:
-            async with self.database.connect() as connection:
-                row = (await connection.execute(statement)).mappings().first()
-        except SQLAlchemyError as e:
-            self.logger.error("The %s price of %s cannot be read: %s", day, listing, e)
-            raise StorageReadError("stock prices", str(e)) from e
+        row = await self._fetch_first(statement, "stock prices", "The %s price of %s cannot be read", day, listing)
         if row is None:
             self.logger.debug("No %s %s price of %s.", source.value, day, listing)
             return None
@@ -238,12 +231,7 @@ class StockPriceRepository:
         if end is not None:
             statement = statement.where(table.c.day <= end)
         statement = statement.offset(offset).limit(limit)
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The stock prices cannot be read: %s", e)
-            raise StorageReadError("stock prices", str(e)) from e
+        rows = await self._fetch_mappings(statement, "stock prices", "The stock prices cannot be read")
         points = [self._point(row) for row in rows]
         self.logger.debug("%d stock prices read.", len(points))
         return points
@@ -261,12 +249,7 @@ class StockPriceRepository:
         statement = select(table.c.listing, func.min(table.c.day), func.max(table.c.day), func.count()).group_by(
             table.c.listing
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).all()
-        except SQLAlchemyError as e:
-            self.logger.error("The stock price spans cannot be read: %s", e)
-            raise StorageReadError("stock prices", str(e)) from e
+        rows = await self._fetch_rows(statement, "stock prices", "The stock price spans cannot be read")
         spans = {str(row[0]): (row[1], row[2], int(row[3])) for row in rows}
         self.logger.debug("Stock prices stored for %d listings.", len(spans))
         return spans

@@ -265,21 +265,6 @@ class ScalewayCrawler(BaseCloudCrawler):
             self.logger.warning("The %s changelog %s lists no dated product entry.", self.name, response.url)
         return launches
 
-    async def _changelog(self) -> Dict[str, datetime]:
-        """Get the earliest changelog entry of each product label, the feed being fetched once per crawl.
-
-        Returns:
-            Dict[str, datetime]: The earliest entry date of each label, empty when the feed cannot be read.
-        """
-        if self.changelog is None:
-            response = await self._fetch_launch_page(self.CHANGELOG_URL)
-            if response is None:
-                self.logger.warning(
-                    "The %s changelog %s cannot be read, no launch read.", self.name, self.CHANGELOG_URL
-                )
-            self.changelog = self._changelog_launches(response) if response is not None else {}
-        return self.changelog
-
     def _names_label(self, words: Tuple[str, ...], label: Tuple[str, ...]) -> bool:
         """Tell whether the words of a product name or slug name a changelog label.
 
@@ -329,26 +314,6 @@ class ScalewayCrawler(BaseCloudCrawler):
                 matches.append((len(words), len("".join(words)), label))
         self.logger.debug("%d changelog labels match the product names.", len(matches))
         return max(matches)[2] if matches else None
-
-    async def _launch_source(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
-        """Read the launch of a product from the earliest changelog entry of its label.
-
-        Args:
-            product (CloudProduct): The product, dated by its website record or undated.
-
-        Returns:
-            Optional[Tuple[datetime, DateCaveat]]: The launch and its caveat, `None` when no changelog label names
-                the product.
-        """
-        launches = await self._changelog()
-        alias = self.launch_aliases.get(self._name_key(product.name))
-        label = self._changelog_label([self._label_words(alias)], launches) if alias else None
-        label = label or self._changelog_label(self._product_names(product), launches)
-        if label is None:
-            self.logger.debug("No %s changelog label names %r.", self.name, product.name)
-            return None
-        self.logger.debug("%r is the %s changelog label %r.", product.name, self.name, label)
-        return self._announced(launches[label])
 
     def _link_url(self, link: JsonValue) -> Optional[str]:
         """Get the absolute URL of a page link, which holds either a URL or a website page path.
@@ -705,6 +670,41 @@ class ScalewayCrawler(BaseCloudCrawler):
         """
         return f"{self.PRICES_URL}?page_size={self.PRICES_PAGE_SIZE}&page={page}"
 
+    async def _changelog(self) -> Dict[str, datetime]:
+        """Get the earliest changelog entry of each product label, the feed being fetched once per crawl.
+
+        Returns:
+            Dict[str, datetime]: The earliest entry date of each label, empty when the feed cannot be read.
+        """
+        if self.changelog is None:
+            response = await self._fetch_launch_page(self.CHANGELOG_URL)
+            if response is None:
+                self.logger.warning(
+                    "The %s changelog %s cannot be read, no launch read.", self.name, self.CHANGELOG_URL
+                )
+            self.changelog = self._changelog_launches(response) if response is not None else {}
+        return self.changelog
+
+    async def _launch_source(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
+        """Read the launch of a product from the earliest changelog entry of its label.
+
+        Args:
+            product (CloudProduct): The product, dated by its website record or undated.
+
+        Returns:
+            Optional[Tuple[datetime, DateCaveat]]: The launch and its caveat, `None` when no changelog label names
+                the product.
+        """
+        launches = await self._changelog()
+        alias = self.launch_aliases.get(self._name_key(product.name))
+        label = self._changelog_label([self._label_words(alias)], launches) if alias else None
+        label = label or self._changelog_label(self._product_names(product), launches)
+        if label is None:
+            self.logger.debug("No %s changelog label names %r.", self.name, product.name)
+            return None
+        self.logger.debug("%r is the %s changelog label %r.", product.name, self.name, label)
+        return self._announced(launches[label])
+
     async def _price_requests(self) -> AsyncGenerator[Request]:
         """Request the first page of the public product catalog, which tells how many pages follow.
 
@@ -759,19 +759,6 @@ class ScalewayCrawler(BaseCloudCrawler):
     # Publicly Exposed Methods #
     ############################
 
-    async def on_start(self, resuming: bool = False) -> None:
-        """Forget the changelog of a previous crawl, unless the crawl is resumed.
-
-        Args:
-            resuming (bool): Whether the crawl is resumed from a checkpoint.
-        """
-        await super().on_start(resuming=resuming)
-        if resuming:
-            self.logger.debug("%s crawl resumed: the changelog read before is kept.", self.name)
-            return
-        self.logger.debug("%s crawl started: the changelog is read again when needed.", self.name)
-        self.changelog = None
-
     def extract_products(self, response: Response) -> Iterator[CloudProduct]:
         """Extract the products of the page columns, then of the header menu, with their categories.
 
@@ -798,3 +785,16 @@ class ScalewayCrawler(BaseCloudCrawler):
             self.logger.info("%d %s products read from the menu of %s.", count, self.name, response.url)
         else:
             self.logger.warning("No %s product in the menu of %s.", self.name, response.url)
+
+    async def on_start(self, resuming: bool = False) -> None:
+        """Forget the changelog of a previous crawl, unless the crawl is resumed.
+
+        Args:
+            resuming (bool): Whether the crawl is resumed from a checkpoint.
+        """
+        await super().on_start(resuming=resuming)
+        if resuming:
+            self.logger.debug("%s crawl resumed: the changelog read before is kept.", self.name)
+            return
+        self.logger.debug("%s crawl started: the changelog is read again when needed.", self.name)
+        self.changelog = None

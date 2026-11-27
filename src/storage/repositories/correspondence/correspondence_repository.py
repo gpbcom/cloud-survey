@@ -3,7 +3,7 @@ from __future__ import annotations
 # Standard Library Imports.
 import zlib
 from datetime import datetime
-from logging import Logger, getLogger
+from logging import Logger
 from typing import ClassVar, Dict, List, Optional, Sequence, Set, Tuple
 
 # Third Party Imports.
@@ -53,6 +53,7 @@ from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.internals.locks.lock_pair_parameters import LockPairParameters
 from storage.mappers.item_query_builder import ItemQueryBuilder
+from storage.repositories.base.repository_base import BaseRepository
 from storage.repositories.correspondence.internals.checks.check_update import CheckUpdate
 from storage.repositories.correspondence.internals.checks.check_values import CheckValues
 from storage.repositories.correspondence.internals.concepts.concept_query_reset import ConceptQueryReset
@@ -71,7 +72,7 @@ from storage.tables.items.product_row import ProductRow
 from storage.tables.taxonomy.taxonomy_node_row import TaxonomyNodeRow
 
 
-class CorrespondenceRepository:
+class CorrespondenceRepository(BaseRepository):
     """Create, read, update, delete and list the service concepts shared by the providers, and check the matches.
 
     Attributes:
@@ -80,14 +81,12 @@ class CorrespondenceRepository:
         OTHER (ClassVar[str]): The slug of the last-resort category, never matched.
         TRY_LOCK (ClassVar[str]): The statement taking the advisory lock of a category being matched, if free.
         UNLOCK (ClassVar[str]): The statement releasing it.
-        database (Database): The open database.
         concepts (Table): The `service_concepts` table.
         members (Table): The `concept_members` table.
         checks (Table): The `correspondence_checks` table.
         products (Table): The `products` table.
         nodes (Table): The `taxonomy_nodes` table.
         builder (ItemQueryBuilder): The filters of the catalogue products.
-        logger (Logger): The repository logger.
 
     Notes:
         - The services are matched within a taxonomy category (their categories, or their domains when they have
@@ -111,8 +110,7 @@ class CorrespondenceRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.database = database
-        self.logger = logger if logger else getLogger(__name__)
+        super().__init__(database)
         self.concepts: Table = Base.metadata.tables[ServiceConceptRow.__tablename__]
         self.members: Table = Base.metadata.tables[ConceptMemberRow.__tablename__]
         self.checks: Table = Base.metadata.tables[CorrespondenceCheckRow.__tablename__]
@@ -324,12 +322,7 @@ class CorrespondenceRepository:
             statement = statement.where(members.c.role == MemberRole.EQUIVALENT.value)
         if query.sources:
             statement = statement.where(members.c.source.in_([source.value for source in query.sources]))
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The service concepts cannot be read: %s", e)
-            raise StorageReadError("service concepts", str(e)) from e
+        rows = await self._fetch_mappings(statement, "service concepts", "The service concepts cannot be read")
         concepts = [concept for concept in self._concept_rows(rows) if self._keeps(concept, query)]
         self.logger.debug("%d service concepts read for %d columns.", len(concepts), len(query.columns))
         return concepts[: query.limit]
@@ -368,12 +361,7 @@ class CorrespondenceRepository:
             .where(listed.c.slug != self.OTHER)
             .order_by(func.lower(nodes.c.name_en), listed.c.provider, func.lower(listed.c.name))
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The services by category cannot be read: %s", e)
-            raise StorageReadError("services by category", str(e)) from e
+        rows = await self._fetch_mappings(statement, "services by category", "The services by category cannot be read")
         heads: Dict[str, RowMapping] = {}
         members: Dict[str, List[ConceptMember]] = {}
         for row in rows:
@@ -421,12 +409,7 @@ class CorrespondenceRepository:
         statement = select(products.c.id, products.c.provider, slug).where(
             products.c.deleted_at.is_(None), products.c.provider.in_(list(providers))
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).all()
-        except SQLAlchemyError as e:
-            self.logger.error("The services by category cannot be counted: %s", e)
-            raise StorageReadError("services by category", str(e)) from e
+        rows = await self._fetch_rows(statement, "services by category", "The services by category cannot be counted")
         offered: Dict[str, Set[str]] = {}
         services: Dict[str, Dict[int, Set[str]]] = {}
         for product_id, provider, category in rows:
@@ -576,12 +559,7 @@ class CorrespondenceRepository:
         Raises:
             StorageWriteError: If the change cannot be written.
         """
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                await connection.execute(statement)
-        except SQLAlchemyError as e:
-            self.logger.error("The %s cannot be written: %s", label, e)
-            raise StorageWriteError(label, str(e)) from e
+        await self._write(statement, label, "The %s cannot be written", label)
         self.logger.info("Correspondence changed by hand: %s.", label)
 
     ############################
@@ -799,12 +777,9 @@ class CorrespondenceRepository:
             StorageReadError: If the concept cannot be read.
         """
         statement = self._member_selection().where(self.concepts.c.id == concept_id)
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The service concept %d cannot be read: %s", concept_id, e)
-            raise StorageReadError(f"service concept {concept_id}", str(e)) from e
+        rows = await self._fetch_mappings(
+            statement, f"service concept {concept_id}", "The service concept %d cannot be read", concept_id
+        )
         concepts = self._concept_rows(rows)
         return concepts[0] if concepts else None
 
@@ -828,12 +803,9 @@ class CorrespondenceRepository:
             .order_by(products.c.provider, func.lower(products.c.name))
             .limit(limit)
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).all()
-        except SQLAlchemyError as e:
-            self.logger.error("The services of the category %s cannot be read: %s", slug, e)
-            raise StorageReadError(f"services of {slug}", str(e)) from e
+        rows = await self._fetch_rows(
+            statement, f"services of {slug}", "The services of the category %s cannot be read", slug
+        )
         return [
             ConceptMember(
                 product_id=int(row_id),
@@ -1178,12 +1150,7 @@ class CorrespondenceRepository:
             .where(products.c.deleted_at.is_(None))
             .group_by(products.c.provider)
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).all()
-        except SQLAlchemyError as e:
-            self.logger.error("The catalogue sizes cannot be read: %s", e)
-            raise StorageReadError("catalogue sizes", str(e)) from e
+        rows = await self._fetch_rows(statement, "catalogue sizes", "The catalogue sizes cannot be read")
         sizes = {CloudProvider(provider): int(count) for provider, count in rows if provider in set(CloudProvider)}
         self.logger.debug("Catalogue sizes of %d providers read.", len(sizes))
         return sizes

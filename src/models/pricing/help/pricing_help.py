@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationInfo, fi
 from models.compounding.help.help_entry import HelpEntry
 from models.markets.field_check import MarketFieldCheck
 from models.pricing.exception import DuplicatePricingEntryError
+from models.pricing.glossary.indicator_definition import IndicatorDefinition
 
 
 class PricingHelp(BaseModel):
@@ -23,6 +24,8 @@ class PricingHelp(BaseModel):
         overview (List[HelpEntry]): The headline figures and findings of the overview (`PricingFinding`): the title
             is the caption of a figure, the text the template of its sentence.
         reasons (List[HelpEntry]): Why a service picked is not drawn in the price evolution chart (`LeftOutReason`).
+        indicators (List[IndicatorDefinition]): The definition of each indicator (formula, reading, scale,
+            example, pitfalls), shown in the popovers and the glossary of the Prices card.
 
     Notes:
         The file is the `pricing` block of `conf/help.yaml`. A test checks that every enum value is explained.
@@ -37,8 +40,9 @@ class PricingHelp(BaseModel):
     cards: List[HelpEntry] = Field(default_factory=list, description="The cards.")
     overview: List[HelpEntry] = Field(default_factory=list, description="The figures and findings of the overview.")
     reasons: List[HelpEntry] = Field(default_factory=list, description="Why a service is not drawn.")
+    indicators: List[IndicatorDefinition] = Field(default_factory=list, description="The indicator definitions.")
 
-    @field_validator("controls", "columns", "cards", "reasons", "overview", mode="before")
+    @field_validator("controls", "columns", "cards", "reasons", "overview", "indicators", mode="before")
     def validate_entries(cls, value: JsonValue, info: ValidationInfo) -> JsonValue:
         """Validate raw entries: a list, each key once.
 
@@ -66,6 +70,17 @@ class PricingHelp(BaseModel):
     ############################
     # Publicly Exposed Methods #
     ############################
+
+    def indicator(self, key: str) -> Optional[IndicatorDefinition]:
+        """Get the definition of an indicator.
+
+        Args:
+            key (str): The indicator.
+
+        Returns:
+            Optional[IndicatorDefinition]: The definition, `None` when there is none.
+        """
+        return next((definition for definition in self.indicators if definition.key == key), None)
 
     def entry(self, group: str, key: str) -> Optional[HelpEntry]:
         """Get an explanation.

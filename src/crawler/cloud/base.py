@@ -206,8 +206,8 @@ class BaseCloudCrawler(Spider):
             name, in price mode.
         price_pages (Dict[str, List[str]]): The curated extra price pages of each product, by name, in price mode
             (read as product pages whatever `PRODUCT_PAGE_PRICES`, their text read when they have no price table).
-        price_stream_lock (asyncio.Lock): Held while a price file is streamed: one at a time (the crawl engine runs
-            the callbacks of several responses at once).
+        price_stream_lock (asyncio.Semaphore): Held while a price file is streamed: one at a time (the crawl engine
+            runs the callbacks of several responses at once), unless a crawler allows more (the AWS archive).
 
     Notes:
         A product is streamed once: it is skipped when its normalized name or URL was already seen.
@@ -527,7 +527,7 @@ class BaseCloudCrawler(Spider):
         self.price_failures: Set[str] = set()
         self.price_gone: Set[str] = set()
         self.price_count = 0
-        self.price_stream_lock = asyncio.Lock()
+        self.price_stream_lock = asyncio.Semaphore(1)
         self.logger.debug(
             "%s crawler ready: catalogue %s, allowed domains %s.", self.name, self.catalogue_url, self.allowed_domains
         )
@@ -726,26 +726,6 @@ class BaseCloudCrawler(Spider):
         """
         return Request(url)
 
-    async def _catalogue_requests(self) -> AsyncGenerator[Request]:
-        """Request the catalogue: the dates sitemaps, the main catalogue page, then the complementary pages.
-
-        Yields:
-            AsyncGenerator[Request]: The `dates_sitemaps` requests (first), the main catalogue page request, then the
-                complementary pages ones (lower priority, a sitemap already read for its dates is requested again, not
-                filtered out as a duplicate).
-        """
-        for url in self.dates_sitemaps:
-            self.logger.debug("Requesting the %s sitemap %s for the dates of the product pages.", self.name, url)
-            yield Request(url, priority=self.DATES_PRIORITY, dont_filter=True, meta={self.PAGE_DATES: url})
-        self.logger.debug("Requesting the %s catalogue page %s.", self.name, self.catalogue_url)
-        yield self._catalogue_request()
-        for url in self.complement_urls:
-            self.logger.debug("Requesting the %s complementary catalogue page %s.", self.name, url)
-            request = self._complement_request(url)
-            if url in self.dates_sitemaps:
-                request.dont_filter = True
-            yield request
-
     def _price_item(self, fact: Union[ServicePrice, FreeTier]) -> PriceItem:
         """Write a price or a free offer as a streamed item, with its kind.
 
@@ -859,40 +839,6 @@ class BaseCloudCrawler(Spider):
         self.logger.info(
             "%d %s products stated unpriced (%s).", len(self.price_products), self.name, self.UNPRICED_MODEL.value
         )
-
-    async def _extract_prices(self, response: Response) -> AsyncGenerator[PriceFact]:
-        """Extract the prices, the free offers and the follow-up requests of a price source (a provider's hook).
-
-        Args:
-            response (Response): The price source.
-
-        Yields:
-            AsyncGenerator[PriceFact]: The prices and free offers it states, and the requests of the sources it leads
-                to. For a provider publishing no price (`UNPRICED_REASON`), its evidence page states each catalogue
-                product unpriced.
-        """
-        if self.UNPRICED_REASON is not None and response.meta.get(self.UNPRICED_META):
-            facts = list(self._unpriced_facts(str(response.url)))
-            for fact in facts:
-                yield fact
-            self._record_price_source(str(response.url), len(facts))
-            return
-        self.logger.warning("The %s crawler does not read its price source %s yet.", self.name, response.url)
-
-    async def _price_fallback(self, response: Response) -> AsyncGenerator[PriceFact]:
-        """Answer a price source that failed, when the provider knows another way (a provider's hook).
-
-        Args:
-            response (Response): The failed price source (HTTP 400 or more).
-
-        Yields:
-            AsyncGenerator[PriceFact]: The requests of the sources to read instead, or the facts stating the source has
-                no price. Nothing (the default) when the failure stands.
-        """
-        self.logger.debug("The %s crawler has no fallback for %s.", self.name, response.url)
-        facts: List[PriceFact] = []
-        for fact in facts:
-            yield fact
 
     def _span(self, cell: Selector, attribute: str) -> int:
         """Read the span of a table cell (`rowspan` or `colspan`).
@@ -1224,6 +1170,25 @@ class BaseCloudCrawler(Spider):
             if fact is not None:
                 yield fact
 
+    def _plain_json(self, value: JsonValue) -> JsonValue:
+        """Give a JSON body plain string keys, as the request fingerprint needs them.
+
+        Args:
+            value (JsonValue): The body, its keys possibly `StrEnum` members.
+
+        Returns:
+            JsonValue: The same body, every key a plain `str`.
+
+        Notes:
+            Scrapling fingerprints a request with `orjson`, which refuses a dict key that is a subclass of `str`
+            (`TypeError: Dict key must be str`): an enum key would stop the whole crawl on its first request.
+        """
+        if isinstance(value, dict):
+            return {str(key): self._plain_json(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [self._plain_json(item) for item in value]
+        return value
+
     def _price_request(
         self,
         url: str,
@@ -1264,64 +1229,9 @@ class BaseCloudCrawler(Spider):
             meta=meta or {},
             dont_filter=True,
             method=method,
-            json=body,
+            json=self._plain_json(body),
             headers=dict(headers or {}),
         )
-
-    async def _price_requests(self) -> AsyncGenerator[Request]:
-        """Request the price sources of the provider (a provider's hook).
-
-        Yields:
-            AsyncGenerator[Request]: The requests of its price sources, built by `_price_request`, or the request of the
-                evidence page of a provider publishing no price (`UNPRICED_REASON`).
-        """
-        if self.UNPRICED_REASON is not None:
-            url = self.UNPRICED_URL or self.catalogue_url
-            self.logger.info("The %s provider publishes no price: %s is read as the evidence.", self.name, url)
-            yield self._price_request(url, {self.UNPRICED_META: True})
-            return
-        self.logger.warning("The %s crawler has no price source yet.", self.name)
-
-    async def _stream_lines(self, url: str) -> AsyncGenerator[str]:
-        """Stream the lines of a large price file, never holding it whole (a price list of hundreds of MB).
-
-        Args:
-            url (str): The price file.
-
-        Yields:
-            str: Each line, as it is downloaded.
-
-        Raises:
-            PriceDownloadError: If the file cannot be downloaded (an HTTP error, a broken connection).
-
-        Notes:
-            It is read outside the crawl engine (which holds whole bodies), so it waits the delay between requests
-            first itself. The timeout applies to each read, not to the whole download.
-        """
-        lines = 0
-        timeout = httpx.Timeout(self.PRICE_TIMEOUT_S, connect=self.PRICE_CONNECT_TIMEOUT_S)
-        try:
-            async with (
-                self.price_stream_lock,
-                httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client,
-            ):
-                await asyncio.sleep(self.download_delay)
-                self.logger.info("Streaming the %s price file %s.", self.name, url)
-                async with client.stream("GET", url) as response:
-                    if response.status_code >= 400:
-                        self.logger.error(
-                            "The %s price file %s answered HTTP %d.", self.name, url, response.status_code
-                        )
-                        raise PriceDownloadError(self.name, url, f"HTTP {response.status_code}")
-                    async for line in response.aiter_lines():
-                        lines += 1
-                        yield line
-        except httpx.HTTPError as e:
-            self.logger.error("The %s price file %s broke after %d lines: %s", self.name, url, lines, e)
-            raise PriceDownloadError(self.name, url, str(e)) from e
-        if not lines:
-            self.logger.warning("The %s price file %s is empty.", self.name, url)
-        self.logger.info("%d lines streamed from the %s price file %s.", lines, self.name, url)
 
     def _product_page_requests(self) -> Iterator[Request]:
         """Request the live catalogue product pages (`PRODUCT_PAGE_PRICES`) and the curated price pages.
@@ -1344,79 +1254,6 @@ class BaseCloudCrawler(Spider):
         for url, name in pages.items():
             meta: Dict[str, JsonValue] = {self.PRODUCT_PAGE_META: name, self.CURATED_PAGE_META: url in curated}
             yield self._price_request(url, meta, rendered=self.PRODUCT_PAGE_JS)
-
-    async def _parse_prices(self, response: Response) -> AsyncGenerator[Union[PriceItem, Request]]:
-        """Stream the prices and free offers of a price source, then the requests it leads to.
-
-        Args:
-            response (Response): The price source.
-
-        Yields:
-            AsyncGenerator[Union[PriceItem, Request]]: Each price and free offer, as an item naming its kind, and each
-                follow-up request.
-
-        Notes:
-            A source answered with an error (HTTP 400 or more) is handed to `_price_fallback`: it fails (its
-            prices are then kept as they are) unless the provider answers it otherwise.
-        """
-        found = 0
-        if response.status >= 400:
-            handled = False
-            async for fact in self._price_fallback(response):
-                handled = True
-                if isinstance(fact, Request):
-                    yield fact
-                else:
-                    found += 1
-                    yield self._price_item(fact)
-            self.price_count += found
-            if handled:
-                self.logger.info(
-                    "The %s price source %s is missing (HTTP %s): answered otherwise (%d prices).",
-                    self.name,
-                    response.url,
-                    response.status,
-                    found,
-                )
-                return
-            if response.status in self.GONE_STATUSES:
-                self.price_gone.add(response.url)
-                self.logger.warning(
-                    "The %s price source %s is gone (HTTP %s): its prices are kept.",
-                    self.name,
-                    response.url,
-                    response.status,
-                )
-            else:
-                self.logger.error("The %s price source %s failed (HTTP %s).", self.name, response.url, response.status)
-            self.price_failures.add(response.url)
-            return
-        if response.meta.get(self.PRODUCT_PAGE_META):
-            facts = list(self._product_page_prices(response))
-            if not facts and (self.PAGE_TEXT_PRICES or response.meta.get(self.CURATED_PAGE_META)):
-                facts = list(self._page_text_prices(response))
-            for fact in facts:
-                yield self._price_item(fact)
-            self.price_count += len(facts)
-            self._record_price_source(str(response.url).split("#")[0], len(facts))
-            self.logger.info("%s product page %s read: %d prices.", self.name, response.url, len(facts))
-            return
-        try:
-            async for fact in self._extract_prices(response):
-                if isinstance(fact, Request):
-                    yield fact
-                    continue
-                found += 1
-                yield self._price_item(fact)
-        except CrawlerError as e:
-            self.logger.error("The %s price source %s is malformed: %s", self.name, response.url, e)
-            self.price_failures.add(response.url)
-        self.price_count += found
-        if not found:
-            self.logger.debug(
-                "The %s price source %s gave no price (a source may only lead to others).", self.name, response.url
-            )
-        self.logger.info("%s price source %s read: %d prices.", self.name, response.url, found)
 
     def _price_unchanged(
         self, url: str, version: Optional[str] = None, etag: Optional[str] = None, last_modified: Optional[str] = None
@@ -2058,51 +1895,6 @@ class BaseCloudCrawler(Spider):
         self.page_dates.update({self._url_key(url): lastmod for url, lastmod in dates.items()})
         self.logger.info("%d page dates read from the %s sitemap %s.", len(dates), self.name, response.url)
 
-    async def _fetch_launch_page(self, url: str, params: Optional[Dict[str, str]] = None) -> Optional[Response]:
-        """Fetch a page of the provider's dated source, outside the crawl queue.
-
-        Args:
-            url (str): The page.
-            params (Optional[Dict[str, str]]): Its query parameters, if any.
-
-        Returns:
-            Optional[Response]: The page, `None` when it is missing (HTTP error) or cannot be fetched (logged).
-
-        Notes:
-            The dated source is read while the catalogue page listing the product is parsed, so that the product is
-            streamed dated. A failed fetch is not retried by the crawl engine: it leaves the product undated, and the
-            product is still streamed.
-        """
-        self.logger.debug("Fetching the %s dated source %s %s.", self.name, url, params or "")
-        try:
-            response = await AsyncFetcher.get(
-                url,
-                params=params or {},
-                timeout=self.LAUNCH_TIMEOUT,
-                retries=self.fetch_retries,
-                stealthy_headers=False,
-            )
-        except OSError as e:  # The HTTP client errors (`CurlError`), timeouts included, once the retries are spent.
-            self.logger.warning("The %s dated source %s cannot be fetched: %r", self.name, url, e)
-            return None
-        if response.status >= 400:
-            self.logger.debug("The %s dated source %s is missing (HTTP %s).", self.name, url, response.status)
-            return None
-        return response
-
-    async def _launch_source(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
-        """Read the launch of a product from the provider's dated source (for a `dates_launches` crawler).
-
-        Args:
-            product (CloudProduct): The product, undated.
-
-        Returns:
-            Optional[Tuple[datetime, DateCaveat]]: The launch and why it may differ from the actual launch, `None`
-                when the source does not date the product (no dated source by default).
-        """
-        self.logger.debug("The %s crawler has no dated source for %r.", self.name, product.name)
-        return None
-
     def _announced(self, launched: datetime) -> Tuple[datetime, DateCaveat]:
         """Qualify the first entry of the dated source naming a product.
 
@@ -2148,6 +1940,233 @@ class BaseCloudCrawler(Spider):
             return None
         self.logger.debug("Curated launch of the %s product %r: %s.", self.name, name, launched.date().isoformat())
         return launched, DateCaveat.YEAR_ONLY if curated.precision() is LaunchPrecision.YEAR else DateCaveat.CURATED
+
+    async def _catalogue_requests(self) -> AsyncGenerator[Request]:
+        """Request the catalogue: the dates sitemaps, the main catalogue page, then the complementary pages.
+
+        Yields:
+            AsyncGenerator[Request]: The `dates_sitemaps` requests (first), the main catalogue page request, then the
+                complementary pages ones (lower priority, a sitemap already read for its dates is requested again, not
+                filtered out as a duplicate).
+        """
+        for url in self.dates_sitemaps:
+            self.logger.debug("Requesting the %s sitemap %s for the dates of the product pages.", self.name, url)
+            yield Request(url, priority=self.DATES_PRIORITY, dont_filter=True, meta={self.PAGE_DATES: url})
+        self.logger.debug("Requesting the %s catalogue page %s.", self.name, self.catalogue_url)
+        yield self._catalogue_request()
+        for url in self.complement_urls:
+            self.logger.debug("Requesting the %s complementary catalogue page %s.", self.name, url)
+            request = self._complement_request(url)
+            if url in self.dates_sitemaps:
+                request.dont_filter = True
+            yield request
+
+    async def _extract_prices(self, response: Response) -> AsyncGenerator[PriceFact]:
+        """Extract the prices, the free offers and the follow-up requests of a price source (a provider's hook).
+
+        Args:
+            response (Response): The price source.
+
+        Yields:
+            AsyncGenerator[PriceFact]: The prices and free offers it states, and the requests of the sources it leads
+                to. For a provider publishing no price (`UNPRICED_REASON`), its evidence page states each catalogue
+                product unpriced.
+        """
+        if self.UNPRICED_REASON is not None and response.meta.get(self.UNPRICED_META):
+            facts = list(self._unpriced_facts(str(response.url)))
+            for fact in facts:
+                yield fact
+            self._record_price_source(str(response.url), len(facts))
+            return
+        self.logger.warning("The %s crawler does not read its price source %s yet.", self.name, response.url)
+
+    async def _price_fallback(self, response: Response) -> AsyncGenerator[PriceFact]:
+        """Answer a price source that failed, when the provider knows another way (a provider's hook).
+
+        Args:
+            response (Response): The failed price source (HTTP 400 or more).
+
+        Yields:
+            AsyncGenerator[PriceFact]: The requests of the sources to read instead, or the facts stating the source has
+                no price. Nothing (the default) when the failure stands.
+        """
+        self.logger.debug("The %s crawler has no fallback for %s.", self.name, response.url)
+        facts: List[PriceFact] = []
+        for fact in facts:
+            yield fact
+
+    async def _price_requests(self) -> AsyncGenerator[Request]:
+        """Request the price sources of the provider (a provider's hook).
+
+        Yields:
+            AsyncGenerator[Request]: The requests of its price sources, built by `_price_request`, or the request of the
+                evidence page of a provider publishing no price (`UNPRICED_REASON`).
+        """
+        if self.UNPRICED_REASON is not None:
+            url = self.UNPRICED_URL or self.catalogue_url
+            self.logger.info("The %s provider publishes no price: %s is read as the evidence.", self.name, url)
+            yield self._price_request(url, {self.UNPRICED_META: True})
+            return
+        self.logger.warning("The %s crawler has no price source yet.", self.name)
+
+    async def _stream_lines(self, url: str) -> AsyncGenerator[str]:
+        """Stream the lines of a large price file, never holding it whole (a price list of hundreds of MB).
+
+        Args:
+            url (str): The price file.
+
+        Yields:
+            str: Each line, as it is downloaded.
+
+        Raises:
+            PriceDownloadError: If the file cannot be downloaded (an HTTP error, a broken connection).
+
+        Notes:
+            It is read outside the crawl engine (which holds whole bodies), so it waits the delay between requests
+            first itself. The timeout applies to each read, not to the whole download.
+        """
+        lines = 0
+        timeout = httpx.Timeout(self.PRICE_TIMEOUT_S, connect=self.PRICE_CONNECT_TIMEOUT_S)
+        try:
+            async with (
+                self.price_stream_lock,
+                httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client,
+            ):
+                await asyncio.sleep(self.download_delay)
+                self.logger.info("Streaming the %s price file %s.", self.name, url)
+                async with client.stream("GET", url) as response:
+                    if response.status_code >= 400:
+                        self.logger.error(
+                            "The %s price file %s answered HTTP %d.", self.name, url, response.status_code
+                        )
+                        raise PriceDownloadError(self.name, url, f"HTTP {response.status_code}")
+                    async for line in response.aiter_lines():
+                        lines += 1
+                        yield line
+        except httpx.HTTPError as e:
+            self.logger.error("The %s price file %s broke after %d lines: %s", self.name, url, lines, e)
+            raise PriceDownloadError(self.name, url, str(e)) from e
+        if not lines:
+            self.logger.warning("The %s price file %s is empty.", self.name, url)
+        self.logger.info("%d lines streamed from the %s price file %s.", lines, self.name, url)
+
+    async def _parse_prices(self, response: Response) -> AsyncGenerator[Union[PriceItem, Request]]:
+        """Stream the prices and free offers of a price source, then the requests it leads to.
+
+        Args:
+            response (Response): The price source.
+
+        Yields:
+            AsyncGenerator[Union[PriceItem, Request]]: Each price and free offer, as an item naming its kind, and each
+                follow-up request.
+
+        Notes:
+            A source answered with an error (HTTP 400 or more) is handed to `_price_fallback`: it fails (its
+            prices are then kept as they are) unless the provider answers it otherwise.
+        """
+        found = 0
+        if response.status >= 400:
+            handled = False
+            async for fact in self._price_fallback(response):
+                handled = True
+                if isinstance(fact, Request):
+                    yield fact
+                else:
+                    found += 1
+                    yield self._price_item(fact)
+            self.price_count += found
+            if handled:
+                self.logger.info(
+                    "The %s price source %s is missing (HTTP %s): answered otherwise (%d prices).",
+                    self.name,
+                    response.url,
+                    response.status,
+                    found,
+                )
+                return
+            if response.status in self.GONE_STATUSES:
+                self.price_gone.add(response.url)
+                self.logger.warning(
+                    "The %s price source %s is gone (HTTP %s): its prices are kept.",
+                    self.name,
+                    response.url,
+                    response.status,
+                )
+            else:
+                self.logger.error("The %s price source %s failed (HTTP %s).", self.name, response.url, response.status)
+            self.price_failures.add(response.url)
+            return
+        if response.meta.get(self.PRODUCT_PAGE_META):
+            facts = list(self._product_page_prices(response))
+            if not facts and (self.PAGE_TEXT_PRICES or response.meta.get(self.CURATED_PAGE_META)):
+                facts = list(self._page_text_prices(response))
+            for fact in facts:
+                yield self._price_item(fact)
+            self.price_count += len(facts)
+            self._record_price_source(str(response.url).split("#")[0], len(facts))
+            self.logger.info("%s product page %s read: %d prices.", self.name, response.url, len(facts))
+            return
+        try:
+            async for fact in self._extract_prices(response):
+                if isinstance(fact, Request):
+                    yield fact
+                    continue
+                found += 1
+                yield self._price_item(fact)
+        except CrawlerError as e:
+            self.logger.error("The %s price source %s is malformed: %s", self.name, response.url, e)
+            self.price_failures.add(response.url)
+        self.price_count += found
+        if not found:
+            self.logger.debug(
+                "The %s price source %s gave no price (a source may only lead to others).", self.name, response.url
+            )
+        self.logger.info("%s price source %s read: %d prices.", self.name, response.url, found)
+
+    async def _fetch_launch_page(self, url: str, params: Optional[Dict[str, str]] = None) -> Optional[Response]:
+        """Fetch a page of the provider's dated source, outside the crawl queue.
+
+        Args:
+            url (str): The page.
+            params (Optional[Dict[str, str]]): Its query parameters, if any.
+
+        Returns:
+            Optional[Response]: The page, `None` when it is missing (HTTP error) or cannot be fetched (logged).
+
+        Notes:
+            The dated source is read while the catalogue page listing the product is parsed, so that the product is
+            streamed dated. A failed fetch is not retried by the crawl engine: it leaves the product undated, and the
+            product is still streamed.
+        """
+        self.logger.debug("Fetching the %s dated source %s %s.", self.name, url, params or "")
+        try:
+            response = await AsyncFetcher.get(
+                url,
+                params=params or {},
+                timeout=self.LAUNCH_TIMEOUT,
+                retries=self.fetch_retries,
+                stealthy_headers=False,
+            )
+        except OSError as e:  # The HTTP client errors (`CurlError`), timeouts included, once the retries are spent.
+            self.logger.warning("The %s dated source %s cannot be fetched: %r", self.name, url, e)
+            return None
+        if response.status >= 400:
+            self.logger.debug("The %s dated source %s is missing (HTTP %s).", self.name, url, response.status)
+            return None
+        return response
+
+    async def _launch_source(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
+        """Read the launch of a product from the provider's dated source (for a `dates_launches` crawler).
+
+        Args:
+            product (CloudProduct): The product, undated.
+
+        Returns:
+            Optional[Tuple[datetime, DateCaveat]]: The launch and why it may differ from the actual launch, `None`
+                when the source does not date the product (no dated source by default).
+        """
+        self.logger.debug("The %s crawler has no dated source for %r.", self.name, product.name)
+        return None
 
     async def _sourced(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
         """Read the launch of a product from the dated source, for a `dates_launches` crawler.
@@ -2363,6 +2382,21 @@ class BaseCloudCrawler(Spider):
             lazy=self.lazy_browser,
         )
 
+    def extract_products(self, response: Response) -> Iterator[CloudProduct]:
+        """Extract the products of a catalogue page.
+
+        Args:
+            response (Response): The catalogue page.
+
+        Returns:
+            Iterator[CloudProduct]: The valid products of the page, duplicates included.
+
+        Raises:
+            ParseNotImplementedError: If the crawler does not implement the extraction.
+        """
+        self.logger.error("The %s crawler does not implement the catalogue extraction.", type(self).__name__)
+        raise ParseNotImplementedError(type(self).__name__)
+
     async def on_start(self, resuming: bool = False) -> None:
         """Forget the products of a previous crawl, unless the crawl is resumed.
 
@@ -2451,21 +2485,6 @@ class BaseCloudCrawler(Spider):
         self.logger.debug("Starting the %s catalogue crawl.", self.name)
         async for request in self._catalogue_requests():
             yield request
-
-    def extract_products(self, response: Response) -> Iterator[CloudProduct]:
-        """Extract the products of a catalogue page.
-
-        Args:
-            response (Response): The catalogue page.
-
-        Returns:
-            Iterator[CloudProduct]: The valid products of the page, duplicates included.
-
-        Raises:
-            ParseNotImplementedError: If the crawler does not implement the extraction.
-        """
-        self.logger.error("The %s crawler does not implement the catalogue extraction.", type(self).__name__)
-        raise ParseNotImplementedError(type(self).__name__)
 
     async def parse(self, response: Response) -> AsyncGenerator[Union[Dict[str, JsonValue], Request]]:
         """Stream the products of a catalogue page, or the product of a product page.

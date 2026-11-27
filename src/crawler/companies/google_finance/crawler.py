@@ -125,9 +125,13 @@ class GoogleFinanceStatementsCrawler(BaseCompanyCrawler):
         """
         candidates = listing.google_candidates()
         if candidate >= len(candidates):
-            self.logger.warning("No Google Finance candidate left for %s (%s) after %d tries.", company, listing.symbol, candidate)
+            self.logger.warning(
+                "No Google Finance candidate left for %s (%s) after %d tries.", company, listing.symbol, candidate
+            )
             return None
-        self.logger.debug("Requesting the quote page of %s with the candidate %d of %d.", listing.symbol, candidate, len(candidates))
+        self.logger.debug(
+            "Requesting the quote page of %s with the candidate %d of %d.", listing.symbol, candidate, len(candidates)
+        )
         ticker, exchange = candidates[candidate]
         cookies = "; ".join(f"{key}={value}" for key, value in self.markets.google_finance.consent_cookies.items())
         headers = self._headers("text/html")

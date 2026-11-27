@@ -436,6 +436,7 @@ class MainWindow(QMainWindow):
         self.logger.debug("Building the Analysis tab (%s curated catalogues).", "own" if curated else "bundle")
         view = AnalysisView(self.theme, self.loop, self.store, self.STATISTICS_SOURCE, self.logger, curated)
         view.compounding.crawl_requested.connect(self.crawl_compounding)
+        view.pricing.history_requested.connect(self.fill_price_history)
         return view
 
     def _research_view(self, curated: Optional[CatalogueSet]) -> ResearchView:
@@ -1152,9 +1153,12 @@ class MainWindow(QMainWindow):
         self.logger.debug("Window %s: %s", "crawling" if running else "idle", message)
         for action in (self.crawl_selected_action, self.crawl_all_action):
             action.setEnabled(not running)
-        self.markets_button.setEnabled(not running)
+        # The marketplace menu hangs from the menu bar and from its toolbar button: both are disabled.
+        for widget in (self.markets_button, self.marketplace_button, self.marketplace_menu):
+            widget.setEnabled(not running)
         for action in (self.history_action, self.compounding_action, *self.price_actions):
             action.setEnabled(not running)
+        self.analysis_view.pricing.history_button.setEnabled(not running)
         self.progress.setVisible(running)
         self.research_view.set_crawling(running)
         self.status_bar.showMessage(message)
@@ -1314,7 +1318,7 @@ class MainWindow(QMainWindow):
         """
         self.logger.info("Crawl over: %s.", summary)
         self._poll()
-        if self.crawl_source in (CrawlSource.PRICES, CrawlSource.PRICE_COVERAGE):
+        if self.crawl_source in (CrawlSource.PRICES, CrawlSource.PRICE_COVERAGE, CrawlSource.PRICE_HISTORY):
             self.correspondence_view.refresh_prices()
         if self.crawl_source is CrawlSource.MARKETS or self.crawl_with_history:
             self.analysis_view.markets.refresh()
@@ -1413,6 +1417,15 @@ class MainWindow(QMainWindow):
         self.status_bar.showMessage(f"Crawl failed: {message}", 10000)
         QMessageBox.warning(self, "Crawl failed", f"{message}\n\nSee the logs panel for the details.")
 
+    def _on_crawl_warned(self, message: str) -> None:
+        """Report the steps of a successful crawl that failed (the fill of the price history).
+
+        Args:
+            message (str): Why they failed, one step a line.
+        """
+        self.logger.warning("Steps of the crawl failed: %s", message)
+        QMessageBox.warning(self, "Price history incomplete", f"{message}\n\nSee the logs panel for the details.")
+
     def _on_thread_finished(self, thread: QThread, worker: CrawlWorker) -> None:
         """Release the crawl thread and go back to the idle state.
 
@@ -1479,7 +1492,9 @@ class MainWindow(QMainWindow):
                     others = f" and {len(companies) - 4} others" if len(companies) > 4 else ""
                     label += " of " + ", ".join(companies[:4]) + others
             case CrawlSource.PRICES:
-                label = f"the prices of {label}"
+                label = f"the prices of {label}, then their history"
+            case CrawlSource.PRICE_HISTORY:
+                label = "the price history (archive survey, backfill, service matching)"
             case CrawlSource.PRICE_COVERAGE:
                 label = f"the price coverage of {label}"
             case _:
@@ -1511,6 +1526,7 @@ class MainWindow(QMainWindow):
             self.research_view.start(companies or [], company_feeds or list(CompanyFeed))
         worker.succeeded.connect(self._on_crawl_succeeded)
         worker.failed.connect(self._on_crawl_failed)
+        worker.warned.connect(self._on_crawl_warned)
         worker.stopped.connect(thread.quit)
         thread.finished.connect(lambda: self._on_thread_finished(thread, worker))
         self.crawl_thread, self.crawl_worker = thread, worker
@@ -1698,7 +1714,7 @@ class MainWindow(QMainWindow):
         self._start_crawl(None, None, CrawlSource.MARKETS, feeds=feeds)
 
     def crawl_prices(self, providers: Optional[List[CloudProvider]] = None) -> None:
-        """Crawl the prices and free tiers of providers, then merge them (`CRAWLER_SOURCE=prices`).
+        """Crawl the prices and free tiers of providers, merge them, then fill their history (archives, matching).
 
         Args:
             providers (Optional[List[CloudProvider]]): The providers, every one with a crawler when `None`.
@@ -1706,6 +1722,15 @@ class MainWindow(QMainWindow):
         chosen = ", ".join(provider.value for provider in providers) if providers else "every provider"
         self.logger.info("Price crawl of %s requested.", chosen)
         self._start_crawl(None, None, CrawlSource.PRICES, providers=providers)
+
+    def fill_price_history(self) -> None:
+        """Fill the price history of every provider: survey the archives, read the past prices, match the services.
+
+        Notes:
+            Every price crawl ends with it for its providers: the button of the Price history card runs it alone.
+        """
+        self.logger.info("Fill of the price history requested.")
+        self._start_crawl(None, None, CrawlSource.PRICE_HISTORY)
 
     def report_price_coverage(self) -> None:
         """Apply the curated price coverage and report how every provider's products are priced."""

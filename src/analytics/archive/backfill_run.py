@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 # Standard Library Imports.
+import asyncio
 import re
 import shutil
 import uuid
+from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, date, datetime, time
 from logging import Logger, getLogger
 from operator import itemgetter
@@ -12,6 +14,8 @@ from urllib.parse import urljoin
 
 # First Party Imports.
 from analytics.archive.archive_files import ArchiveFiles
+from analytics.archive.exception import ArchiveError
+from analytics.archive.workers.aws_file_stager import AwsFileStager, init_worker, stage_share
 from crawler.archive.archived_sources.crawler import ArchivedSourceCrawler
 from crawler.archive.aws_prices.crawler import AwsArchivePriceCrawler
 from crawler.archive.common_crawl.crawler import CommonCrawlPriceCrawler
@@ -23,8 +27,12 @@ from models.archive.config.archive_config import ArchiveConfig
 from models.archive.config.archive_target import ArchiveTarget
 from models.archive.enums import ArchiveKind, ArchiveMatch, ArchiveName, ArchiveParser
 from models.archive.survey.offer_version import OfferVersion
-from models.cloud.enums import CloudProvider, PriceFactKind, PriceSourceKind
+from models.archive.survey.offer_versions import OfferVersions
+from models.archive.workers.aws_file_job import AwsFileJob
+from models.archive.workers.aws_file_share import AwsFileShare
+from models.cloud.enums import CloudProvider, PriceFactKind, PriceSourceKind, PriceSourceStatus
 from models.cloud.prices.facts.service_price import ServicePrice
+from models.cloud.prices.stored.price_source import PriceSource
 from storage.storage import Storage
 
 
@@ -37,6 +45,9 @@ class ArchiveBackfillRun:
         PENDING_LIMIT (ClassVar[int]): The most prices held in memory before every pending batch is staged (a target of
             many small snapshots, e.g. the pages of the Azure price API, would otherwise hold them all).
         GIGABYTE (ClassVar[int]): The bytes of a gigabyte, for the free disk space.
+        LAST (ClassVar[List[CloudProvider]]): The providers whose captures are read after every other provider's: AWS,
+            whose own price list archive is read at the same time (`PriceHistoryRun`), so that the two never wait for
+            the advisory lock of its history (each merge into its ten million rows takes minutes).
         URL_TEMPLATE (ClassVar[str]): The CSV file of an offer, version and region (its source key).
         FILE_KEY (ClassVar[re.Pattern[str]]): The offer, version and region of an AWS price file, read from its URL.
         storage (Storage): The open storage.
@@ -82,6 +93,7 @@ class ArchiveBackfillRun:
     BATCH: ClassVar[int] = 5000
     PENDING_LIMIT: ClassVar[int] = 20000
     GIGABYTE: ClassVar[int] = 1024**3
+    LAST: ClassVar[List[CloudProvider]] = [CloudProvider.AWS]
     URL_TEMPLATE: ClassVar[str] = (
         "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/{offer}/{version}/{region}/index.csv"
     )
@@ -124,6 +136,20 @@ class ArchiveBackfillRun:
         self.logger.debug("%.1f GB free on %s.", free, config.disk_path)
         return False
 
+    def _ordered(self, providers: List[CloudProvider]) -> List[CloudProvider]:
+        """Put the providers read last (`LAST`) at the end, the others keeping their order.
+
+        Args:
+            providers (List[CloudProvider]): The providers, in the survey's order.
+
+        Returns:
+            List[CloudProvider]: The same providers, those of `LAST` at the end.
+        """
+        ordered = [provider for provider in providers if provider not in self.LAST]
+        ordered += [provider for provider in self.LAST if provider in providers]
+        self.logger.debug("Providers read in order, %s last.", ", ".join(p.value for p in self.LAST))
+        return ordered
+
     def _steps(self, history: List[OfferVersion], months: int, before: datetime) -> List[OfferVersion]:
         """Pick the versions read before the live crawls: every one, or the first of each step of months.
 
@@ -153,11 +179,15 @@ class ArchiveBackfillRun:
             surveyed (List[str]): The offers of the survey.
 
         Returns:
-            List[str]: The configured offers, or every surveyed offer, the key offers first.
+            List[str]: The configured offers, or every surveyed offer, the key offers first (or them only, with
+                `aws_backfill_key_offers_only`).
         """
         if config.aws_backfill_offers:
             return list(config.aws_backfill_offers)
         keys = [offer for offer in config.aws_key_offers if offer in surveyed]
+        if config.aws_backfill_key_offers_only:
+            self.logger.debug("Only the %d key AWS offers are backfilled.", len(keys))
+            return keys
         return keys + sorted(offer for offer in surveyed if offer not in keys)
 
     def _merged_versions(self, done: Dict[str, int]) -> Dict[Tuple[str, str], List[str]]:
@@ -189,19 +219,6 @@ class ArchiveBackfillRun:
         """
         later = [begins[version] for version in versions if version in begins and begins[version] > day]
         return datetime.combine(min(later), time.min, tzinfo=UTC) if later else None
-
-    async def _done(self, provider: CloudProvider, prefix: str) -> Dict[str, int]:
-        """List the price sources of a provider already read under a URL prefix.
-
-        Args:
-            provider (CloudProvider): The provider.
-            prefix (str): The prefix of their URLs.
-
-        Returns:
-            Dict[str, int]: The sources, with the prices each gave.
-        """
-        sources = await self.storage.price_sources.versions(provider.value)
-        return {key: source.rows for key, source in sources.items() if key.startswith(prefix)}
 
     def _pages(self, provider: CloudProvider, config: ArchiveConfig) -> List[ArchiveTarget]:
         """List the pricing pages of a provider with captures.
@@ -241,28 +258,6 @@ class ArchiveBackfillRun:
             or (target.kind is ArchiveKind.PAGE and (target.url, target.match, target.contains) in captured)
         ]
 
-    async def _stage_pending(
-        self, runs: Dict[Tuple[str, str], str], batches: Dict[Tuple[str, str], List[ServicePrice]]
-    ) -> None:
-        """Stage every pending batch, so that the prices of many small snapshots are not held in memory.
-
-        Args:
-            runs (Dict[Tuple[str, str], str]): The run of each snapshot.
-            batches (Dict[Tuple[str, str], List[ServicePrice]]): The prices of each snapshot not staged yet, emptied.
-
-        Raises:
-            StorageError: If the prices cannot be staged.
-
-        Notes:
-            Staging only writes the prices under their snapshot's run: the snapshots are merged into the history after
-            the whole target, as before.
-        """
-        pending = sum(len(batch) for batch in batches.values())
-        for snapshot, batch in batches.items():
-            await self.storage.prices.stage(runs[snapshot], batch)
-        batches.clear()
-        self.logger.info("%d pending prices of %d snapshots staged.", pending, len(runs))
-
     def _until(
         self, snapshot: Tuple[str, str], bound: Optional[date], merged: Dict[str, List[str]]
     ) -> Optional[datetime]:
@@ -284,6 +279,89 @@ class ArchiveBackfillRun:
             return None
         self.logger.debug("The snapshot of %s on %s is bounded by %s.", snapshot[0], snapshot[1], min(later))
         return datetime.combine(date.fromisoformat(min(later)), time.min, tzinfo=UTC)
+
+    def _live(self, provider: CloudProvider, config: ArchiveConfig) -> Optional[BaseCloudCrawler]:
+        """Build the live crawler of a provider in price mode, whose readers replay its archived sources.
+
+        Args:
+            provider (CloudProvider): The provider.
+            config (ArchiveConfig): The configuration (the wait between requests).
+
+        Returns:
+            Optional[BaseCloudCrawler]: The crawler, never run, `None` for AWS or a provider without crawler.
+        """
+        if provider is CloudProvider.AWS:
+            self.logger.warning("AWS sources are never replayed: the AWS Price List archive holds them.")
+            return None
+        try:
+            live = CrawlerFactory(logger=self.logger).get(provider)
+        except CrawlerError as e:
+            self.logger.warning("No live crawler of %s to replay its sources: %s", provider.value, e)
+            return None
+        live.use_prices(provider, {}, config.request_delay_ms / 1000)
+        self.logger.debug("Live %s crawler ready to replay its archived sources.", provider.value)
+        return live
+
+    def _archived(self, provider: CloudProvider, config: ArchiveConfig, archive: ArchiveName) -> List[ArchiveTarget]:
+        """List the targets of a provider an archive holds and the backfill reads.
+
+        Args:
+            provider (CloudProvider): The provider.
+            config (ArchiveConfig): The configuration.
+            archive (ArchiveName): The archive.
+
+        Returns:
+            List[ArchiveTarget]: Its `source` targets the Internet Archive survey found captured, or its `page` and
+                `source` targets the Common Crawl survey found captured.
+        """
+        kinds = (ArchiveKind.SOURCE,) if archive is ArchiveName.WAYBACK else (ArchiveKind.SOURCE, ArchiveKind.PAGE)
+        captured = {
+            (row.url, row.match, row.contains, row.kind)
+            for row in self.files.survey().of(provider, archive)
+            if row.captures
+        }
+        targets = [
+            target
+            for target in config.providers.get(provider, [])
+            if target.kind in kinds and (target.url, target.match, target.contains, target.kind) in captured
+        ]
+        self.logger.debug("%d %s targets of %s to read.", len(targets), archive.value, provider.value)
+        return targets
+
+    async def _done(self, provider: CloudProvider, prefix: str) -> Dict[str, int]:
+        """List the price sources of a provider already read under a URL prefix.
+
+        Args:
+            provider (CloudProvider): The provider.
+            prefix (str): The prefix of their URLs.
+
+        Returns:
+            Dict[str, int]: The sources, with the prices each gave.
+        """
+        sources = await self.storage.price_sources.versions(provider.value)
+        return {key: source.rows for key, source in sources.items() if key.startswith(prefix)}
+
+    async def _stage_pending(
+        self, runs: Dict[Tuple[str, str], str], batches: Dict[Tuple[str, str], List[ServicePrice]]
+    ) -> None:
+        """Stage every pending batch, so that the prices of many small snapshots are not held in memory.
+
+        Args:
+            runs (Dict[Tuple[str, str], str]): The run of each snapshot.
+            batches (Dict[Tuple[str, str], List[ServicePrice]]): The prices of each snapshot not staged yet, emptied.
+
+        Raises:
+            StorageError: If the prices cannot be staged.
+
+        Notes:
+            Staging only writes the prices under their snapshot's run: the snapshots are merged into the history after
+            the whole target, as before.
+        """
+        pending = sum(len(batch) for batch in batches.values())
+        for snapshot, batch in batches.items():
+            await self.storage.prices.stage(runs[snapshot], batch)
+        batches.clear()
+        self.logger.info("%d pending prices of %d snapshots staged.", pending, len(runs))
 
     async def _merge(
         self,
@@ -461,54 +539,6 @@ class ArchiveBackfillRun:
         )
         return ended, inserted
 
-    def _live(self, provider: CloudProvider, config: ArchiveConfig) -> Optional[BaseCloudCrawler]:
-        """Build the live crawler of a provider in price mode, whose readers replay its archived sources.
-
-        Args:
-            provider (CloudProvider): The provider.
-            config (ArchiveConfig): The configuration (the wait between requests).
-
-        Returns:
-            Optional[BaseCloudCrawler]: The crawler, never run, `None` for AWS or a provider without crawler.
-        """
-        if provider is CloudProvider.AWS:
-            self.logger.warning("AWS sources are never replayed: the AWS Price List archive holds them.")
-            return None
-        try:
-            live = CrawlerFactory(logger=self.logger).get(provider)
-        except CrawlerError as e:
-            self.logger.warning("No live crawler of %s to replay its sources: %s", provider.value, e)
-            return None
-        live.use_prices(provider, {}, config.request_delay_ms / 1000)
-        self.logger.debug("Live %s crawler ready to replay its archived sources.", provider.value)
-        return live
-
-    def _archived(self, provider: CloudProvider, config: ArchiveConfig, archive: ArchiveName) -> List[ArchiveTarget]:
-        """List the targets of a provider an archive holds and the backfill reads.
-
-        Args:
-            provider (CloudProvider): The provider.
-            config (ArchiveConfig): The configuration.
-            archive (ArchiveName): The archive.
-
-        Returns:
-            List[ArchiveTarget]: Its `source` targets the Internet Archive survey found captured, or its `page` and
-                `source` targets the Common Crawl survey found captured.
-        """
-        kinds = (ArchiveKind.SOURCE,) if archive is ArchiveName.WAYBACK else (ArchiveKind.SOURCE, ArchiveKind.PAGE)
-        captured = {
-            (row.url, row.match, row.contains, row.kind)
-            for row in self.files.survey().of(provider, archive)
-            if row.captures
-        }
-        targets = [
-            target
-            for target in config.providers.get(provider, [])
-            if target.kind in kinds and (target.url, target.match, target.contains, target.kind) in captured
-        ]
-        self.logger.debug("%d %s targets of %s to read.", len(targets), archive.value, provider.value)
-        return targets
-
     async def _replay_target(
         self, provider: CloudProvider, target: ArchiveTarget, crawler: ArchivedSourceCrawler, done: Dict[str, int]
     ) -> Tuple[int, int]:
@@ -579,52 +609,118 @@ class ArchiveBackfillRun:
         )
         return ended, inserted
 
-    async def _version(
+    async def _stage_version(
         self,
         offer: str,
         version: OfferVersion,
         regions: List[str],
-        live: datetime,
         done: Dict[str, int],
-        merged: Dict[Tuple[str, str], List[str]],
-        begins: Dict[str, date],
         config: ArchiveConfig,
-    ) -> Tuple[int, int]:
-        """Read a version of an offer, then merge each of its region files into the history.
+        pool: Optional[ProcessPoolExecutor],
+    ) -> List[AwsFileShare]:
+        """Read the region files of a version and stage their prices, shared out among the workers.
 
         Args:
             offer (str): The offer.
             version (OfferVersion): The version.
             regions (List[str]): The regions to read, every region of the version when empty.
+            done (Dict[str, int]): The AWS price sources read, with the prices each gave (skipped).
+            config (ArchiveConfig): The configuration (`aws_workers` and the AWS pace).
+            pool (Optional[ProcessPoolExecutor]): The worker processes, `None` to read in this process.
+
+        Returns:
+            List[AwsFileShare]: What each share staged, or why it stopped.
+        """
+        prefix = f"/{offer}/{version.version}/"
+        jobs = [
+            AwsFileJob(
+                offer=offer,
+                version=version,
+                regions=regions,
+                share=share,
+                shares=config.aws_workers,
+                done={key: rows for key, rows in done.items() if prefix in key},
+                delay_s=config.aws_request_delay_ms / 1000,
+                files_at_once=config.aws_files_at_once,
+                batch=self.BATCH,
+                storage=self.storage.settings,
+            )
+            for share in range(config.aws_workers)
+        ]
+        if pool is None:
+            return [await AwsFileStager(job, self.logger).run(self.storage) for job in jobs]
+        loop = asyncio.get_running_loop()
+        return list(await asyncio.gather(*(loop.run_in_executor(pool, stage_share, job) for job in jobs)))
+
+    async def _discard(self, shares: List[AwsFileShare]) -> None:
+        """Remove the staged prices of some shares never merged.
+
+        Args:
+            shares (List[AwsFileShare]): The shares.
+
+        Raises:
+            StorageError: If the staging table cannot be written.
+        """
+        runs = [run for share in shares for run in share.runs.values()]
+        for run in runs:
+            await self.storage.prices.discard(run)
+        self.logger.info("%d staged AWS files discarded.", len(runs))
+
+    async def _merge_version(
+        self,
+        offer: str,
+        version: OfferVersion,
+        regions: List[str],
+        shares: List[AwsFileShare],
+        live: datetime,
+        done: Dict[str, int],
+        merged: Dict[Tuple[str, str], List[str]],
+        begins: Dict[str, date],
+        config: ArchiveConfig,
+        index: str,
+    ) -> Tuple[int, int]:
+        """Merge each staged region file of a version into the history, then record the files read.
+
+        Args:
+            offer (str): The offer.
+            version (OfferVersion): The version.
+            regions (List[str]): The regions read, every region of the version when empty.
+            shares (List[AwsFileShare]): What each share staged.
             live (datetime): When the live crawls started.
-            done (Dict[str, int]): The AWS price sources read, with the prices each gave (completed with this
-                version's).
+            done (Dict[str, int]): The AWS price sources read (completed with this version's).
             merged (Dict[Tuple[str, str], List[str]]): The versions merged by offer and region (completed with this
                 version's).
             begins (Dict[str, date]): The start of each version of the offer.
-            config (ArchiveConfig): The configuration.
+            config (ArchiveConfig): The configuration (`aws_workers`).
+            index (str): The region index of the version, recorded once every region is read whole.
 
         Returns:
             Tuple[int, int]: The archived rows ended, then the rows inserted.
 
         Raises:
+            ArchiveError: If a share of the version stopped (its staged prices are discarded).
             StorageError: If the storage cannot be read or written.
         """
-        crawler = AwsArchivePriceCrawler(offer, version, regions, done)
-        crawler.use_prices(CloudProvider.AWS, {}, config.request_delay_ms / 1000)
-        runs: Dict[str, str] = {}
-        batches: Dict[str, List[ServicePrice]] = {}
-        staged = 0
-        async for item in crawler.stream():
-            fact = item.get(crawler.PRICE_MODEL_KEY)
-            if not isinstance(fact, ServicePrice):
-                continue
-            runs.setdefault(fact.source_url, f"backfill-{uuid.uuid4().hex[:12]}")
-            batches.setdefault(fact.source_url, []).append(fact)
-            if len(batches[fact.source_url]) >= self.BATCH:
-                staged += await self.storage.prices.stage(runs[fact.source_url], batches.pop(fact.source_url))
-        for source, batch in batches.items():
-            staged += await self.storage.prices.stage(runs[source], batch)
+        runs = {source: run for share in shares for source, run in share.runs.items()}
+        errors = [share.error for share in shares if share.error]
+        if errors:
+            await self._discard(shares)
+            self.logger.error("AWS %s %s stopped: %s", offer, version.begins, "; ".join(errors))
+            raise ArchiveError(f"AWS {offer} {version.begins} stopped: {'; '.join(errors)}")
+        staged = sum(share.staged for share in shares)
+        failures = sorted(failure for share in shares for failure in share.failures)
+        reads = [read for share in shares for read in share.reads]
+        if config.aws_workers > 1 and not regions and not failures:
+            reads.append(
+                PriceSource(
+                    provider=CloudProvider.AWS,
+                    source_key=index,
+                    version=version.version,
+                    rows=staged,
+                    status=PriceSourceStatus.FETCHED,
+                )
+            )
+            self.logger.info("The AWS %s version %s is read whole.", offer, version.version)
         day = datetime.combine(version.begins, time.min, tzinfo=UTC)
         ended = inserted = 0
         for source in sorted(runs):
@@ -635,14 +731,12 @@ class ArchiveBackfillRun:
                 runs[source], CloudProvider.AWS.value, day, self.BACKFILL_KINDS, live, until=until
             )
             ended, inserted = ended + done_now[0], inserted + done_now[1]
-        await self.storage.price_sources.upsert(list(crawler.price_reads.values()))
-        done.update({key: source.rows for key, source in crawler.price_reads.items()})
-        for key, versions in self._merged_versions(
-            {key: source.rows for key, source in crawler.price_reads.items()}
-        ).items():
+        await self.storage.price_sources.upsert(reads)
+        done.update({read.source_key: read.rows for read in reads})
+        for key, versions in self._merged_versions({read.source_key: read.rows for read in reads}).items():
             merged.setdefault(key, []).extend(versions)
-        if crawler.price_failures:
-            self.logger.error("%d AWS %s files of %s failed.", len(crawler.price_failures), offer, version.begins)
+        if failures:
+            self.logger.error("%d AWS %s files of %s failed.", len(failures), offer, version.begins)
         self.logger.info(
             "AWS %s %s merged: %d prices read over %d files, %d rows ended, %d inserted.",
             offer,
@@ -652,6 +746,101 @@ class ArchiveBackfillRun:
             ended,
             inserted,
         )
+        return ended, inserted
+
+    async def _offers_read(
+        self,
+        config: ArchiveConfig,
+        offers: Dict[str, OfferVersions],
+        start: datetime,
+        done: Dict[str, int],
+        merged: Dict[Tuple[str, str], List[str]],
+        pool: Optional[ProcessPoolExecutor],
+    ) -> Tuple[int, int]:
+        """Read the versions of the AWS offers not read yet, the oldest first, offer by offer.
+
+        Args:
+            config (ArchiveConfig): The configuration.
+            offers (Dict[str, OfferVersions]): The versions of each surveyed offer.
+            start (datetime): When the live crawls started.
+            done (Dict[str, int]): The AWS price sources read (completed as the versions are read).
+            merged (Dict[Tuple[str, str], List[str]]): The versions merged by offer and region (completed too).
+            pool (Optional[ProcessPoolExecutor]): The worker processes, `None` to read in this process.
+
+        Returns:
+            Tuple[int, int]: The archived rows ended, then the rows inserted.
+
+        Raises:
+            ArchiveError: If a version stopped.
+            StorageError: If the storage cannot be read or written.
+
+        Notes:
+            The next version of an offer is staged while the current one is merged: the merges stay one at a time
+            and in order (each bounded by the versions merged before it), the staging never touches the history. A
+            version staged but never merged (an error, the disk full) is discarded.
+        """
+        ended = inserted = 0
+        for offer in self._offers(config, sorted(offers)):
+            found = offers.get(offer)
+            if found is None or not found.history:
+                self.logger.warning("No version list of the AWS offer %s: run the aws-versions survey first.", offer)
+                continue
+            versions = self._steps(found.history, config.aws_backfill_step_months, start)
+            if not versions:
+                self.logger.warning("No AWS %s version before the live crawls.", offer)
+                continue
+            self.logger.info("Backfilling AWS %s: %d versions from %s.", offer, len(versions), versions[0].begins)
+            begins = {item.version: item.begins for item in found.history}
+            queue: List[Tuple[OfferVersion, List[str], str, asyncio.Task[List[AwsFileShare]]]] = []
+            full = False
+            try:
+                for version in versions:
+                    index = urljoin(
+                        AwsArchivePriceCrawler.PRICE_HOST,
+                        AwsArchivePriceCrawler.REGION_INDEX.format(offer=offer, version=version.version),
+                    )
+                    regions = config.aws_backfill_regions
+                    remaining = [
+                        region
+                        for region in regions
+                        if self.URL_TEMPLATE.format(offer=offer, version=version.version, region=region) not in done
+                    ]
+                    if index in done or (regions and not remaining):
+                        self.logger.debug("AWS %s %s already read.", offer, version.version)
+                        continue
+                    if self._disk_full(config):
+                        full = True
+                        break
+                    staging = self._stage_version(offer, version, remaining, done, config, pool)
+                    queue.append((version, remaining, index, asyncio.create_task(staging)))
+                    if len(queue) > 1:
+                        current, current_regions, current_index, task = queue.pop(0)
+                        done_now = await self._merge_version(
+                            offer,
+                            current,
+                            current_regions,
+                            await task,
+                            start,
+                            done,
+                            merged,
+                            begins,
+                            config,
+                            current_index,
+                        )
+                        ended, inserted = ended + done_now[0], inserted + done_now[1]
+                while queue:
+                    current, current_regions, current_index, task = queue.pop(0)
+                    done_now = await self._merge_version(
+                        offer, current, current_regions, await task, start, done, merged, begins, config, current_index
+                    )
+                    ended, inserted = ended + done_now[0], inserted + done_now[1]
+            finally:
+                for _, _, _, task in queue:
+                    left = await asyncio.gather(task, return_exceptions=True)
+                    if isinstance(left[0], list):
+                        await self._discard(left[0])
+            if full:
+                return ended, inserted
         return ended, inserted
 
     ############################
@@ -676,35 +865,16 @@ class ArchiveBackfillRun:
         merged = self._merged_versions(done)
         self.logger.info("%d AWS price files already read.", len(done))
         ended = inserted = 0
-        for offer in self._offers(config, sorted(offers)):
-            found = offers.get(offer)
-            if found is None or not found.history:
-                self.logger.warning("No version list of the AWS offer %s: run the aws-versions survey first.", offer)
-                continue
-            versions = self._steps(found.history, config.aws_backfill_step_months, start)
-            if not versions:
-                self.logger.warning("No AWS %s version before the live crawls.", offer)
-                continue
-            self.logger.info("Backfilling AWS %s: %d versions from %s.", offer, len(versions), versions[0].begins)
-            begins = {item.version: item.begins for item in found.history}
-            for version in versions:
-                if self._disk_full(config):
-                    return ended, inserted
-                index = urljoin(
-                    AwsArchivePriceCrawler.PRICE_HOST,
-                    AwsArchivePriceCrawler.REGION_INDEX.format(offer=offer, version=version.version),
-                )
-                regions = config.aws_backfill_regions
-                remaining = [
-                    region
-                    for region in regions
-                    if self.URL_TEMPLATE.format(offer=offer, version=version.version, region=region) not in done
-                ]
-                if index in done or (regions and not remaining):
-                    self.logger.debug("AWS %s %s already read.", offer, version.version)
-                    continue
-                done_now = await self._version(offer, version, remaining, start, done, merged, begins, config)
-                ended, inserted = ended + done_now[0], inserted + done_now[1]
+        pool = (
+            ProcessPoolExecutor(max_workers=config.aws_workers, initializer=init_worker)
+            if config.aws_workers > 1
+            else None
+        )
+        try:
+            ended, inserted = await self._offers_read(config, offers, start, done, merged, pool)
+        finally:
+            if pool is not None:
+                pool.shutdown(wait=False, cancel_futures=True)
         self.logger.info("AWS backfill over: %d rows ended, %d inserted.", ended, inserted)
         return ended, inserted
 
@@ -723,7 +893,7 @@ class ArchiveBackfillRun:
         """
         config = self.files.config()
         ended = inserted = 0
-        for provider in providers or self.files.survey().providers():
+        for provider in self._ordered(providers or self.files.survey().providers()):
             pages = self._pages(provider, config)
             if not pages:
                 self.logger.debug("No captured pricing page of %s.", provider.value)
@@ -753,7 +923,7 @@ class ArchiveBackfillRun:
         """
         config = self.files.config()
         ended = inserted = 0
-        for provider in providers or self.files.survey().providers():
+        for provider in self._ordered(providers or self.files.survey().providers()):
             targets = self._archived(provider, config, ArchiveName.WAYBACK)
             live = self._live(provider, config) if targets else None
             if live is None:
@@ -787,7 +957,7 @@ class ArchiveBackfillRun:
         """
         config = self.files.config()
         ended = inserted = 0
-        for provider in config.common_crawl.providers:
+        for provider in self._ordered(list(config.common_crawl.providers)):
             if providers and provider not in providers:
                 continue
             targets = self._archived(provider, config, ArchiveName.COMMON_CRAWL)

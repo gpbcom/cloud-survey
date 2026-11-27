@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from datetime import datetime
-from logging import Logger, getLogger
+from logging import Logger
 from typing import ClassVar, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
@@ -19,6 +19,7 @@ from models.trends.metric_series import MetricSeries
 from storage.engine.database import Database
 from storage.exception import StorageReadError
 from storage.mappers.item_query_builder import ItemQueryBuilder
+from storage.repositories.base.repository_base import BaseRepository
 from storage.repositories.trends.internals.queries.include_deleted_update import IncludeDeletedUpdate
 from storage.repositories.trends.stored_items import StoredItems, StoredTrendItem, TrendItem, TrendPage
 from storage.repositories.trends.trend_statements import TrendStatements
@@ -30,7 +31,7 @@ from storage.tables.items.software_row import SoftwareRow
 TrendRow = Row[str, str, datetime, int]
 
 
-class TrendRepository:
+class TrendRepository(BaseRepository):
     """Read the chart trends of the stored items (counts per series key and bucket), and CRUDL the items counted.
 
     Attributes:
@@ -38,11 +39,9 @@ class TrendRepository:
         SOFTWARE_ONLY (ClassVar[FrozenSet[SeriesGrouping]]): The groupings known for the marketplace software only
             (the audience is known for the products too, the products being classified).
         GRAIN_MONTHS (ClassVar[Dict[ChartMetric, int]]): The number of months of each calendar bucket.
-        database (Database): The open database.
         items (StoredItems): The counted items (the CRUDL operations of the repository).
         statements (Dict[DatasetKind, TrendStatements]): The statement builder of each items table.
         builders (Dict[DatasetKind, ItemQueryBuilder]): The filter builder of each items table.
-        logger (Logger): The repository logger.
 
     Notes:
         - The deleted items are always read: the deletions and the listed items over time count them.
@@ -68,8 +67,7 @@ class TrendRepository:
             items (StoredItems): The counted items, whose CRUDL operations the repository exposes.
             logger (Optional[Logger]): The repository logger.
         """
-        self.logger = logger if logger else getLogger(__name__)
-        self.database = database
+        super().__init__(database, logger)
         self.items = items
         tables = Base.metadata.tables
         crawls = tables[CrawlRow.__tablename__]
@@ -287,12 +285,9 @@ class TrendRepository:
                 statement = statements.events(
                     grouping, grain, conditions, deleted=metric is ChartMetric.DELETED, facet=facet
                 )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).all()
-        except SQLAlchemyError as e:
-            self.logger.error("The %s trend of the %s cannot be counted: %s", metric.value, kind.value, e)
-            raise StorageReadError(f"{kind.value} trends", str(e)) from e
+        rows = await self._fetch_rows(
+            statement, f"{kind.value} trends", "The %s trend of the %s cannot be counted", metric.value, kind.value
+        )
         series = self._series(rows, grain)
         self.logger.debug(
             "%s trend of the %s counted: %d series by %s.", metric.value, kind.value, len(series), grouping.value

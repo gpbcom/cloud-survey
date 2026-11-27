@@ -19,6 +19,8 @@
 #     os         the operating system or engine the price must name, one of operating_systems (optional)
 #     model      on-demand (default), spot, reserved, savings-plan or commitment
 #     term       none (default), 1y or 3y…
+#     fallbacks  the items replacing it, all together, at a provider without equivalent service (one level)
+#     optional   true to leave it out (and say so) at a provider without equivalent nor fallback
 
 profiles:
   # SMEs and mid-market companies: the first profiles shipped.
@@ -283,6 +285,45 @@ profiles:
 
 # The operating systems and engines an item may require (the choices of the profile form): a price qualifies when its
 # operating system contains the one chosen, so Windows also takes the Windows Server prices.
+  # Use cases built on a service only some providers offer: at a provider without it, the item's fallbacks run
+  # instead (all of them), or an optional item is left out, and the comparison says so per provider.
+  - name: Scale-up document store platform
+    segment: scale-up
+    employees: 50–250
+    description: A SaaS on three Linux application servers (4 vCPU, 16 GiB) storing its data in a managed document database, or a self-managed three-node replica set with its volumes where the provider offers none.
+    items:
+      - {label: Application servers, concept: Virtual machines, unit: hour, quantity: 2190, minimums: {vcpu: 4, memory_gib: 16}, os: Linux}
+      - label: Document database
+        concept: Managed document database
+        unit: hour
+        quantity: 730
+        fallbacks:
+          - {label: Replica set nodes, concept: Virtual machines, unit: hour, quantity: 2190, minimums: {vcpu: 4, memory_gib: 16}, os: Linux}
+          - {label: Database volumes, concept: Block storage volumes, unit: gib-month, quantity: 600}
+      - {label: Backups and assets, concept: Object storage, unit: gib-month, quantity: 500}
+  - name: Startup semantic search API
+    segment: startup
+    employees: 5–20
+    description: A retrieval API on one Linux server (2 vCPU, 4 GiB) querying a managed vector search index, or a self-managed vector database on a larger server (8 vCPU, 32 GiB) with its volume where the provider offers none.
+    items:
+      - {label: API server, concept: Virtual machines, unit: hour, quantity: 730, minimums: {vcpu: 2, memory_gib: 4}, os: Linux}
+      - label: Vector index
+        concept: Vector search
+        unit: hour
+        quantity: 730
+        fallbacks:
+          - {label: Vector database server, concept: Virtual machines, unit: hour, quantity: 730, minimums: {vcpu: 8, memory_gib: 32}, os: Linux}
+          - {label: Index volume, concept: Block storage volumes, unit: gib-month, quantity: 200}
+      - {label: Documents, concept: Object storage, unit: gib-month, quantity: 100}
+  - name: Scale-up AI research lab
+    segment: scale-up
+    employees: 50–250
+    description: Two GPU servers for training, 2 TiB of datasets, and a quantum circuit emulator all month where a provider offers one (optional, left out elsewhere).
+    items:
+      - {label: Training servers, concept: GPU virtual machines, unit: hour, quantity: 1460, minimums: {vcpu: 8, memory_gib: 32}}
+      - {label: Datasets, concept: Object storage, unit: gib-month, quantity: 2048}
+      - {label: Quantum emulation, concept: Quantum emulators, unit: hour, quantity: 730, optional: true}
+
 operating_systems:
   - Linux
   - Windows

@@ -286,9 +286,9 @@ class TestPricesSettings:
     def test_the_shipped_settings_are_read(self) -> None:
         settings = PricesSettings.model_validate(SettingsReader().block("prices"))
 
-        assert settings.max_memory_mb == 1024
+        assert settings.max_memory_mb == 4094
         assert settings.download_dir == ""
-        assert settings.request_delay_ms == 2000
+        assert settings.request_delay_ms == 1000
         assert settings.merge_timeout_s == 3600
 
     @pytest.mark.parametrize(

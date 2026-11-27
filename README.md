@@ -1,61 +1,522 @@
-# poc-crawler
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo-light.svg" alt="Cloud Survey — cloud market intelligence from public sources" width="520">
+  </picture>
+</p>
 
-📖 **Full functional and technical documentation, with diagrams: [docs/README.md](docs/README.md).**
+<p align="center">
+  <img alt="Python 3.14" src="https://img.shields.io/badge/python-3.14-3776AB?logo=python&logoColor=white">
+  <img alt="PostgreSQL 18" src="https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white">
+  <img alt="PyQt6" src="https://img.shields.io/badge/desktop-PyQt6-41CD52?logo=qt&logoColor=white">
+  <img alt="Scrapling" src="https://img.shields.io/badge/crawling-Scrapling-1F2A44">
+  <img alt="uv" src="https://img.shields.io/badge/packaging-uv-DE5FE9">
+  <img alt="Ruff" src="https://img.shields.io/badge/lint-ruff-D7FF64?logoColor=black">
+  <img alt="mypy" src="https://img.shields.io/badge/types-mypy-2A6DB2">
+  <img alt="Version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-5F6B7A">
+</p>
 
-Crawls the **product catalogues** and **marketplaces** of 32 cloud providers from 11 countries, and the **cloud
-market shares** published by Synergy Research Group. It stores them in PostgreSQL (asynchronous SQLAlchemy) and shows
-them in a PyQt6 desktop explorer.
+<p align="center">
+  <b>Cloud Survey</b> (Python package <code>poc-crawler</code>) crawls the <b>product catalogues</b> and <b>marketplaces</b> of
+  <b>32 cloud providers in 11 countries</b>, the <b>cloud market shares</b> published by Synergy Research Group and public
+  facts about the providers, stores them in PostgreSQL, files every item in one unified taxonomy, and lets an analyst
+  compare providers, blocs and categories over time in a PyQt6 desktop explorer.
+</p>
 
-- **Crawling:** [Scrapling](https://github.com/D4Vinci/Scrapling) spiders.
-  - A stealth Chromium browser is used for the pages that need JavaScript or face anti-bot checks.
-  - A browser-impersonating HTTP client is used for the JSON APIs of the marketplaces.
-- **Politeness:**
-  - `robots.txt` (including `Crawl-delay`) is obeyed everywhere.
-  - Each crawler sends one request at a time, 1 s apart by default (3 s for China Mobile Cloud).
-- **Parallelism:** several providers are crawled at the same time, 4 by default (`CRAWLER_CONCURRENCY`, or the
+<p align="center">
+  <a href="docs/README.md"><b>📖 Documentation</b></a> ·
+  <a href="#-quick-start"><b>🚀 Quick start</b></a> ·
+  <a href="#-usage"><b>🛠️ Usage</b></a> ·
+  <a href="#-architecture"><b>🏗️ Architecture</b></a> ·
+  <a href="#-testing-and-quality"><b>✅ Tests</b></a>
+</p>
+
+---
+
+## 📑 Table of contents
+
+- [Overview](#-overview)
+- [Key features](#-key-features)
+- [Architecture](#-architecture)
+- [Quick start](#-quick-start)
+- [Usage](#-usage)
+- [Configuration](#-configuration)
+- [Data coverage](#-data-coverage)
+- [How it works](#-how-it-works)
+  - [Catalogues](#catalogues) · [Marketplaces](#marketplaces) · [Unified categories](#unified-categories) ·
+    [Language model](#language-model) · [Service correspondences](#service-correspondences) ·
+    [Leaders of digital infrastructure](#leaders-of-digital-infrastructure) ·
+    [Market shares and stock values](#market-shares-and-stock-values) · [Rise drivers](#rise-drivers) ·
+    [History](#history-added-updated-and-deleted-dates) · [Market statistics](#market-statistics) ·
+    [Storage](#storage) · [Desktop explorer](#desktop-explorer) · [Charts](#charts)
+- [Project structure](#-project-structure)
+- [Testing and quality](#-testing-and-quality)
+- [Documentation](#-documentation)
+- [Contributing](#-contributing)
+- [License](#-license)
+
+---
+
+## 🔭 Overview
+
+Cloud Survey tracks the cloud market from public sources only:
+
+| What | Scope |
+|---|---|
+| 📦 **Catalogues** | the whole product catalogue of 32 cloud providers in 11 countries (United States, France, Belgium, Germany, Italy, Luxembourg, Spain, Switzerland, United Kingdom, China, Russia) |
+| 🛒 **Marketplaces** | the software marketplaces of the providers having one, about 115,000 listings, and the one-click applications of five others |
+| 📊 **Market statistics** | the cloud market shares and market size published by [Synergy Research Group](https://www.srgresearch.com/articles) |
+| 💹 **Markets and stocks** | usage shares (StatCounter), stock values (Google Finance), exchange rates (FRED), EU-27 weights (World Bank) |
+| 🧮 **Provider facts** | capex (SEC EDGAR), founding dates and employees (Wikidata), network presence (PeeringDB), developer adoption (GitHub) |
+
+Everything is stored in PostgreSQL with its history (added, updated and deleted dates, and a version per change). A
+rules engine, and optionally a language model, file every item in one unified taxonomy. The desktop explorer charts
+the data, maps the equivalent services of the providers and measures which criteria drive the rise of a provider.
+
+## ✨ Key features
+
+- 🕷️ **Crawling** with [Scrapling](https://github.com/D4Vinci/Scrapling) spiders: a stealth Chromium browser for the
+  pages that need JavaScript or face anti-bot checks, a browser-impersonating HTTP client for the marketplaces' JSON APIs.
+- 🤝 **Politeness:** `robots.txt` (including `Crawl-delay`) is obeyed everywhere, and each crawler sends one request at
+  a time, 1 s apart by default (3 s for China Mobile Cloud).
+- ⚡ **Parallelism:** several providers are crawled at the same time, 4 by default (`CRAWLER_CONCURRENCY`, or the
   "Parallel crawls" box of the GUI). Each website still sees one request at a time.
-- **History:** every product and software keeps the dates it was added, updated and deleted (see below).
-- **Progressive storage:** a running crawl writes its items every 10 s (or every batch of 2,000), only the new and
+- 🕰️ **History:** every product and software keeps the dates it was added, updated and deleted, and a version of its
+  content per change ([details](#history-added-updated-and-deleted-dates)).
+- 💾 **Progressive storage:** a running crawl writes its items every 10 s (or every batch of 2,000), only the new and
   changed ones.
-- **Validation:** every product and software is checked by a Pydantic model.
-- **Logging:** everything is logged: every product, every skipped entry, and an ERROR before every raised exception.
+- 🗂️ **Unified taxonomy:** 29 domains and 224 nodes in English, Russian and Chinese, filled by rules, a label seed and
+  an optional language model ([details](#unified-categories)).
+- 🔗 **Service correspondences:** the equivalent services of the providers, matched by a language model and edited by
+  hand ([details](#service-correspondences)).
+- 📈 **Analysis:** configurable charts (lines, areas, bubbles, heatmaps, mixes), forecasts, leaders since 1964, market
+  shares and stocks, and the statistical drivers of a provider's rise.
+- ✅ **Validation and logging:** every product and software is checked by a Pydantic model; every product, every
+  skipped entry and an ERROR before every raised exception are logged.
 
-## Providers
+## 🏗️ Architecture
 
-| Country | Provider | `CRAWLER_TARGET` | Products (2026-10-16) |
+```mermaid
+flowchart LR
+    subgraph sources["Public sources"]
+        CAT["32 provider catalogues (HTML, sitemaps, JSON)"]
+        MKT["Marketplaces (JSON APIs, pages)"]
+        SRG["Synergy Research press releases + Wayback CDX"]
+        MET["SEC EDGAR, Wikidata, PeeringDB, GitHub"]
+    end
+    subgraph crawl["Crawlers (Scrapling)"]
+        CC["catalogue crawlers"]
+        MC["marketplace crawlers"]
+        SC["statistics crawler"]
+        XC["metrics crawlers"]
+    end
+    subgraph core["Processing"]
+        CL["classifier + taxonomy (rules, seed)"]
+        LLM["LLM tasks (optional): translate, classify, match services"]
+        AN["analytics: series, forecast, metrics, rise drivers"]
+    end
+    DB[("PostgreSQL: items, versions, crawls, taxonomy, concepts, metrics")]
+    GUI["PyQt6 explorer: Products, Marketplaces, Statistics, Analysis, Correspondences"]
+    CLAUDE["Anthropic API"]
+    CAT --> CC
+    MKT --> MC
+    SRG --> SC
+    MET --> XC
+    CC --> CL
+    MC --> CL
+    CL --> DB
+    SC --> DB
+    XC --> AN
+    AN --> DB
+    DB <--> LLM
+    LLM <-.-> CLAUDE
+    DB --> GUI
+    GUI --> AN
+    GUI -- "launch crawls" --> crawl
+```
+
+| Layer | Package | Role |
+|---|---|---|
+| Entry | [`src/main.py`](src/main.py) | Command line: reads `CRAWLER_SOURCE` / `CRAWLER_TARGET` and dispatches |
+| Entry | [`src/gui/`](src/gui) | PyQt6 explorer: tabs, charts, editing, crawls on a `QThread` |
+| Collection | [`src/crawler/`](src/crawler) | Scrapling spiders: catalogues, marketplaces, statistics, markets and metrics sources |
+| Domain | [`src/models/`](src/models) | Pydantic models and enums (items, queries, taxonomy, LLM, configuration) |
+| History | [`src/catalogue/`](src/catalogue) | Dating rules (added, updated, deleted) and the partial-crawl rule |
+| Classification | [`src/classifier/`](src/classifier), [`src/taxonomy/`](src/taxonomy) | Rules, label normalization, seed loading |
+| AI | [`src/llm/`](src/llm) | LangChain chat models, routing, budget and the language model tasks |
+| Persistence | [`src/storage/`](src/storage) | Engine, tables, repositories, the crawl writer, importer and exporter |
+| Analytics | [`src/analytics/`](src/analytics) | Chart series, forecasts, provider metrics, driver statistics |
+| Curated data | [`src/curated/`](src/curated), [`data/curated/`](data/curated) | The curated catalogues (chronology, companies, markets, launches, figures) |
+| Support | [`src/logger/`](src/logger), [`src/conf/`](src/conf) | Logging, and the YAML configuration |
+| Tooling | [`scripts/`](scripts) | `install-stack`, `migrate-db` with the Alembic migrations, `curated`, benchmarks, doc renderers |
+
+The full description, with the threading model and the technology stack, is in
+[docs/technical/10-architecture.md](docs/technical/10-architecture.md).
+
+## 🚀 Quick start
+
+<a id="prerequisites"></a>
+
+### 🧰 Prerequisites
+
+| Tool | Version | Used for |
+|---|---|---|
+| [Python](https://www.python.org/) | 3.14 (see [`.python-version`](.python-version)) | the application |
+| [uv](https://docs.astral.sh/uv/) | recent | dependencies, virtual environment, entry points |
+| [Docker](https://docs.docker.com/) with Compose | recent | the PostgreSQL 18 server ([`compose.yaml`](compose.yaml)) |
+
+<a id="installation"></a>
+
+### 📥 Installation
+
+```bash
+git clone https://github.com/gpbcom/cloud-survey.git
+cd cloud-survey
+uv sync
+uv run patchright install chromium   # the stealth browser
+uv run install-stack                 # PostgreSQL (Docker Compose) + the database migrations
+```
+
+> [!TIP]
+> `install-stack` can be run again at any time: it starts what is stopped and applies the missing migrations.
+
+Its options:
+- `--no-docker`: use the server of `CRAWLER_DATABASE_URL` instead of starting the Compose service;
+- `--test`: also start (and migrate) the throw-away test server, on port 5433;
+- `--import-json [FOLDER]`, `--replace`: import the JSON files of the former file storage (`output/`), replacing the
+  stored datasets.
+
+<a id="first-run"></a>
+
+### ▶️ First run
+
+```bash
+CRAWLER_TARGET=scaleway uv run python src/main.py   # crawl one catalogue
+uv run python -m gui.window.app                     # open the explorer (or: uv run poc-crawler-gui)
+```
+
+> [!NOTE]
+> 🪟 The browser runs visibly (`headless=False`), so a window opens during the crawls that need it.
+
+## 🛠️ Usage
+
+<a id="crawling"></a>
+
+### 🕷️ Crawling
+
+```bash
+CRAWLER_TARGET=scaleway uv run python src/main.py                            # one catalogue
+CRAWLER_TARGET=all uv run python src/main.py                                 # every catalogue
+CRAWLER_SOURCE=marketplace CRAWLER_TARGET=civo uv run python src/main.py     # one marketplace
+CRAWLER_SOURCE=both CRAWLER_TARGET=all uv run python src/main.py             # everything
+CRAWLER_SOURCE=reclassify uv run python src/main.py                          # classify the stored items again
+CRAWLER_SOURCE=statistics uv run python src/main.py                          # the market statistics
+CRAWLER_SOURCE=markets uv run python src/main.py                             # market shares, stocks, FX
+CRAWLER_SOURCE=import-json uv run python src/main.py                         # import output/*.json into the database
+CRAWLER_SOURCE=translate uv run python src/main.py                           # the language model tasks
+CRAWLER_SOURCE=correspond uv run python src/main.py                          # match the equivalent services only
+CRAWLER_SOURCE=metrics uv run python src/main.py                             # compute the provider metrics again
+```
+
+Crawls are written progressively:
+- **While a crawl runs:** every 10 s (or every 2,000 items), the new and changed items crawled so far. The dataset is
+  marked in progress, and nothing is marked deleted.
+- **Once it is over:** the stored items the crawl did not find are marked deleted (unless it looks partial).
+- **Empty or failed crawl:** the items written so far are kept, and nothing is marked deleted.
+
+Logs go to the console and to `logs/poc-crawler.log` (rotating), configured in [`src/conf/logger.yaml`](src/conf/logger.yaml).
+
+<a id="opening-the-explorer"></a>
+
+### 🖥️ Opening the explorer
+
+```bash
+uv run python -m gui.window.app      # or "uv run poc-crawler-gui", or the "GUI: catalogue explorer" VS Code launch configuration
+```
+
+See [Desktop explorer](#desktop-explorer) and the [GUI user guide](docs/functional/09-gui-user-guide.md).
+
+<a id="language-model-tasks"></a>
+
+### 🤖 Language model tasks
+
+```bash
+export ANTHROPIC_API_KEY=...                               # enables the tasks
+CRAWLER_SOURCE=translate uv run python src/main.py         # translate every pending label, then classify "other"
+```
+
+<a id="database-migrations"></a>
+
+### 🗃️ Database migrations
+
+Migrations (Alembic, in [`scripts/migrations/`](scripts/migrations)) are run with `uv run migrate-db`:
+
+```bash
+uv run migrate-db upgrade              # apply the migrations (head by default), then the taxonomy seed
+uv run migrate-db seed [--force]       # apply the taxonomy seed (when its files changed, or always with --force)
+uv run migrate-db downgrade base       # revert them all
+uv run migrate-db current              # the revision of the database
+uv run migrate-db history              # the migrations
+uv run migrate-db revision -m "Add x" --autogenerate   # write a new migration (to review), numbered after the head
+uv run migrate-db check                # fail when the tables and the database schema differ
+```
+
+<a id="price-benchmark"></a>
+
+### 💲 Price benchmark
+
+The stored prices are benchmarked against the outside price sources (official APIs and price lists, Vantage, the EU
+Cloud Price Index, the datahub storage series, the studies' yearly changes):
+
+```bash
+uv run benchmark-prices                                  # every source, writes the CSV, the report and the summary
+uv run benchmark-prices --sources vantage,eu-price-index # some sources only
+GOOGLE_BILLING_API_KEY=... INFRACOST_API_KEY=... uv run benchmark-prices   # the keyed sources too
+uv run benchmark-prices --no-docs --no-cache             # the CSV only, every source downloaded again
+```
+
+<a id="all-entry-points"></a>
+
+### 🧭 All entry points
+
+| Command | What it does |
+|---|---|
+| `poc-crawler` | the crawler command line |
+| `poc-crawler-gui` | the desktop explorer |
+| `install-stack` | PostgreSQL (Docker Compose) and the migrations |
+| `migrate-db` | the Alembic migrations and the taxonomy seed |
+| `curated` | export and import the curated catalogues |
+| `render-chronology`, `render-markets-doc`, `render-companies-doc`, `render-compounding-doc`, `render-niches-doc`, `render-ecosystems-doc`, `render-price-history-doc`, `render-prices-doc` | render the generated documentation pages (`--check` only checks they are up to date) |
+| `benchmark-prices` | benchmark the stored prices |
+
+All are declared in [`pyproject.toml`](pyproject.toml) and run with `uv run <command>`.
+
+## ⚙️ Configuration
+
+<a id="environment-variables"></a>
+
+### 🌱 Environment variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| 🎯 `CRAWLER_SOURCE` | `catalogue` | what to run: `catalogue`, `marketplace`, `both`, `statistics`, `markets`, `reclassify`, `import-json`, `translate`, `correspond` or `metrics` (see [below](#crawler_source-values)) |
+| 🏢 `CRAWLER_TARGET` | — | a provider identifier (see [below](#provider-identifiers)), or `all` (not needed by `reclassify`, `statistics`, `translate`, `correspond` and `metrics`) |
+| ⚡ `CRAWLER_CONCURRENCY` | 4 | how many providers are crawled at the same time (each browser crawl opens its own window) |
+| 🗄️ `CRAWLER_DATABASE_URL` | `postgresql+asyncpg://crawler:crawler@localhost:5432/poc_crawler` | the PostgreSQL server |
+| 🗄️ `CRAWLER_DATABASE_POOL_SIZE`, `CRAWLER_DATABASE_MAX_OVERFLOW` | 5, 30 | connection pool (each running crawl holds one connection) |
+| 🗄️ `CRAWLER_DATABASE_BATCH_SIZE` | 2000 | items per write batch |
+| 🗄️ `CRAWLER_DATABASE_ECHO` | off | `1` logs every SQL statement |
+| 🤖 `CRAWLER_LLM_CONFIG` | `src/conf/llm.yaml` | another language model settings file |
+| 🔑 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | — | the language model key (named by `api_key` in the settings, never stored there) |
+| 📥 `CRAWLER_IMPORT_DIR`, `CRAWLER_IMPORT_REPLACE` | `output`, off | the JSON import folder, and whether it replaces the stored datasets |
+| 💹 `MARKETS_AREAS`, `MARKETS_LISTINGS`, `MARKETS_SINCE` | — | the scope of `CRAWLER_SOURCE=markets` |
+| 🏛️ `CRAWLER_SEC_USER_AGENT` | — | a user agent naming a contact (SEC asks for one) |
+| 🔑 `GITHUB_TOKEN`, `PEERINGDB_API_KEY` | — | optional: raise the GitHub (60 requests an hour without it) and PeeringDB limits |
+| 💲 `GOOGLE_BILLING_API_KEY`, `INFRACOST_API_KEY` | — | optional: the keyed sources of `benchmark-prices` |
+| 🔒 `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `SSL_CERT_FILE` | — | an extra certificate bundle (e.g. a company proxy authority), merged with certifi's |
+| 🧪 `STORAGE_TEST_DATABASE_URL` | — | the database of the tests marked `db` |
+
+<a id="crawler_source-values"></a>
+<details>
+<summary><b><code>CRAWLER_SOURCE</code> values in detail</b></summary>
+
+- `catalogue` (default), `marketplace`, `both`: the crawls.
+- `statistics`: the Synergy market shares, and those CRN reports and Synergy's charts draw, back to Q2 2012.
+- `markets`: StatCounter, Google Finance, FRED and the World Bank (`CRAWLER_TARGET=statcounter,google-finance,fred,worldbank`).
+- `reclassify` (no crawl): the taxonomy seed is applied, the source labels are linked again with the current rules,
+  then the stored marketplace software and catalogue products are categorized again, e.g. after editing
+  `src/conf/classification.yaml`; about 5 minutes for 110,000 software, followed by `VACUUM (ANALYZE) software, products`.
+- `import-json` (no crawl): the JSON files of the former file storage are imported, from `CRAWLER_IMPORT_DIR`
+  (`output` by default), replacing the stored datasets when `CRAWLER_IMPORT_REPLACE=1`.
+- `translate` (no crawl): the language model translates the pending labels, categorizes the unclassified items, then
+  matches the equivalent services (see [Language model](#language-model)).
+- `correspond` (no crawl): the equivalent services only (see [Service correspondences](#service-correspondences)).
+- `metrics` (no crawl): the measures of the providers computed again from the stored datasets, and the manual ones
+  read again (see [Rise drivers](#rise-drivers)).
+
+</details>
+
+<a id="provider-identifiers"></a>
+<details>
+<summary><b>Provider identifiers (<code>CRAWLER_TARGET</code>)</b></summary>
+
+| Provider | Identifier |
+|---|---|
+| Amazon Web Services | `amazon-web-services` |
+| Microsoft Azure | `microsoft-azure` |
+| Google Cloud Platform | `google-cloud-platform` |
+| IBM Cloud | `ibm-cloud` |
+| Oracle Cloud | `oracle-cloud` |
+| OVHcloud | `ovh-cloud` |
+| Scaleway | `scaleway` |
+| Combell | `combell` |
+| Proximus NXT | `proximus-nxt` |
+| STACKIT | `stackit` |
+| T Cloud Public (ex Open Telekom Cloud) | `t-cloud-public` |
+| Aruba Cloud | `aruba-cloud` |
+| Seeweb | `seeweb` |
+| Gcore | `gcore` |
+| DEEP (POST Luxembourg) | `deep-post-luxembourg` |
+| Arsys | `arsys` |
+| Gigas | `gigas` |
+| Exoscale | `exoscale` |
+| Infomaniak | `infomaniak` |
+| Civo | `civo` |
+| Krystal (incl. Katapult) | `krystal` |
+| Alibaba Cloud (international site) | `alibaba-cloud` |
+| Huawei Cloud (international site) | `huawei-cloud` |
+| Tencent Cloud (international site) | `tencent-cloud` |
+| Baidu AI Cloud (Chinese) | `baidu-ai-cloud` |
+| Volcano Engine (Chinese) | `volcano-engine` |
+| China Telecom Cloud / Tianyi (Chinese) | `china-telecom-cloud` |
+| China Mobile Cloud (Chinese) | `china-mobile-cloud` |
+| Yandex Cloud | `yandex-cloud` |
+| VK Cloud (ex Mail.ru Cloud Solutions) | `vk-cloud` |
+| Cloud.ru (ex SberCloud) | `cloud-ru` |
+| Selectel | `selectel` |
+
+</details>
+
+<a id="configuration-files"></a>
+
+### 📄 Configuration files
+
+| File | Content |
+|---|---|
+| ⚙️ [`src/conf/settings.yaml`](src/conf/settings.yaml) | the application settings |
+| 🤖 [`src/conf/llm.yaml`](src/conf/llm.yaml) | the language model: models, routing per task, budget, batch size |
+| 🏷️ [`src/conf/classification.yaml`](src/conf/classification.yaml) | the classification rules (names, labels, keywords in en, ru, zh) |
+| 🗂️ [`src/conf/taxonomy/`](src/conf/taxonomy) | the taxonomy (`taxonomy.yaml`) and the label seed (`label-seed.yaml`) |
+| 🧮 [`src/conf/metrics/`](src/conf/metrics) | the metric definitions, the collectors and the manual metrics |
+| 📝 [`src/conf/logger.yaml`](src/conf/logger.yaml) | logging |
+
+> [!NOTE]
+> 🔒 **HTTPS certificates:** the HTTP sessions verify the websites against certifi's certificate authorities, merged with
+> the bundle named by `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE` or `SSL_CERT_FILE`. The merged file is
+> `~/.cache/poc-crawler/ca-bundle.pem`. Without the merge, an outdated system bundle in `REQUESTS_CA_BUNDLE` lacks
+> recent roots, such as the Sectigo root of scaleway.com, and every page of those websites fails.
+
+## 🌍 Data coverage
+
+<a id="providers"></a>
+
+### 🏢 Providers
+
+> [!NOTE]
+> 📅 Figures on 26 November 2026. They grow with every collection run; a dash means nothing has been collected yet.
+
+**Coverage:** 🟢 products, marketplace offers and prices collected · 🟡 two of the three · 🔴 one of the three
+
+| Country | Provider | Coverage | 📦 Products | 🛒 Marketplace offers | 💲 Prices collected |
+|---|---|:---:|---:|---:|---:|
+| 🇺🇸 United States | Amazon Web Services | 🟢 | 333 | 19,007 | 8,596,747 |
+|  | Microsoft Azure | 🟢 | 233 | 75,201 | 1,329,902 |
+|  | Google Cloud Platform | 🟢 | 204 | 6,672 | 111,321 |
+|  | IBM Cloud | 🟢 | 107 | 188 | 34,173 |
+|  | Oracle Cloud | 🟢 | 150 | 3,229 | 796 |
+| 🇫🇷 France | OVHcloud | 🟢 | 160 | 7 | 74,041 |
+|  | Scaleway | 🟢 | 80 | 38 | 5,209 |
+| 🇧🇪 Belgium | Combell | 🟢 | 56 | 66 | 271 |
+|  | Proximus NXT | 🟡 | 42 | — | 42 |
+| 🇩🇪 Germany | STACKIT | 🟢 | 45 | 106 | 1,156 |
+|  | T Cloud Public (ex Open Telekom Cloud) | 🟢 | 63 | 78 | 19,606 |
+| 🇮🇹 Italy | Aruba Cloud | 🟢 | 39 | 15 | 951 |
+|  | Seeweb | 🟡 | 26 | — | 222 |
+| 🇱🇺 Luxembourg | Gcore | 🟢 | 47 | 8 | 1,044 |
+|  | DEEP (POST Luxembourg) | 🟡 | 57 | — | 57 |
+| 🇪🇸 Spain | Arsys | 🟡 | 49 | — | 267 |
+|  | Gigas | 🟡 | 17 | — | 17 |
+| 🇨🇭 Switzerland | Exoscale | 🟢 | 36 | 49 | 293 |
+|  | Infomaniak | 🟢 | 43 | 12 | 306 |
+| 🇬🇧 United Kingdom | Civo | 🟢 | 27 | 108 | 527 |
+|  | Krystal (incl. Katapult) | 🟢 | 25 | 59 | 249 |
+| 🇨🇳 China | Alibaba Cloud (international site) | 🟢 | 208 | 3,231 | 229,370 |
+|  | Huawei Cloud (international site) | 🟡 | 167 | — | 315,856 |
+|  | Tencent Cloud (international site) | 🟢 | 219 | 37 | 74,366 |
+|  | Baidu AI Cloud (Chinese) | 🟢 | 253 | 1,535 | 8,687 |
+|  | Volcano Engine (Chinese) | 🟢 | 129 | 230 | 39,172 |
+|  | China Telecom Cloud / Tianyi (Chinese) | 🟢 | 169 | 28 | 169 |
+|  | China Mobile Cloud (Chinese) | 🔴 | 204 | — | — |
+| 🇷🇺 Russia | Yandex Cloud | 🟢 | 72 | 360 | 1,948 |
+|  | VK Cloud (ex Mail.ru Cloud Solutions) | 🟢 | 51 | 68 | 300 |
+|  | Cloud.ru (ex SberCloud) | 🟢 | 135 | 150 | 3,394 |
+|  | Selectel | 🟡 | — | 19 | 3,846 |
+
+<a id="other-sources"></a>
+
+### 🌐 Other sources
+
+| Source | What it gives | How often |
+|---|---|---|
+| [Synergy Research Group](https://www.srgresearch.com/articles) | cloud market shares, market size and growth | each quarter |
+| StatCounter Global Stats | usage shares of browsers, search engines, operating systems and devices | each month, since 2009 |
+| Google Finance | closing prices of the providers' shares | each week |
+| FRED and World Bank | exchange rates, and the weights used for the European Union estimates | each day (rates), each year (weights) |
+| SEC EDGAR, Wikidata, PeeringDB, GitHub | investment, founding dates, employees, network presence, developer popularity | as published |
+
+<a id="data-volumes"></a>
+
+### 📏 How much data, and in how much detail
+
+<p>
+  <img alt="providers: 32" src="https://img.shields.io/badge/providers-32-1F2A44">
+  <img alt="products: 3,446" src="https://img.shields.io/badge/products-3%2C446-E07A00">
+  <img alt="marketplace offers: 110,501" src="https://img.shields.io/badge/marketplace%20offers-110%2C501-6B2FA0">
+  <img alt="prices today: 10.9 million" src="https://img.shields.io/badge/prices%20today-10.9%20million-0078D4">
+  <img alt="price history since: 2008" src="https://img.shields.io/badge/price%20history%20since-2008-138D90">
+  <img alt="data: 37 GB" src="https://img.shields.io/badge/data-37%20GB-5F6B7A">
+</p>
+
+📅 Figures on 26 November 2026; they grow with every collection run.
+
+- 💾 **About 37 GB of data in total**, of which **22 GB are prices**: the largest and most detailed part of the survey.
+- 💲 **10.9 million prices are collected today.** Each is the price of one precise item (a machine size, a storage class, a request type…), in one region, under one buying option, for one usage tier, and is expressed in a common unit (per hour, per month, per gigabyte…). Buying options: reserved capacity (46%), pay as you go (27%), free (15%), savings plans (7%), commitments (4%). Amazon Web Services alone accounts for 8,596,747 prices across 110 regions.
+- 🕰️ **10.9 million older prices** are kept with the dates they applied, to follow how prices change over time: AWS's archived price lists (10.8 million prices, from 2014), web archive snapshots of pricing pages (85,724 prices, from 2008), archived pricing data (48,341 prices, from 2020).
+- 🛒 **110,501 marketplace offers** from 25 marketplaces and 37,643 publishers; Microsoft's marketplace alone holds 68% of them. They are offered as software as a service (68%), ready-made virtual machines (23%), other forms (3%), APIs (2%).
+- 📦 **3,446 cloud products** from 31 providers. 84% of them carry the launch or update date published by the provider; the others are dated from when the survey first saw them.
+- 📈 **Long time series:** market shares month by month since January 2009, stock prices week by week since 1986, exchange rates day by day since 1971, and provider indicators quarter by quarter.
+
+> [!WARNING]
+> ⚠️ **Not available yet:** prices for China Mobile Cloud (Chinese), products for Selectel, and company financial statements, company indicators, Synergy Research market-share reports, patents, price quotes, research papers.
+
+```mermaid
+%%{init: {"themeVariables": {"pie1": "#E07A00", "pie2": "#0078D4", "pie3": "#C0392B", "pie4": "#138D90", "pie5": "#9AA3AD"}}}%%
+pie showData
+    title Where today's prices come from
+    "Amazon Web Services" : 8596747
+    "Microsoft Azure" : 1329902
+    "Huawei Cloud (international site)" : 315856
+    "Alibaba Cloud (international site)" : 229370
+    "27 other providers" : 382430
+```
+
+| Data | How much | Level of detail: one record is… | Period covered |
 |---|---|---|---|
-| United States | Amazon Web Services | `amazon-web-services` | 321 |
-| | Microsoft Azure | `microsoft-azure` | 235 |
-| | Google Cloud Platform | `google-cloud-platform` | 205 |
-| | IBM Cloud | `ibm-cloud` | 106 |
-| | Oracle Cloud | `oracle-cloud` | 150 |
-| France | OVHcloud | `ovh-cloud` | 136 |
-| | Scaleway | `scaleway` | 80 |
-| Belgium | Combell | `combell` | 56 |
-| | Proximus NXT | `proximus-nxt` | 44 |
-| Germany | STACKIT | `stackit` | 45 |
-| | T Cloud Public (ex Open Telekom Cloud) | `t-cloud-public` | 62 |
-| Italy | Aruba Cloud | `aruba-cloud` | 41 |
-| | Seeweb | `seeweb` | 26 |
-| Luxembourg | Gcore | `gcore` | 47 |
-| | DEEP (POST Luxembourg) | `deep-post-luxembourg` | 57 |
-| Spain | Arsys | `arsys` | 48 |
-| | Gigas | `gigas` | 18 |
-| Switzerland | Exoscale | `exoscale` | 28 |
-| | Infomaniak | `infomaniak` | 42 |
-| United Kingdom | Civo | `civo` | 27 |
-| | Krystal (incl. Katapult) | `krystal` | 25 |
-| China | Alibaba Cloud (international site) | `alibaba-cloud` | 247 |
-| | Huawei Cloud (international site) | `huawei-cloud` | 165 |
-| | Tencent Cloud (international site) | `tencent-cloud` | 216 |
-| | Baidu AI Cloud (Chinese) | `baidu-ai-cloud` | 254 |
-| | Volcano Engine (Chinese) | `volcano-engine` | 130 |
-| | China Telecom Cloud / Tianyi (Chinese) | `china-telecom-cloud` | 170 |
-| | China Mobile Cloud (Chinese) | `china-mobile-cloud` | see below |
-| Russia | Yandex Cloud | `yandex-cloud` | see below |
-| | VK Cloud (ex Mail.ru Cloud Solutions) | `vk-cloud` | see below |
-| | Cloud.ru (ex SberCloud) | `cloud-ru` | see below |
-| | Selectel | `selectel` | see below |
+| 📦 Cloud products | 3,446 products, 31 providers | one product of a provider, with each of its changes | launches from 1993 to November 2026 |
+| 🛒 Marketplace offers | 110,501 offers, 25 marketplaces, 37,643 publishers | one offer, with how it is delivered and its categories | from 2014 to November 2026 |
+| 💲 Prices today | 10.9 million prices, 31 providers | one item, in one region, under one buying option and usage tier | latest collection |
+| 🕰️ Price history | 10.9 million older prices | the same detail, with the dates each price applied | back to 2008 |
+| 🎁 Free offers | 607 free allowances, 14 providers | one free allowance of a service (how much, per period) | today |
+| 🧩 Equivalent services | 1,382 groups, 4,334 services placed | one service of one provider matched with its equivalents at the others | today |
+| 🚀 Launch dates | 2,649 products researched, 2,335 dated | the launch date of one product, with its source | — |
+| 📊 Usage market shares | 2.9 million figures, 72 countries and regions, 4 device types, 30 companies | the share of one company, in one country, on one device type, in one month | January 2009 to November 2026 |
+| 📊 Other market shares | 859 figures (analyst firms and hand-collected) | the share of one company in one quarter or year | 1961 to July 2026 |
+| 💹 Stock prices | 82,617 prices, 69 stock listings, 7 currencies | the closing price of one share, once a week | November 1986 to November 2026 |
+| 💱 Exchange rates | 163,902 rates, 14 currencies | the value of one currency in US dollars, each day | January 1971 to November 2026 |
+| 🧮 Provider indicators | 35,953 figures, 32 providers, 38 indicators, 9 sources | one indicator of one provider in one quarter | 1971 to 2026 |
+| 🏛️ Company financials | 884 years of accounts, 56 companies | one year of a company's published accounts | 1980 to 2025 |
+| 🗂️ Categories | 224 categories, 1,299 provider labels | one category of the shared classification, one label used by a provider | — |
+
+> [!NOTE]
+> 📐 72,032 of the market-share figures are estimates (for example the European Union total), and are marked as such.
+
+---
+
+## 🔬 How it works
+
+<a id="catalogues"></a>
+
+### 📦 Catalogues
 
 The **whole catalogue** of each provider is extracted, including hosting, domains, e-mail and office products.
 
@@ -66,13 +527,16 @@ The **whole catalogue** of each provider is extracted, including hosting, domain
 - **Chinese providers:** the four Chinese-only catalogues keep their names and descriptions in Chinese.
 - **Russian providers:** the names, descriptions and categories are kept as their websites give them, in Russian when
   the English site is missing or poorer.
-- **China Mobile Cloud:** its website bans clients sending more than about one request per second. Its crawler is
-  slow and retries for minutes. Run it on its own if a ban is active.
+
+> [!WARNING]
+> 🐢 **China Mobile Cloud:** its website bans clients sending more than about one request per second. Its crawler is slow and retries for minutes. Run it on its own if a ban is active.
 
 Each catalogue crawler lives in `src/crawler/cloud/<package>/crawler.py`. Its sources are described in the class
 docstring.
 
-## Marketplaces
+<a id="marketplaces"></a>
+
+### 🛒 Marketplaces
 
 For the providers having one, the software of their marketplace is extracted. Five providers have no marketplace but
 offer one-click applications, and those lists are extracted instead: Gcore, Aruba, Krystal, Combell and Infomaniak.
@@ -95,7 +559,9 @@ offer one-click applications, and those lists are extracted instead: Gcore, Arub
 - **Duration:** about 115,000 listings in total. A full run takes several hours, mostly Microsoft (about 81,000
   apps, with a 2 s crawl delay), Baidu and Oracle.
 
-## Unified categories
+<a id="unified-categories"></a>
+
+### 🗂️ Unified categories
 
 Products and software share one English taxonomy, **Domain > Category** (29 domains, 224 nodes, `other` being a
 hidden last resort), and an item may belong to several categories at once. It is stored in SQL with its English,
@@ -131,7 +597,12 @@ The seed (`taxonomy.yaml`, `label-seed.yaml`, `classification.yaml`) is applied 
 `migrate-db seed`, by `CRAWLER_SOURCE=reclassify`, and before the first write after the files changed. It never
 overwrites what a person edited.
 
-### Language model
+<a id="language-model"></a>
+
+### 🤖 Language model
+
+> [!TIP]
+> 🔌 The language model is optional: the survey works fully without it.
 
 A language model translates the pending labels and files the items left under `other` (rung 5 above). It is
 optional: without an API key nothing is sent, the labels wait in the Categories manager and the items stay
@@ -146,12 +617,7 @@ mega-trends `rt-llm` settings, without Langfuse:
 - `batch_size` (50 labels or items per call) and `after_crawl` (run both tasks after each crawl).
 
 `api_key` holds the **name** of the environment variable carrying the key (`ANTHROPIC_API_KEY`, or `OPENAI_API_KEY`
-for an `openai` profile), never the key itself:
-
-```bash
-export ANTHROPIC_API_KEY=...                               # enables both tasks
-CRAWLER_SOURCE=translate uv run python src/main.py         # translate every pending label, then classify "other"
-```
+for an `openai` profile), never the key itself.
 
 The tasks run after each crawl of a provider (a failure is logged, never a failed crawl), with
 `CRAWLER_SOURCE=translate`, or from the Categories manager ("Translate pending labels", "Classify unclassified
@@ -159,7 +625,9 @@ items", shown only when a key is set, with what was spent of the budget). Concur
 (`FOR UPDATE SKIP LOCKED`). A batch whose call fails is retried by a later run, up to three attempts. The answers
 never overwrite what a person set, and only taxonomy slugs that exist are kept.
 
-## Service correspondences
+<a id="service-correspondences"></a>
+
+### 🧩 Service correspondences
 
 The **Correspondences** tab maps the equivalent catalogue services of the providers (Amazon EC2, Azure Virtual
 Machines and Google Compute Engine are the same service), matched by the language model:
@@ -187,12 +655,13 @@ Machines and Google Compute Engine are the same service), matched by the languag
   equivalent or partial, removes it, or has its category matched again. What a person sets is never changed by the
   model.
 
-## Leaders of digital infrastructure
+<a id="leaders-of-digital-infrastructure"></a>
+
+### 👑 Leaders of digital infrastructure
 
 The Analysis tab opens on the "Cloud Provider general trends" card, whose Leaders view shows who led each segment of
-computing and digital infrastructure since 1964: mainframes,
-minicomputers, PCs, x86, networking, browsers, search, smartphone OS, foundry, AI accelerators, cloud and frontier AI
-labs.
+computing and digital infrastructure since 1964: mainframes, minicomputers, PCs, x86, networking, browsers, search,
+smartphone OS, foundry, AI accelerators, cloud and frontier AI labs.
 - **Chart.** One swimlane per segment, a band per leader in its company colour. The notable events (regulation,
   acquisitions, bankruptcies, listings, funding, launches, market access) are dashed red markers, drawn the way
   mega-trends draws its policy shocks. Labels step down when they would overlap.
@@ -202,13 +671,14 @@ labs.
 - **Chronology.** The card below prints every change of leader and every event by date. The same chronology is the
   guide [docs/analysis/leaders-chronology.md](docs/analysis/leaders-chronology.md).
 - **Data.** The chronology is a curated catalogue (the `curated_records` table, bundled as
-  `data/curated/chronology.json`, see [docs/technical/21-curated-catalogues.md](docs/technical/21-curated-catalogues.md)):
-  segments, companies, reigns and events, each figure with the source tag of
-  [the dossier](docs/analysis/sources/computing-leaders-1964-2026.md). After exporting an edit
-  (`uv run curated export`), run `uv run render-chronology` to print the guide again (`--check` only checks it is up
-  to date).
+  [`data/curated/chronology.json`](data/curated/chronology.json)): segments, companies, reigns and events, each
+  figure with the source tag of [the dossier](docs/analysis/sources/computing-leaders-1964-2026.md). After exporting an
+  edit (`uv run curated export`), run `uv run render-chronology` to print the guide again (`--check` only checks it is
+  up to date).
 
-## Market shares and stock values
+<a id="market-shares-and-stock-values"></a>
+
+### 💹 Market shares and stock values
 
 The evolution behind the leaders: the market share of each company over time, worldwide, by continent, in the EU-27
 (estimated) and in about 60 countries, by device, and the stock value of its listings in their currency or converted
@@ -217,8 +687,8 @@ The evolution behind the leaders: the market share of each company over time, wo
 
 - **Sources.** StatCounter Global Stats (monthly usage shares since 2009), the stored Synergy reports (cloud,
   quarterly), Google Finance (weekly closes over each listing's history), FRED (exchange rates since 1971) and the
-  World Bank (the weights of the EU-27 estimate). The markets catalogue (`data/curated/markets.json`) lists the segments, areas,
-  labels, listings and the dossier's valuation points.
+  World Bank (the weights of the EU-27 estimate). The markets catalogue ([`data/curated/markets.json`](data/curated/markets.json))
+  lists the segments, areas, labels, listings and the dossier's valuation points.
 - **Crawl.** `CRAWLER_SOURCE=markets` (`CRAWLER_TARGET=statcounter,google-finance,fred,worldbank`, `MARKETS_AREAS`,
   `MARKETS_LISTINGS`, `MARKETS_SINCE`). The crawlers only stream what the sources state, and `src/analytics/markets/`
   maps, converts, estimates and correlates.
@@ -228,7 +698,9 @@ The evolution behind the leaders: the market share of each company over time, wo
 - **Rise drivers.** The stock values of the providers' listings feed `provider_metrics` as `stock-value` and
   `stock-return` (source `gfinance`).
 
-## Rise drivers
+<a id="rise-drivers"></a>
+
+### 🚀 Rise drivers
 
 Which criteria are predominant in the rise of a cloud provider: the method, the criteria gathered, those missing
 and where to find them, and the first findings are in [docs/analysis/rise-drivers.md](docs/analysis/rise-drivers.md).
@@ -257,7 +729,9 @@ and where to find them, and the first findings are in [docs/analysis/rise-driver
   Granger p in a panel) and the warnings. "Export CSV" saves the observations. Ticking **Dynamic** also follows each
   correlation quarter by quarter in the Evolution tab.
 
-## History: added, updated and deleted dates
+<a id="history-added-updated-and-deleted-dates"></a>
+
+### 🕰️ History: added, updated and deleted dates
 
 Every product and software has three optional dates, `null` when unknown:
 
@@ -281,7 +755,9 @@ Every product and software has three optional dates, `null` when unknown:
   - A crawl finding less than half of the previous items is presumably partial: nothing is marked deleted then.
   - The GUI hides the deleted items, and the "Show deleted" checkbox shows them struck through.
 
-## Market statistics
+<a id="market-statistics"></a>
+
+### 📊 Market statistics
 
 The cloud market shares come from the press releases of [Synergy Research Group](https://www.srgresearch.com/articles),
 the reference used by most of the press. The crawler lives in `src/crawler/stats/`.
@@ -299,22 +775,9 @@ the reference used by most of the press. The crawler lives in `src/crawler/stats
 - **Methodology break:** Synergy reclassified some revenues in Q3 2024, which lowered Microsoft's share. The trend chart
   marks it.
 
-## Setup
+<a id="storage"></a>
 
-```bash
-uv sync
-uv run patchright install chromium   # the stealth browser
-uv run install-stack                 # PostgreSQL (Docker Compose) + the database migrations
-uv run install-stack --import-json   # the same, then import the JSON files of the former file storage (output/)
-```
-
-`install-stack` can be run again at any time: it starts what is stopped and applies the missing migrations. Its
-options:
-- `--no-docker`: use the server of `CRAWLER_DATABASE_URL` instead of starting the Compose service;
-- `--test`: also start (and migrate) the throw-away test server, on port 5433;
-- `--import-json [FOLDER]`, `--replace`: import the JSON files, replacing the stored datasets.
-
-## Storage
+### 🗄️ Storage
 
 The crawled data is stored in PostgreSQL through asynchronous SQLAlchemy (asyncpg). The code lives in `src/storage/`.
 
@@ -328,8 +791,8 @@ The crawled data is stored in PostgreSQL through asynchronous SQLAlchemy (asyncp
 | `taxonomy_nodes`, `taxonomy_state` | the unified taxonomy (domains and categories, en/ru/zh) and its revision |
 | `source_labels`, `label_links`, `label_sightings` | the categories of the providers, their links to the taxonomy, where they were seen |
 | `llm_usage` | the calls to the language model, with their tokens and cost |
-| `service_concepts`, `concept_members`, `correspondence_checks` | the equivalent services of the providers (see Service correspondences) |
-| `provider_metrics` | the measures of the providers per quarter, with their source (see Rise drivers) |
+| `service_concepts`, `concept_members`, `correspondence_checks` | the equivalent services of the providers (see [Service correspondences](#service-correspondences)) |
+| `provider_metrics` | the measures of the providers per quarter, with their source (see [Rise drivers](#rise-drivers)) |
 
 How it scales to millions of items:
 - **Incremental writes:** the items are written by batches. The new ones are inserted and the changed ones updated,
@@ -346,84 +809,13 @@ The repositories (`Storage.catalogues`, `Storage.marketplaces`) offer:
 - `category_counts` and `label_counts`, for the counts of the items by taxonomy node and by source label;
 - `recategorize`, which files the stored items of a provider again (all, or those of some labels or nodes).
 
-| Variable | Default |
-|---|---|
-| `CRAWLER_DATABASE_URL` | `postgresql+asyncpg://crawler:crawler@localhost:5432/poc_crawler` |
-| `CRAWLER_DATABASE_POOL_SIZE`, `CRAWLER_DATABASE_MAX_OVERFLOW` | 5, 30 (each running crawl holds one connection) |
-| `CRAWLER_DATABASE_BATCH_SIZE` | 2000 items per batch |
-| `CRAWLER_DATABASE_ECHO` | off (`1` logs every SQL statement) |
+<a id="desktop-explorer"></a>
 
-Migrations (Alembic, in `scripts/migrations/`) are run with `uv run migrate-db`:
-
-```bash
-uv run migrate-db upgrade              # apply the migrations (head by default), then the taxonomy seed
-uv run migrate-db seed [--force]       # apply the taxonomy seed (when its files changed, or always with --force)
-uv run migrate-db downgrade base       # revert them all
-uv run migrate-db current              # the revision of the database
-uv run migrate-db history              # the migrations
-uv run migrate-db revision -m "Add x" --autogenerate   # write a new migration (to review), numbered after the head
-uv run migrate-db check                # fail when the tables and the database schema differ
-```
-
-The stored prices are benchmarked against the outside price sources (official APIs and price lists, Vantage, the EU
-Cloud Price Index, the datahub storage series, the studies' yearly changes) with:
-
-```bash
-uv run benchmark-prices                                  # every source, writes the CSV, the report and the summary
-uv run benchmark-prices --sources vantage,eu-price-index # some sources only
-GOOGLE_BILLING_API_KEY=... INFRACOST_API_KEY=... uv run benchmark-prices   # the keyed sources too
-uv run benchmark-prices --no-docs --no-cache             # the CSV only, every source downloaded again
-```
-
-## Crawling
-
-```bash
-CRAWLER_TARGET=scaleway uv run python src/main.py                            # one catalogue
-CRAWLER_TARGET=all uv run python src/main.py                                 # every catalogue
-CRAWLER_SOURCE=marketplace CRAWLER_TARGET=civo uv run python src/main.py     # one marketplace
-CRAWLER_SOURCE=both CRAWLER_TARGET=all uv run python src/main.py             # everything
-CRAWLER_SOURCE=reclassify uv run python src/main.py                          # classify the stored items again
-CRAWLER_SOURCE=statistics uv run python src/main.py                          # the market statistics
-CRAWLER_SOURCE=markets uv run python src/main.py                             # market shares, stocks, FX
-CRAWLER_SOURCE=import-json uv run python src/main.py                         # import output/*.json into the database
-CRAWLER_SOURCE=translate uv run python src/main.py                           # the language model tasks (see above)
-CRAWLER_SOURCE=correspond uv run python src/main.py                          # match the equivalent services only
-CRAWLER_SOURCE=metrics uv run python src/main.py                             # compute the provider metrics again
-```
-
-**HTTPS certificates:** the HTTP sessions verify the websites against certifi's certificate authorities, merged with
-the bundle named by `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE` or `SSL_CERT_FILE` (for example a company proxy authority).
-The merged file is `~/.cache/poc-crawler/ca-bundle.pem`. Without the merge, an outdated system bundle in
-`REQUESTS_CA_BUNDLE` lacks recent roots, such as the Sectigo root of scaleway.com, and every page of those websites fails.
-
-| Variable | Values |
-|---|---|
-| `CRAWLER_TARGET` | a `CloudProvider` value from the table above, or `all` (not needed by `reclassify`, `statistics`, `translate`, `correspond` and `metrics`) |
-| `CRAWLER_LLM_CONFIG` | another language model settings file than `src/conf/llm.yaml` |
-| `CRAWLER_CONCURRENCY` | how many providers are crawled at the same time, 4 by default (each browser crawl opens its own window) |
-| `CRAWLER_SOURCE` | `catalogue` (default), `marketplace`, `both`, `statistics` (the Synergy market shares, and those CRN reports and Synergy's charts draw, back to Q2 2012), `reclassify` (no crawl: the taxonomy seed is applied, the source labels are linked again with the current rules, then the stored marketplace software and catalogue products are categorized again, e.g. after editing `src/conf/classification.yaml`; about 5 minutes for 110,000 software, followed by `VACUUM (ANALYZE) software, products`), `import-json` (no crawl: the JSON files of the former file storage are imported, from `CRAWLER_IMPORT_DIR`, `output` by default, replacing the stored datasets when `CRAWLER_IMPORT_REPLACE=1`), `translate` (no crawl: the language model translates the pending labels, categorizes the unclassified items, then matches the equivalent services, see Language model), `correspond` (no crawl: the equivalent services only, see Service correspondences), or `metrics` (no crawl: the measures of the providers computed again from the stored datasets, and the manual ones read again, see Rise drivers) |
-
-Output:
-- everything goes to the PostgreSQL storage (see Storage);
-- logs go to the console and to `logs/poc-crawler.log` (rotating), configured in `src/conf/logger.yaml`.
-
-Crawls are written progressively:
-- **While a crawl runs:** every 10 s (or every 2,000 items), the new and changed items crawled so far. The dataset is
-  marked in progress, and nothing is marked deleted.
-- **Once it is over:** the stored items the crawl did not find are marked deleted (unless it looks partial).
-- **Empty or failed crawl:** the items written so far are kept, and nothing is marked deleted.
-
-The browser runs visibly (`headless=False`), so a window opens during the crawls that need it.
-
-## GUI
-
-```bash
-uv run python -m gui.window.app      # or the "GUI: catalogue explorer" VS Code launch configuration
-```
+### 🖥️ Desktop explorer
 
 The explorer shows the following:
 - **Sidebar:** the providers grouped under their country flag. Selecting a country or a provider filters the view.
-- **Dashboard:** the headline figures, the products per provider and the catalogue trends (see Charts below).
+- **Dashboard:** the headline figures, the products per provider and the catalogue trends (see [Charts](#charts)).
 - **Products table:** filtered by search, country and cloud provider, with a details panel. The provider filter
   lists the providers of the chosen country with their product count, and follows the sidebar. The category picker
   filters on the unified categories. "More filters" adds the texts, the source label (the category the catalogue
@@ -447,6 +839,9 @@ The GUI never loads a whole catalogue or marketplace:
 The tables show when each item was added and updated, with the origin of the date in the tooltip and the details
 panel. "Show deleted" shows the items deleted from their website, struck through.
 
+<details>
+<summary><b>Marketplaces tab, editing, bulk selection and Statistics tab</b></summary>
+
 The **Marketplaces** tab filters the software on every field:
 - **Main row:** search (name and publisher, optionally the descriptions), bloc, country, marketplace, providers,
   categories (the unified taxonomy: a fully ticked domain filters on the whole domain), audience, delivery, "Show
@@ -469,8 +864,8 @@ The **Marketplaces** tab filters the software on every field:
 Every filter runs on the server, so the counts, the chart and the table always describe the matching software.
 
 Products and software can be **created, edited and deleted by hand**. The New, Edit and Delete buttons are in the
-filter row of the products and above the software table, and also in the right-click menu of the table. Several rows can be selected at once (Shift or Ctrl+click,
-Ctrl+A for the whole table):
+filter row of the products and above the software table, and also in the right-click menu of the table. Several rows
+can be selected at once (Shift or Ctrl+click, Ctrl+A for the whole table):
 - **New (Ctrl+N):** a form for one item and its provider.
 - **Edit (F2):**
   - **One row:** its form. The provider and the dates are kept.
@@ -514,12 +909,16 @@ The **Statistics** tab shows the cloud market shares. Its checkboxes select the 
 
 It shows the following charts:
 - the shares of the latest checked period, one group per region and segment;
-- a configurable chart of the checked reports, first the market share race (see Charts below);
+- a configurable chart of the checked reports, first the market share race (see [Charts](#charts));
 - the market size per period, with the growth in the tooltip.
 
 "Refresh the statistics" (or the crawl actions of the toolbar on this tab) crawls the statistics again.
 
-### Charts
+</details>
+
+<a id="charts"></a>
+
+### 📈 Charts
 
 The charts serve competitive analysis, forecasts and geopolitics. Every tab holds its charts in collapsible cards:
 - **Collapsing:** click a card title (or press Space on it) to fold the chart. "Expand all" and "Collapse all" fold
@@ -547,6 +946,9 @@ tabs, and five of them on the **Analysis** tab, which compares the datasets with
   Also the number of series shown, the forecast, and logarithmic axes for the bubbles.
 - **Views:** ready-made charts grouped by question: competitive analysis, forecast, geopolitics.
 - **Export:** the picture (PNG, clipboard) or the data (CSV, clipboard), also in the right-click menu.
+
+<details>
+<summary><b>Zoom, ready-made views and metrics</b></summary>
 
 **Zoom:** every chart and graph zooms:
 - **Buttons:** ＋ and － in the header of each configurable chart zoom around its middle, and ⟲ shows the whole
@@ -603,7 +1005,37 @@ and the forecast is dashed after a "forecast" line.
 The computation lives outside the GUI, in `src/analytics/`: the axis rules, presets, time axis, forecaster,
 transforms and the loaders. The queries live in `src/storage/repositories/trends/`.
 
-## Tests and checks
+</details>
+
+---
+
+## 📁 Project structure
+
+```text
+cloud-survey/
+├── src/
+│   ├── main.py          # command line entry point (CRAWLER_SOURCE / CRAWLER_TARGET)
+│   ├── analytics/       # chart series, forecasts, provider metrics, rise drivers, markets
+│   ├── catalogue/       # history rules (added, updated, deleted)
+│   ├── classifier/      # classification rules engine
+│   ├── conf/            # YAML configuration (settings, LLM, rules, taxonomy, metrics, logging)
+│   ├── crawler/         # catalogue, marketplace, statistics, markets and metrics crawlers
+│   ├── curated/         # curated catalogues (chronology, companies, markets…)
+│   ├── gui/             # PyQt6 desktop explorer
+│   ├── llm/             # language model layer (routing, budget, tasks)
+│   ├── logger/          # logging setup
+│   ├── models/          # Pydantic models and enums
+│   ├── storage/         # PostgreSQL storage (tables, repositories, writer)
+│   └── taxonomy/        # taxonomy seed and label normalization
+├── scripts/             # install-stack, migrate-db (Alembic migrations), curated, benchmarks, doc renderers
+├── tests/               # pytest suite, mirroring src/ (fixtures, conventions, live smoke tests)
+├── data/curated/        # bundled curated catalogues (JSON)
+├── docs/                # functional, technical and analysis documentation
+├── compose.yaml         # PostgreSQL 18 (and the throw-away test server)
+└── pyproject.toml       # dependencies, entry points, tool settings
+```
+
+## ✅ Testing and quality
 
 ```bash
 uv run ruff check . && uv run ruff format --check . && uv run mypy
@@ -612,13 +1044,12 @@ STORAGE_TEST_DATABASE_URL=postgresql+asyncpg://crawler:crawler@localhost:5433/po
 uv run pytest --live -m live  # smoke tests against the real websites (slow, opens the browser)
 ```
 
-- **Database tests:** the tests marked `db` need `STORAGE_TEST_DATABASE_URL` and are skipped without it. Each test
+- 🗄️ **Database tests:** the tests marked `db` need `STORAGE_TEST_DATABASE_URL` and are skipped without it. Each test
   worker creates its own database from `template0`, migrated to the head revision, and drops it at the end.
-
-- **Offline tests:** they use trimmed snapshots of the real pages (`tests/fixtures/`).
-- **Layout:** the tests mirror `src/`, e.g. `tests/crawler/cloud/aws/` for the AWS catalogue and marketplace
+- 📴 **Offline tests:** they use trimmed snapshots of the real pages (`tests/fixtures/`).
+- 🗂️ **Layout:** the tests mirror `src/`, e.g. `tests/crawler/cloud/aws/` for the AWS catalogue and marketplace
   crawlers, and `tests/conventions/` for the project rules. No folder holds more than 5 Python files.
-- **Convention tests:** they enforce the project rules:
+- 📏 **Convention tests:** they enforce the project rules:
   - typing: `Dict`/`List`/`Optional`/`Union`, no `Any` or `object`;
   - class layout: internal helpers before public methods, callee before caller, `parse` last;
   - one exception module per package;
@@ -626,3 +1057,31 @@ uv run pytest --live -m live  # smoke tests against the real websites (slow, ope
   - no semicolons in prose;
   - an ERROR log before every raise outside the models;
   - one class per GUI module.
+
+## 📖 Documentation
+
+The full functional and technical documentation, with diagrams, is in **[docs/README.md](docs/README.md)**.
+
+| Audience | Chapters |
+|---|---|
+| 📊 Analysts, product owners | [01 Overview](docs/functional/01-overview.md) · [02 Data collection](docs/functional/02-data-collection.md) · [03 History and versions](docs/functional/03-history-and-versions.md) · [04 Categories](docs/functional/04-categories.md) · [05 AI features](docs/functional/05-ai-features.md) · [06 Service correspondences](docs/functional/06-service-correspondences.md) · [07 Market statistics](docs/functional/07-market-statistics.md) · [08 Rise drivers](docs/functional/08-rise-drivers.md) · [09 GUI user guide](docs/functional/09-gui-user-guide.md) |
+| 🛠️ Developers, maintainers | [10 Architecture](docs/technical/10-architecture.md) · [11 Configuration](docs/technical/11-configuration.md) · [12 Crawler framework](docs/technical/12-crawler-framework.md) · [13 Storage](docs/technical/13-storage.md) · [14 Classification engine](docs/technical/14-classification-engine.md) · [15 LLM layer](docs/technical/15-llm-layer.md) · [16 Analytics](docs/technical/16-analytics.md) · [17 Statistics crawler](docs/technical/17-statistics-crawler.md) · [18 GUI architecture](docs/technical/18-gui-architecture.md) · [19 Testing and quality](docs/technical/19-testing-and-quality.md) · [20 Operations](docs/technical/20-operations.md) |
+| 🔍 Analyses | [Leaders chronology](docs/analysis/leaders-chronology.md) · [Market shares and stocks](docs/analysis/market-shares-and-stocks.md) · [Rise drivers](docs/analysis/rise-drivers.md) |
+| 📘 Vocabulary | [Glossary](docs/glossary.md) |
+
+## 🤝 Contributing
+
+1. 🌿 Create a branch from `develop`.
+2. 📏 Follow the project rules: they are enforced by the convention tests in [`tests/conventions/`](tests/conventions).
+3. ✅ Run the checks of [Testing and quality](#-testing-and-quality) before every commit: `ruff`, `mypy` and `pytest`
+   must pass.
+4. 🗃️ A database change comes with its Alembic migration (`uv run migrate-db revision -m "…" --autogenerate`, reviewed),
+   and `uv run migrate-db check` must pass.
+5. 📖 Keep the documentation in step: a generated page is rendered again with its `render-*` command (`--check` only checks it is up to date).
+
+## 📄 License
+
+> [!IMPORTANT]
+> No license file is included in this repository yet: contact the maintainer before reusing the code or the data.
+
+<p align="center"><sub>Built with Python, Scrapling, PostgreSQL and PyQt6 · Data from public sources: provider websites, Synergy Research Group, StatCounter, Google Finance, FRED, the World Bank, SEC EDGAR, Wikidata, PeeringDB and GitHub.</sub></p>

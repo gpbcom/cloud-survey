@@ -39,8 +39,8 @@ class PricingDocWriter:
         - Without option it reads the price coverage, the free tiers and the stored price history of the database of
           `CRAWLER_DATABASE_URL` once, measures every indicator and dynamic, and writes every `pricing` block of
           `docs/analysis/price-history.md`.
-        - `--check` writes nothing: it fails when the scope block is out of date with the configuration, or a block
-          marker is missing (for the CI and the tests, no database needed).
+        - `--check` writes nothing: it fails when the scope or glossary block is out of date with the configuration
+          and the help texts, or a block marker is missing (for the CI and the tests, no database needed).
     """
 
     def __init__(
@@ -120,6 +120,7 @@ class PricingDocWriter:
         config = self.config_loader.load()
         renderer = PricingDocRenderer(config, self.help_loader.load(), self.logger)
         text = renderer.splice(current, PricingDocRenderer.SCOPE, renderer.scope())
+        text = renderer.splice(text, PricingDocRenderer.GLOSSARY, renderer.glossary())
         if not results:
             self.logger.debug("Only the price scope block is rendered, without the database.")
             return text

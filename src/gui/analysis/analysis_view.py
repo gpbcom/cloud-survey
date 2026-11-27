@@ -17,12 +17,11 @@ from gui.analysis.drivers.drivers_panel import DriversPanel
 from gui.analysis.ecosystems.ecosystems_panel import EcosystemsPanel
 from gui.analysis.evolution.evolution_card import EvolutionCard
 from gui.analysis.evolution.former_charts import FormerCharts
-from gui.analysis.evolution.prices.price_evolution_panel import PriceEvolutionPanel
 from gui.analysis.financials.financials_panel import CompanyFinancialsPanel
 from gui.analysis.history.history_panel import HistoryPanel
 from gui.analysis.markets.markets_panel import MarketsPanel
 from gui.analysis.niches.niches_panel import NichesPanel
-from gui.analysis.pricing.pricing_panel import PricingPanel
+from gui.analysis.prices.prices_card import PricesCard
 from gui.charts.panels.chart_panel import ChartPanel
 from gui.charts.panels.stored_chart_controller import StoredChartController
 from gui.charts.sections.chart_state_store import ChartStateStore
@@ -47,7 +46,6 @@ class AnalysisView(QWidget):
         EVOLUTION_KEY (ClassVar[str]): The key of the merged card of the market and price evolution.
         EVOLUTION_TITLE (ClassVar[str]): Its title.
         LEADERS_KEY (ClassVar[str]): The key of its view of the leaders.
-        PRICES_KEY (ClassVar[str]): The key of its view of the prices.
         DRIVERS_KEY (ClassVar[str]): The key of the rise drivers card.
         DRIVERS_TITLE (ClassVar[str]): Its title.
         COMPOUNDING_KEY (ClassVar[str]): The key of the service compounding card.
@@ -77,7 +75,8 @@ class AnalysisView(QWidget):
         history (HistoryPanel): The leaders of digital infrastructure since 1964 (the chart, its notable events and
             the chronology).
         leaders (QSplitter): The view of the leaders: their chart over the chronology.
-        prices (PriceEvolutionPanel): The view of the prices of providers and services over time.
+        prices (PriceEvolutionPanel): The prices of providers and services over time (the Evolution mode of the
+            Prices card).
         markets (MarketsPanel): The market shares and stock values of the leaders, worldwide and by area, and their
             correlation.
         market_sections (List[ChartSection]): The cards of the markets: the shares, the stocks, their correlation.
@@ -102,16 +101,17 @@ class AnalysisView(QWidget):
             (the overview, the marketplaces, the shared publishers, the multihoming degree, the pairs followed, the
             precedence and the encroachment).
         ecosystems_section (ChartSection): The ecosystem cooperation card.
-        pricing (PricingPanel): The "Price history" analysis: its controls (run button, usage profile, status).
-        pricing_card (ResultsCard): The body of the price history card: its controls over a tab per view (the
-            overview, the indicators per provider and bloc, the compute index, the price changes, the reactions, the
-            EU Data Act and the forecast back-test).
-        pricing_section (ChartSection): The price history card.
+        pricing (PricingPanel): The price indicators and dynamics (the Indicators mode of the Prices card).
+        pricing_card (PricesCard): The body of the Prices card: its modes Compare (use case, equivalent services,
+            growth scenario, where the company is), Evolution (the prices over time) and Indicators (a tab per view:
+            the overview, the indicators per provider and bloc, the compute index, the price changes, the reactions,
+            the EU Data Act and the forecast back-test), and the glossary of the indicators.
+        pricing_section (ChartSection): The Prices card.
         logger (Logger): The view logger.
 
     Notes:
-        - One card ("Cloud Provider general trends") holds three views, one shown at a time (the view shown is
-          remembered): the configurable chart, the leaders and the prices.
+        - One card ("Cloud Provider general trends") holds two views, one shown at a time (the view shown is
+          remembered): the configurable chart and the leaders. Every price lives in the Prices card.
         - The chart draws the company financials too: the indicators of the companies (revenue, profit, margins,
           R&D, patents, health scores...) are y metrics, per company or per provider (its parent company), on up to
           four value axes. Under the chart, the latest figures of the companies drawn (every indicator of the
@@ -123,8 +123,6 @@ class AnalysisView(QWidget):
         - The chart can be switched to any other analysis metric, kind or ready-made chart (those of the catalogues
           and marketplaces included), or back to the charts saved in the former tabs of the card (one per chart,
           before they were merged: `FormerCharts`).
-        - The prices view draws the prices of providers and services over the stored history, and adds the
-          equivalent services of the other providers from the correspondences (`PriceEvolution`).
         - The leaders of digital infrastructure (1964 to today) show who led each segment, with the notable events
           drawn as dashed markers, the policy-shock look of mega-trends (`docs/analysis/leaders-chronology.md`).
         - The market shares (StatCounter, Synergy) and the stock values (Google Finance) of the leaders follow, by
@@ -139,14 +137,14 @@ class AnalysisView(QWidget):
           year by year (`docs/analysis/market-models/10-niche-dynamics-cooperation.md`).
         - The ecosystem cooperation measures the partners rival marketplaces share and the platforms' launches into
           their partners' categories (same chapter, §10.7).
-        - The price history measures the providers' price indicators today and their prices over the stored history,
-          the archived past included (`docs/analysis/price-history.md`).
+        - The Prices card compares the providers on a use case, on equivalent services or over a company's growth,
+          where the company is, draws their prices over the stored history, and measures the price indicators and
+          dynamics, each indicator defined in its glossary (`docs/analysis/price-history.md`).
     """
 
     EVOLUTION_KEY: ClassVar[str] = "analysis/evolution"
     EVOLUTION_TITLE: ClassVar[str] = "Cloud Provider general trends"
     LEADERS_KEY: ClassVar[str] = "analysis/leaders"
-    PRICES_KEY: ClassVar[str] = "analysis/prices"
     DRIVERS_KEY: ClassVar[str] = "analysis/drivers"
     DRIVERS_TITLE: ClassVar[str] = "Rise drivers"
     COMPOUNDING_KEY: ClassVar[str] = "analysis/compounding"
@@ -156,7 +154,7 @@ class AnalysisView(QWidget):
     ECOSYSTEMS_KEY: ClassVar[str] = "analysis/ecosystems"
     ECOSYSTEMS_TITLE: ClassVar[str] = "Ecosystem cooperation"
     PRICING_KEY: ClassVar[str] = "analysis/pricing"
-    PRICING_TITLE: ClassVar[str] = "Price history"
+    PRICING_TITLE: ClassVar[str] = "Prices"
     FIGURES_HEIGHT: ClassVar[int] = 200
     CHARTS: ClassVar[Tuple[Tuple[str, ChartScope, ChartPreset], ...]] = (
         ("analysis/trends", ChartScope.ANALYSIS, ChartPreset.PROVIDER_GROWTH),
@@ -242,16 +240,9 @@ class AnalysisView(QWidget):
             "leader and notable event. Dashed red lines are notable events (regulation, deals, bankruptcies, "
             "listings, launches): hover them, pick them in the menu, click to find them in the chronology.",
         )
-        self.prices = PriceEvolutionPanel(theme, loop, logger=self.logger)
-        self.evolution.add_view(
-            self.PRICES_KEY,
-            "Prices",
-            self.prices,
-            self.prices.controls,
-            "The prices of providers and services over time, the archived past included: the monthly median in US "
-            "dollars per unit, or the prices of one service one by one, with the equivalent services of the other "
-            "providers from the correspondences.",
-        )
+        self.pricing_card = PricesCard(self.PRICING_KEY, self.store, theme, loop, self.logger)
+        self.prices = self.pricing_card.evolution
+        self.pricing = self.pricing_card.pricing
         self.evolution_section = self.sections.add(
             ChartSection(
                 self.EVOLUTION_KEY,
@@ -330,10 +321,6 @@ class AnalysisView(QWidget):
         self.ecosystems_section = self._results_section(
             self.ECOSYSTEMS_KEY, self.ECOSYSTEMS_TITLE, self.ecosystems_card
         )
-        self.pricing = PricingPanel(theme, loop, logger=self.logger)
-        self.pricing_card = ResultsCard(self.PRICING_KEY, self.store, self.pricing, self.logger)
-        self.pricing_card.add_views(self.pricing.result_views())
-        self.pricing.overview.view_requested.connect(self.pricing_card.select)
         self.pricing_section = self._results_section(self.PRICING_KEY, self.PRICING_TITLE, self.pricing_card)
         heading = QLabel("Competitive & geopolitical analysis")
         heading.setObjectName("title")
@@ -491,15 +478,12 @@ class AnalysisView(QWidget):
         Args:
             catalog (ProfileCatalog): The stored profiles, shared by the window.
         """
-        catalog.changed.connect(lambda: self.prices.set_profiles(catalog.profiles))
-        catalog.changed.connect(lambda: self.pricing.set_profiles(catalog.profiles))
-        self.prices.set_profiles(catalog.profiles)
-        self.pricing.set_profiles(catalog.profiles)
+        catalog.changed.connect(lambda: self.pricing_card.set_profiles(catalog.profiles))
+        self.pricing_card.set_profiles(catalog.profiles)
         self.logger.debug("Analysis view following the usage profile catalog.")
 
     def refresh(self) -> None:
         """Read every chart again (a dataset was written)."""
-        self.prices.clear_results()
         self.logger.debug("Refreshing the %d analysis charts.", len(self.controllers))
         for controller in self.controllers:
             controller.refresh()
@@ -508,7 +492,7 @@ class AnalysisView(QWidget):
         self.compounding.refresh()
         self.niches.refresh()
         self.ecosystems.refresh()
-        self.pricing.refresh()
+        self.pricing_card.refresh()
         self.logger.info(
             "Analysis view refreshed: %d charts, the markets, the company financials, the rise drivers, the "
             "service compounding, the niche dynamics, the ecosystem cooperation and the price history.",

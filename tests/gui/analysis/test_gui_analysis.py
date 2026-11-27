@@ -39,7 +39,7 @@ def scrolled(widget: QWidget) -> bool:
 
 
 class TestAnalysisView:
-    def test_one_card_holds_one_chart_the_leaders_and_the_prices(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
+    def test_one_card_holds_one_chart_and_the_leaders(self, qtbot: QtBot, offline_loop: StorageLoop) -> None:
         view = AnalysisView(Theme(), offline_loop)
         qtbot.addWidget(view)
         card = view.evolution
@@ -48,8 +48,8 @@ class TestAnalysisView:
         assert view.evolution_section.key == "analysis/evolution"
         assert view.evolution_section.title() == "Cloud Provider general trends"
         assert chart_keys == ["analysis/trends"]
-        assert card.keys() == ["analysis/trends", "analysis/leaders", "analysis/prices"]
-        assert card.titles() == [view.panels[0].heading()[0], "Leaders", "Prices"]
+        assert card.keys() == ["analysis/trends", "analysis/leaders"], "the prices moved to the Prices card"
+        assert card.titles() == [view.panels[0].heading()[0], "Leaders"]
         trends = card.body_of("analysis/trends")
         assert trends is view.trends
         assert trends.isAncestorOf(view.panels[0]), "the chart"
@@ -73,8 +73,8 @@ class TestAnalysisView:
         assert leaders.isAncestorOf(view.history.chart), "the leaders timeline"
         assert leaders.isAncestorOf(view.history.table), "the chronology under it"
         assert card.tools_of("analysis/leaders") is view.history.selector
-        assert card.body_of("analysis/prices") is view.prices
-        assert card.tools_of("analysis/prices") is view.prices.controls
+        evolution = view.pricing_card.body_of("evolution")
+        assert evolution.isAncestorOf(view.prices), "the prices over time, in the Prices card"
         assert scrolled(view.evolution_section)
         view.sections.collapse_button.click()
         assert not view.evolution_section.is_expanded()

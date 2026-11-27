@@ -9,10 +9,10 @@ compute:
   systems: [linux, ubuntu linux, amazon linux, open linux, standard, rocky linux]
   # The services left out (`ILIKE` patterns): not plain virtual machines.
   excluded: ["%dedicated%", "%bare metal%", "%baremetal%", "%gpu%"]
-  # The only regions kept for the providers whose history is partial: those of their backfill, so the live months
-  # (every region) do not change the mix of the index.
-  regions:
-    amazon-web-services: [us-east-1, eu-west-1]
+  # The only regions kept for some providers (`provider: [regions]`), every region of every provider when empty: the
+  # backfill reads every region, so the archived and the live months have the same mix. The "Regions" picker of the
+  # Price history section replaces it for a run.
+  regions: {}
 # The internet egress price: the first paid tier, per region, of the rows matching each provider's rule.
 egress:
   - {provider: amazon-web-services, services: ["AWS Data Transfer"], attributes: {Transfer Type: "AWS Outbound"}}

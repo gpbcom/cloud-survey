@@ -31,12 +31,7 @@ class ValueChecklist(QListWidget):
         """
         super().__init__()
         self.logger = logger if logger else getLogger(__name__)
-        for value, label in labels.items():
-            item = QListWidgetItem(label)
-            item.setData(Qt.ItemDataRole.UserRole, value)
-            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            item.setCheckState(Qt.CheckState.Unchecked)
-            self.addItem(item)
+        self.set_values(labels)
         self.setMaximumHeight(self.MAXIMUM_HEIGHT)
         self.itemChanged.connect(self._on_item_changed)
         self.logger.debug("Checklist of %d values built.", len(labels))
@@ -77,6 +72,35 @@ class ValueChecklist(QListWidget):
             for item in self._items()
             if item.checkState() == Qt.CheckState.Checked
         ]
+
+    def set_values(self, labels: Dict[str, str]) -> None:
+        """Offer other values, those still offered keeping their check, without telling.
+
+        Args:
+            labels (Dict[str, str]): The label of each value, in display order.
+        """
+        kept = set(self.checked())
+        self.blockSignals(True)
+        self.clear()
+        for value, label in labels.items():
+            item = QListWidgetItem(label)
+            item.setData(Qt.ItemDataRole.UserRole, value)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked if value in kept else Qt.CheckState.Unchecked)
+            self.addItem(item)
+        self.blockSignals(False)
+        self.logger.debug("Checklist of %d values offered, %d kept checked.", len(labels), len(self.checked()))
+
+    def set_hidden(self, text: str) -> None:
+        """Show only the values whose label contains a text.
+
+        Args:
+            text (str): The text searched, case ignored (every value shown when empty).
+        """
+        wanted = text.strip().lower()
+        for item in self._items():
+            item.setHidden(bool(wanted) and wanted not in item.text().lower())
+        self.logger.debug("Checklist searched for %r.", wanted)
 
     def set_checked(self, values: Sequence[str]) -> None:
         """Check some values only, telling once.

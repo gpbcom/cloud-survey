@@ -2,35 +2,31 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from datetime import date
-from logging import Logger, getLogger
+from logging import Logger
 from typing import Dict, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
-from sqlalchemy import Table, func, select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.exc import SQLAlchemyError
 
 # First Party Imports.
 from models.markets.values.fx_rate import FxRate
 from storage.engine.database import Database
-from storage.exception import StorageReadError, StorageWriteError
-from storage.mappers.row_store import RowStore
+from storage.exception import StorageWriteError
+from storage.internals.rows.row_key import RowKey
+from storage.repositories.base.table_repository_base import TableRepository
 from storage.repositories.markets.internals.fx.fx_rate_key import FxRateKey
 from storage.repositories.markets.internals.fx.fx_rate_update import FxRateUpdate
 from storage.repositories.markets.internals.fx.fx_rate_values import FxRateValues
-from storage.tables.base import Base
 from storage.tables.markets.fx_rate_row import FxRateRow
 
 
-class FxRateRepository:
+class FxRateRepository(TableRepository[FxRate, str, date]):
     """Read and write the exchange rates against the US dollar.
 
     Attributes:
         CHUNK (int): The rows written per statement.
-        database (Database): The open database.
-        table (Table): The `fx_rates` table.
-        rows (RowStore[FxRate]): The single-rate operations on the table.
-        logger (Logger): The repository logger.
     """
 
     CHUNK = 5000
@@ -42,75 +38,27 @@ class FxRateRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.database = database
-        self.logger = logger if logger else getLogger(__name__)
-        self.table: Table = Base.metadata.tables[FxRateRow.__tablename__]
-        self.rows = RowStore(database, self.table, FxRate, "exchange rate", self.logger)
-        self.logger.debug("Repository of the exchange rates ready.")
+        super().__init__(database, FxRateRow.__tablename__, FxRate, "exchange rate", logger)
+
+    ############################
+    # Internal Helpers Methods #
+    ############################
+
+    def _key(self, currency: str, day: date) -> RowKey:
+        """Build the primary key of a row from its key fields.
+
+        Args:
+            currency (str): The currency, e.g. `EUR`.
+            day (date): The day.
+
+        Returns:
+            RowKey: The value of every primary key column.
+        """
+        return FxRateKey(currency=currency, day=day)
 
     ############################
     # Publicly Exposed Methods #
     ############################
-
-    async def create(self, value: FxRate) -> FxRate:
-        """Insert one rate.
-
-        Args:
-            value (FxRate): The rate.
-
-        Returns:
-            FxRate: The rate, as stored.
-
-        Raises:
-            StorageWriteError: If a rate has the same key (currency and day).
-        """
-        self.logger.debug("Creating a exchange rate.")
-        return await self.rows.create(value)
-
-    async def read(self, currency: str, day: date) -> Optional[FxRate]:
-        """Read one rate.
-
-        Args:
-            currency (str): The currency, e.g. `EUR`.
-            day (date): The day.
-
-        Returns:
-            Optional[FxRate]: The rate, `None` when there is none.
-
-        Raises:
-            StorageReadError: If the rate cannot be read.
-        """
-        return await self.rows.read(FxRateKey(currency=currency, day=day))
-
-    async def update(self, value: FxRate) -> bool:
-        """Replace one rate (that of the same currency and day).
-
-        Args:
-            value (FxRate): The rate.
-
-        Returns:
-            bool: Whether the rate existed (none is created otherwise).
-
-        Raises:
-            StorageWriteError: If the rate cannot be written.
-        """
-        self.logger.debug("Updating a exchange rate.")
-        return await self.rows.update(value)
-
-    async def delete(self, currency: str, day: date) -> bool:
-        """Delete one rate.
-
-        Args:
-            currency (str): The currency, e.g. `EUR`.
-            day (date): The day.
-
-        Returns:
-            bool: Whether a rate was deleted.
-
-        Raises:
-            StorageWriteError: If the rate cannot be deleted.
-        """
-        return await self.rows.delete(FxRateKey(currency=currency, day=day))
 
     async def upsert(self, rates: Sequence[FxRate]) -> int:
         """Write rates, replacing those of the same currency and day.
@@ -173,12 +121,7 @@ class FxRateRepository:
         if currencies:
             statement = statement.where(table.c.currency.in_(list(currencies)))
         statement = statement.offset(offset).limit(limit)
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The exchange rates cannot be read: %s", e)
-            raise StorageReadError("exchange rates", str(e)) from e
+        rows = await self._fetch_mappings(statement, "exchange rates", "The exchange rates cannot be read")
         rates = [
             FxRate(currency=row["currency"], day=row["day"], usd_per_unit=row["usd_per_unit"], source=row["source"])
             for row in rows

@@ -71,7 +71,7 @@ class DriverEvolutionView(QWidget):
         "both the target and a criterion for the providers and the time frame picked."
     )
     ISOLATE: ClassVar[str] = (
-        "Click legend entries to hide curves: "   # noqa: E501
+        "Click legend entries to hide curves: "  # noqa: E501
         "with at most {bands} shown, their 95% intervals appear."
     )
     CAVEATS: ClassVar[Tuple[DriverWarningKind, ...]] = (

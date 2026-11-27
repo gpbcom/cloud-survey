@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from logging import Logger, getLogger
+from logging import Logger
 from typing import List, Optional, Sequence
 
 # Third Party Imports.
-from sqlalchemy import Table, delete, func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -16,22 +16,16 @@ from models.drivers.metrics.metric_coverage import MetricCoverage
 from models.drivers.metrics.provider_metric_value import ProviderMetricValue
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
-from storage.mappers.row_store import RowStore
+from storage.internals.rows.row_key import RowKey
+from storage.repositories.base.table_repository_base import TableRepository
 from storage.repositories.internals.measures.measure_update import MeasureUpdate
 from storage.repositories.metrics.internals.metrics.provider_metric_key import ProviderMetricKey
 from storage.repositories.metrics.internals.metrics.provider_metric_values import ProviderMetricValues
-from storage.tables.base import Base
 from storage.tables.metrics.provider_metric_row import ProviderMetricRow
 
 
-class ProviderMetricRepository:
+class ProviderMetricRepository(TableRepository[ProviderMetricValue, CloudProvider, str, ProviderMetric, MetricSource]):
     """Read and write the measures of the providers per quarter (the criteria and targets of the driver analysis).
-
-    Attributes:
-        database (Database): The open database.
-        table (Table): The `provider_metrics` table.
-        rows (RowStore[ProviderMetricValue]): The single-measure operations on the table.
-        logger (Logger): The repository logger.
 
     Notes:
         A measure is identified by its provider, quarter,
@@ -46,85 +40,29 @@ class ProviderMetricRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.database = database
-        self.logger = logger if logger else getLogger(__name__)
-        self.table: Table = Base.metadata.tables[ProviderMetricRow.__tablename__]
-        self.rows = RowStore(database, self.table, ProviderMetricValue, "provider metric", self.logger)
-        self.logger.debug("Repository of the provider metrics ready.")
+        super().__init__(database, ProviderMetricRow.__tablename__, ProviderMetricValue, "provider metric", logger)
+
+    ############################
+    # Internal Helpers Methods #
+    ############################
+
+    def _key(self, provider: CloudProvider, period: str, metric: ProviderMetric, source: MetricSource) -> RowKey:
+        """Build the primary key of a row from its key fields.
+
+        Args:
+            provider (CloudProvider): The provider.
+            period (str): The quarter, written YYYYQn.
+            metric (ProviderMetric): What is measured.
+            source (MetricSource): Where it comes from.
+
+        Returns:
+            RowKey: The value of every primary key column.
+        """
+        return ProviderMetricKey(provider=provider.value, period=period, metric=metric.value, source=source.value)
 
     ############################
     # Publicly Exposed Methods #
     ############################
-
-    async def create(self, value: ProviderMetricValue) -> ProviderMetricValue:
-        """Insert one measure.
-
-        Args:
-            value (ProviderMetricValue): The measure.
-
-        Returns:
-            ProviderMetricValue: The measure, as stored.
-
-        Raises:
-            StorageWriteError: If a measure has the same key (provider, quarter, metric and source).
-        """
-        self.logger.debug("Creating a provider metric.")
-        return await self.rows.create(value)
-
-    async def read(
-        self, provider: CloudProvider, period: str, metric: ProviderMetric, source: MetricSource
-    ) -> Optional[ProviderMetricValue]:
-        """Read one measure.
-
-        Args:
-            provider (CloudProvider): The provider.
-            period (str): The quarter, written YYYYQn.
-            metric (ProviderMetric): What is measured.
-            source (MetricSource): Where it comes from.
-
-        Returns:
-            Optional[ProviderMetricValue]: The measure, `None` when there is none.
-
-        Raises:
-            StorageReadError: If the measure cannot be read.
-        """
-        return await self.rows.read(
-            ProviderMetricKey(provider=provider.value, period=period, metric=metric.value, source=source.value)
-        )
-
-    async def update(self, value: ProviderMetricValue) -> bool:
-        """Replace one measure (that of the same provider, quarter, metric and source).
-
-        Args:
-            value (ProviderMetricValue): The measure.
-
-        Returns:
-            bool: Whether the measure existed (none is created otherwise).
-
-        Raises:
-            StorageWriteError: If the measure cannot be written.
-        """
-        self.logger.debug("Updating a provider metric.")
-        return await self.rows.update(value)
-
-    async def delete(self, provider: CloudProvider, period: str, metric: ProviderMetric, source: MetricSource) -> bool:
-        """Delete one measure.
-
-        Args:
-            provider (CloudProvider): The provider.
-            period (str): The quarter, written YYYYQn.
-            metric (ProviderMetric): What is measured.
-            source (MetricSource): Where it comes from.
-
-        Returns:
-            bool: Whether a measure was deleted.
-
-        Raises:
-            StorageWriteError: If the measure cannot be deleted.
-        """
-        return await self.rows.delete(
-            ProviderMetricKey(provider=provider.value, period=period, metric=metric.value, source=source.value)
-        )
 
     async def upsert(self, values: Sequence[ProviderMetricValue]) -> int:
         """Write measures, replacing those of the same provider, quarter, metric and source.
@@ -185,12 +123,12 @@ class ProviderMetricRepository:
         Raises:
             StorageWriteError: If the measures cannot be replaced.
         """
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                await connection.execute(delete(self.table).where(self.table.c.source == source.value))
-        except SQLAlchemyError as e:
-            self.logger.error("The %s provider metrics cannot be deleted: %s", source.value, e)
-            raise StorageWriteError(f"{source.value} provider metrics", str(e)) from e
+        await self._write(
+            delete(self.table).where(self.table.c.source == source.value),
+            f"{source.value} provider metrics",
+            "The %s provider metrics cannot be deleted",
+            source.value,
+        )
         kept = [value for value in values if value.source is source]
         written = await self.upsert(kept)
         self.logger.info("%s provider metrics replaced: %d measures.", source.value, written)
@@ -228,12 +166,7 @@ class ProviderMetricRepository:
         if providers:
             statement = statement.where(table.c.provider.in_([provider.value for provider in providers]))
         statement = statement.offset(offset).limit(limit)
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The provider metrics cannot be read: %s", e)
-            raise StorageReadError("provider metrics", str(e)) from e
+        rows = await self._fetch_mappings(statement, "provider metrics", "The provider metrics cannot be read")
         known = {provider.value for provider in CloudProvider}
         metrics_known = {metric.value for metric in ProviderMetric}
         sources_known = {source.value for source in MetricSource}
@@ -295,12 +228,9 @@ class ProviderMetricRepository:
             func.count(),
             func.array_agg(table.c.source.distinct()),
         ).group_by(table.c.metric)
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).all()
-        except SQLAlchemyError as e:
-            self.logger.error("The coverage of the provider metrics cannot be read: %s", e)
-            raise StorageReadError("provider metrics", str(e)) from e
+        rows = await self._fetch_rows(
+            statement, "provider metrics", "The coverage of the provider metrics cannot be read"
+        )
         known = {metric.value for metric in ProviderMetric}
         sources = {source.value for source in MetricSource}
         coverage = [

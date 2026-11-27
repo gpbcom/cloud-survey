@@ -22,6 +22,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from gui.charts.common.row_limit_box import RowLimitBox
 from gui.charts.panels.chart_panel import ChartPanel
 from gui.charts.panels.stored_chart_controller import StoredChartController
 from gui.charts.sections.chart_state_store import ChartStateStore
@@ -83,6 +84,7 @@ class MarketplaceView(QWidget):
         marketplaces_card (StatCard): The number of crawled marketplaces.
         chart (DomainBarChart): The shown software per taxonomy domain.
         store (ChartStateStore): The store of the chart states.
+        domain_rows (RowLimitBox): How many domains the software per domain chart shows, the largest first.
         trends (ChartPanel): The configurable chart of the marketplace analysis.
         controller (StoredChartController): Reads the marketplace analysis.
         sections (SectionsToolbar): Expands or collapses every chart of the view.
@@ -160,8 +162,8 @@ class MarketplaceView(QWidget):
         self.stamps: Dict[CloudProvider, DatasetStamp] = {}
         self.deleted = 0
         self.facets = SoftwareFacets()
-        self.taxonomy = taxonomy if taxonomy else TaxonomyCache(loop, self.logger)
-        self.category_picker = CategoryPicker(self.taxonomy, self.logger)
+        self.taxonomy = taxonomy if taxonomy else TaxonomyCache(loop)
+        self.category_picker = CategoryPicker(self.taxonomy)
         self.table_model = SoftwareTableModel(theme, loop, taxonomy=self.taxonomy)
         self.search_timer = QTimer(self)
         self.search_timer.setSingleShot(True)
@@ -171,20 +173,22 @@ class MarketplaceView(QWidget):
         self.end_user_card = StatCard("End-user software")
         self.both_card = StatCard("Both audiences")
         self.marketplaces_card = StatCard("Marketplaces crawled")
-        self.chart = DomainBarChart(theme, self.logger)
-        self.store = store if store else ChartStateStore(logger=self.logger)
-        self.trends = ChartPanel(theme, ChartScope.MARKETPLACE, "marketplace/trends", self.store, None, self.logger)
-        self.controller = StoredChartController(self.trends, loop, statistics_source, self.logger)
+        self.chart = DomainBarChart(theme)
+        self.store = store if store else ChartStateStore()
+        self.domain_rows = RowLimitBox("marketplace/domains", self.store)
+        self.chart.set_limit(self.domain_rows.limit())
+        self.trends = ChartPanel(theme, ChartScope.MARKETPLACE, "marketplace/trends", self.store, None)
+        self.controller = StoredChartController(self.trends, loop, statistics_source)
         self.sections = SectionsToolbar(self.logger)
         self.search_box = QLineEdit()
         self.search_box.setPlaceholderText("Search software by name or publisher\u2026")
         self.search_box.setClearButtonEnabled(True)
-        self.country_box, self.provider_box = CompactCombo(logger=self.logger), CompactCombo(logger=self.logger)
-        self.category_box = CompactCombo(logger=self.logger)
-        self.delivery_box = CompactCombo(logger=self.logger)
-        self.bloc_box = CompactCombo(logger=self.logger)
+        self.country_box, self.provider_box = CompactCombo(), CompactCombo()
+        self.category_box = CompactCombo()
+        self.delivery_box = CompactCombo()
+        self.bloc_box = CompactCombo()
         self.bloc_box.setToolTip("Show only the software of the providers of a geopolitical bloc")
-        self.provider_picker = ProviderPicker(theme, self.providers, self.logger)
+        self.provider_picker = ProviderPicker(theme, self.providers)
         self.table = QTableView()
         self.details = SoftwareDetails(theme, taxonomy=self.taxonomy, loop=loop)
         self.count_label = QLabel()
@@ -253,6 +257,7 @@ class MarketplaceView(QWidget):
         self.taxonomy.changed.connect(self._show_domains)
         for box in self._filter_boxes():
             box.currentIndexChanged.connect(self._apply_filters)
+        self.domain_rows.limit_changed.connect(self.chart.set_limit)
         self.details.copied.connect(self.copied.emit)
         self.details.filter_requested.connect(self._on_detail_filter)
         self.logger.debug("Marketplace view built for %d marketplaces.", len(self.providers))
@@ -271,17 +276,17 @@ class MarketplaceView(QWidget):
 
     def _build_layout(self) -> None:
         """Lay the filters out above the figures and charts (scrollable), the table below them, the details right."""
-        chart_area = FittedScrollArea(self.chart, self.DOMAIN_CHART_HEIGHT, self.logger)
+        chart_area = FittedScrollArea(self.chart, self.DOMAIN_CHART_HEIGHT)
         self.domains_section = self.sections.add(
-            ChartSection("marketplace/domains", "Software per domain", chart_area, self.store, logger=self.logger)
+            ChartSection("marketplace/domains", "Software per domain", chart_area, self.store, self.domain_rows)
         )
         title, subtitle = self.trends.heading()
         self.trends_section = self.sections.add(
-            ChartSection("marketplace/trends", title, self.trends, self.store, self.trends.tools, self.logger)
+            ChartSection("marketplace/trends", title, self.trends, self.store, self.trends.tools)
         )
         self.trends_section.set_heading(title, subtitle)
         self.trends.heading_changed.connect(self.trends_section.set_heading)
-        cards = FlowLayout(gap=16, logger=self.logger)
+        cards = FlowLayout(gap=16)
         for card in (
             self.software_card,
             self.developer_card,
@@ -293,11 +298,11 @@ class MarketplaceView(QWidget):
         cards.addWidget(self.sections)
         figures = QWidget()
         figures.setLayout(cards)
-        self.stats_stack = SectionStack(scrollable=True, logger=self.logger)
+        self.stats_stack = SectionStack(scrollable=True)
         self.stats_stack.add_widget(figures)
         self.stats_stack.add_section(self.domains_section, 1)
         self.stats_stack.add_section(self.trends_section, 2)
-        filters = FlowLayout(gap=8, logger=self.logger)
+        filters = FlowLayout(gap=8)
         self.search_box.setMinimumWidth(220)
         filters.addWidget(self.search_box)
         filters.addWidget(self.description_box)
@@ -325,12 +330,10 @@ class MarketplaceView(QWidget):
         for button in (self.select_button, self.selection_button, self.new_button, self.edit_button):
             actions_layout.addWidget(button)
         actions_layout.addWidget(self.delete_button)
-        self.table_section = ChartSection(
-            "marketplace/table", "Software", table, self.store, actions, logger=self.logger, detachable=False
-        )
-        self.table_stack = SectionStack(scrollable=False, logger=self.logger)
+        self.table_section = ChartSection("marketplace/table", "Software", table, self.store, actions, detachable=False)
+        self.table_stack = SectionStack(scrollable=False)
         self.table_stack.add_section(self.table_section, 1)
-        charts_and_table = FoldingSplitter(Qt.Orientation.Vertical, self.logger)
+        charts_and_table = FoldingSplitter(Qt.Orientation.Vertical)
         charts_and_table.add_pane(self.stats_stack, 1)
         charts_and_table.add_pane(self.table_stack, 1)
         charts_and_table.setSizes([420, 420])
@@ -342,8 +345,8 @@ class MarketplaceView(QWidget):
         software_layout.addWidget(self.advanced)
         software_layout.addWidget(charts_and_table, 1)
         software_layout.addStretch(0)
-        self.details_pane = SidePane("marketplace/details", "Software details", self.details, self.store, self.logger)
-        splitter = FoldingSplitter(Qt.Orientation.Horizontal, self.logger)
+        self.details_pane = SidePane("marketplace/details", "Software details", self.details, self.store)
+        splitter = FoldingSplitter(Qt.Orientation.Horizontal)
         splitter.add_pane(software, 1)
         splitter.add_pane(self.details_pane)
         splitter.setSizes([1100, 340])

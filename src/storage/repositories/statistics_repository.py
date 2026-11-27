@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from datetime import UTC, datetime
-from logging import Logger, getLogger
+from logging import Logger
 from typing import ClassVar, List, Optional
 
 # Third Party Imports.
@@ -18,25 +18,24 @@ from storage.engine.database import Database
 from storage.engine.dataset_lock import DatasetLock
 from storage.exception import StorageLockError, StorageReadError, StorageWriteError
 from storage.mappers.report_mapper import ReportMapper
+from storage.repositories.base.repository_base import BaseRepository
 from storage.repositories.dataset_repository import DatasetRepository
 from storage.tables.base import Base
 from storage.tables.datasets.market_report_row import MarketReportRow
 from storage.writer.crawl_recorder import CrawlRecorder
 
 
-class StatisticsRepository:
+class StatisticsRepository(BaseRepository):
     """Create, read, update, delete and list the cloud market statistics of the sources (e.g. Synergy Research Group).
 
     Attributes:
         INSERTED (ClassVar[str]): The SQL telling whether an upserted row was inserted (rather than updated).
-        database (Database): The open database.
         table (Table): The market reports table.
         mapper (ReportMapper): The converter of the reports to rows.
         datasets (DatasetRepository): The state of the datasets.
         lock (DatasetLock): The lock making a crawl
             the only writer of the statistics of a source.
         recorder (CrawlRecorder): The recorder of the crawls.
-        logger (Logger): The repository logger.
 
     Notes:
         The statistics of a source are replaced as a whole by each crawl:
@@ -54,9 +53,8 @@ class StatisticsRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.database = database
+        super().__init__(database, logger)
         self.table: Table = Base.metadata.tables[MarketReportRow.__tablename__]
-        self.logger = logger if logger else getLogger(__name__)
         self.mapper = ReportMapper(self.table)
         self.datasets = DatasetRepository(database)
         self.lock = DatasetLock()

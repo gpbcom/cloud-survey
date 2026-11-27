@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from logging import Logger, getLogger
-from typing import Dict, Final, List, Optional, Sequence, Type, Union
-
-from classifier.software_classifier import SoftwareClassifier
+from typing import ClassVar, Dict, Final, List, Mapping, Optional, Sequence, Type, Union
 
 # First Party Imports.
+from classifier.software_classifier import SoftwareClassifier
 from crawler.cloud.alibaba.crawler import AlibabaCloudCrawler
 from crawler.cloud.alibaba.marketplace import AlibabaMarketplaceCrawler
 from crawler.cloud.arsys.crawler import ArsysCrawler
@@ -101,6 +99,7 @@ from crawler.stats.home.europe.european_markets import EuropeanMarketsCrawler
 from crawler.stats.home.russia.iks_russia import IksRussiaCrawler
 from crawler.stats.hosting.crawler import WebhostingInfoCrawler
 from crawler.stats.synergy import SynergyResearchCrawler
+from llm.base.base_factory import BaseFactory
 from models.cloud.enums import CloudProvider
 from models.companies.companies_catalog import CompaniesCatalog
 from models.companies.concepts.financial_concepts import FinancialConcepts
@@ -115,10 +114,11 @@ from models.markets.enums import MarketFeed
 from models.markets.markets_catalog import MarketsCatalog
 
 
-class CrawlerFactory:
-    """Class instantiating user required crawler.
+class CrawlerFactory(BaseFactory[CloudProvider, BaseCloudCrawler]):
+    """Build the crawler of a cloud provider, its marketplace, or a statistics, metrics, markets or companies source.
 
     Attributes:
+        PRODUCT (ClassVar[str]): What the main table builds, for the logs.
         CRAWLER_MAP (Final[Dict[CloudProvider, Type[BaseCloudCrawler]]]): Mapping between the
             targeted types & corresponding crawler.
         MARKETPLACE_MAP (Final[Dict[CloudProvider, Type[BaseMarketplaceCrawler]]]): The marketplace crawler of each
@@ -131,8 +131,14 @@ class CrawlerFactory:
         COMPANIES_MAP (Final[Dict[CompanyFeed, Type[BaseCompanyCrawler]]]): The crawler of each source of the
             companies' statements, patents and papers, in the order a full companies crawl runs them (the patent
             pages after the search finding the publications).
+
+    Notes:
+        The cloud provider crawlers are the factory's main table (`get`). The other tables are looked up the same way,
+        an unknown target refused with `UnknownCrawlerTargetError` (`NoMarketplaceError` for a provider without a
+        marketplace).
     """
 
+    PRODUCT: ClassVar[str] = "cloud provider crawler"
     CRAWLER_MAP: Final[Dict[CloudProvider, Type[BaseCloudCrawler]]] = {
         CloudProvider.AWS: AWSCrawler,
         CloudProvider.AZURE: AzureCrawler,
@@ -236,17 +242,28 @@ class CrawlerFactory:
         MarketFeed.IDC: IdcCrawler,
     }
 
-    def __init__(self, logger: Optional[Logger] = None) -> None:
-        """Crawler abstract factory.
-
-        Args:
-            logger (Optional[Logger]): The class logger.
-        """
-        self.logger = logger if logger else getLogger(__name__)
-
     ############################
     # Internal Helpers Methods #
     ############################
+
+    def _builders(self) -> Mapping[CloudProvider, Type[BaseCloudCrawler]]:
+        """Get the crawler class of each cloud provider.
+
+        Returns:
+            Mapping[CloudProvider, Type[BaseCloudCrawler]]: The crawler classes, by provider.
+        """
+        return self.CRAWLER_MAP
+
+    def _unknown(self, key: str) -> Exception:
+        """Write the error refusing a target no crawler is built for.
+
+        Args:
+            key (str): The target.
+
+        Returns:
+            Exception: The `UnknownCrawlerTargetError`.
+        """
+        return UnknownCrawlerTargetError(key)
 
     def _provider(self, target: Union[CloudProvider, str]) -> CloudProvider:
         """Get the cloud provider of a target.
@@ -264,7 +281,7 @@ class CrawlerFactory:
             return CloudProvider(target)
         except ValueError as e:
             self.logger.error("There is no crawler available for this target: %s", target)
-            raise UnknownCrawlerTargetError(str(target)) from e
+            raise self._unknown(str(target)) from e
 
     ############################
     # Publicly Exposed Methods #
@@ -282,12 +299,9 @@ class CrawlerFactory:
         Raises:
             UnknownCrawlerTargetError: If no crawler is available for the given target.
         """
-        self.logger.debug("Looking up the crawler of the target %r.", target)
-        crawler_type = self._provider(target)
-        crawler = self.CRAWLER_MAP[crawler_type]
+        provider = self._provider(target)
         self.logger.info("A crawler for this target: %s will be instantiated.", target)
-        self.logger.debug("Instantiating %s for the target %s.", crawler.__name__, crawler_type.value)
-        return crawler()
+        return self._build(provider)
 
     def marketplace_providers(self) -> List[CloudProvider]:
         """Get the cloud providers having a marketplace crawler.
@@ -314,13 +328,8 @@ class CrawlerFactory:
             UnknownCrawlerTargetError: If the target is not a cloud provider.
             NoMarketplaceError: If the cloud provider has no marketplace.
         """
-        self.logger.debug("Looking up the marketplace crawler of the target %r.", target)
         provider = self._provider(target)
-        crawler = self.MARKETPLACE_MAP.get(provider)
-        if crawler is None:
-            self.logger.error("The %s cloud provider has no marketplace to crawl.", provider.value)
-            raise NoMarketplaceError(provider.value)
-        self.logger.info("Instantiating %s for the %s marketplace.", crawler.__name__, provider.value)
+        crawler = self._lookup(self.MARKETPLACE_MAP, provider, "marketplace crawler", NoMarketplaceError)
         return crawler(classifier=classifier)
 
     def get_statistics(self, name: str) -> BaseStatsCrawler:
@@ -335,12 +344,7 @@ class CrawlerFactory:
         Raises:
             UnknownCrawlerTargetError: If there is no crawler for the source.
         """
-        crawler = self.STATISTICS_MAP.get(name)
-        if crawler is None:
-            self.logger.error("There is no statistics crawler for the source: %s", name)
-            raise UnknownCrawlerTargetError(name)
-        self.logger.info("Instantiating %s for the %s statistics.", crawler.__name__, name)
-        return crawler()
+        return self._lookup(self.STATISTICS_MAP, name, "statistics crawler")()
 
     def get_metrics(self, source: MetricSource, catalog: Optional[CollectorCatalog] = None) -> BaseMetricsCrawler:
         """Get the crawler instance of a metric source.
@@ -357,12 +361,7 @@ class CrawlerFactory:
             UnknownCrawlerTargetError: If there is no crawler for the source.
             CollectorCatalogError: If the default catalogue cannot be loaded.
         """
-        crawler = self.METRICS_MAP.get(source)
-        if crawler is None:
-            self.logger.error("There is no metrics crawler for the source: %s", source.value)
-            raise UnknownCrawlerTargetError(source.value)
-        self.logger.info("Instantiating %s for the %s metrics.", crawler.__name__, source.value)
-        return crawler(catalog=catalog)
+        return self._lookup(self.METRICS_MAP, source, "metrics crawler")(catalog=catalog)
 
     def get_markets(
         self, feed: MarketFeed, catalog: Optional[MarketsCatalog] = None, scope: Optional[CrawlScope] = None
@@ -381,12 +380,7 @@ class CrawlerFactory:
             UnknownCrawlerTargetError: If there is no crawler for the source.
             MarketsCatalogError: If the default catalogue cannot be loaded.
         """
-        crawler = self.MARKETS_MAP.get(feed)
-        if crawler is None:
-            self.logger.error("There is no markets crawler for the source: %s", feed.value)
-            raise UnknownCrawlerTargetError(feed.value)
-        self.logger.info("Instantiating %s for the %s markets data.", crawler.__name__, feed.value)
-        return crawler(catalog=catalog, scope=scope)
+        return self._lookup(self.MARKETS_MAP, feed, "markets crawler")(catalog=catalog, scope=scope)
 
     def get_companies(
         self,
@@ -425,11 +419,7 @@ class CrawlerFactory:
             CompaniesCatalogError: If a default catalogue cannot be loaded.
             MarketsCatalogError: If the default markets catalogue cannot be loaded.
         """
-        crawler = self.COMPANIES_MAP.get(feed)
-        if crawler is None:
-            self.logger.error("There is no companies crawler for the source: %s", feed.value)
-            raise UnknownCrawlerTargetError(feed.value)
-        self.logger.info("Instantiating %s for the %s companies data.", crawler.__name__, feed.value)
+        crawler = self._lookup(self.COMPANIES_MAP, feed, "companies crawler")
         match feed:
             case CompanyFeed.GOOGLE_PATENTS:
                 return GooglePatentsCrawler(

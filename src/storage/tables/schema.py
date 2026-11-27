@@ -46,10 +46,12 @@ from storage.tables.markets.fx_rate_row import FxRateRow
 from storage.tables.markets.market_share_row import MarketShareRow
 from storage.tables.markets.stock_price_row import StockPriceRow
 from storage.tables.metrics.provider_metric_row import ProviderMetricRow
+from storage.tables.prices.assumptions.usage_assumptions_row import UsageAssumptionsRow
 from storage.tables.prices.free_tier_row import FreeTierRow
 from storage.tables.prices.links.price_link_row import PriceLinkRow
 from storage.tables.prices.price_quote_row import PriceQuoteRow
 from storage.tables.prices.price_source_row import PriceSourceRow
+from storage.tables.prices.references.cost_reference_row import CostReferenceRow
 from storage.tables.prices.service_price_row import ServicePriceRow
 from storage.tables.prices.staging.free_tier_stage_row import FreeTierStageRow
 from storage.tables.prices.staging.service_price_stage_row import ServicePriceStageRow
@@ -70,7 +72,7 @@ class StorageSchema:
         metadata (MetaData): The metadata of every table, index and sequence.
     """
 
-    REVISION: ClassVar[str] = "0027"
+    REVISION: ClassVar[str] = "0031"
     TABLES: ClassVar[Tuple[Type[Base], ...]] = (
         CrawlRow,
         DatasetRow,
@@ -121,6 +123,8 @@ class StorageSchema:
         FreeTierStageRow,
         PriceSourceRow,
         UsageProfileRow,
+        UsageAssumptionsRow,
+        CostReferenceRow,
         PriceQuoteRow,
         PriceLinkRow,
     )

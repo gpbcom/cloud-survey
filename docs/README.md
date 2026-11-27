@@ -143,6 +143,8 @@ mindmap
 | Document | Content |
 |---|---|
 | [Glossary](glossary.md) | Every term of the domain and the code, linked to its chapter. |
+| [Prices: comparing the cloud providers](analysis/price-history.md) | The Prices card: comparing the providers per use case, equivalent services or growth scenario where the company is, the usage assumptions and billing rules, the glossary of every indicator, and the generated price indicators and dynamics. |
+| [Is the cost simulator credible?](analysis/simulator-credibility.md) | The simulated cost of every use case checked against costs recomputed from the providers' official price lists, with every source. |
 | [What drives the rise of a cloud provider](analysis/rise-drivers.md) | The method, criteria, data gaps and first findings behind the driver analysis. |
 | [Leaders of digital infrastructure, 1964–2026](analysis/leaders-chronology.md) | Who led each segment of computing since 1964, and the dated notable events, generated from the chronology drawn in the Analysis tab. |
 | [Market shares and stock values of the leaders](analysis/market-shares-and-stocks.md) | The sources (with their terms and robots status), the method, the limits and the coverage of the market shares and stock values, worldwide and by area, and their correlation. |

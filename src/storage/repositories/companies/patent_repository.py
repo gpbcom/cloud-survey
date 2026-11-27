@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 import unicodedata
-from logging import Logger, getLogger
+from logging import Logger
 from typing import ClassVar, Dict, List, Optional, Sequence, Tuple, cast
 
 # Third Party Imports.
@@ -27,6 +27,7 @@ from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.internals.rows.row_key import RowKey
 from storage.mappers.record_pager import RecordPager, RecordValue
+from storage.repositories.base.repository_base import BaseRepository
 from storage.repositories.companies.internals.companies.company_scope_parameters import CompanyScopeParameters
 from storage.repositories.companies.internals.patents.links.patent_assignee_values import PatentAssigneeValues
 from storage.repositories.companies.internals.patents.links.patent_citation_values import PatentCitationValues
@@ -51,13 +52,12 @@ from storage.tables.companies.patents.patent_row import PatentRow
 type YearKey = Tuple[str, CompanyIndicator, int]
 
 
-class PatentRepository:
+class PatentRepository(BaseRepository):
     """Create, read, update, delete and list the patent publications, with their inventors, assignees and citations.
 
     Attributes:
         CHUNK (ClassVar[int]): The rows written per statement.
         YEARLY (ClassVar[str]): The query counting the publications, families, grants and citations per year.
-        database (Database): The open database.
         patents (Table): The `patents` table.
         companies (Table): The `patent_companies` table.
         inventors (Table): The `patent_inventors` table.
@@ -65,7 +65,6 @@ class PatentRepository:
         classes (Table): The `patent_classifications` table.
         citations (Table): The `patent_citations` table.
         windows (Table): The `patent_windows` table.
-        logger (Logger): The repository logger.
         pager (RecordPager): The reader of the pages of the Patents & Papers tab.
 
     Notes:
@@ -117,8 +116,7 @@ class PatentRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.database = database
-        self.logger = logger if logger else getLogger(__name__)
+        super().__init__(database)
         tables = Base.metadata.tables
         self.patents: Table = tables[PatentRow.__tablename__]
         self.companies: Table = tables[PatentCompanyRow.__tablename__]
@@ -146,17 +144,6 @@ class PatentRepository:
         decomposed = unicodedata.normalize("NFKD", name.casefold())
         letters = "".join(char if char.isalnum() else " " for char in decomposed if not unicodedata.combining(char))
         return " ".join(letters.split())[:200]
-
-    async def _insert(self, connection: AsyncConnection, table: Table, rows: Sequence[RowKey]) -> None:
-        """Insert rows, the ones already stored left as they are.
-
-        Args:
-            connection (AsyncConnection): The open connection, in a transaction.
-            table (Table): The table.
-            rows (Sequence[RowKey]): The rows (the values of their columns).
-        """
-        for start in range(0, len(rows), self.CHUNK):
-            await connection.execute(upsert(table).values(rows[start : start + self.CHUNK]).on_conflict_do_nothing())
 
     def _record_row(self, record: PatentRecord) -> PatentValues:
         """Write a search row as a `patents` row.
@@ -230,6 +217,17 @@ class PatentRepository:
             owners.label("companies"),
         ]
         return cast(Select[Tuple[RecordValue, ...]], select(*columns))
+
+    async def _insert(self, connection: AsyncConnection, table: Table, rows: Sequence[RowKey]) -> None:
+        """Insert rows, the ones already stored left as they are.
+
+        Args:
+            connection (AsyncConnection): The open connection, in a transaction.
+            table (Table): The table.
+            rows (Sequence[RowKey]): The rows (the values of their columns).
+        """
+        for start in range(0, len(rows), self.CHUNK):
+            await connection.execute(upsert(table).values(rows[start : start + self.CHUNK]).on_conflict_do_nothing())
 
     ############################
     # Publicly Exposed Methods #
@@ -482,12 +480,7 @@ class PatentRepository:
         statement = select(table).order_by(table.c.company, table.c.query, table.c.after)
         if companies:
             statement = statement.where(table.c.company.in_(list(companies)))
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The patent windows cannot be read: %s", e)
-            raise StorageReadError("patent windows", str(e)) from e
+        rows = await self._fetch_mappings(statement, "patent windows", "The patent windows cannot be read")
         windows = [
             PatentWindow(
                 company=row["company"],

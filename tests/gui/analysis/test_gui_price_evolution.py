@@ -63,12 +63,12 @@ def test_the_picker_searches_and_keeps_its_checks(qtbot: QtBot) -> None:
     qtbot.addWidget(picker)
     picker.set_services(SERVICES)
 
-    picker.set_picked([2])
+    picker.set_picked_ids([2])
     picker.search_box.setText("ec2")
     picker.set_services([*SERVICES, PricedProduct(id=3, provider=CloudProvider.GCP, name="Compute Engine")])
 
-    assert picker.picked() == [2], "a service still offered keeps its check"
-    hidden = [picker.services.item(row).isHidden() for row in range(picker.services.count())]  # type: ignore[union-attr]
+    assert picker.picked_ids() == [2], "a service still offered keeps its check"
+    hidden = [picker.values.item(row).isHidden() for row in range(picker.values.count())]  # type: ignore[union-attr]
     assert hidden == [False, True, True], "the search applies to the services offered again"
     assert "Virtual Machines" in picker.text()
 
@@ -81,7 +81,7 @@ def test_the_controls_make_the_query(qtbot: QtBot, offline_loop: StorageLoop) ->
 
     assert controls.mode_box.currentData() == PriceLineMode.LIKE_FOR_LIKE.value, "like-for-like is the default"
     assert controls.unit_box.findData("other") == controls.unit_box.findData("one-time") == -1
-    controls.services.set_picked([1])
+    controls.services.set_picked_ids([1])
     controls.unit_box.setCurrentIndex(controls.unit_box.findData(PriceUnit.VCPU_HOUR.value))
     controls.region_box.setCurrentIndex(controls.region_box.findData("us-east-1"))
     controls.partial_box.setChecked(True)
@@ -148,7 +148,7 @@ def test_nothing_picked_is_not_drawn(qtbot: QtBot, offline_loop: StorageLoop) ->
     assert panel.chart.message == "Pick at least a provider, a service or a usage profile, then Draw."
     assert "draw" not in panel.requests
     assert panel.controls.draw_button.isEnabled()
-    assert panel.controls.services.services.item(0) is None
+    assert panel.controls.services.values.item(0) is None
     assert panel.controls.region_box.itemData(0) == ""
     assert panel.controls.category_box.currentData(Qt.ItemDataRole.UserRole) == ""
 

@@ -112,7 +112,7 @@ class BaseMarketplaceCrawler(BaseCloudCrawler):
             dont_filter=True,
             meta=meta or {},
             method=method,
-            json=json,
+            json=self._plain_json(json) if json is not None else None,
             headers=headers,
         )
 
@@ -314,7 +314,9 @@ class BaseMarketplaceCrawler(BaseCloudCrawler):
         self.logger.debug("Starting the marketplace crawl (resuming=%s).", resuming)
         await super().on_start(resuming=resuming)
         if not resuming:
-            self.logger.debug("Forgetting the %d software categories of a previous crawl.", len(self.software_categories))
+            self.logger.debug(
+                "Forgetting the %d software categories of a previous crawl.", len(self.software_categories)
+            )
             self.software_categories.clear()
             self.software_category_paths.clear()
 

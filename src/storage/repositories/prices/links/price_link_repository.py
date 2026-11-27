@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from logging import Logger, getLogger
+from logging import Logger
 from typing import ClassVar, Dict, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
-from sqlalchemy import Table, delete
+from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -13,18 +13,18 @@ from sqlalchemy.exc import SQLAlchemyError
 from models.cloud.prices.stored.price_link import PriceLink
 from storage.engine.database import Database
 from storage.exception import StorageWriteError
-from storage.mappers.row_store import RowStore
+from storage.internals.rows.row_key import RowKey
+from storage.repositories.base.table_repository_base import TableRepository
 from storage.repositories.internals.keys.id_key import IdKey
 from storage.repositories.prices.links.internals.links.price_link_filter import PriceLinkFilter
 from storage.repositories.prices.links.internals.links.price_link_values import PriceLinkValues
 from storage.repositories.prices.links.internals.links.product_id_update import ProductIdUpdate
-from storage.tables.base import Base
 from storage.tables.prices.links.price_link_row import PriceLinkRow
 
 type ServiceLink = Tuple[str, str, str, int]
 
 
-class PriceLinkRepository:
+class PriceLinkRepository(TableRepository[PriceLink, int]):
     """Create, read, update, delete and list the price links: the catalogue product of each priced service.
 
     Attributes:
@@ -36,10 +36,6 @@ class PriceLinkRepository:
             those linked by their row, then those linked by their service.
         LINKED_FILTER (ClassVar[str]): The SQL condition on `service_prices` keeping the prices of the products
             `:products` (by their row, or by their service).
-        database (Database): The open database.
-        table (Table): The `price_links` table.
-        rows (RowStore[PriceLink]): The single-row operations.
-        logger (Logger): The repository logger.
 
     Notes:
         A price belongs to the product of its row when it has one (`service_prices.product_id`: a curated row link,
@@ -72,11 +68,7 @@ class PriceLinkRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.logger = logger if logger else getLogger(__name__)
-        self.database = database
-        self.table: Table = Base.metadata.tables[PriceLinkRow.__tablename__]
-        self.rows = RowStore(database, self.table, PriceLink, "price link", self.logger)
-        self.logger.debug("Repository of the price links ready.")
+        super().__init__(database, PriceLinkRow.__tablename__, PriceLink, "price link", logger)
 
     ############################
     # Internal Helpers Methods #
@@ -103,84 +95,20 @@ class PriceLinkRepository:
             )
         return list(records.values())
 
+    def _key(self, link_id: int) -> RowKey:
+        """Build the primary key of a row from its key fields.
+
+        Args:
+            link_id (int): Its identifier.
+
+        Returns:
+            RowKey: The value of every primary key column.
+        """
+        return IdKey(id=link_id)
+
     ############################
     # Publicly Exposed Methods #
     ############################
-
-    async def create(self, value: PriceLink) -> PriceLink:
-        """Insert a price link (written by a person).
-
-        Args:
-            value (PriceLink): The link, its identifier left empty.
-
-        Returns:
-            PriceLink: The link, as stored.
-
-        Raises:
-            StorageWriteError: If its service, source and detail are linked already, or it cannot be written.
-        """
-        self.logger.debug("Creating a price link of %s %r.", value.provider.value, value.service)
-        created = await self.rows.create(value)
-        self.logger.info("Price link of %s %r created.", value.provider.value, value.service)
-        return created
-
-    async def read(self, link_id: int) -> Optional[PriceLink]:
-        """Read a price link.
-
-        Args:
-            link_id (int): Its identifier.
-
-        Returns:
-            Optional[PriceLink]: The link, `None` when there is none.
-
-        Raises:
-            StorageReadError: If it cannot be read.
-        """
-        self.logger.debug("Reading the price link %d.", link_id)
-        found = await self.rows.read(IdKey(id=link_id))
-        if found is None:
-            self.logger.warning("No price link %d.", link_id)
-        return found
-
-    async def update(self, value: PriceLink) -> bool:
-        """Replace a price link (that of the same identifier).
-
-        Args:
-            value (PriceLink): The link.
-
-        Returns:
-            bool: Whether it existed.
-
-        Raises:
-            StorageWriteError: If it cannot be written.
-        """
-        self.logger.debug("Updating the price link %s.", value.id)
-        updated = await self.rows.update(value)
-        if updated:
-            self.logger.info("Price link %s updated.", value.id)
-        else:
-            self.logger.warning("No price link %s to update.", value.id)
-        return updated
-
-    async def delete(self, link_id: int) -> bool:
-        """Remove a price link (its prices belong to no product until the next linking).
-
-        Args:
-            link_id (int): Its identifier.
-
-        Returns:
-            bool: Whether there was one.
-
-        Raises:
-            StorageWriteError: If it cannot be removed.
-        """
-        self.logger.debug("Deleting the price link %d.", link_id)
-        deleted = await self.rows.delete(IdKey(id=link_id))
-        if deleted:
-            self.logger.info("Price link %d deleted.", link_id)
-        else:
-            self.logger.warning("No price link %d to delete.", link_id)
-        return deleted
 
     async def list(
         self,

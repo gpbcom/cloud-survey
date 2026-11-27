@@ -234,7 +234,9 @@ class BaiduMarketplaceCrawler(BaseMarketplaceCrawler):
             or (category == self.API_CATEGORY and subcategory != self.AI_API_SUBCATEGORY)
         )
         if excluded:
-            self.logger.debug("Skipping the %s category %r > %r, it holds no software.", self.name, category, subcategory)
+            self.logger.debug(
+                "Skipping the %s category %r > %r, it holds no software.", self.name, category, subcategory
+            )
         return excluded
 
     def _detail_request(self, pid: Optional[str], priority: int) -> Optional[Request]:
@@ -516,7 +518,9 @@ class BaiduMarketplaceCrawler(BaseMarketplaceCrawler):
         if not pid or self.PRODUCT_URL.format(pid).casefold() not in self.software_categories:
             return None
         if self.page_limit is not None and len(self.requested_products) >= self.page_limit * self.DETAILS_PER_PAGE:
-            self.logger.debug("Not requesting the %s related products of %s, the page limit is reached.", self.name, pid)
+            self.logger.debug(
+                "Not requesting the %s related products of %s, the page limit is reached.", self.name, pid
+            )
             return None
         self.logger.debug("Requesting the %s products related to %s.", self.name, pid)
         return Request(

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 import re
-from logging import Logger, getLogger
+from logging import Logger
 from typing import ClassVar, Dict, List, Optional, Tuple
 
 # Third Party Imports.
@@ -21,6 +21,7 @@ from models.taxonomy.nodes.taxonomy_node import TaxonomyNode
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.internals.revisions.revision_update import RevisionUpdate
+from storage.repositories.base.repository_base import BaseRepository
 from storage.repositories.taxonomy.internals.nodes.taxonomy_node_values import TaxonomyNodeValues
 from storage.repositories.taxonomy.internals.nodes.taxonomy_payload import TaxonomyPayload
 from storage.tables.base import Base
@@ -32,18 +33,16 @@ from storage.tables.taxonomy.taxonomy_node_row import TaxonomyNodeRow
 from storage.tables.taxonomy.taxonomy_state_row import TaxonomyStateRow
 
 
-class TaxonomyRepository:
+class TaxonomyRepository(BaseRepository):
     """Create, read, update, delete and list the nodes of the unified taxonomy stored in SQL, and its revision.
 
     Attributes:
         SLUG_SEPARATORS (ClassVar[str]): The pattern of the characters replaced by a dash in a new slug.
-        database (Database): The open database.
         nodes (Table): The `taxonomy_nodes` table.
         links (Table): The `label_links` table.
         state (Table): The `taxonomy_state` table.
         labels (Table): The `source_labels` table.
         items (Tuple[Table, ...]): The tables of the categorized items (catalogue products, marketplace software).
-        logger (Logger): The repository logger.
 
     Notes:
         - The revision changes with every manual or language model edit of the taxonomy or of the labels: the writers
@@ -66,8 +65,7 @@ class TaxonomyRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.database = database
-        self.logger = logger if logger else getLogger(__name__)
+        super().__init__(database, logger)
         tables = Base.metadata.tables
         self.nodes: Table = tables[TaxonomyNodeRow.__tablename__]
         self.state: Table = tables[TaxonomyStateRow.__tablename__]
@@ -209,12 +207,12 @@ class TaxonomyRepository:
         Raises:
             StorageReadError: If the node cannot be read.
         """
-        try:
-            async with self.database.connect() as connection:
-                row = (await connection.execute(select(self.nodes).where(self.nodes.c.slug == slug))).mappings().first()
-        except SQLAlchemyError as e:
-            self.logger.error("The taxonomy node %s cannot be read: %s", slug, e)
-            raise StorageReadError(f"taxonomy node {slug}", str(e)) from e
+        row = await self._fetch_first(
+            select(self.nodes).where(self.nodes.c.slug == slug),
+            f"taxonomy node {slug}",
+            "The taxonomy node %s cannot be read",
+            slug,
+        )
         if row is None:
             self.logger.debug("No taxonomy node %s.", slug)
             return None

@@ -1,17 +1,21 @@
 from __future__ import annotations
 
 # Standard Library Imports.
+from collections import Counter
 from datetime import date
 from logging import Logger, getLogger
-from typing import Dict, List, Optional, Tuple
+from typing import ClassVar, Dict, List, Optional, Tuple
 
 # First Party Imports.
+from crawler.enums import CrawlSource
 from gui.analysis.compounding.cards.card_format import CardFormat
 from gui.analysis.compounding.charts.coefficient_chart import CoefficientRow
 from gui.analysis.drivers.charts.driver_bar_chart import DriverBar
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider
 from models.markets.charts.chart_line import ChartLine
+from models.pricing.config.pricing_config import PricingConfig
+from models.pricing.enums import PricingCard
 from models.pricing.pricing_report import PricingReport
 
 
@@ -19,14 +23,23 @@ class PricingCharts:
     """Turn a price-history report into the data of its charts (bars, lines and coefficient rows).
 
     Attributes:
+        BACKFILL (ClassVar[str]): How to read the archived past prices, which the views over the history need.
         theme (Theme): The application theme.
         format (CardFormat): The writer of the provider names and colours.
         logger (Logger): The builder logger.
 
     Notes:
-        Every chart is drawn from the same report as its table, which keeps every number: a value not computed is left
-        out of the chart only.
+        - Every chart is drawn from the same report as its table, which keeps every number: a value not computed is
+          left out of the chart only.
+        - A view left empty says why (`empty_message`): the views over the history stay empty until the stored history
+          is long enough, which the live crawls alone take years to reach.
     """
+
+    BACKFILL: ClassVar[str] = (
+        f'The live crawls start the history: read the archived past prices first with "Fill the price history" '
+        f"(every price crawl ends with it; CRAWLER_SOURCE={CrawlSource.PRICE_HISTORY_SURVEY.value}, then "
+        f"{CrawlSource.PRICE_HISTORY.value} from the command line), then run the analysis again."
+    )
 
     def __init__(self, theme: Theme, card_format: CardFormat, logger: Optional[Logger] = None) -> None:
         """Initialize the builder.
@@ -65,9 +78,62 @@ class PricingCharts:
             for provider, values in sorted(points.items(), key=lambda item: self.format.provider(item[0]))
         ]
 
+    def _longest(self, report: PricingReport) -> int:
+        """Count the months of the longest compute index.
+
+        Args:
+            report (PricingReport): The analysis.
+
+        Returns:
+            int: Its months, 0 without index.
+        """
+        return max(Counter(row.provider for row in report.index).values(), default=0)
+
     ############################
     # Publicly Exposed Methods #
     ############################
+
+    def empty_message(self, card: PricingCard, report: PricingReport, config: Optional[PricingConfig]) -> str:
+        """Say why a view of a run has nothing to draw.
+
+        Args:
+            card (PricingCard): The view.
+            report (PricingReport): The analysis.
+            config (Optional[PricingConfig]): The scope of the analysis, `None` when it cannot be read.
+
+        Returns:
+            str: What the view lacks, and what to run to fill it.
+        """
+        if config is None:
+            return "Nothing measured for this view: the configuration conf/analysis/pricing.yaml cannot be read."
+        no_index = (
+            f"The usage profile {report.profile!r} is priced at no provider: no product is matched to the concepts of "
+            f'its items. Set the language model\'s API key (e.g. ANTHROPIC_API_KEY), then "Fill the price history" '
+            f"matches the services (CRAWLER_SOURCE={CrawlSource.CORRESPOND.value} from the command line), or pick the "
+            f"compute basket."
+            if report.profile
+            else f"No compute price stored: crawl the prices first (CRAWLER_SOURCE={CrawlSource.PRICES.value})."
+        )
+        longest = (
+            f"at least {config.min_months} months, the longest stored has {self._longest(report)}. {self.BACKFILL}"
+        )
+        match card:
+            case PricingCard.CONTROLS | PricingCard.BLOCS:
+                return "No catalogue product stored: crawl the catalogues, then their prices."
+            case PricingCard.INDEX:
+                return no_index
+            case PricingCard.CHANGES:
+                return f"No stored price changed from one crawl to the next. {self.BACKFILL}"
+            case PricingCard.REACTIONS:
+                return no_index if not report.index else f"The reactions compare compute indexes of {longest}"
+            case PricingCard.BACKTEST:
+                return no_index if not report.index else f"The back-tests forecast compute indexes of {longest}"
+            case PricingCard.EVENTS:
+                days = ", ".join(event.day.isoformat() for event in config.events) or "none configured"
+                return (
+                    f"The EU Data Act study compares the egress prices of the {config.event_window_months} months "
+                    f"before and after each rule ({days}): no stored egress price spans both sides. {self.BACKFILL}"
+                )
 
     def coverage_bars(self, report: PricingReport) -> List[DriverBar]:
         """Build the bars of the price coverage of each provider.

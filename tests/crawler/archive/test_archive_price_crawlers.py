@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -13,6 +14,7 @@ from crawler.archive.aws_prices.crawler import AwsArchivePriceCrawler
 from crawler.archive.wayback_prices.crawler import WaybackPriceCrawler
 from crawler.archive.wayback_prices.enums import WaybackPriceMeta
 from crawler.cloud.base import PriceItem
+from crawler.exception import PriceDownloadError
 from models.archive.config.archive_config import ArchiveConfig
 from models.archive.config.archive_target import ArchiveTarget
 from models.archive.survey.offer_version import OfferVersion
@@ -108,6 +110,85 @@ async def test_the_archive_reads_every_region_not_read_yet_and_records_the_whole
     assert [url.split("/")[-2] for url in streamed] == ["eu-west-3"]
     assert set(crawler.price_reads) == {streamed[0], index_url}
     assert crawler.price_reads[index_url].rows == len(found)
+
+
+INDEX = "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/20261028180352/region_index.json"
+
+
+def two_files(files_at_once: int) -> AwsArchivePriceCrawler:
+    crawler = AwsArchivePriceCrawler(
+        "AmazonEC2", OfferVersion(version="20261028180352", begins=date(2026, 10, 1)), [], files_at_once=files_at_once
+    )
+    crawler.use_prices(CloudProvider.AWS, {}, 2.0)
+    return crawler
+
+
+async def test_the_region_files_of_a_version_are_read_at_once(
+    monkeypatch: pytest.MonkeyPatch, price_page: PricePage
+) -> None:
+    crawler = two_files(2)
+    started: List[str] = []
+    both = asyncio.Event()
+
+    async def lines(url: str) -> AsyncGenerator[str]:
+        started.append(url.split("/")[-2])
+        if len(started) == 2:
+            both.set()
+        await asyncio.wait_for(both.wait(), timeout=2)
+        for line in (FIXTURES / "aws-ec2-eu-west-3.csv").read_text().splitlines():
+            yield line
+
+    monkeypatch.setattr(crawler, "_stream_lines", lines)
+
+    found = prices([item async for item in crawler._parse_prices(price_page(INDEX, "aws-ec2-region-index.json", {}))])
+
+    assert sorted(started) == ["eu-west-3", "il-central-1"], "each file waited for the other to start"
+    assert {price.region for price in found} == {"eu-west-3", "il-central-1"}
+    assert crawler.price_reads[INDEX].rows == len(found), "the whole version is recorded"
+    assert crawler.price_stream_lock._value == 2
+
+
+async def test_a_share_reads_its_regions_only_and_never_records_the_whole_version(
+    monkeypatch: pytest.MonkeyPatch, price_page: PricePage
+) -> None:
+    crawler = AwsArchivePriceCrawler(
+        "AmazonEC2", OfferVersion(version="20261028180352", begins=date(2026, 10, 1)), [], share=1, shares=2
+    )
+    crawler.use_prices(CloudProvider.AWS, {}, 2.0)
+    streamed: List[str] = []
+
+    async def lines(url: str) -> AsyncGenerator[str]:
+        streamed.append(url.split("/")[-2])
+        for line in (FIXTURES / "aws-ec2-eu-west-3.csv").read_text().splitlines():
+            yield line
+
+    monkeypatch.setattr(crawler, "_stream_lines", lines)
+
+    found = prices([item async for item in crawler._parse_prices(price_page(INDEX, "aws-ec2-region-index.json", {}))])
+
+    assert found
+    assert streamed == ["il-central-1"], "the second of the two sorted regions"
+    assert INDEX not in crawler.price_reads, "the backfill records the version once every share is read"
+
+
+async def test_a_file_that_breaks_is_reported_and_the_others_are_read(
+    monkeypatch: pytest.MonkeyPatch, price_page: PricePage
+) -> None:
+    crawler = two_files(4)
+
+    async def lines(url: str) -> AsyncGenerator[str]:
+        if "il-central-1" in url:
+            raise PriceDownloadError(crawler.name, url, "connection reset")
+        for line in (FIXTURES / "aws-ec2-eu-west-3.csv").read_text().splitlines():
+            yield line
+
+    monkeypatch.setattr(crawler, "_stream_lines", lines)
+
+    found = prices([item async for item in crawler._parse_prices(price_page(INDEX, "aws-ec2-region-index.json", {}))])
+
+    assert {price.region for price in found} == {"eu-west-3"}
+    assert [url.split("/")[-2] for url in crawler.price_failures] == ["il-central-1"]
+    assert INDEX not in crawler.price_reads, "a version with a failed file is not recorded whole"
 
 
 @pytest.fixture

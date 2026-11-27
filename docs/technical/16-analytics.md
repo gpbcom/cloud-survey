@@ -36,6 +36,7 @@ The method behind the driver analysis, its targets, its criteria and its first f
   - [Building the observations](#building-the-observations)
   - [Statistical methods](#statistical-methods)
   - [Warnings](#warnings)
+- [Price comparison](#price-comparison)
 - [Errors and logging](#errors-and-logging)
 - [See also](#see-also)
 
@@ -499,6 +500,48 @@ warning board with the help of `drivers-help.yaml`:
 | `unstable` | Fewer than about 10 observations per criterion. |
 | `collinear` | Criteria moving together: their coefficients are unstable. |
 | `short-panel` | The panel holds too few providers or quarters. |
+
+## Price comparison
+
+[`PriceComparison`](../../src/analytics/pricing/compare/price_comparison.py) answers the Compare mode of the Prices
+card (`docs/analysis/price-history.md`). It is the only class of the comparison reading the database.
+
+```mermaid
+flowchart LR
+    Q[CompareQuery] --> PC[PriceComparison]
+    RC[(regions.yaml)] --> RL[RegionLocator]
+    PC --> RL
+    RL -->|RegionChoice per provider| PC
+    PC -->|item_prices by region| PCH[ProfileCostHistory]
+    PCH --> WC[WorkloadCalculator]
+    AS[(usage_assumptions)] --> WC
+    WC --> UQ[UsageQuantifier]
+    PC --> FOM[FreeOfferMatcher]
+    PC --> GC[GrowthCoster]
+    GC --> WC
+    PC --> PE[PriceEvolution]
+    PC --> PS[PriceScale]
+    PS --> R[CompareResult]
+```
+
+| Module | Role |
+|---|---|
+| [`location/region_locator.py`](../../src/analytics/pricing/location/region_locator.py) | places the stored region codes (exact, longest prefix, guesses, `global` at the sites), picks each provider's regions from the company's country, residency rule, redundancy and the year (regions opened later left out) |
+| [`costing/usage_quantifier.py`](../../src/analytics/pricing/costing/usage_quantifier.py) | an item's driver × its layered assumptions → the quantity billed in its unit, the runs rounded by the provider's billing rule |
+| [`costing/workload_calculator.py`](../../src/analytics/pricing/costing/workload_calculator.py) | the monthly (or yearly: twelve months) cost of a profile per provider and region, the free quotas deducted, partial or strict |
+| [`costing/free_offer_matcher.py`](../../src/analytics/pricing/costing/free_offer_matcher.py) | the free quotas offered on a product of an item's concept, in a convertible unit, and the sign-up credits in US dollars |
+| [`costing/assumptions_store.py`](../../src/analytics/pricing/costing/assumptions_store.py) | the assumptions in the database, seeded from the shipped file |
+| [`growth/growth_coster.py`](../../src/analytics/pricing/growth/growth_coster.py) | a growth scenario month by month: stage ramps, historical or projected prices, launch and region gaps, trials and credits |
+| [`compare/price_scale.py`](../../src/analytics/pricing/compare/price_scale.py) | the regions made one (median, cheapest, mean, dearest) and the reference index |
+| [`file_loader.py`](../../src/analytics/pricing/file_loader.py) | reads the YAML files of the comparison as their models |
+| [`optimise/candidate_finder.py`](../../src/analytics/pricing/optimise/candidate_finder.py) | every offer an item may use, matched by capability (`ProfileCostQueries.OFFER_CANDIDATES`), relaxed for packing, committed prices on demand |
+| [`optimise/dominance_filter.py`](../../src/analytics/pricing/optimise/dominance_filter.py) | leaves out the offers another beats on price and size |
+| [`optimise/ranked_enumerator.py`](../../src/analytics/pricing/optimise/ranked_enumerator.py) | the k cheapest configurations of independent items (a heap over the k smallest sums), and the spread picks |
+| [`optimise/milp_optimiser.py`](../../src/analytics/pricing/optimise/milp_optimiser.py) | the mixed-integer programme (SciPy `milp`, HiGHS): packing, commitments, one region, no-good cuts for the alternatives |
+| [`optimise/workload_optimiser.py`](../../src/analytics/pricing/optimise/workload_optimiser.py) | the Optimise mode: offers per provider in its regions, quantities billed, ranked or solved, the spread |
+| [`credibility/`](../../src/analytics/pricing/credibility) | `ReferenceImporter` (the collected reference costs into `cost_references`), `SimulatorCredibility` (the simulated cost of each use case against its references), `CredibilityDoc` (`render-credibility-doc`) |
+
+Every computation but `PriceComparison` and `ProfileCostHistory` is pure and unit tested without a database.
 
 ## Errors and logging
 

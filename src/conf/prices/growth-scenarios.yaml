@@ -1,0 +1,56 @@
+# The growth scenarios of the Prices card (Compare > Growth scenario): a company founded at a month (picked in the
+# card) growing from start-up to large corporation. Each stage runs a usage profile (Prices > Usage profiles) from a
+# month of the company's life, its cost moving from the stage before over `ramp_months`; the usage assumptions of the
+# profile's company stage apply (conf/prices/usage-assumptions.yaml).
+#
+# Before the stored history (a company founded in the past), a month is priced at the prices of that month, and a
+# provider whose service was not launched, or whose region allowed was not open, has no cost that month. Past the
+# stored history, the months are priced at the latest prices (dashed). The free tiers and the sign-up credits of each
+# provider apply from the founding, for their duration.
+#
+# redundancy: the factor multiplying a stage's cost for each redundancy (instances doubled, traffic between zones or
+#   regions); a region with fewer zones than needed is not eligible for a multi-zone deployment.
+# currencies: the US dollars of a unit of the currencies the credits are stated in.
+# credit_days: how long a credit without stated duration lasts.
+
+redundancy:
+  single-zone: 1.0
+  multi-zone: 1.9
+  multi-region: 2.3
+currencies: {USD: 1.0, EUR: 1.08, GBP: 1.27, CHF: 1.13, CNY: 0.14, JPY: 0.0067, RUB: 0.011}
+credit_days: 365
+
+scenarios:
+  - key: saas
+    title: SaaS company
+    description: A software-as-a-service company, from its minimum viable product to a global web platform.
+    horizon_months: 120
+    stages:
+      - {profile: Startup MVP SaaS, label: Start-up, start_month: 0}
+      - {profile: Scale-up SaaS on Kubernetes, label: Scale-up, start_month: 24, ramp_months: 6}
+      - {profile: Enterprise global web platform, label: Large corporation, start_month: 72, ramp_months: 12}
+  - key: e-commerce
+    title: E-commerce company
+    description: An online shop growing into a media-rich retail platform.
+    horizon_months: 120
+    stages:
+      - {profile: Startup e-commerce launch, label: Start-up, start_month: 0}
+      - {profile: SME web shop, label: Small business, start_month: 18, ramp_months: 6}
+      - {profile: Scale-up media streaming, label: Scale-up, start_month: 48, ramp_months: 12}
+      - {profile: Enterprise global web platform, label: Large corporation, start_month: 96, ramp_months: 12}
+  - key: ai
+    title: AI company
+    description: An AI start-up serving an inference API, then building a data platform and training its own models.
+    horizon_months: 96
+    stages:
+      - {profile: Startup AI inference API, label: Start-up, start_month: 0}
+      - {profile: Scale-up data platform, label: Scale-up, start_month: 24, ramp_months: 6}
+      - {profile: Enterprise ML training on GPUs, label: Large corporation, start_month: 60, ramp_months: 12}
+  - key: mobile
+    title: Mobile app company
+    description: A mobile back end growing into a B2B API platform and an enterprise data lake.
+    horizon_months: 96
+    stages:
+      - {profile: Startup mobile backend, label: Start-up, start_month: 0}
+      - {profile: Scale-up B2B API platform, label: Scale-up, start_month: 24, ramp_months: 6}
+      - {profile: Enterprise data lake, label: Large corporation, start_month: 60, ramp_months: 12}

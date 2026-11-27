@@ -78,6 +78,30 @@ class TestTimeSeriesChart:
         assert hover.index("Google") < hover.index("Others"), "the highest value first"
         assert "%" in hover
 
+    def test_a_point_without_neighbour_is_drawn_as_a_dot(self, qtbot: QtBot) -> None:
+        chart = TimeSeriesChart(Theme())
+        qtbot.addWidget(chart)
+        chart.resize(900, 400)
+        chart.set_data(
+            [ChartLine(key="a", label="A", color="#ff0000", points=[(date(2026, 11, 30), 100.0)])],
+            [],
+            "",
+            False,
+            False,
+            "one-month",
+        )
+        chart.show()
+        image = chart.grab().toImage()
+        frame = chart.zoom.frame
+        assert frame is not None
+
+        center = frame.map(chart._year(date(2026, 11, 30)), 100.0).toPoint()
+        pixel = image.pixelColor(
+            center.x() * image.width() // chart.width(), center.y() * image.height() // chart.height()
+        )
+
+        assert (pixel.red(), pixel.green(), pixel.blue()) == (255, 0, 0), "a path of one point draws nothing"
+
     def test_a_legend_click_hides_its_line(self, qtbot: QtBot) -> None:
         chart = TimeSeriesChart(Theme())
         qtbot.addWidget(chart)

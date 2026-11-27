@@ -78,7 +78,7 @@ class Chronology(BaseModel):
             return value
         seen: Set[str] = set()
         for item in value:
-            key = str(item.get("key", "")).strip() if isinstance(item, dict) else ""   # noqa: E501
+            key = str(item.get("key", "")).strip() if isinstance(item, dict) else ""  # noqa: E501
             if key and key in seen:
                 raise DuplicateKeyError("segment" if info.field_name == "segments" else "company", key)  # noqa: E501
             seen.add(key)

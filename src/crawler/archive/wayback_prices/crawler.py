@@ -72,6 +72,8 @@ class WaybackPriceCrawler(BaseCloudCrawler):
           price table) under the page's own URL, so its keys are those a live read of the page gives. Each price is
           marked `wayback`, its source the capture, `captured` its day.
         - A page whose prices load from scripts gives none: its price files are other targets (`files`).
+        - The captures are read one at a time, `request_delay_ms` apart: the archive answers a faster pace with `429`
+          (too many requests), each one costing a `retry_wait_s` wait.
         - Once the last capture requested of a snapshot is read, a `settled` item follows its prices in the stream
           (one callback sends its items in order), so the backfill merges it and records its captures at once: an
           interrupted run loses only the snapshots still being read. A snapshot whose capture failed never settles,
@@ -124,6 +126,7 @@ class WaybackPriceCrawler(BaseCloudCrawler):
         self.snapshot_sources: Dict[Tuple[str, str], List[str]] = {}
         self.price_provider = provider
         self.download_delay = config.request_delay_ms / 1000
+        self.concurrent_requests = 1
         self.max_blocked_retries = config.max_retries
         self.captures = 0
         self.logger.setLevel(self.PRICE_LOG_LEVEL)

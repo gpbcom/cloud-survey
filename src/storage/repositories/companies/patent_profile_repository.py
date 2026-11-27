@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from logging import Logger, getLogger
+from logging import Logger
 from typing import ClassVar, Optional, Tuple, cast
 
 # Third Party Imports.
@@ -17,6 +17,7 @@ from models.storage.records.record_query import RecordQuery
 from storage.engine.database import Database
 from storage.exception import StorageReadError, StorageWriteError
 from storage.mappers.record_pager import RecordPager, RecordValue
+from storage.repositories.base.repository_base import BaseRepository
 from storage.repositories.companies.internals.profiles.inventor_profile_changes import InventorProfileChanges
 from storage.repositories.companies.internals.profiles.inventor_profile_values import InventorProfileValues
 from storage.repositories.companies.internals.profiles.top_parameters import TopParameters
@@ -25,15 +26,13 @@ from storage.tables.companies.graph.assignee_profile_row import AssigneeProfileR
 from storage.tables.companies.graph.inventor_profile_row import InventorProfileRow
 
 
-class PatentProfileRepository:
+class PatentProfileRepository(BaseRepository):
     """Create, read, update, delete and list the inventor profiles, derived with the assignee profiles from patents.
 
     Attributes:
         INVENTORS (ClassVar[str]): The query deriving the inventor profiles.
         ASSIGNEES (ClassVar[str]): The query deriving the assignee profiles.
         TOP (ClassVar[int]): The classes, offices and inventors a profile lists.
-        database (Database): The open database.
-        logger (Logger): The repository logger.
         inventors (Table): The `inventor_profiles` table.
         assignees (Table): The `assignee_profiles` table.
         pager (RecordPager): The reader of the pages of the Patents & Papers tab.
@@ -129,8 +128,7 @@ class PatentProfileRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.database = database
-        self.logger = logger if logger else getLogger(__name__)
+        super().__init__(database)
         self.inventors: Table = Base.metadata.tables[InventorProfileRow.__tablename__]
         self.assignees: Table = Base.metadata.tables[AssigneeProfileRow.__tablename__]
         self.pager = RecordPager()
@@ -190,12 +188,12 @@ class PatentProfileRepository:
             StorageReadError: If the profile cannot be read.
         """
         table = self.inventors
-        try:
-            async with self.database.connect() as connection:
-                row = (await connection.execute(select(table).where(table.c.name_key == name_key))).mappings().first()
-        except SQLAlchemyError as e:
-            self.logger.error("The inventor profile %s cannot be read: %s", name_key, e)
-            raise StorageReadError("inventor profiles", str(e)) from e
+        row = await self._fetch_first(
+            select(table).where(table.c.name_key == name_key),
+            "inventor profiles",
+            "The inventor profile %s cannot be read",
+            name_key,
+        )
         if row is None:
             self.logger.debug("No inventor profile %s.", name_key)
             return None
@@ -239,13 +237,10 @@ class PatentProfileRepository:
         """
         table = self.inventors
         statement = update(table).where(table.c.name_key == profile.name_key).values(self._inventor_changes(profile))
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                result = await connection.execute(statement)
-        except SQLAlchemyError as e:
-            self.logger.error("The inventor profile %s cannot be updated: %s", profile.name_key, e)
-            raise StorageWriteError("inventor profiles", str(e)) from e
-        found = bool(result.rowcount)
+        changed = await self._write(
+            statement, "inventor profiles", "The inventor profile %s cannot be updated", profile.name_key
+        )
+        found = bool(changed)
         if found:
             self.logger.info("Inventor profile %s updated.", profile.name_key)
         else:
@@ -265,13 +260,13 @@ class PatentProfileRepository:
             StorageWriteError: If the profile cannot be deleted.
         """
         table = self.inventors
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                result = await connection.execute(delete(table).where(table.c.name_key == name_key))
-        except SQLAlchemyError as e:
-            self.logger.error("The inventor profile %s cannot be deleted: %s", name_key, e)
-            raise StorageWriteError("inventor profiles", str(e)) from e
-        found = bool(result.rowcount)
+        changed = await self._write(
+            delete(table).where(table.c.name_key == name_key),
+            "inventor profiles",
+            "The inventor profile %s cannot be deleted",
+            name_key,
+        )
+        found = bool(changed)
         if found:
             self.logger.info("Inventor profile %s deleted.", name_key)
         else:

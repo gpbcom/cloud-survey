@@ -113,6 +113,14 @@ def test_configuration(crawler: GoogleCloudMarketplaceCrawler) -> None:
     assert crawler.allowed_domains == {"cloudconsole-pa.clients6.google.com"}
 
 
+@pytest.mark.parametrize("facet", [None, "ai-machine-learning"])
+def test_the_browse_requests_can_be_scheduled(crawler: GoogleCloudMarketplaceCrawler, facet: Optional[str]) -> None:
+    request = crawler._browse_request(1, facet=facet, label="AI")
+
+    assert request.update_fingerprint()
+    assert all(type(key) is str for key in request._session_kwargs["json"])
+
+
 async def test_starts_with_every_product(crawler: GoogleCloudMarketplaceCrawler) -> None:
     [request] = [request async for request in crawler.start_requests()]
 

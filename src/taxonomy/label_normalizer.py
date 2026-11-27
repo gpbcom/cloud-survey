@@ -25,7 +25,7 @@ class LabelNormalizer:
         logger (Logger): The normalizer logger.
 
     Notes:
-        - The key is the same for the spellings of one label: case, 
+        - The key is the same for the spellings of one label: case,
           `&` / `and` / `и` / `与`, punctuation, spacing,
           English plurals (`Databases`, `DataBases`, `DATABASE` all give `database`).
         - Latin letters typed inside Cyrillic words

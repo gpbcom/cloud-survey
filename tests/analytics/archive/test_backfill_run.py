@@ -48,6 +48,34 @@ def test_without_configured_offers_every_offer_is_read_the_key_ones_first(run: A
 
     assert offers == ["AmazonS3", "AmazonEC2", "AWSLambda", "AmazonRDS"]
     assert run._offers(ArchiveConfig(aws_backfill_offers=["AmazonRDS"]), ["AmazonEC2"]) == ["AmazonRDS"]
+    key_only = ArchiveConfig(aws_key_offers=["AmazonS3", "AmazonEC2"], aws_backfill_key_offers_only=True)
+    assert run._offers(key_only, ["AWSLambda", "AmazonEC2", "AmazonS3"]) == ["AmazonS3", "AmazonEC2"]
+
+
+def test_aws_captures_are_read_after_every_other_provider(run: ArchiveBackfillRun) -> None:
+    providers = [CloudProvider.AZURE, CloudProvider.AWS, CloudProvider.GCP]
+
+    assert run._ordered(providers) == [CloudProvider.AZURE, CloudProvider.GCP, CloudProvider.AWS]
+    assert run._ordered([CloudProvider.GCP]) == [CloudProvider.GCP]
+
+
+async def test_the_internet_archive_reads_aws_pages_last(run: ArchiveBackfillRun) -> None:
+    read: List[CloudProvider] = []
+
+    async def target(provider: CloudProvider, *_: object) -> tuple[int, int]:
+        read.append(provider)
+        return 0, 0
+
+    with (
+        patch.object(run.files, "config", return_value=ArchiveConfig()),
+        patch.object(run, "_pages", return_value=[MagicMock()]),
+        patch.object(run, "_done", AsyncMock(return_value={})),
+        patch.object(run, "_disk_full", return_value=False),
+        patch.object(run, "_wayback_target", side_effect=target),
+    ):
+        await run.wayback([CloudProvider.AWS, CloudProvider.AZURE, CloudProvider.OVH])
+
+    assert read == [CloudProvider.AZURE, CloudProvider.OVH, CloudProvider.AWS]
 
 
 def test_a_version_is_bounded_by_the_next_one_merged_of_its_region(run: ArchiveBackfillRun) -> None:

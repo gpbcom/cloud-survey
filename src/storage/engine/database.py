@@ -34,7 +34,8 @@ class Database:
         engine_or_none (Optional[AsyncEngine]): The engine, `None` until `open` (and after `close`).
 
     Notes:
-        - The asyncpg connections belong to the event loop which opened them: a database is opened and closed in the
+        - The asyncpg connections belong to the event loop
+          which opened them: a database is opened and closed in the
           same event loop, each event loop (the GUI one, a crawl one) opening its own.
         - The JSON columns are written with the decimal numbers as text (the quantities of the usage profiles, the
           costs of the quotes), which their models read back as decimals.
@@ -105,6 +106,18 @@ class Database:
             raise StorageConnectionError(self.url, "the storage is not open")
         return self.engine_or_none
 
+    def connect(self) -> AsyncConnection:
+        """Get a connection of the pool, to use as `async with database.connect() as connection`.
+
+        Returns:
+            AsyncConnection: The connection, returned to the pool at the end of the `async with` block.
+
+        Raises:
+            StorageConnectionError: If the database is not open.
+        """
+        self.logger.debug("Connection to %s requested.", self.url)
+        return self.engine.connect()
+
     async def open(self, check_schema: bool = True) -> None:
         """Create the connection pool and check the database: reachable, with the schema the code expects.
 
@@ -155,15 +168,3 @@ class Database:
         engine, self.engine_or_none = self.engine_or_none, None
         await engine.dispose()
         self.logger.info("Database %s closed.", self.url)
-
-    def connect(self) -> AsyncConnection:
-        """Get a connection of the pool, to use as `async with database.connect() as connection`.
-
-        Returns:
-            AsyncConnection: The connection, returned to the pool at the end of the `async with` block.
-
-        Raises:
-            StorageConnectionError: If the database is not open.
-        """
-        self.logger.debug("Connection to %s requested.", self.url)
-        return self.engine.connect()

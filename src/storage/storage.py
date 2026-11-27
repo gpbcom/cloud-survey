@@ -43,7 +43,9 @@ from storage.repositories.metrics.provider_metric_repository import ProviderMetr
 from storage.repositories.prices.analysis.price_analysis_queries import PriceAnalysisQueries
 from storage.repositories.prices.free_tier_repository import FreeTierRepository
 from storage.repositories.prices.links.price_link_repository import PriceLinkRepository
+from storage.repositories.prices.profiles.cost_reference_repository import CostReferenceRepository
 from storage.repositories.prices.profiles.price_quote_repository import PriceQuoteRepository
+from storage.repositories.prices.profiles.usage_assumptions_repository import UsageAssumptionsRepository
 from storage.repositories.prices.profiles.usage_profile_repository import UsageProfileRepository
 from storage.repositories.prices.service_price_repository import ServicePriceRepository
 from storage.repositories.prices.sources.price_source_repository import PriceSourceRepository
@@ -101,6 +103,9 @@ class Storage:
         price_sources (PriceSourceRepository): The price sources as last read (the incremental price crawls).
         price_links (PriceLinkRepository): The catalogue product of each priced service.
         usage_profiles (UsageProfileRepository): The workloads whose cost is compared across the providers.
+        usage_assumptions (UsageAssumptionsRepository): The usage assumptions and billing rules the workloads are
+            costed under.
+        cost_references (CostReferenceRepository): The reference costs of the use cases from credible public sources.
         price_quotes (PriceQuoteRepository): The cached monthly costs of the workloads.
         price_analysis (PriceAnalysisQueries): The aggregates the price analyses read (history, unit prices, workloads).
         logger (Logger): The storage logger.
@@ -172,6 +177,8 @@ class Storage:
         self.price_sources = PriceSourceRepository(self.database)
         self.price_links = PriceLinkRepository(self.database)
         self.usage_profiles = UsageProfileRepository(self.database)
+        self.usage_assumptions = UsageAssumptionsRepository(self.database)
+        self.cost_references = CostReferenceRepository(self.database)
         self.price_quotes = PriceQuoteRepository(self.database)
         self.price_analysis = PriceAnalysisQueries(self.database)
         self.logger.debug(

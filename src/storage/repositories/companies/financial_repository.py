@@ -2,11 +2,11 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from datetime import date
-from logging import Logger, getLogger
+from logging import Logger
 from typing import ClassVar, Dict, List, Optional, Sequence, Tuple
 
 # Third Party Imports.
-from sqlalchemy import Table, delete, func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -14,12 +14,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from models.companies.enums import FinancialGranularity, FinancialMetric, FinancialSource
 from models.companies.values.financial_value import FinancialValue
 from storage.engine.database import Database
-from storage.exception import StorageReadError, StorageWriteError
-from storage.mappers.row_store import RowStore
+from storage.exception import StorageWriteError
+from storage.internals.rows.row_key import RowKey
+from storage.repositories.base.table_repository_base import TableRepository
 from storage.repositories.companies.internals.financials.financial_line_key import FinancialLineKey
 from storage.repositories.companies.internals.financials.financial_line_update import FinancialLineUpdate
 from storage.repositories.companies.internals.financials.financial_line_values import FinancialLineValues
-from storage.tables.base import Base
 from storage.tables.companies.financials.company_financial_row import CompanyFinancialRow
 
 type FinancialKey = Tuple[str, str, date, str, str]
@@ -27,17 +27,15 @@ type DocumentKey = Tuple[str, str, date]
 type Document = Tuple[FinancialSource, Optional[str], Optional[str]]
 
 
-class CompanyFinancialRepository:
+class CompanyFinancialRepository(
+    TableRepository[FinancialValue, str, FinancialMetric, date, FinancialGranularity, FinancialSource]
+):
     """Read and write the statement lines of the companies, one per company, line, period and source.
 
     Attributes:
         CHUNK (ClassVar[int]): The rows written per statement.
         PREFERENCE (ClassVar[Tuple[FinancialSource, ...]]): The sources from the least to the most trusted (the
             document of a line is that of its most trusted source).
-        database (Database): The open database.
-        table (Table): The `company_financials` table.
-        rows (RowStore[FinancialValue]): The single-line operations on the table.
-        logger (Optional[Logger]): The repository logger.
 
     Notes:
         A line is identified by its company, metric, period end, granularity and source: a crawl rewrites the
@@ -60,111 +58,43 @@ class CompanyFinancialRepository:
             database (Database): The open database.
             logger (Optional[Logger]): The repository logger.
         """
-        self.database = database
-        self.logger = logger if logger else getLogger(__name__)
-        self.table: Table = Base.metadata.tables[CompanyFinancialRow.__tablename__]
-        self.rows = RowStore(database, self.table, FinancialValue, "company financial line")
-        self.logger.debug("Repository of the company financials ready.")
+        super().__init__(database, CompanyFinancialRow.__tablename__, FinancialValue, "company financial line")
+
+    ############################
+    # Internal Helpers Methods #
+    ############################
+
+    def _key(
+        self,
+        company: str,
+        metric: FinancialMetric,
+        period_end: date,
+        granularity: FinancialGranularity,
+        source: FinancialSource,
+    ) -> RowKey:
+        """Build the primary key of a row from its key fields.
+
+        Args:
+            company (str): The company.
+            metric (FinancialMetric): The line.
+            period_end (date): The last day of the period.
+            granularity (FinancialGranularity): The period length.
+            source (FinancialSource): The source.
+
+        Returns:
+            RowKey: The value of every primary key column.
+        """
+        return FinancialLineKey(
+            company=company,
+            metric=metric.value,
+            period_end=period_end,
+            granularity=granularity.value,
+            source=source.value,
+        )
 
     ############################
     # Publicly Exposed Methods #
     ############################
-
-    async def create(self, value: FinancialValue) -> FinancialValue:
-        """Insert one statement line.
-
-        Args:
-            value (FinancialValue): The line.
-
-        Returns:
-            FinancialValue: The line, as stored.
-
-        Raises:
-            StorageWriteError: If a line has the same company, metric, period end, granularity and source.
-        """
-        self.logger.debug("Creating the %s %s line of %s.", value.source.value, value.metric.value, value.company)
-        return await self.rows.create(value)
-
-    async def read(
-        self,
-        company: str,
-        metric: FinancialMetric,
-        period_end: date,
-        granularity: FinancialGranularity,
-        source: FinancialSource,
-    ) -> Optional[FinancialValue]:
-        """Read one statement line.
-
-        Args:
-            company (str): The company.
-            metric (FinancialMetric): The line.
-            period_end (date): The last day of the period.
-            granularity (FinancialGranularity): The period length.
-            source (FinancialSource): The source.
-
-        Returns:
-            Optional[FinancialValue]: The line, `None` when there is none.
-
-        Raises:
-            StorageReadError: If the line cannot be read.
-        """
-        return await self.rows.read(
-            FinancialLineKey(
-                company=company,
-                metric=metric.value,
-                period_end=period_end,
-                granularity=granularity.value,
-                source=source.value,
-            )
-        )
-
-    async def update(self, value: FinancialValue) -> bool:
-        """Replace one statement line (that of the same company, metric, period end, granularity and source).
-
-        Args:
-            value (FinancialValue): The line.
-
-        Returns:
-            bool: Whether the line existed (none is created otherwise).
-
-        Raises:
-            StorageWriteError: If the line cannot be written.
-        """
-        self.logger.debug("Updating the %s %s line of %s.", value.source.value, value.metric.value, value.company)
-        return await self.rows.update(value)
-
-    async def delete(
-        self,
-        company: str,
-        metric: FinancialMetric,
-        period_end: date,
-        granularity: FinancialGranularity,
-        source: FinancialSource,
-    ) -> bool:
-        """Delete one statement line.
-
-        Args:
-            company (str): The company.
-            metric (FinancialMetric): The line.
-            period_end (date): The last day of the period.
-            granularity (FinancialGranularity): The period length.
-            source (FinancialSource): The source.
-
-        Returns:
-            bool: Whether a line was deleted.
-
-        Raises:
-            StorageWriteError: If the line cannot be deleted.
-        """
-        return await self.rows.delete(
-            FinancialLineKey(
-                company=company,
-                metric=metric.value,
-                period_end=period_end,
-                granularity=granularity.value,
-                source=source.value,
-            )
-        )
 
     async def upsert(self, values: Sequence[FinancialValue]) -> int:
         """Write statement lines, replacing those of the same company, line, period and source.
@@ -256,15 +186,14 @@ class CompanyFinancialRepository:
             self.logger.warning("No %s line for %s: its stored lines are kept.", source.value, company)
             return 0
         table = self.table
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                removed = await connection.execute(
-                    delete(table).where(table.c.company == company, table.c.source == source.value)
-                )
-        except SQLAlchemyError as e:
-            self.logger.error("The %s lines of %s cannot be replaced: %s", source.value, company, e)
-            raise StorageWriteError("company financials", str(e)) from e
-        self.logger.debug("%d stored %s lines of %s removed.", removed.rowcount, source.value, company)
+        removed = await self._write(
+            delete(table).where(table.c.company == company, table.c.source == source.value),
+            "company financials",
+            "The %s lines of %s cannot be replaced",
+            source.value,
+            company,
+        )
+        self.logger.debug("%d stored %s lines of %s removed.", removed, source.value, company)
         return await self.upsert(values)
 
     async def delete_source(self, company: str, source: FinancialSource) -> int:
@@ -281,15 +210,13 @@ class CompanyFinancialRepository:
             StorageWriteError: If the lines cannot be deleted.
         """
         table = self.table
-        try:
-            async with self.database.connect() as connection, connection.begin():
-                removed = await connection.execute(
-                    delete(table).where(table.c.company == company, table.c.source == source.value)
-                )
-        except SQLAlchemyError as e:
-            self.logger.error("The %s lines of %s cannot be deleted: %s", source.value, company, e)
-            raise StorageWriteError("company financials", str(e)) from e
-        count = int(removed.rowcount or 0)
+        count = await self._write(
+            delete(table).where(table.c.company == company, table.c.source == source.value),
+            "company financials",
+            "The %s lines of %s cannot be deleted",
+            source.value,
+            company,
+        )
         if count:
             self.logger.info("%d %s lines of %s deleted.", count, source.value, company)
         else:
@@ -315,12 +242,9 @@ class CompanyFinancialRepository:
         statement = select(
             table.c.company, table.c.metric, table.c.period_end, table.c.source, table.c.source_url, table.c.note
         ).where(table.c.company.in_(list(companies)))
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).all()
-        except SQLAlchemyError as e:
-            self.logger.error("The documents of the company financials cannot be read: %s", e)
-            raise StorageReadError("company financials", str(e)) from e
+        rows = await self._fetch_rows(
+            statement, "company financials", "The documents of the company financials cannot be read"
+        )
         documents: Dict[DocumentKey, Document] = {}
         for company, metric, end, source, url, note in rows:
             key = (str(company), str(metric), end)
@@ -351,12 +275,7 @@ class CompanyFinancialRepository:
         if companies:
             statement = statement.where(table.c.company.in_(list(companies)))
         statement = statement.offset(offset).limit(limit)
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The company financials cannot be read: %s", e)
-            raise StorageReadError("company financials", str(e)) from e
+        rows = await self._fetch_mappings(statement, "company financials", "The company financials cannot be read")
         values = [
             FinancialValue(**{key: row[key] for key in FinancialValue.model_fields if key in row}) for row in rows
         ]

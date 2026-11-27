@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard Library Imports.
 from datetime import datetime
-from logging import Logger, getLogger
+from logging import Logger
 from typing import AsyncIterator, ClassVar, Dict, List, Optional, Sequence, Set, Tuple, cast
 
 # Third Party Imports.
@@ -49,6 +49,7 @@ from storage.exception import StorageLockError, StorageReadError, StorageWriteEr
 from storage.internals.items.item_version_values import ItemVersionValues
 from storage.mappers.item_mapper import ItemMapper, RowValue
 from storage.mappers.item_query_builder import ItemQueryBuilder
+from storage.repositories.base.repository_base import BaseRepository
 from storage.repositories.dataset_repository import DatasetRepository
 from storage.repositories.internals.items.item_query_reset import ItemQueryReset
 from storage.repositories.internals.items.service_categories_update import ServiceCategoriesUpdate
@@ -60,14 +61,13 @@ from storage.writer.crawl_recorder import CrawlRecorder
 from storage.writer.item_writer import ItemWriter
 
 
-class ItemRepository[T: CategorizedItem]:
+class ItemRepository[T: CategorizedItem](BaseRepository):
     """Read and write the stored items of a kind (catalogue products or marketplace software).
 
     Attributes:
         STREAM_SIZE (ClassVar[int]): The number of rows read from the server at a time.
         LABEL_LIMIT (ClassVar[int]): The largest number of source labels counted for the picker, the most frequent
             first.
-        database (Database): The open database.
         mapper (ItemMapper[T]): The converter of the items to rows.
         builder (ItemQueryBuilder): The translator of the page queries into SQL.
         kind (DatasetKind): What the items are.
@@ -75,7 +75,6 @@ class ItemRepository[T: CategorizedItem]:
         lock (DatasetLock): The lock keeping the writes by hand and the imports away from a running crawl.
         recorder (CrawlRecorder): The recorder of the imports and of the changes made by hand.
         categorizer (ItemCategorizer): The categorizer of the items in the unified taxonomy.
-        logger (Logger): The repository logger.
 
     Notes:
         - The crawls write through `writer` (dated from the stored items).
@@ -111,11 +110,10 @@ class ItemRepository[T: CategorizedItem]:
             categorizer (Optional[ItemCategorizer]): The categorizer shared by the repositories of a storage, a new
                 one when not given.
         """
-        self.database = database
+        super().__init__(database, logger)
         self.mapper = mapper
         self.builder = ItemQueryBuilder(mapper.table)
         self.kind = kind
-        self.logger = logger if logger else getLogger(__name__)
         self.datasets = DatasetRepository(database)
         self.lock = DatasetLock()
         self.recorder = CrawlRecorder()
@@ -383,16 +381,13 @@ class ItemRepository[T: CategorizedItem]:
         Raises:
             StorageReadError: If the item cannot be read.
         """
-        try:
-            async with self.database.connect() as connection:
-                row = (
-                    (await connection.execute(self._selection().where(self.mapper.table.c.id == item_id)))
-                    .mappings()
-                    .first()
-                )
-        except SQLAlchemyError as e:
-            self.logger.error("The %s item %d cannot be read: %s", self.kind.value, item_id, e)
-            raise StorageReadError(f"{self.kind.value} item {item_id}", str(e)) from e
+        row = await self._fetch_first(
+            self._selection().where(self.mapper.table.c.id == item_id),
+            f"{self.kind.value} item {item_id}",
+            "The %s item %d cannot be read",
+            self.kind.value,
+            item_id,
+        )
         if row is None:
             self.logger.debug("No %s item %d.", self.kind.value, item_id)
             return None
@@ -422,12 +417,13 @@ class ItemRepository[T: CategorizedItem]:
             .where(versions.c.item_id == item_id)
             .order_by(versions.c.recorded_at.desc(), versions.c.crawl_id.desc())
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The versions of the %s item %d cannot be read: %s", self.kind.value, item_id, e)
-            raise StorageReadError(f"versions of the {self.kind.value} item {item_id}", str(e)) from e
+        rows = await self._fetch_mappings(
+            statement,
+            f"versions of the {self.kind.value} item {item_id}",
+            "The versions of the %s item %d cannot be read",
+            self.kind.value,
+            item_id,
+        )
         read: List[ItemVersion] = []
         for row in rows:
             try:
@@ -621,12 +617,9 @@ class ItemRepository[T: CategorizedItem]:
             .where(table.c.id == any_(bindparam("item_ids", list(item_ids), type_=ARRAY(BigInteger))))
             .order_by(table.c.id)
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("%d %s items cannot be read: %s", len(item_ids), self.kind.value, e)
-            raise StorageReadError(f"{self.kind.value} items", str(e)) from e
+        rows = await self._fetch_mappings(
+            statement, f"{self.kind.value} items", "%d %s items cannot be read", len(item_ids), self.kind.value
+        )
         if len(rows) < len(set(item_ids)):
             self.logger.warning(
                 "%d of the %d %s items asked do not exist.",
@@ -1071,12 +1064,9 @@ class ItemRepository[T: CategorizedItem]:
             .group_by(column("slug", String))
             .order_by(count.desc(), column("slug", String))
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).all()
-        except SQLAlchemyError as e:
-            self.logger.error("The %s categories cannot be counted: %s", self.kind.value, e)
-            raise StorageReadError(f"{self.kind.value} categories", str(e)) from e
+        rows = await self._fetch_rows(
+            statement, f"{self.kind.value} categories", "The %s categories cannot be counted", self.kind.value
+        )
         counts = {str(name): int(total) for name, total in rows}
         self.logger.debug("%d %s taxonomy nodes counted.", len(counts), self.kind.value)
         return counts
@@ -1118,12 +1108,9 @@ class ItemRepository[T: CategorizedItem]:
             .order_by(count.desc(), group)
             .limit(self.LABEL_LIMIT)
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The %s source labels cannot be counted: %s", self.kind.value, e)
-            raise StorageReadError(f"{self.kind.value} source labels", str(e)) from e
+        rows = await self._fetch_mappings(
+            statement, f"{self.kind.value} source labels", "The %s source labels cannot be counted", self.kind.value
+        )
         counts = [LabelCount.model_validate(dict(row)) for row in rows]
         self.logger.debug("%d %s source labels counted.", len(counts), self.kind.value)
         return counts
@@ -1144,12 +1131,12 @@ class ItemRepository[T: CategorizedItem]:
             .where(table.c.deleted_at.is_(None))
             .group_by(table.c.provider)
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).all()
-        except SQLAlchemyError as e:
-            self.logger.error("The unclassified %s items cannot be counted: %s", self.kind.value, e)
-            raise StorageReadError(f"unclassified {self.kind.value} items", str(e)) from e
+        rows = await self._fetch_rows(
+            statement,
+            f"unclassified {self.kind.value} items",
+            "The unclassified %s items cannot be counted",
+            self.kind.value,
+        )
         counts = [
             UnclassifiedCount(provider=CloudProvider(provider), kind=self.kind, total=total, unclassified=other)
             for provider, total, other in rows
@@ -1187,12 +1174,12 @@ class ItemRepository[T: CategorizedItem]:
             .order_by(table.c.id)
             .limit(limit)
         )
-        try:
-            async with self.database.connect() as connection:
-                rows = (await connection.execute(statement)).mappings().all()
-        except SQLAlchemyError as e:
-            self.logger.error("The unclassified %s items cannot be read: %s", self.kind.value, e)
-            raise StorageReadError(f"unclassified {self.kind.value} items", str(e)) from e
+        rows = await self._fetch_mappings(
+            statement,
+            f"unclassified {self.kind.value} items",
+            "The unclassified %s items cannot be read",
+            self.kind.value,
+        )
         items = [self._stored(row) for row in rows]
         self.logger.debug("%d unclassified %s items read after %d.", len(items), self.kind.value, after)
         return items

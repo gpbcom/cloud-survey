@@ -78,7 +78,9 @@ class WorldBankCrawler(BaseMarketsCrawler):
         """
         members = [member for area in self.catalog.areas if area.kind is AreaKind.UNION for member in area.members]
         countries = [area.key for area in self.catalog.areas if area.kind is AreaKind.COUNTRY]
-        self.logger.debug("Gathered %d union members and %d countries from the catalogue.", len(members), len(countries))
+        self.logger.debug(
+            "Gathered %d union members and %d countries from the catalogue.", len(members), len(countries)
+        )
         return [*dict.fromkeys(members + countries)]
 
     ############################

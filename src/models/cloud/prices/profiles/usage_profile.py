@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 # First Party Imports.
 from models.cloud.enums import CompanySegment, PriceOrigin
 from models.cloud.prices.exception import (
+    InvalidAssumptionsError,
     InvalidDescriptionError,
     InvalidEditedError,
     InvalidEmployeesError,
@@ -19,6 +20,7 @@ from models.cloud.prices.exception import (
     PriceCheckError,
 )
 from models.cloud.prices.price_field_check import PriceFieldCheck, RawValue
+from models.cloud.prices.profiles.usage_assumptions import UsageAssumptions
 from models.cloud.prices.profiles.usage_item import UsageItem
 
 
@@ -34,6 +36,7 @@ class UsageProfile(BaseModel):
         items (List[UsageItem]): Its consumptions per month.
         origin (PriceOrigin): Who wrote it.
         edited (bool): Whether a person changed it.
+        assumptions (Optional[UsageAssumptions]): Its own usage assumptions, over those of the company stage.
     """
 
     CHECK: ClassVar[PriceFieldCheck] = PriceFieldCheck()
@@ -47,6 +50,7 @@ class UsageProfile(BaseModel):
     items: List[UsageItem] = Field(default_factory=list, description="Its consumptions per month.")
     origin: PriceOrigin = Field(default=PriceOrigin.USER, description="Who wrote it.")
     edited: bool = Field(default=False, description="Whether a person changed it.")
+    assumptions: Optional[UsageAssumptions] = Field(default=None, description="Its own usage assumptions.")
 
     @field_validator("name", mode="before")
     def validate_name(cls, value: RawValue) -> RawValue:
@@ -176,3 +180,23 @@ class UsageProfile(BaseModel):
             return cls.CHECK.flag(value)
         except PriceCheckError as e:
             raise InvalidEditedError(e.value, e.expected) from e
+
+    @field_validator("assumptions", mode="before")
+    def validate_assumptions(cls, value: RawValue) -> RawValue:
+        """Validate the raw profile assumptions: a mapping, or nothing.
+
+        Args:
+            value (RawValue): The raw profile assumptions.
+
+        Returns:
+            RawValue: The checked profile assumptions (validated by their model afterwards).
+
+        Raises:
+            InvalidAssumptionsError: If it is not a mapping, or nothing.
+        """
+        if value is None or isinstance(value, UsageAssumptions):
+            return value
+        try:
+            return cls.CHECK.mapping(value)
+        except PriceCheckError as e:
+            raise InvalidAssumptionsError(e.value, e.expected) from e

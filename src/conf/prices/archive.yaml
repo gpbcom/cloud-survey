@@ -17,7 +17,7 @@
 # reader only (their pages already give the live keys).
 
 cdx_url: https://web.archive.org/cdx/search/cdx
-request_delay_ms: 1500
+request_delay_ms: 4000
 retry_wait_s: 45
 max_retries: 4
 max_urls: 1000
@@ -29,6 +29,16 @@ aws_key_offers: [AmazonEC2, AmazonS3, AmazonRDS, AWSLambda, AmazonCloudFront, AW
 # step of 0 every AWS version and every Internet Archive capture whose content changed (one a day at most). What is
 # already read is skipped. It stops while the disk of the database has less than `min_free_disk_gb` free.
 aws_backfill_offers: []
+# Without offers listed above, only the key offers (`aws_key_offers`): the analyses read no other AWS offer, and the
+# other ~265 offers hold ~3,700 versions. Set it to false to read every offer.
+aws_backfill_key_offers_only: true
+# The worker processes reading the region files of an AWS version together, each on a processor core of its own
+# (turning the millions of rows of an EC2 version into prices is the slow part), the files each downloads at the same
+# time, and the wait before each: the AWS archive is static files on Amazon's CDN (the Internet Archive keeps
+# `request_delay_ms`). Each file is streamed, never held whole.
+aws_workers: 8
+aws_files_at_once: 2
+aws_request_delay_ms: 200
 aws_backfill_regions: []
 aws_backfill_step_months: 0
 wayback_step_months: 0
