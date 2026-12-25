@@ -213,7 +213,7 @@ The products and software tables never load a whole dataset. Both models derive 
 | Constant / member | Value | Role |
 |---|---|---|
 | `PAGE_SIZE` | 200 | Rows read per query (`ItemQuery.offset`, `limit`). |
-| `MAX_PAGES` | 8 | Pages kept in the [`PageCache`](../../src/gui/paging/page/page_cache.py#L9), an LRU `OrderedDict` with `fresh` and `pending` sets. |
+| `MAX_PAGES` | 8 | Pages kept in the [`PageCache`](../../src/gui/paging/page/cache.py#L9), an LRU `OrderedDict` with `fresh` and `pending` sets. |
 | `generation` | counter | Increased by [`set_query`](../../src/gui/paging/page/paged_table_model.py#L168) and [`refresh`](../../src/gui/paging/page/paged_table_model.py#L183): a page answering an older generation is dropped in [`_on_page`](../../src/gui/paging/page/paged_table_model.py#L108). |
 
 ```mermaid
@@ -261,12 +261,12 @@ flowchart TB
 | Products | built in `MainWindow` | [`Dashboard`](../../src/gui/widgets/dashboard/dashboard.py#L30) (a `SectionStack`: provider bar chart, stat cards, catalogue trends `ChartPanel`), the products table, `ProductDetails` |
 | Marketplaces | [`MarketplaceView`](../../src/gui/marketplace/widgets/marketplace_view.py#L63) | `DomainBarChart`, trends `ChartPanel`, `SoftwareTableModel` table, `SoftwareDetails`, `AdvancedSoftwareFilters`, its own `ItemActions` and `SelectionActions` |
 | Statistics | [`StatisticsView`](../../src/gui/statistics/view/statistics_view.py#L35) | `PerimeterPanel`, share bars, trends `ChartPanel`, `MarketSizeChart`; assembles locally with `ChartAssembler` and `StatisticsSeries` |
-| Analysis | [`AnalysisView`](../../src/gui/analysis/analysis_view.py#L24) | Six preset charts and the rise-drivers sections |
-| Correspondences | [`CorrespondenceView`](../../src/gui/correspondence/correspondence_view.py#L67) | Diagram or coverage matrix, filters, concept details |
+| Analysis | [`AnalysisView`](../../src/gui/analysis/view.py#L24) | Six preset charts and the rise-drivers sections |
+| Correspondences | [`CorrespondenceView`](../../src/gui/correspondence/view.py#L67) | Diagram or coverage matrix, filters, concept details |
 
 The Dashboard, the Logs and the Categories manager are not tabs: the Dashboard sits above the products table, the
 Logs are a bottom dock, and the Categories manager is a dialog of the Taxonomy menu.
-[`TaxonomyCache`](../../src/gui/taxonomy/taxonomy_cache.py#L18) shares the taxonomy between the views (signal
+[`TaxonomyCache`](../../src/gui/taxonomy/cache.py#L18) shares the taxonomy between the views (signal
 `changed`).
 
 ## Charts
@@ -353,25 +353,26 @@ chosen provider and one row per concept, grouped by taxonomy domain:
 - `DiagramLayout`, `DiagramHeader`, `DiagramLegend`, `DiagramScrollArea`;
 - signals `laid_out`, `concept_selected`, `service_selected`.
 
-[`CoverageMatrix`](../../src/gui/correspondence/coverage/coverage_matrix.py#L18) shows, for each pair of providers,
+[`CoverageMatrix`](../../src/gui/correspondence/coverage/matrix.py#L18) shows, for each pair of providers,
 the share of one's services with an equivalent at the other (`pair_selected` opens the comparison). "Match with AI"
-([`CorrespondenceView.match`](../../src/gui/correspondence/correspondence_view.py#L793)) submits a `ServiceMatcher`
+([`CorrespondenceView.match`](../../src/gui/correspondence/view.py#L793)) submits a `ServiceMatcher`
 job to the storage thread (see [15-llm-layer.md](15-llm-layer.md)). `ConceptDetails` and `ConceptEditor` rename,
 merge, delete and edit concepts and members.
 
 ## Analysis tab
 
-[`AnalysisView`](../../src/gui/analysis/analysis_view.py#L24) holds six preset `ChartPanel` + `StoredChartController`
+[`AnalysisView`](../../src/gui/analysis/view.py#L24) holds six preset `ChartPanel` + `StoredChartController`
 pairs (positioning, rank race, blocs, publishers, domain trends, audience) and the rise-drivers sections.
-[`DriversPanel`](../../src/gui/analysis/drivers/drivers_panel.py#L55) refreshes the metrics when a dataset was written,
+[`DriversPanel`](../../src/gui/analysis/drivers/panel.py#L55) refreshes the metrics when a dataset was written,
 then runs `DriverAnalysis.run` and `DriverPanel.build` with `asyncio.to_thread`. Its subpackages are `controls/`
 (`DriverControls`, `RoleLegend`), `charts/` (`DriverBarChart`, `DriverScatterChart`, `DriverScatterGrid`) and `notes/`
 (`ColumnGuide`, `HelpChip`, `WarningBoard`).
 
-The **Prices** card ([`PricesCard`](../../src/gui/analysis/prices/prices_card.py)) holds every price of the tab, one
-mode shown at a time: Compare ([`ComparePanel`](../../src/gui/analysis/prices/compare/compare_panel.py): its
+The **Prices** card ([`PricesCard`](../../src/gui/analysis/prices/card.py)) holds every price of the tab, one
+mode shown at a time: Compare ([`ComparePanel`](../../src/gui/analysis/prices/compare/panel.py): its
 `CompareControls` in a `CollapsibleBar`, a `TimeSeriesChart` with its legend at the side, then a `ChartDrawer` that
-folds the table and `ProviderNotes` (a ranking and a tab per provider) as two tabs behind one toggle), Evolution
+folds the table and `ProviderNotes` (a ranking, a "FinOps levers" matrix written by `LeverNotes`, and a tab per
+provider) as two tabs behind one toggle; the FinOps levers menu of `CompareControls` sets `CompareQuery.levers`), Evolution
 (`PriceEvolutionPanel`) and Indicators (`PricingPanel`, its views chart drawers with legends). The hint and the
 glossary button sit on the mode bar's row. In the scrolled column, `PricesCard` follows the viewport's height and
 grows the chart of the mode shown until its section is one screen tall (`CHART_HEIGHT` 420 px at least). Focus hides
@@ -379,9 +380,9 @@ every row but the chart (`_on_focus`: the mode row, the controls, `ChartDrawer.s
 `ChartWindow.set_focused` for the window's header and margins). A floating button or Esc brings them back. The
 `GlossaryPane` floats over the card's right edge. Every `InfoButton` and table header shows a `DefinitionHtml`
 popover. The **Usage assumptions** panel
-([`AssumptionsDialog`](../../src/gui/analysis/prices/assumptions/assumptions_dialog.py)) edits the defaults, the
+([`AssumptionsDialog`](../../src/gui/analysis/prices/assumptions/dialog.py)) edits the defaults, the
 stages, the profiles' and items' assumptions (`AssumptionsForm`, `ItemUsageTable`) and the billing rules
-(`BillingRulesTable`), previews the quantities billed, and saves to the database through the storage loop.
+(`BillingRulesTable`), the negotiated discounts and sustained-use rules (`DiscountsTable`, `SustainedUseTable`, tab "FinOps levers"), previews the quantities billed, and saves to the database through the storage loop.
 
 ## Selection, export and editing
 
@@ -390,7 +391,7 @@ stages, the profiles' and items' assumptions (`AssumptionsForm`, `ItemUsageTable
 | [`ItemActions[T, R]`](../../src/gui/editing/item_actions.py#L32) | New (Ctrl+N), Edit (F2), Delete (Del). Resolves the selected row ranges to item ids in the storage thread, so a selection may cover rows never read. |
 | [`ItemEditorDialog[T]`](../../src/gui/editing/dialogs/item_editor_dialog.py#L20), [`BulkEditDialog`](../../src/gui/editing/dialogs/bulk_edit_dialog.py#L17), `FieldEditors` | One item's form, or the bulk form changing only the ticked fields. |
 | [`SelectionActions[T, R]`](../../src/gui/selection/bulk/selection_actions.py#L31) | "Select…" (Ctrl+Shift+A): opens the dialog, then FILTER (emits an `ItemQuery` for the table), EXPORT or DELETE. |
-| [`BulkSelectDialog[T]`](../../src/gui/selection/bulk/bulk_select_dialog.py#L40) | Criteria pickers (providers, categories, audiences, deliveries, texts, dates) and a live server-side count, generation-guarded. |
+| [`BulkSelectDialog[T]`](../../src/gui/selection/bulk/select_dialog.py#L40) | Criteria pickers (providers, categories, audiences, deliveries, texts, dates) and a live server-side count, generation-guarded. |
 | [`ItemExporter[T]`](../../src/storage/exporter/item_exporter.py#L24) | Streams the matching items (`ItemRepository.stream`, 2000 per batch with `yield_per`) into a `.part` file, renamed when complete. CSV, JSON or JSON lines. |
 
 ```mermaid

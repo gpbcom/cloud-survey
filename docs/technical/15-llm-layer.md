@@ -29,23 +29,23 @@ The layer is plain [LangChain](https://python.langchain.com/) (`ChatAnthropic`, 
 | Component | File | Role |
 |---|---|---|
 | [`LLMSettingsLoader`](../../src/llm/settings_loader.py#L19) | `llm/settings_loader.py` | Reads [`conf/llm.yaml`](../../src/conf/llm.yaml), or `$CRAWLER_LLM_CONFIG`. A missing file gives empty settings. |
-| [`LLMSettings`](../../src/models/configuration/llm/llm_settings.py#L16) | `models/configuration/llm/` | `llm`, `llm_routing`, `llm_budget`, `batch_size` (1–200, default 50), `after_crawl` |
+| [`LLMSettings`](../../src/models/configuration/llm/settings.py#L16) | `models/configuration/llm/` | `llm`, `llm_routing`, `llm_budget`, `batch_size` (1–200, default 50), `after_crawl` |
 | [`LLMRoutingConfig`](../../src/models/configuration/llm/routing/llm_routing_config.py#L16) | `models/configuration/llm/routing/` | profiles, default profile, task routes, [`resolve()`](../../src/models/configuration/llm/routing/llm_routing_config.py#L67) |
 | [`LLMConfiguration`](../../src/models/configuration/llm/model/llm_configuration.py#L15) | `models/configuration/llm/model/` | provider, model, key (a `SecretStr` read from the named variable), limits, prices |
-| [`BaseFactory`](../../src/llm/base/base_factory.py#L16) | `llm/base/` | the base of the factories, generic over its key, its product and its builders' arguments: finds the builder of a key, refuses a missing one with the factory's error (also the base of `CrawlerFactory`) |
+| [`BaseFactory`](../../src/llm/base/factory.py#L16) | `llm/base/` | the base of the factories, generic over its key, its product and its builders' arguments: finds the builder of a key, refuses a missing one with the factory's error (also the base of `CrawlerFactory`) |
 | [`ChatModelFactory`](../../src/llm/chat_model_factory.py#L23) | `llm/chat_model_factory.py` | builds the LangChain chat model, structured output, cached system prompt |
 | [`UsageMeter`](../../src/llm/usage_meter.py#L16) | `llm/usage_meter.py` | token counts, cost, budget check |
-| [`BaseLLMTask`](../../src/llm/base/base_task.py#L31) | `llm/base/` | the base of the tasks, generic over its answer, its prompt writer and its run arguments: `run`, `is_configured`, budget check, calls, usage records |
+| [`BaseLLMTask`](../../src/llm/base/task.py#L31) | `llm/base/` | the base of the tasks, generic over its answer, its prompt writer and its run arguments: `run`, `is_configured`, budget check, calls, usage records |
 | [`LabelTranslator`](../../src/llm/tasks/label_translator.py#L22) | `llm/tasks/` | task `label_translation` |
 | [`ItemClassifier`](../../src/llm/tasks/item_classifier.py#L26) | `llm/tasks/` | task `item_classification` |
 | [`ServiceMatcher`](../../src/llm/tasks/correspondence/service_matcher.py#L23) | `llm/tasks/correspondence/` | task `service_correspondence` |
-| [`BasePrompt`](../../src/llm/base/base_prompt.py#L20) | `llm/base/` | reads [`prompts.yaml`](../../src/conf/taxonomy/prompts.yaml) once, gives each task its instructions |
-| [`TaxonomyPrompt`](../../src/llm/tasks/taxonomy_prompt.py#L17), [`CorrespondencePrompt`](../../src/llm/tasks/correspondence/correspondence_prompt.py#L16) | prompts | system prompts from [`prompts.yaml`](../../src/conf/taxonomy/prompts.yaml), plus the user messages of each batch |
-| [`LlmUsageRepository`](../../src/storage/repositories/llm/llm_usage_repository.py#L19) | storage | `record` and `spent` |
+| [`BasePrompt`](../../src/llm/base/prompt.py#L20) | `llm/base/` | reads [`prompts.yaml`](../../src/conf/taxonomy/prompts.yaml) once, gives each task its instructions |
+| [`TaxonomyPrompt`](../../src/llm/tasks/taxonomy_prompt.py#L17), [`CorrespondencePrompt`](../../src/llm/tasks/correspondence/prompt.py#L16) | prompts | system prompts from [`prompts.yaml`](../../src/conf/taxonomy/prompts.yaml), plus the user messages of each batch |
+| [`LlmUsageRepository`](../../src/storage/repositories/llm/usage_repository.py#L19) | storage | `record` and `spent` |
 
 ## Settings and routing
 
-[`LLMSettings.configuration(task)`](../../src/models/configuration/llm/llm_settings.py#L44) returns the model of a task, or `None` when no model is configured or its key is unset:
+[`LLMSettings.configuration(task)`](../../src/models/configuration/llm/settings.py#L44) returns the model of a task, or `None` when no model is configured or its key is unset:
 
 ```mermaid
 flowchart TD
@@ -133,12 +133,12 @@ cost = ( uncached_input × input_rate
 |---|---|---|---|---|
 | `label_translation` | [`LabelTranslator`](../../src/llm/tasks/label_translator.py#L22) | [`claim_pending(batch_size)`](../../src/storage/repositories/taxonomy/label_repository.py#L590) | `FOR UPDATE SKIP LOCKED` row claims | [`TranslationBatch`](../../src/models/taxonomy/llm/translation_batch.py) / [`LabelTranslation`](../../src/models/taxonomy/llm/label_translation.py) |
 | `item_classification` | [`ItemClassifier`](../../src/llm/tasks/item_classifier.py#L26) | [`unclassified_batch(batch_size, after_id, provider)`](../../src/storage/repositories/item_repository.py#L1080): items under `other`, keyset-paged by id, products then software | a guarded update (`'other' = ANY(service_categories)` and not set by a person) | [`CategorizationBatch`](../../src/models/taxonomy/llm/categorization_batch.py) / [`ItemCategorization`](../../src/models/taxonomy/llm/item_categorization.py) |
-| `service_correspondence` | [`ServiceMatcher`](../../src/llm/tasks/correspondence/service_matcher.py#L23) | [`pending_buckets(provider)`](../../src/storage/repositories/correspondence/correspondence_repository.py#L573), then [`bucket(slug, 60)`](../../src/storage/repositories/correspondence/correspondence_repository.py#L600) | session advisory lock `(6, crc32(slug))` per category | [`ConceptBatch`](../../src/models/correspondence/llm/concept_batch.py) / [`ConceptAnswer`](../../src/models/correspondence/llm/concept_answer.py) / [`MemberAnswer`](../../src/models/correspondence/llm/member_answer.py) |
+| `service_correspondence` | [`ServiceMatcher`](../../src/llm/tasks/correspondence/service_matcher.py#L23) | [`pending_buckets(provider)`](../../src/storage/repositories/correspondence/repository.py#L573), then [`bucket(slug, 60)`](../../src/storage/repositories/correspondence/repository.py#L600) | session advisory lock `(6, crc32(slug))` per category | [`ConceptBatch`](../../src/models/correspondence/llm/concept_batch.py) / [`ConceptAnswer`](../../src/models/correspondence/llm/concept_answer.py) / [`MemberAnswer`](../../src/models/correspondence/llm/member_answer.py) |
 
-Each task is a [`BaseLLMTask[Answer, Prompt, *Scope]`](../../src/llm/base/base_task.py#L31): `Answer` is its answer schema, `Prompt` its prompt writer, and `Scope` the types of its `run` arguments (e.g. `BaseLLMTask[TranslationBatch, TaxonomyPrompt, Optional[int]]`). The base holds everything the tasks share:
-1. [`run`](../../src/llm/base/base_task.py#L175) reads the model (returns 0 when none is configured), the taxonomy and the cached system prompt, then hands them to the task's `_work`, which sends the batches;
-2. [`_call`](../../src/llm/base/base_task.py#L99) sends `structured(cfg, Answer).ainvoke([system, human])`, prices and records the call, and checks the parsed answer;
-3. [`_ask`](../../src/llm/base/base_task.py#L125) returns the error of a failed call, so that the task leaves its batch for a later run, and raises `LLMAccountError` when the provider refuses the account.
+Each task is a [`BaseLLMTask[Answer, Prompt, *Scope]`](../../src/llm/base/task.py#L31): `Answer` is its answer schema, `Prompt` its prompt writer, and `Scope` the types of its `run` arguments (e.g. `BaseLLMTask[TranslationBatch, TaxonomyPrompt, Optional[int]]`). The base holds everything the tasks share:
+1. [`run`](../../src/llm/base/task.py#L175) reads the model (returns 0 when none is configured), the taxonomy and the cached system prompt, then hands them to the task's `_work`, which sends the batches;
+2. [`_call`](../../src/llm/base/task.py#L99) sends `structured(cfg, Answer).ainvoke([system, human])`, prices and records the call, and checks the parsed answer;
+3. [`_ask`](../../src/llm/base/task.py#L125) returns the error of a failed call, so that the task leaves its batch for a later run, and raises `LLMAccountError` when the provider refuses the account.
 
 The errors caught per batch (`CALL_ERRORS`) are `anthropic.APIError`, `openai.APIError`, `LangChainException`, Pydantic `ValidationError` and `LLMResponseError`.
 

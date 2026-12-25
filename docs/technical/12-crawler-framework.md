@@ -21,6 +21,7 @@ A provider package only implements the extraction of its pages. [`CrawlerFactory
 - [De-duplication inside a crawl](#de-duplication-inside-a-crawl)
 - [The runner](#the-runner)
 - [One catalogue crawl end to end](#one-catalogue-crawl-end-to-end)
+- [Price mode: models and steps](#price-mode-models-and-steps)
 - [TLS: the merged CA bundle](#tls-the-merged-ca-bundle)
 - [Exceptions](#exceptions)
 - [How to add a provider](#how-to-add-a-provider)
@@ -275,6 +276,18 @@ sequenceDiagram
     R->>L: _after_crawl(provider, catalogue=True)
     R-->>M: summary logged
 ```
+
+## Price mode: models and steps
+
+In price mode ([`use_prices`](../../src/crawler/cloud/base.py#L2244)) a crawler reads its price sources instead of its catalogue. Each price carries its pricing model (`PriceModel`) and commitment term (`PriceTerm`), read from the source:
+
+| Provider | Spot | Commitment |
+|---|---|---|
+| AWS | the spot price feed `https://website.spot.ec2.aws.a2z.com/spot.json` ([`AWSCrawler`](../../src/crawler/cloud/aws/crawler.py)), one price per region, instance type and system (`spot/<region>/<type>/<linux\|mswin>`), per hour, `calculator` source. Its `spot.js` JSONP twin is still read, but stopped being updated in May 2024. The vCPUs and memory come from the Spot Instance Advisor data, read first, and stay empty for an instance type it does not list. | Price List reservations (per hour, the upfront fee a one-time price) and savings plans (per hour) |
+| Azure | a Retail Prices meter whose `skuName` ends with ` Spot` or holds `Low Priority` (the former name of the spot VMs) | reservations, priced for their whole term (unit `year`, factor the years), and savings plans (per hour) |
+| Google Cloud | a SKU whose description says `Spot` or `Preemptible` | a SKU described as a commitment (`Commitment v1: N2 Cpu in Americas for 1 Year`, `Commitment - 3 years - dollar based ...`, not `Commitment fee for domain ...`), its term read from `1 Year` / `3 Years`, kept per hour as the SKU is priced |
+
+The AWS price crawl has three steps: `price-list` (the Price List bulk API and its savings plans), `free-tiers` and `spot`. `AWS_PRICE_STEPS` narrows a crawl to some of them, e.g. `CRAWLER_SOURCE=prices CRAWLER_TARGET=amazon-web-services AWS_PRICE_STEPS=spot` reads the spot prices alone. The prices of the steps not crawled are kept, since only the sources read whole close their missing prices. A source read whole that gives back fewer than a tenth of its current prices, when it holds at least five, closes none of them and logs a warning ([`StagedMerge`](../../src/storage/repositories/prices/staged_merge.py)): a page whose layout changed reads as empty while its prices are still offered, as cloud.ru's tariff documents did on 2026-12-22. Migration 0032 relabelled the Azure and Google Cloud prices stored before (see [13 — Storage](13-storage.md#migrations)).
 
 ## TLS: the merged CA bundle
 

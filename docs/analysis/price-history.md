@@ -33,6 +33,11 @@ generated below ([Glossary](#glossary-of-the-indicators)).
 
 ### Optimise: the best set of services
 
+The **FinOps levers** menu (commitments, spot, office hours, sustained use, negotiated discounts, own licences, ARM,
+storage tiering) decides what the optimiser may pull. Each lever serves only the items flagged for it. Every
+configuration is measured against its baseline (list prices, no lever), and the results say what each lever saved,
+what is available, and what data is missing: see [FinOps levers of the cost simulator](finops-levers.md).
+
 **Optimise · best set of services** searches, for a use case, the cheapest set of services at each provider among
 **every priced service**, not only the one the correspondences name, and shows how much choosing well matters:
 
@@ -45,9 +50,10 @@ generated below ([Glossary](#glossary-of-the-indicators)).
    exactly, cheapest first (the k smallest sums).
 3. **Programme (MILP, HiGHS).** The machines are packed: an item needing *n* instances of *v* vCPUs and *m* GiB may
    use whole instances of any shape whose vCPUs and memory sum to *n·v* and *n·m* (each instance at least half of one
-   needed: two halves or one larger machine, never a swarm of tiny ones). With **Commitments**, reserved, savings-plan
-   and commitment prices without upfront payment are weighed: a committed instance is billed 730 hours a month, so it
-   is picked only where the usage pays for it. With **One region**, every item sits in one region. The alternatives
+   needed: two halves or one larger machine, never a swarm of tiny ones). With the **commitments** lever, reserved,
+   savings-plan and commitment prices of every term and payment option are weighed (an upfront fee spread over the
+   term): a committed instance is billed 730 hours a month, so it is picked only where the usage pays for it. With
+   **One region**, every item sits in one region. The alternatives
    exclude each configuration found and solve again.
 4. **The spread.** Beside the best, each provider shows its median, 90th-percentile and dearest compliant pick: the bar
    is the best set, the whisker reaches the 90th-percentile pick, the diamond marks the median pick. The **configuration

@@ -126,6 +126,14 @@ Sources not used, and why:
 | ASUS | TPE:2357 | TWD | yes |  |
 | Acer | TPE:2353 | TWD | yes |  |
 | Transsion | SHA:688036 | CNY | yes |  |
+| China Telecom | HKG:0728 | HKD | yes | Parent of China Telecom Cloud |
+| China Mobile | HKG:0941 | HKD | yes | Parent of China Mobile Cloud |
+| Deutsche Telekom | ETR:DTE | EUR | yes | Parent of T Cloud Public |
+| A1 Telekom Austria | VIE:TKA | EUR | yes | Parent of Exoscale |
+| Proximus | EBR:PROX | EUR | yes |  |
+| IONOS | ETR:IOS | EUR | yes | Parent of Arsys |
+| DHH (Seeweb) | BIT:DHH | EUR | yes | Dominion Hosting Holding, parent of Seeweb |
+| Gigas | BME:GIGA | EUR | yes |  |
 
 ### Valuation points
 

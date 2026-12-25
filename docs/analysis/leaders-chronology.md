@@ -2,9 +2,9 @@
 
 # Leaders of digital infrastructure, 1964–2026
 
-> Generated from `src/conf/history/chronology.yaml` by `uv run render-chronology`. Edit the YAML and run it again: a test checks that this page matches.
+> Generated from `data/curated/chronology.json` by `uv run render-chronology`. Edit the chronology in the Catalogues explorer, export it (`uv run curated export`) and run it again: a test checks that this page matches.
 
-This page prints the chronology drawn in the Analysis tab, card "Leaders of digital infrastructure": who led each segment of computing and digital infrastructure, from when to when, and the notable events drawn there as dashed markers, the way mega-trends draws its policy shocks. The market shares and stock values of these companies over time, worldwide and by area, are in [market-shares-and-stocks.md](market-shares-and-stocks.md).
+This page prints the chronology drawn in the Analysis tab, card "Cloud Provider general trends", view "Leaders": who led each segment of computing and digital infrastructure, from when to when, and the notable events drawn there as dashed markers, the way mega-trends draws its policy shocks. The market shares and stock values of these companies over time, worldwide and by area, are in [market-shares-and-stocks.md](market-shares-and-stocks.md).
 
 As of 2026-10. Every figure comes from [the source dossier](sources/computing-leaders-1964-2026.md) and keeps its source tag: [P] primary filing or regulator, [A] academic or business history, [I] industry analyst, [J] journalistic, [B] blog or aggregator, [K] established literature, not re-verified, [Int] interpretation.
 

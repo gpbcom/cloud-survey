@@ -114,7 +114,7 @@ All paths are constants of [`src/conf/__init__.py`](../../src/conf/__init__.py).
 
 | File | Constant | Model / reader | Content |
 |---|---|---|---|
-| [`llm.yaml`](../../src/conf/llm.yaml) | `LLM_CONFIG_PATH` | [`LLMSettings`](../../src/models/configuration/llm/llm_settings.py#L16) via [`LLMSettingsLoader`](../../src/llm/settings_loader.py#L19) | models, routing, budget |
+| [`llm.yaml`](../../src/conf/llm.yaml) | `LLM_CONFIG_PATH` | [`LLMSettings`](../../src/models/configuration/llm/settings.py#L16) via [`LLMSettingsLoader`](../../src/llm/settings_loader.py#L19) | models, routing, budget |
 | [`logger.yaml`](../../src/conf/logger.yaml) | `LOGGER_CONFIG_PATH` | `LoggingConfig` via [`load_logging_config`](../../src/logger/__init__.py#L21) | `dictConfig` schema |
 | [`classification.yaml`](../../src/conf/classification.yaml) | `CLASSIFICATION_RULES_PATH` | `ClassificationRules` via [`SoftwareClassifier`](../../src/classifier/software_classifier.py#L27) | rules of the categories, audiences and delivery |
 | [`taxonomy/taxonomy.yaml`](../../src/conf/taxonomy/taxonomy.yaml) | `TAXONOMY_SEED_PATH` | `Taxonomy` via [`TaxonomySeedLoader`](../../src/taxonomy/seed_loader.py#L23) | 29 domains, 195 categories, in en/ru/zh |
@@ -126,7 +126,7 @@ All paths are constants of [`src/conf/__init__.py`](../../src/conf/__init__.py).
 | [`metrics/drivers-help.yaml`](../../src/conf/metrics/drivers-help.yaml) | `DRIVERS_HELP_PATH` | GUI help of the drivers | roles, warnings, column guide |
 | [`prices/regions.yaml`](../../src/conf/prices/regions.yaml) | `PRICE_REGIONS_PATH` | [`RegionCatalog`](../../src/models/pricing/location/region_catalog.py) via [`PricingFileLoader`](../../src/analytics/pricing/file_loader.py) | the countries (business centre, jurisdiction, area), the providers' regions (country, city, coordinates, zones, opening year), their area codes and global sites, and the city or country guesses of unknown codes |
 | [`prices/usage-assumptions.yaml`](../../src/conf/prices/usage-assumptions.yaml) | `USAGE_ASSUMPTIONS_PATH` | [`AssumptionSet`](../../src/models/pricing/assumptions/assumption_set.py) via [`AssumptionsStore`](../../src/analytics/pricing/costing/assumptions_store.py) | the shipped usage assumptions (defaults, company stages) and billing rules, seeding the `usage_assumptions` table |
-| [`prices/growth-scenarios.yaml`](../../src/conf/prices/growth-scenarios.yaml) | `GROWTH_SCENARIOS_PATH` | [`GrowthCatalog`](../../src/models/pricing/growth/growth_catalog.py) | the growth scenarios (stages, ramps, horizon), the redundancy factors, the credit currencies |
+| [`prices/growth-scenarios.yaml`](../../src/conf/prices/growth-scenarios.yaml) | `GROWTH_SCENARIOS_PATH` | [`GrowthCatalog`](../../src/models/pricing/growth/catalog.py) | the growth scenarios (stages, ramps, horizon), the redundancy factors, the credit currencies |
 | [`help.yaml`](../../src/conf/help.yaml) `pricing.indicators` | `HELP_PATH` | [`PricingHelp.indicators`](../../src/models/pricing/help/pricing_help.py) | the glossary of the Prices card: each indicator's formula and terms, meaning, reading, scale, example and pitfalls (a test checks every `PriceIndicator` is defined) |
 
 ## llm.yaml

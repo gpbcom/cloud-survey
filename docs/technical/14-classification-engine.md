@@ -6,7 +6,7 @@ Every catalogue product and marketplace software is filed into one English taxon
 - a pure, regex-based [`SoftwareClassifier`](../../src/classifier/software_classifier.py#L27);
 - a store of the providers' own categories (**source labels**), normalized by [`LabelNormalizer`](../../src/taxonomy/label_normalizer.py#L13);
 - a database-aware cascade, [`ItemCategorizer`](../../src/storage/repositories/taxonomy/item_categorizer.py#L34), which decides who has the last word: a person, the label links, the rules, or the language model;
-- a seeder, [`TaxonomySeeder`](../../src/storage/repositories/taxonomy/taxonomy_seeder.py#L38), which loads the YAML seed idempotently.
+- a seeder, [`TaxonomySeeder`](../../src/storage/repositories/taxonomy/seeder.py#L38), which loads the YAML seed idempotently.
 
 ## Contents
 
@@ -34,8 +34,8 @@ Every catalogue product and marketplace software is filed into one English taxon
 | [`ItemCategorizer`](../../src/storage/repositories/taxonomy/item_categorizer.py#L34) | `storage/repositories/taxonomy/` | The cascade: [`prepare`](../../src/storage/repositories/taxonomy/item_categorizer.py#L169), [`categorize`](../../src/storage/repositories/taxonomy/item_categorizer.py#L252), [`recompute`](../../src/storage/repositories/taxonomy/item_categorizer.py#L325). |
 | [`LabelRegistry`](../../src/storage/repositories/taxonomy/label_registry.py#L27) | same | In-process cache of the labels by key, with their alias groups. It inserts new labels with `INSERT … ON CONFLICT (key) DO NOTHING`, sorted by key, so parallel crawls never deadlock. |
 | [`LabelRepository`](../../src/storage/repositories/taxonomy/label_repository.py#L49) | same | Label CRUD, rule links, sightings, the LLM claims. |
-| [`TaxonomyRepository`](../../src/storage/repositories/taxonomy/taxonomy_repository.py#L29) | same | Node CRUD (add, update, hide, move, merge) and the taxonomy revision. |
-| [`TaxonomySeeder`](../../src/storage/repositories/taxonomy/taxonomy_seeder.py#L38) | same | Applies the seed files under a lock. |
+| [`TaxonomyRepository`](../../src/storage/repositories/taxonomy/repository.py#L29) | same | Node CRUD (add, update, hide, move, merge) and the taxonomy revision. |
+| [`TaxonomySeeder`](../../src/storage/repositories/taxonomy/seeder.py#L38) | same | Applies the seed files under a lock. |
 
 ## The categorization cascade
 
@@ -199,7 +199,7 @@ stateDiagram-v2
 
 ## Seeding
 
-[`TaxonomySeeder.apply`](../../src/storage/repositories/taxonomy/taxonomy_seeder.py#L367) is idempotent and safe for concurrent processes:
+[`TaxonomySeeder.apply`](../../src/storage/repositories/taxonomy/seeder.py#L367) is idempotent and safe for concurrent processes:
 
 ```mermaid
 sequenceDiagram

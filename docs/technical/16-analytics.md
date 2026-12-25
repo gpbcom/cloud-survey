@@ -91,7 +91,7 @@ flowchart LR
 | Subpackage | Classes | Role |
 |---|---|---|
 | [`pipeline/`](../../src/analytics/pipeline/) | [`TrendLoader`](../../src/analytics/pipeline/trend_loader.py#L26), [`MatrixLoader`](../../src/analytics/pipeline/matrix_loader.py#L17), [`StatisticsSeries`](../../src/analytics/pipeline/statistics_series.py#L22), [`ChartAssembler`](../../src/analytics/pipeline/chart_assembler.py#L17) | Read the raw series and matrices, assemble what a chart draws |
-| [`series/`](../../src/analytics/series/) | [`AxisRules`](../../src/analytics/series/axis_rules.py#L26), [`ChartPresets`](../../src/analytics/series/chart_presets.py#L21), [`SeriesTransformer`](../../src/analytics/series/series_transformer.py#L18), [`TrendForecaster`](../../src/analytics/series/trend_forecaster.py#L16), [`TimeAxis`](../../src/analytics/series/time_axis.py#L15) | Rules of the axes, ready-made charts, transforms, forecast, time arithmetic |
+| [`series/`](../../src/analytics/series/) | [`AxisRules`](../../src/analytics/series/axis_rules.py#L26), [`ChartPresets`](../../src/analytics/series/chart_presets.py#L21), [`SeriesTransformer`](../../src/analytics/series/transformer.py#L18), [`TrendForecaster`](../../src/analytics/series/trend_forecaster.py#L16), [`TimeAxis`](../../src/analytics/series/time_axis.py#L15) | Rules of the axes, ready-made charts, transforms, forecast, time arithmetic |
 | [`metrics/`](../../src/analytics/metrics/) | [`MetricMeasurer`](../../src/analytics/metrics/metric_measurer.py#L24) and four measure classes | Turn crawled facts into provider measures |
 | [`drivers/`](../../src/analytics/drivers/) | [`DriverAnalysis`](../../src/analytics/drivers/driver_analysis.py#L28) and 15 helper classes | The "Rise drivers" statistics |
 
@@ -167,7 +167,7 @@ of the latest observed point, which the GUI uses to draw the "forecast" separato
 
 ### SeriesTransformer
 
-[`SeriesTransformer`](../../src/analytics/series/series_transformer.py#L18) implements the value transforms of
+[`SeriesTransformer`](../../src/analytics/series/transformer.py#L18) implements the value transforms of
 `ValueTransform` (`src/models/trends/enums.py`):
 
 | Transform | Meaning |
@@ -429,7 +429,7 @@ stream the facts as the sources state them; every computation is in `analytics/m
 ## Driver analysis
 
 The Analysis tab's "Rise drivers" section calls [`DriverAnalysis.run`](../../src/analytics/drivers/driver_analysis.py#L195)
-off the GUI thread (`asyncio.to_thread`, see [`DriversPanel`](../../src/gui/analysis/drivers/drivers_panel.py#L55)).
+off the GUI thread (`asyncio.to_thread`, see [`DriversPanel`](../../src/gui/analysis/drivers/panel.py#L55)).
 A `DriverQuery` (`src/models/drivers/query/`) names the target, the criteria (16 at most), the controls (4 at most),
 the scope (`cross-section` or `panel`), the lag (0 to 8 quarters), the bootstrap draws (400) and the seed (7).
 
@@ -474,11 +474,11 @@ flowchart TD
 | Partial Spearman | [`SpearmanCorrelation.partial`](../../src/analytics/drivers/correlation/spearman_correlation.py#L124) | Ranks regressed on the control ranks, residuals correlated. | [Partial correlation](https://en.wikipedia.org/wiki/Partial_correlation) |
 | Clustered bootstrap | [`ClusterResampler`](../../src/analytics/drivers/matrix/cluster_resampler.py#L15) | Resamples whole providers (needs 3 at least), 95 % percentile intervals. | [Bootstrapping](https://en.wikipedia.org/wiki/Bootstrapping_%28statistics%29) |
 | False discovery rate | [`BenjaminiHochberg`](../../src/analytics/drivers/correlation/benjamini_hochberg.py#L11) | q-values over the criteria tested. | [Benjamini & Hochberg (1995)](https://doi.org/10.1111/j.2517-6161.1995.tb02031.x) |
-| Correlation step | [`CorrelationAnalysis.analyse`](../../src/analytics/drivers/correlation/correlation_analysis.py#L87) | Combines the four above per criterion. | — |
+| Correlation step | [`CorrelationAnalysis.analyse`](../../src/analytics/drivers/correlation/analysis.py#L87) | Combines the four above per criterion. | — |
 | Standardized OLS | [`OlsEstimator`](../../src/analytics/drivers/regression/ols_estimator.py#L17), [`OlsFit`](../../src/analytics/drivers/regression/ols_fit.py#L13) | Standardized β with 95 % intervals and p-values, VIF (collinear above 10), leave-one-out R² from the PRESS residuals e / (1 − h). | [Variance inflation factor](https://en.wikipedia.org/wiki/Variance_inflation_factor), [PRESS](https://en.wikipedia.org/wiki/PRESS_statistic) |
 | Shapley / LMG importance | [`ShapleyDecomposition`](../../src/analytics/drivers/regression/shapley_decomposition.py#L13) | Splits the R² between the criteria, averaging over every order; subset R² = r′R⁻¹r; 10 criteria at most; at most 200 importance bootstrap draws beyond 6 criteria. | [Grömping (2007), relative importance](https://doi.org/10.1198/000313007X188252) |
 | Cross-section regression | [`DriverRegression`](../../src/analytics/drivers/regression/driver_regression.py#L25) | Runs the OLS and the Shapley split, keeps the criteria most correlated with the target when too many. | — |
-| Two-way fixed effects | [`FixedEffectsDemeaner`](../../src/analytics/drivers/panel/fixed_effects_demeaner.py#L12), [`PanelRegression`](../../src/analytics/drivers/panel/panel_regression.py#L18) | Alternating demeaning by provider and quarter (200 iterations, tolerance 1e-10), within R². | [Fixed effects model](https://en.wikipedia.org/wiki/Fixed_effects_model) |
+| Two-way fixed effects | [`FixedEffectsDemeaner`](../../src/analytics/drivers/panel/fixed_effects_demeaner.py#L12), [`PanelRegression`](../../src/analytics/drivers/panel/regression.py#L18) | Alternating demeaning by provider and quarter (200 iterations, tolerance 1e-10), within R². | [Fixed effects model](https://en.wikipedia.org/wiki/Fixed_effects_model) |
 | Granger causality | [`GrangerTest`](../../src/analytics/drivers/panel/granger_test.py#L18) | Pooled F-test: own lags against own lags plus the criterion's lags, with a provider effect. | [Granger causality](https://en.wikipedia.org/wiki/Granger_causality) |
 
 ### Warnings
@@ -531,10 +531,13 @@ flowchart LR
 | [`costing/workload_calculator.py`](../../src/analytics/pricing/costing/workload_calculator.py) | the monthly (or yearly: twelve months) cost of a profile per provider and region, the free quotas deducted, partial or strict |
 | [`costing/free_offer_matcher.py`](../../src/analytics/pricing/costing/free_offer_matcher.py) | the free quotas offered on a product of an item's concept, in a convertible unit, and the sign-up credits in US dollars |
 | [`costing/assumptions_store.py`](../../src/analytics/pricing/costing/assumptions_store.py) | the assumptions in the database, seeded from the shipped file |
-| [`growth/growth_coster.py`](../../src/analytics/pricing/growth/growth_coster.py) | a growth scenario month by month: stage ramps, historical or projected prices, launch and region gaps, trials and credits |
+| [`growth/coster.py`](../../src/analytics/pricing/growth/coster.py) | a growth scenario month by month: stage ramps, historical or projected prices, launch and region gaps, trials and credits |
 | [`compare/price_scale.py`](../../src/analytics/pricing/compare/price_scale.py) | the regions made one (median, cheapest, mean, dearest) and the reference index |
 | [`file_loader.py`](../../src/analytics/pricing/file_loader.py) | reads the YAML files of the comparison as their models |
-| [`optimise/candidate_finder.py`](../../src/analytics/pricing/optimise/candidate_finder.py) | every offer an item may use, matched by capability (`ProfileCostQueries.OFFER_CANDIDATES`), relaxed for packing, committed prices on demand |
+| [`optimise/candidate_finder.py`](../../src/analytics/pricing/optimise/candidate_finder.py) | every offer an item may use, matched by capability (`ProfileCostQueries.OFFER_CANDIDATES`), relaxed for packing, within its `OfferScope`: spot, committed prices of every term and payment (an upfront fee spread over the term), ARM, own-licence prices, colder storage classes |
+| [`finops/lever_pricer.py`](../../src/analytics/pricing/finops/lever_pricer.py) | the FinOps levers open to an item (`OfferScope`: spot if interruptible, own licences, ARM, storage access, commitments if packed), office hours of a scheduled item, Google's sustained-use and the negotiated discounts, the levers an offer's cost uses |
+| [`finops/lever_coverage_writer.py`](../../src/analytics/pricing/finops/lever_coverage_writer.py) | what each lever did at each provider: used (saving), available, missing data (a warning), not applicable, off |
+| [`finops/commitment_ladder.py`](../../src/analytics/pricing/finops/commitment_ladder.py) | the commitments of a growth scenario on its steady baseline (waterline over the term), from the last stage's committed share and ratio |
 | [`optimise/dominance_filter.py`](../../src/analytics/pricing/optimise/dominance_filter.py) | leaves out the offers another beats on price and size |
 | [`optimise/ranked_enumerator.py`](../../src/analytics/pricing/optimise/ranked_enumerator.py) | the k cheapest configurations of independent items (a heap over the k smallest sums), and the spread picks |
 | [`optimise/milp_optimiser.py`](../../src/analytics/pricing/optimise/milp_optimiser.py) | the mixed-integer programme (SciPy `milp`, HiGHS): packing, commitments, one region, no-good cuts for the alternatives |

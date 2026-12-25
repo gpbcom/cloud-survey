@@ -389,8 +389,8 @@ Only `succeeded` marks the missing items as deleted.
 | 1 | catalogue crawl | signed `crc32(provider)` | session (`pg_try_advisory_lock`) | [`DatasetLock.acquire`](../../src/storage/engine/dataset_lock.py#L67) |
 | 2 | marketplace crawl | signed `crc32(provider)` | session | same |
 | 3 | statistics replace | signed `crc32(source)` | transaction (`pg_try_advisory_xact_lock`) | [`acquire_for_transaction`](../../src/storage/engine/dataset_lock.py#L100) |
-| 4 | taxonomy seed | 0 | transaction (`pg_advisory_xact_lock`, blocking) | [`TaxonomySeeder.LOCK_KEYS`](../../src/storage/repositories/taxonomy/taxonomy_seeder.py#L62) |
-| 6 | service matching of one category | signed `crc32(slug)` | session, try | [`CorrespondenceRepository.lock`](../../src/storage/repositories/correspondence/correspondence_repository.py#L543) |
+| 4 | taxonomy seed | 0 | transaction (`pg_advisory_xact_lock`, blocking) | [`TaxonomySeeder.LOCK_KEYS`](../../src/storage/repositories/taxonomy/seeder.py#L62) |
+| 6 | service matching of one category | signed `crc32(slug)` | session, try | [`CorrespondenceRepository.lock`](../../src/storage/repositories/correspondence/repository.py#L543) |
 
 Kinds 1–3 are mapped by [`DatasetLock.KIND_KEYS`](../../src/storage/engine/dataset_lock.py#L30).
 
@@ -408,10 +408,10 @@ How the locks are used:
 | [`MarketplaceRepository`](../../src/storage/repositories/marketplace_repository.py#L32) | `load`, [`facets`](../../src/storage/repositories/marketplace_repository.py#L117) | counts by provider, audience, domain and delivery |
 | [`DatasetRepository`](../../src/storage/repositories/dataset_repository.py#L23) | `read`, [`stamps`](../../src/storage/repositories/dataset_repository.py#L100) | the GUI polls `stamps` every 2 s |
 | [`StatisticsRepository`](../../src/storage/repositories/statistics_repository.py#L27) | [`replace`](../../src/storage/repositories/statistics_repository.py#L65), `load` | statistics are replaced as a whole, under lock 3 |
-| [`TaxonomyRepository`](../../src/storage/repositories/taxonomy/taxonomy_repository.py#L29) | `load`, `read`, `revision`, `bump`, `add_node`, `update_node`, `set_hidden`, `move_node`, `merge_node` | see [14](14-classification-engine.md) |
+| [`TaxonomyRepository`](../../src/storage/repositories/taxonomy/repository.py#L29) | `load`, `read`, `revision`, `bump`, `add_node`, `update_node`, `set_hidden`, `move_node`, `merge_node` | see [14](14-classification-engine.md) |
 | [`LabelRepository`](../../src/storage/repositories/taxonomy/label_repository.py#L49) | `sight`, `relink`, `recompute_rule_links`, `set_name`, `set_status`, `link`, `unlink`, `merge`, `unmerge`, `claim_pending`, `apply_translations`, `release`, `seen_at` | see [14](14-classification-engine.md), [15](15-llm-layer.md) |
-| [`LlmUsageRepository`](../../src/storage/repositories/llm/llm_usage_repository.py#L19) | `record`, `spent` | the budget |
-| [`CorrespondenceRepository`](../../src/storage/repositories/correspondence/correspondence_repository.py#L63) | `lock`, `unlock`, `pending_buckets`, `bucket`, `apply_answer`, `release`, `rows`, `concept`, `services`, `stats`, `coverage`, `rename`, `link`, `unlink`, `merge`, `create`, `delete`, `invalidate`, `classes`, `sizes` | see [15](15-llm-layer.md) |
+| [`LlmUsageRepository`](../../src/storage/repositories/llm/usage_repository.py#L19) | `record`, `spent` | the budget |
+| [`CorrespondenceRepository`](../../src/storage/repositories/correspondence/repository.py#L63) | `lock`, `unlock`, `pending_buckets`, `bucket`, `apply_answer`, `release`, `rows`, `concept`, `services`, `stats`, `coverage`, `rename`, `link`, `unlink`, `merge`, `create`, `delete`, `invalidate`, `classes`, `sizes` | see [15](15-llm-layer.md) |
 | [`ProviderMetricRepository`](../../src/storage/repositories/metrics/provider_metric_repository.py#L22), [`MetricDeriver`](../../src/storage/repositories/metrics/metric_deriver.py#L26), [`ManualMetricLoader`](../../src/storage/repositories/metrics/manual_metric_loader.py#L20) | `upsert`, `replace_source`, `read`, `derive` | see [16](16-analytics.md) |
 | [`TrendRepository`](../../src/storage/repositories/trends/trend_repository.py#L30), [`TrendStatements`](../../src/storage/repositories/trends/trend_statements.py#L28), [`CrawlRepository`](../../src/storage/repositories/trends/crawl_repository.py#L22), [`MatrixRepository`](../../src/storage/repositories/trends/matrix_repository.py#L28) | `series`, `undated_share`, `history`, `cells`, `publisher_overlap` | the chart queries |
 
@@ -474,6 +474,7 @@ timeline
     2026-11-27 : 0029 usage profile assumptions
                : 0030 usage assumptions (and billing rules) in the database
                : 0031 cost references of the use cases
+    2026-11-30 : 0032 spot and commitment models of the Azure and Google Cloud prices
 ```
 
 The chain is linear. [`DatabaseMigrator`](../../scripts/migrate_database.py#L33) builds the Alembic configuration in code, with no `alembic.ini`. [`env.py`](../../scripts/migrations/env.py) runs either:
@@ -492,6 +493,12 @@ Its target metadata is `StorageSchema().metadata`.
 | `migrate-db check` | [`check`](../../scripts/migrate_database.py#L263): fails when the tables and the schema differ |
 
 When a migration is added, bump [`StorageSchema.REVISION`](../../src/storage/tables/schema.py#L39), or every program refuses to open the database.
+
+A migration that changes a priced field must also compute the fingerprint again, or the next crawl closes and inserts every row it changed. [0032](../../scripts/migrations/versions/0032_spot_and_commitment_models.py) relabels the Azure spot and low-priority meters as `spot`, and the Google Cloud committed-use SKUs as `commitment` (with their term) and the spot or preemptible SKUs as `spot`. It covers every row, the closed ones included, in `service_prices` and `service_price_stage`:
+- the fingerprint is hashed again by `PriceRecords`, after checking that the stored values give the stored fingerprint back. A row whose values do not give it back keeps its fingerprint, so the next crawl replaces it once.
+- the `compare_key` of a current API price is cleared, because it names the model. The next price crawl, or `CRAWLER_SOURCE=price-compare-keys`, writes it again.
+
+Its downgrade puts them back to `on-demand` without term. It leaves the AWS spot prices as they are.
 
 ## Exceptions
 
