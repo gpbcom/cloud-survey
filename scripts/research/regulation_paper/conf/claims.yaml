@@ -1,0 +1,175 @@
+# The claims of Gans, Hervé & Masri (2023) that the validation script tests, in the order they are shown.
+# `check` names the test run on the project's data; a claim without `check` cannot be tested with it, and `missing` /
+# `where` say what data it needs and where to find it. `parameters` are the thresholds of the verdict.
+
+title: Economic analysis of proposed regulations of cloud services in Europe
+authors: Joshua S. Gans, Mikaël Hervé, Muath Masri
+year: 2023
+journal: European Competition Journal 19(3), 522–568
+doi: 10.1080/17441056.2023.2228668
+funding: Amazon Web Services
+
+events:
+  - {event: aws-free-tier, day: 2021-12-01, label: AWS free egress 1 → 100 GB}
+  - {event: gcp-exit-waiver, day: 2024-01-11, label: Google waives exit egress}
+  - {event: aws-exit-waiver, day: 2024-03-05, label: AWS waives exit egress}
+  - {event: azure-exit-waiver, day: 2024-03-13, label: Azure waives exit egress}
+  - {event: data-act-applies, day: 2025-09-12, label: Data Act applies}
+  - {event: switching-charges-banned, day: 2027-01-12, label: Switching charges banned}
+
+claims:
+  - key: concentration
+    title: Concentration is lower than regulators say
+    statement: >-
+      Regulators put AWS and Microsoft at 70–80% of cloud services, but IDC gives the top two only 32% of EU public
+      cloud: no provider pair holds a majority.
+    paper_value: "Top two: 32% of EU public cloud (IDC, H1 2022)"
+    paper_source: Section 3.1
+    check: concentration
+    parameters: {majority: 50}
+    missing: Shares of each provider in the EU, every year, on one definition.
+    where:
+      - IDC Worldwide Semiannual Public Cloud Services Tracker (paid)
+      - "Gartner market share: IT services (paid)"
+      - UK CMA cloud services market investigation, final decision 2025 (appendices, UK shares)
+      - ACM market study into cloud services, 2022
+
+  - key: share-trend
+    title: Market shares are not persistent
+    statement: AWS's share has been steadily decreasing, so shares are not persistent.
+    paper_value: "AWS IaaS share 51.8% (2017) → 38.9% (2021), Gartner"
+    paper_source: Section 3.1
+    check: share-trend
+    parameters: {start_year: 2017, end_year: 2021, paper_drop: 12.9}
+    missing: ""
+    where: []
+
+  - key: eu-small-providers
+    title: Smaller providers grew fast in the EU
+    statement: The combined revenue of the EU providers outside AWS, Azure and Google more than tripled in five years.
+    paper_value: "$7.4bn → $23bn (EU, H1 2017 → H1 2022, IDC)"
+    paper_source: Section 3.2, Figure 1
+    missing: The cloud revenue of each European provider, every year.
+    where:
+      - ESEF annual reports at filings.xbrl.org (free; OVHcloud, IONOS, Deutsche Telekom…)
+      - IDC Worldwide Semiannual Public Cloud Services Tracker (paid)
+      - Synergy Research press releases on European providers (shares only, already crawled)
+
+  - key: size-growth
+    title: Size does not hold providers back
+    statement: >-
+      Growth is in the 30–40% range for most providers whatever their initial size; there is no significant
+      correlation between size and growth.
+    paper_value: "No significant correlation (top 10, EU, H1 2017 → H1 2022, IDC)"
+    paper_source: Section 3.3.3, Figures 4 and 5
+    check: growth
+    parameters: {start_year: 2019, min_providers: 4}
+    missing: The cloud revenue of each provider in the EU (the project holds it worldwide only).
+    where:
+      - SEC EDGAR segment revenue (the project's crawler, extended past 2000)
+      - ESEF annual reports at filings.xbrl.org
+
+  - key: breadth
+    title: Cloud services are differentiated
+    statement: Amazon, Microsoft, Google, IBM and Oracle each offer more than 200 cloud products and services.
+    paper_value: "> 200 products at each of the five"
+    paper_source: Section 3.3.1
+    check: breadth
+    parameters: {threshold: 200}
+    missing: ""
+    where: []
+
+  - key: innovation
+    title: Cloud services feature constant innovation
+    statement: Constant innovation creates a series of opportunities for smaller providers and new entrants.
+    paper_value: Qualitative
+    paper_source: Section 3.3.2
+    check: innovation
+    parameters: {start_year: 2014, share: 0.9}
+    missing: ""
+    where: []
+
+  - key: multi-homing
+    title: Customers multi-home
+    statement: Most public cloud users use two or more providers.
+    paper_value: "81% (Gartner), 87% of 750 respondents (Flexera 2023)"
+    paper_source: Section 3.3.4
+    missing: Surveys of how many providers each customer uses, and how often customers switch.
+    where:
+      - Flexera State of the Cloud report (flexera.com, free with registration)
+      - Eurostat survey on cloud use by enterprises (isoc_cicce_use)
+      - UK CMA cloud services market investigation, customer research
+      - HashiCorp State of Cloud Strategy survey
+
+  - key: egress-price
+    title: Egress prices follow costs
+    statement: >-
+      AWS's data transfer unit prices fell 44% while its unit costs fell 48% (2019–2022): 106% of the cost savings were
+      passed on, consistent with competitive pricing.
+    paper_value: "Unit price −44%, unit cost −48% (AWS, 2019 → 2022)"
+    paper_source: Section 5.2.2, Figure 7
+    check: egress-price
+    parameters: {start_year: 2019, end_year: 2022, paper_change: -44, volume_gib: 1024}
+    missing: AWS's realised data transfer prices and its network costs.
+    where:
+      - AWS profit and loss data (not public)
+      - TeleGeography IP transit pricing (paid)
+      - UK CMA cloud services market investigation, egress fee analysis
+      - Cloudflare blog estimates of egress markups
+
+  - key: egress-share
+    title: Egress fees are too small to deter switching
+    statement: Moving all its data out costs a customer less than 0.4% of its annual spending on cloud services.
+    paper_value: "< 0.4% of a year's bill (EC switching study, 2018)"
+    paper_source: Section 5.2.4, Table 2
+    check: egress-share
+    parameters: {threshold_pct: 0.4, partly_pct: 2.0}
+    missing: The data volumes and bills of real customers.
+    where:
+      - European Commission, Switching of Cloud Services Providers, 2018 (data.europa.eu/doi/10.2759/457551)
+      - Vantage Cloud Cost Report (vantage.sh, data transfer's share of spend)
+
+  - key: switching-savings
+    title: Switching saves far more than egress costs
+    statement: >-
+      At posted prices, switching between AWS, Google, Microsoft, IBM and Oracle saves 7% to 222%, which dwarfs the
+      egress fees.
+    paper_value: "Savings 7% to 222% at list prices"
+    paper_source: Section 5.2.4, footnote 96
+    check: switching-savings
+    parameters: {supported_share: 0.75, partly_share: 0.5}
+    missing: ""
+    where: []
+
+  - key: dto-ban
+    title: A ban on egress fees would raise most bills
+    statement: >-
+      Reallocating AWS's egress revenue over non-egress spend would raise the bill of 79% of EU customers (median
+      +5.5%), small customers most (+6.0%).
+    paper_value: "79% pay more, median +5.5% (AWS EU customers, 2021)"
+    paper_source: Section 6, Tables 3–5
+    missing: The egress and total spend of each customer.
+    where:
+      - AWS revenue and usage data (not public)
+      - Vantage Cloud Cost Report (vantage.sh, a proxy across its customers)
+      - UK CMA cloud services market investigation, analysis of provider data
+
+  - key: storage-shift
+    title: A ban moves egress costs into storage prices
+    statement: Once egress fees are banned, providers recover their cost through other fees, storage first.
+    paper_value: Prediction of the model (Section 5.3, Appendix)
+    paper_source: Section 5.3
+    check: storage-shift
+    parameters: {rise_pct: 5}
+    missing: Azure and Google storage and egress series before 2022, read from their archived price pages.
+    where:
+      - The project's price history (archived pages to clean)
+
+  - key: standardisation
+    title: Standardisation dampens innovation
+    statement: Functional equivalence and open interfaces risk a race to the bottom and free riding on innovation.
+    paper_value: Theoretical (David & Steinmueller 1994, Blind et al. 2017, Foucart & Li 2021)
+    paper_source: Section 7
+    missing: An outcome to measure once the Data Act's interoperability obligations apply.
+    where:
+      - The project's dated product launches, before and after the Data Act (see "Cloud services feature constant innovation")

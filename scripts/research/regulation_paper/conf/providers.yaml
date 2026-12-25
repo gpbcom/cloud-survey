@@ -1,0 +1,36 @@
+# The display name and chart colour of each provider, by its identifier in the database.
+# A provider missing here is shown under its identifier, in a colour of the default cycle.
+
+providers:
+  amazon-web-services: {label: "AWS", color: "#ff9900"}
+  microsoft-azure: {label: "Azure", color: "#00a2ed"}
+  google-cloud-platform: {label: "GCP", color: "#34a853"}
+  ibm-cloud: {label: "IBM", color: "#a6c8ff"}
+  oracle-cloud: {label: "Oracle", color: "#f2545b"}
+  ovh-cloud: {label: "OVHcloud", color: "#5c6cff"}
+  scaleway: {label: "Scaleway", color: "#b26bff"}
+  combell: {label: "Combell", color: "#ff6fb5"}
+  proximus-nxt: {label: "Proximus", color: "#9d8cff"}
+  stackit: {label: "STACKIT", color: "#00c2a8"}
+  t-cloud-public: {label: "T Cloud", color: "#e20074"}
+  aruba-cloud: {label: "Aruba", color: "#e8a33d"}
+  seeweb: {label: "Seeweb", color: "#4dd0e1"}
+  gcore: {label: "Gcore", color: "#ff8a65"}
+  deep-post-luxembourg: {label: "DEEP", color: "#ffd23f"}
+  arsys: {label: "Arsys", color: "#7fd17f"}
+  gigas: {label: "Gigas", color: "#c5e1a5"}
+  exoscale: {label: "Exoscale", color: "#d9e021"}
+  infomaniak: {label: "Infomaniak", color: "#3d8bfd"}
+  civo: {label: "Civo", color: "#b0bec5"}
+  krystal: {label: "Krystal", color: "#ce93d8"}
+  alibaba-cloud: {label: "Alibaba", color: "#ff6a00"}
+  huawei-cloud: {label: "Huawei", color: "#e53935"}
+  tencent-cloud: {label: "Tencent", color: "#006eff"}
+  baidu-ai-cloud: {label: "Baidu", color: "#e0e0e0"}
+  volcano-engine: {label: "Volcano", color: "#a1887f"}
+  china-telecom-cloud: {label: "China Telecom", color: "#ffb74d"}
+  china-mobile-cloud: {label: "China Mobile", color: "#81d4fa"}
+  yandex-cloud: {label: "Yandex", color: "#fc3f1d"}
+  vk-cloud: {label: "VK Cloud", color: "#0077ff"}
+  cloud-ru: {label: "Cloud.ru", color: "#26d07c"}
+  selectel: {label: "Selectel", color: "#c62828"}

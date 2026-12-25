@@ -8,6 +8,7 @@ authors = [
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "aiosql>=16.2",
     "alembic>=1.16",
     "anthropic>=0.97.0,<1.0.0",
     "asyncpg>=0.31",
@@ -45,6 +46,7 @@ render-price-history-doc = "scripts.docs.render_price_history_doc:main"
 render-prices-doc = "scripts.docs.render_prices_doc:main"
 render-credibility-doc = "scripts.docs.credibility.render_credibility_doc:main"
 benchmark-prices = "scripts.benchmark.prices:main"
+validate-regulation-paper = "scripts.research.regulation_paper.main:main"
 
 [build-system]
 requires = ["hatchling>=1.27"]

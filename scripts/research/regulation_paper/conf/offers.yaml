@@ -1,0 +1,109 @@
+# The price rows the price checks read at each provider: its internet egress and its standard object storage.
+#
+# A provider joins the price checks by an entry here; nothing in the code names a provider. Each entry selects
+# stored price rows (service_prices):
+#   provider  the provider (a CloudProvider value)
+#   label     what the offer is, as the charts and the report name it
+#   regions   the regions read (every one when left out)
+#   families  the price families read (every one when left out)
+#   services  the services read (every one when left out)
+#   match     for a column (sku_key, service, family, region), an attribute, or `attributes` (all of them as JSON
+#             text), a regular expression its value must contain, case ignored
+#   rate      how the prices of one tier are combined when several rows give it: highest (clean price lists,
+#             where repeats agree), median (scraped pages mixing regions or classes) or lowest
+#   free      the free monthly volumes granted outside the price list, by start date (in GiB)
+#
+# The first egress entry of a provider prices its exports in the cost checks. Prices are converted to US dollars at
+# the latest exchange rate, so a series moves with the price list, not with the currency. Pick a European region
+# where the provider has one. Leave out a scraped page whose rows mix regions or storage classes beyond what a
+# pattern can tell apart: a noisy series is worse than none.
+
+# The use cases' items of these concepts are priced by the offers below in the cost checks; their other items by the
+# concept mapping of the database (Correspondences).
+egress_concepts: [Content delivery network]
+storage_concepts: [Object storage]
+
+egress:
+  - provider: amazon-web-services
+    label: Internet egress from Ireland (eu-west-1)
+    regions: [eu-west-1]
+    families: [Data Transfer]
+    match: {usageType: "^EU-DataTransfer-Out-Bytes$", To Location: "^External$"}
+    free:
+      - {since: 2014-01-01, gib: 1}
+      - {since: 2021-12-01, gib: 100}
+
+  - provider: microsoft-azure
+    label: Internet egress from Europe (pricing page)
+    families:
+      - Internet Egress (routed via Microsoft Premium Global Network)
+      - Outbound data transfers
+    match: {row: "Europe|Zone 1"}
+
+  - provider: google-cloud-platform
+    label: Internet egress, worldwide destinations (Cloud Storage pricing page)
+    services: [cloud.google.com/storage/pricing]
+    families: [Network, Egress, Egress *, General network usage]
+    match: {attributes: "Worldwide Destinations", row: "TB|Worldwide"}
+
+  - provider: ibm-cloud
+    label: Internet egress from Frankfurt (EU-DE)
+    families: [Internet data transfer per GB]
+    match: {column: "^EU-DE"}
+
+  - provider: oracle-cloud
+    label: Outbound data transfer from Europe and North America
+    families: [Networking - Virtual Cloud Networks]
+    match: {displayName: "^Outbound Data Transfer - Originating in North America, Europe"}
+
+  - provider: ovh-cloud
+    label: Instance outbound bandwidth (Europe)
+    services: [bandwidth_instance_out]
+    match: {plan_code: "^bandwidth_instance_out\\.consumption$"}
+
+  - provider: arsys
+    label: Data transfer (Spain)
+    families: [Data transfer]
+
+  - provider: civo
+    label: Data transfer
+    families: [data-transfer]
+
+  - provider: krystal
+    label: Data transfer (United Kingdom)
+    families: [dataTransfer]
+
+  - provider: gcore
+    label: Egress traffic
+    families: [egress]
+    rate: median
+
+storage:
+  - provider: amazon-web-services
+    label: S3 Standard, Ireland (eu-west-1)
+    regions: [eu-west-1]
+    families: [Storage]
+    match: {sku_key: "^4AJHPB29ZPVFADXP\\.", usageType: "^EU-TimedStorage-ByteHrs$"}
+
+  - provider: microsoft-azure
+    label: Blob Storage hot LRS, West Europe
+    regions: [westeurope]
+    services: [Storage]
+    match: {meterName: "^Hot LRS Data Stored$", productName: "^General Block Blob v2$"}
+
+  - provider: google-cloud-platform
+    label: Cloud Storage Standard, Belgium (europe-west1)
+    regions: [europe-west1]
+    families: [Cloud Storage]
+    match: {description: "^Standard Storage Belgium$"}
+
+  - provider: oracle-cloud
+    label: Object Storage
+    families: [Storage - Object Storage]
+    match: {displayName: "^Object Storage - Storage$"}
+
+  - provider: alibaba-cloud
+    label: OSS Standard (LRS)
+    families: [Storage Fees]
+    match: {row: "^Standard Storage\\(LRS\\)$"}
+    rate: median
