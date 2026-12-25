@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+from pathlib import Path
 from typing import Awaitable, Callable, Dict, List, Optional, Tuple, Union
 
 import pytest
@@ -15,6 +16,7 @@ from crawler.exception import EmptyCatalogueError
 CrawlPage = Callable[[BaseCloudCrawler, Response], Awaitable[List[Union[Dict[str, JsonValue], Request]]]]
 MakeResponse = Callable[[str, str], Response]
 KONSTRUCT_URL = "https://www.civo.com/konstruct"
+FIXTURES = Path(__file__).parents[3] / "fixtures"
 
 
 def page(url: str, content: str, meta: Optional[Dict[str, JsonValue]] = None) -> Response:
@@ -155,15 +157,25 @@ async def test_footer_is_only_read_on_the_ai_hub(make_response: MakeResponse, cr
     assert requests(results) == []
 
 
+@pytest.mark.parametrize(
+    ("fixture", "description"),
+    [
+        ("crawler/civo_pricing.html", "An S3 compatible object storage solution."),
+        ("prices/civo-pricing-flight.html", "S3-compatible managed object storage."),
+    ],
+    ids=["former-navigation", "current-sections"],
+)
 async def test_pricing_adds_the_services_without_product_page(
-    make_response: MakeResponse, crawl_page: CrawlPage
+    crawl_page: CrawlPage, fixture: str, description: str
 ) -> None:
-    results = await crawl_page(CivoCrawler(), make_response(CivoCrawler.PRICING_URL, "civo_pricing.html"))
+    content = (FIXTURES / fixture).read_text(encoding="utf-8")
+
+    results = await crawl_page(CivoCrawler(), page(CivoCrawler.PRICING_URL, content))
 
     assert results == [
         {
             "name": "Object Store",
-            "description": "An S3 compatible object storage solution.",
+            "description": description,
             "pricing_policy": [],
             "url": "https://www.civo.com/pricing#object-store",
         }
@@ -300,19 +312,25 @@ async def test_skips_incomplete_gpu_cards(crawl_page: CrawlPage) -> None:
     ]
 
 
-async def test_skips_incomplete_pricing_entries(crawl_page: CrawlPage) -> None:
+@pytest.mark.parametrize(
+    ("entry", "heading", "wrapper"),
+    [
+        ('<a class="pricing-nav-item" href="#{}">{}</a>', "h4", '<aside class="pricing-nav">{}</aside>'),
+        ('<section id="{}"><header>{}</header></section>', "h2", "<main>{}</main>"),
+    ],
+    ids=["former-navigation", "current-sections"],
+)
+async def test_skips_incomplete_pricing_entries(crawl_page: CrawlPage, entry: str, heading: str, wrapper: str) -> None:
     entries = "".join(
-        f'<a class="pricing-nav-item" href="{anchor}">{content}</a>'
+        entry.format(anchor, content.format(h=heading))
         for anchor, content in (
-            ("#a", "<p>No title</p>"),
-            ("#b", "<h4>No description</h4>"),
-            ("#c", "<h4>C</h4><p>D</p>"),
+            ("a", "<p>No title</p>"),
+            ("b", "<{h}>No description</{h}>"),
+            ("c", "<{h}>C</{h}><p>D</p>"),
         )
     )
 
-    results = await crawl_page(
-        CivoCrawler(), page(CivoCrawler.PRICING_URL, f'<aside class="pricing-nav">{entries}</aside>')
-    )
+    results = await crawl_page(CivoCrawler(), page(CivoCrawler.PRICING_URL, wrapper.format(entries)))
 
     assert results == [{"name": "C", "description": "D", "pricing_policy": [], "url": "https://www.civo.com/pricing#c"}]
 

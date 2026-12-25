@@ -60,6 +60,11 @@ class OVHcloudCrawler(BaseCloudCrawler):
         MONTHS_PER_YEAR (ClassVar[int]): The months of a yearly interval.
         DESCRIPTION_UNITS (ClassVar[Tuple[Tuple[re.Pattern[str], PriceUnit], ...]]): The unit of a consumption
             from its description (`price for one minute`).
+        GIB_HOUR_CODE (ClassVar[re.Pattern[str]]): The plan code of a consumption per GiB and per hour that the
+            catalog states per hour (`databases.kafka-production-storage-gb.hour.consumption`,
+            `storage-deep-archive.consumption`, an early deletion of an object storage class).
+        SECOND_CODE (ClassVar[re.Pattern[str]]): The plan code of a consumption per second that the catalog states
+            per unit or per hour (`ai-endpoints.whisper-large-v3-seconds.unit.consumption`).
         INSTANCE_TYPE_LENGTH (ClassVar[int]): The longest name kept as instance type (else the plan code is).
         ZONE_SUFFIX (ClassVar[re.Pattern[str]]): The zone group a plan code ends with, e.g. `.consumption.3AZ`,
             `.consumption.LZ.AF`, `.consumption.SGP1`.
@@ -169,6 +174,10 @@ class OVHcloudCrawler(BaseCloudCrawler):
         (re.compile(r"\bhour", re.IGNORECASE), PriceUnit.HOUR),
         (re.compile(r"\bunit\b", re.IGNORECASE), PriceUnit.UNIT),
     )
+    GIB_HOUR_CODE: ClassVar[re.Pattern[str]] = re.compile(
+        r"(?:-gb|storage|archive[\w-]*)\.hour\.consumption\b|^(?:earlydelete_)?storage-(?!api-call)[\w-]+\.consumption\b"
+    )
+    SECOND_CODE: ClassVar[re.Pattern[str]] = re.compile(r"-seconds\.unit\.consumption\b")
     INSTANCE_TYPE_LENGTH: ClassVar[int] = 120
     ZONE_SUFFIX: ClassVar[re.Pattern[str]] = re.compile(r"\.(?:consumption|postpaid)\.([A-Za-z0-9][A-Za-z0-9.-]*)$")
     QUOTE_REASON: ClassVar[str] = "The price is set when ordered (a premium domain name)."
@@ -527,6 +536,24 @@ class OVHcloudCrawler(BaseCloudCrawler):
         self.logger.debug("The unit of an OVHcloud price is unknown (%s).", description or written)
         return PriceUnit.OTHER, Decimal(1), description or written
 
+    def _code_unit(self, code: str, unit: PriceUnit) -> PriceUnit:
+        """Correct the unit of a consumption whose plan code names a finer one than its price.
+
+        Args:
+            code (str): The plan code, e.g. `databases.postgresql-production-storage-gb.hour.consumption`.
+            unit (PriceUnit): The unit read from its commercial description, its interval or its description.
+
+        Returns:
+            PriceUnit: The GiB-hour of a storage priced "for one hour" (or per node and hour), the second of a
+                consumption counted in seconds, else the unit read.
+        """
+        self.logger.debug("Check the unit %s of the OVHcloud plan %s against its code.", unit, code)
+        if unit == PriceUnit.HOUR and self.GIB_HOUR_CODE.search(code):
+            return PriceUnit.GIB_HOUR
+        if self.SECOND_CODE.search(code):
+            return PriceUnit.SECOND
+        return unit
+
     def _pricing_price(
         self,
         catalog: str,
@@ -566,6 +593,7 @@ class OVHcloudCrawler(BaseCloudCrawler):
         unit, factor, written = self._pricing_unit(
             self._blob(commercial, OvhBlobField.PRICE, OvhBlobField.UNIT), pricing
         )
+        unit = self._code_unit(code, unit)
         commitment = pricing.get(OvhPricingField.COMMITMENT)
         commitment = commitment if isinstance(commitment, int) else 0
         capacities = pricing.get(OvhPricingField.CAPACITIES)

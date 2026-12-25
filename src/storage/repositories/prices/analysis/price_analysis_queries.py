@@ -11,7 +11,7 @@ from sqlalchemy import TextClause, text
 from sqlalchemy.exc import SQLAlchemyError
 
 # First Party Imports.
-from models.cloud.prices.stored.stored_price import StoredPrice
+from models.cloud.prices.stored.price import StoredPrice
 from storage.engine.database import Database
 from storage.exception import StorageReadError
 from storage.internals.statements.sql_parameters import SqlParameters
@@ -85,6 +85,7 @@ class PriceAnalysisQueries:
         "price > 0",
         "unit_factor > 0",
         "coalesce(lower(attributes->>'status'), '') <> ALL(:unavailable)",
+        "attributes->>'component' IS NULL",
     )
     CANDIDATE_FAMILY: ClassVar[str] = "lower(family) = lower(:family)"
     CANDIDATE_MINIMUM: ClassVar[str] = "{name} >= :minimum_{name}"

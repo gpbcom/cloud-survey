@@ -586,6 +586,301 @@
      }
     }
    }
+  },
+  {
+   "planCode": "storage-api-call.consumption",
+   "invoiceName": "storage-api-call",
+   "addonFamilies": [],
+   "product": "publiccloud-storage",
+   "pricingType": "consumption",
+   "consumptionConfiguration": {
+    "billingStrategy": "sum",
+    "prorataUnit": "hour",
+    "pingEndPolicy": null
+   },
+   "pricings": [
+    {
+     "phase": 0,
+     "capacities": [
+      "consumption"
+     ],
+     "commitment": 0,
+     "description": "hourly prices",
+     "interval": 0,
+     "intervalUnit": "none",
+     "quantity": {
+      "min": 1,
+      "max": null
+     },
+     "repeat": {
+      "min": 1,
+      "max": null
+     },
+     "price": 0,
+     "formattedPrice": "0.00 €",
+     "tax": 0,
+     "mode": "default",
+     "strategy": "tiered",
+     "mustBeCompleted": false,
+     "type": "consumption",
+     "promotions": [],
+     "engagementConfiguration": null
+    }
+   ],
+   "configurations": [],
+   "family": null,
+   "blobs": null
+  },
+  {
+   "planCode": "earlydelete_storage-deep-archive.consumption",
+   "invoiceName": "storage-deep-archive early delete fees",
+   "addonFamilies": [],
+   "product": "publiccloud-storage",
+   "pricingType": "consumption",
+   "consumptionConfiguration": {
+    "billingStrategy": "sum",
+    "prorataUnit": "hour",
+    "pingEndPolicy": null
+   },
+   "pricings": [
+    {
+     "phase": 0,
+     "capacities": [
+      "consumption"
+     ],
+     "commitment": 0,
+     "description": "hourly prices",
+     "interval": 0,
+     "intervalUnit": "none",
+     "quantity": {
+      "min": 1,
+      "max": null
+     },
+     "repeat": {
+      "min": 1,
+      "max": null
+     },
+     "price": 228,
+     "formattedPrice": "0.00 €",
+     "tax": 45,
+     "mode": "default",
+     "strategy": "tiered",
+     "mustBeCompleted": false,
+     "type": "consumption",
+     "promotions": [],
+     "engagementConfiguration": null
+    }
+   ],
+   "configurations": [],
+   "family": null,
+   "blobs": null
+  },
+  {
+   "planCode": "storage-deep-archive.consumption",
+   "invoiceName": "storage-deep-archive",
+   "addonFamilies": [],
+   "product": "publiccloud-storage",
+   "pricingType": "consumption",
+   "consumptionConfiguration": {
+    "billingStrategy": "sum",
+    "prorataUnit": "hour",
+    "pingEndPolicy": null
+   },
+   "pricings": [
+    {
+     "phase": 0,
+     "capacities": [
+      "consumption"
+     ],
+     "commitment": 0,
+     "description": "hourly prices",
+     "interval": 0,
+     "intervalUnit": "none",
+     "quantity": {
+      "min": 1,
+      "max": null
+     },
+     "repeat": {
+      "min": 1,
+      "max": null
+     },
+     "price": 228,
+     "formattedPrice": "0.00 €",
+     "tax": 45,
+     "mode": "default",
+     "strategy": "tiered",
+     "mustBeCompleted": false,
+     "type": "consumption",
+     "promotions": [],
+     "engagementConfiguration": null
+    }
+   ],
+   "configurations": [],
+   "family": null,
+   "blobs": null
+  },
+  {
+   "planCode": "databases.kafka-production-additionnal-storage-gb.hour.consumption",
+   "invoiceName": "Hourly usage for Apache Kafka production additional GB Public Cloud Databases on region #REGION#",
+   "addonFamilies": [],
+   "product": "publiccloud-databases-kafka-production-additionnal-storage-gb",
+   "pricingType": "consumption",
+   "consumptionConfiguration": {
+    "billingStrategy": "sum",
+    "prorataUnit": "second",
+    "pingEndPolicy": null
+   },
+   "pricings": [
+    {
+     "phase": 0,
+     "capacities": [
+      "consumption"
+     ],
+     "commitment": 0,
+     "description": "price for one hour",
+     "interval": 0,
+     "intervalUnit": "none",
+     "quantity": {
+      "min": 1,
+      "max": null
+     },
+     "repeat": {
+      "min": 1,
+      "max": null
+     },
+     "price": 50000,
+     "formattedPrice": "0.00 €",
+     "tax": 10000,
+     "mode": "default",
+     "strategy": "tiered",
+     "mustBeCompleted": false,
+     "type": "consumption",
+     "promotions": [],
+     "engagementConfiguration": null
+    }
+   ],
+   "configurations": [],
+   "family": null,
+   "blobs": {
+    "commercial": {
+     "name": "Additionnal GB",
+     "price": {
+      "interval": "PT1H",
+      "precision": 4,
+      "unit": "h/node"
+     }
+    },
+    "tags": [
+     "active"
+    ]
+   }
+  },
+  {
+   "planCode": "databases.postgresql-production-storage-gb.hour.consumption",
+   "invoiceName": "Hourly usage for PostgreSQL production storage GB Public Cloud Databases on region #REGION#",
+   "addonFamilies": [],
+   "product": "publiccloud-databases-postgresql-production-storage-gb",
+   "pricingType": "consumption",
+   "consumptionConfiguration": {
+    "billingStrategy": "sum",
+    "prorataUnit": "second",
+    "pingEndPolicy": null
+   },
+   "pricings": [
+    {
+     "phase": 0,
+     "capacities": [
+      "consumption"
+     ],
+     "commitment": 0,
+     "description": "price for one hour",
+     "interval": 0,
+     "intervalUnit": "none",
+     "quantity": {
+      "min": 1,
+      "max": null
+     },
+     "repeat": {
+      "min": 1,
+      "max": null
+     },
+     "price": 15400,
+     "formattedPrice": "0.00 €",
+     "tax": 3080,
+     "mode": "default",
+     "strategy": "tiered",
+     "mustBeCompleted": false,
+     "type": "consumption",
+     "promotions": [],
+     "engagementConfiguration": null
+    }
+   ],
+   "configurations": [],
+   "family": null,
+   "blobs": null
+  },
+  {
+   "planCode": "ai-endpoints.whisper-large-v3-seconds.unit.consumption",
+   "invoiceName": "Duration of data processed by AI Endpoints whisper-large-v3 model (in s)",
+   "addonFamilies": [],
+   "product": "publiccloud-ai-endpoints-whisper-large-v3-seconds",
+   "pricingType": "consumption",
+   "consumptionConfiguration": {
+    "billingStrategy": "sum",
+    "prorataUnit": "hour",
+    "pingEndPolicy": null
+   },
+   "pricings": [
+    {
+     "phase": 0,
+     "capacities": [
+      "consumption"
+     ],
+     "commitment": 0,
+     "description": "price for one unit",
+     "interval": 0,
+     "intervalUnit": "none",
+     "quantity": {
+      "min": 1,
+      "max": null
+     },
+     "repeat": {
+      "min": 1,
+      "max": null
+     },
+     "price": 4083,
+     "formattedPrice": "0.00 €",
+     "tax": 816,
+     "mode": "default",
+     "strategy": "tiered",
+     "mustBeCompleted": false,
+     "type": "consumption",
+     "promotions": [],
+     "engagementConfiguration": null
+    }
+   ],
+   "configurations": [],
+   "family": null,
+   "blobs": {
+    "commercial": {
+     "brick": "ai-endpoints",
+     "brickSubtype": "AI Endpoints Speech to text",
+     "name": "whisper-large-v3-seconds",
+     "price": {
+      "interval": "PT1H",
+      "precision": 3,
+      "unit": "h"
+     }
+    },
+    "tags": [
+     "active"
+    ],
+    "technical": {
+     "modelUnit": "seconds",
+     "name": "whisper-large-v3",
+     "quantization": "fp16"
+    }
+   }
   }
  ],
  "products": [

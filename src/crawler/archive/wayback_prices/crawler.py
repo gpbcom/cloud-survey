@@ -1,29 +1,33 @@
 from __future__ import annotations
 
 # Standard Library Imports.
+import ast
 import asyncio
+import html
 import json
 import logging
 import re
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import AsyncGenerator, ClassVar, Dict, List, Optional, Set, Tuple, Union
-from urllib.parse import urlencode
+from typing import AsyncGenerator, ClassVar, Dict, FrozenSet, List, Optional, Set, Tuple, Union
+from urllib.parse import unquote, urlencode, urljoin
 
 # Third Party Imports.
 from pydantic import JsonValue
-from scrapling.fetchers import FetcherSession
+from scrapling.fetchers import AsyncFetcher, FetcherSession
 from scrapling.spiders import Request, Response
 from scrapling.spiders.session import SessionManager
 
 # First Party Imports.
+from crawler.archive.wayback_prices.aliyun_detail import AliyunDetailReader
 from crawler.archive.wayback_prices.enums import WaybackPriceMeta
 from crawler.archive.wayback_survey.enums import CdxField, CdxParameter
 from crawler.cloud.base import BaseCloudCrawler, PriceItem
 from crawler.tls.ca_bundle import CaBundle
 from models.archive.config.archive_config import ArchiveConfig
 from models.archive.config.archive_target import ArchiveTarget
-from models.archive.enums import ArchiveMatch, ArchiveParser
+from models.archive.enums import ArchiveKind, ArchiveMatch, ArchiveParser
 from models.cloud.enums import CloudProvider, PriceFactKind, PriceModel, PriceSourceKind, PriceTerm, PriceUnit
 from models.cloud.prices.facts.service_price import ServicePrice
 
@@ -37,14 +41,37 @@ class WaybackPriceCrawler(BaseCloudCrawler):
         CAPTURE_URL (ClassVar[str]): The raw capture of a URL at a time (`id_`: the page as archived, no banner).
         CAPTURE_KEY (ClassVar[re.Pattern[str]]): The timestamp and the URL of a capture, read from its address.
         PAGE_PREFIX (ClassVar[re.Pattern[str]]): The scheme and `www.` of a URL, left out of the key of its page.
-        TRACKING (ClassVar[re.Pattern[str]]): The tracking parameters of a query (`utm_source`, `gclid`...), left out
-            of the key of its page: a page captured under such variants is read once.
+        TRACKING (ClassVar[re.Pattern[str]]): The tracking parameters of a query (`utm_source`, `gclid`, Alibaba's
+            `spm`, `scm`, `aly_as` and `usercode`, Tencent's `from_qcintl`, Volcano Engine's `_vtm_`...), left out of
+            the key and of the service of its page: the captures of every such variant are its page's, read once a
+            day.
         SCHEME (ClassVar[re.Pattern[str]]): The scheme of a URL, left out of the service of a listed page.
         SERVICE_LENGTH (ClassVar[int]): The longest service name stored: a page with a longer URL is not read.
         TIMESTAMP_FORMAT (ClassVar[str]): The format of the day of a capture timestamp.
         SOURCE_KIND (ClassVar[PriceSourceKind]): The source kind of the prices read from a page capture.
         SETTLED_SERVICE_KEY, SETTLED_DAY_KEY (ClassVar[str]): The item keys of the service and day of a settled
             snapshot (an item of kind `settled`).
+        FRAME_ELEMENT (ClassVar[re.Pattern[str]]): A frame of a page (`<devsite-iframe>`, the Google pricing pages of
+            2020 to 2022), holding a price table served apart.
+        FRAME_SOURCE (ClassVar[re.Pattern[str]]): The address of a frame.
+        FRAME_BODY (ClassVar[re.Pattern[str]]): The body of a frame, spliced into its page.
+        FRAME_DRIFT_DAYS (ClassVar[int]): The most days between the capture of a page and the capture of a frame the
+            archive gives for it (its nearest): a farther one is another time's table, not read.
+        FRAME_TIMEOUT_S (ClassVar[int]): How long a frame capture may take.
+        FRAME_INDEX_LIMIT (ClassVar[int]): The most frame addresses a frame index lists: a longer one is cut, so not
+            trusted (every frame is then asked).
+        BUSY_STATUSES (ClassVar[FrozenSet[int]]): The answers of a busy archive, asked again after `retry_wait_s`.
+        PRICING_TABLE (ClassVar[re.Pattern[str]]): A pricing table drawn by a page script from its `layout` (a Python
+            literal of rows and cells: the Google pricing pages of 2023 and 2024), rendered as a table to read it.
+        PRICING_REGIONS (ClassVar[Tuple[str, ...]]): The regions of such a table read first (Iowa, the pages'
+            default), else the first stated.
+        PRICING_PRICE (ClassVar[re.Pattern[str]]): The price placeholder of a cell format, with its divisor if any
+            (`%{price/730}%`, a monthly price shown per hour).
+        PRICING_RATE (ClassVar[str]): The rate placeholder of a cell format, shown as `PRICING_RATE_SHOWN`.
+        PRICING_RATE_SHOWN (ClassVar[str]): The rate the pages show by default (their prices are hourly).
+        PRICING_CURRENCY (ClassVar[str]): The currency sign written before a price (the tables are in US dollars).
+        PRICING_FORMAT (ClassVar[str]): The format of a price cell stating none: the page shows it at its rate (the
+            instance and commitment columns of 2024, per hour, as the later captures write them).
         name (str): The crawler name.
         catalogue_url (ClassVar[str]): The Internet Archive host.
         lazy_browser (ClassVar[bool]): The stealth browser is only started when a request uses it (never here).
@@ -61,17 +88,34 @@ class WaybackPriceCrawler(BaseCloudCrawler):
         snapshot_sources (Dict[Tuple[str, str], List[str]]): The captures read of each snapshot, by their key in
             `price_reads`.
         captures (int): The captures read so far.
+        frame_indexes (Dict[str, FrozenSet[str]]): The frame addresses the archive holds, by the prefix their page's
+            frames share (asked once a run).
+        listed_services (Set[str]): The services of the pages listed under the prefix targets and read, each also
+            under its URL without scheme (the name a variant's prices had before its tracking parameters were left
+            out): the backfill ends their rows at a target's `until`.
 
     Notes:
         - Per page, with `wayback_step_months` 0, every successful capture whose content changed is read, at most
           one a day (the first). Otherwise the capture index gives one capture per month, and one per step is read
           (the first of each step). A day already read for the page is never read again.
         - A prefix target lists its pages first (up to `max_urls`, those containing its `contains` text), each
-          then read as a page of its own, its service its URL without scheme.
+          then read as a page of its own, its service its URL without scheme nor tracking parameters. Each spelling
+          listed (one per URL key of the archive) has its capture index read, so that the days captured under a
+          variant only are read too, under the page's service and key. The pages its `exclude` patterns find
+          are left out, and so are, under a `page` target, the static assets (`asset_extensions`: scripts, styles,
+          fonts, images), which hold no price.
+        - A page key is read with its escapes decoded (`%5C`, `%D1%82`), so that a capture recorded under its
+          escaped address (as the archive answered it) is the capture listed under the raw one.
         - A capture is read by the page reader of the live crawls (`_product_page_prices`, its text when it has no
           price table) under the page's own URL, so its keys are those a live read of the page gives. Each price is
           marked `wayback`, its source the capture, `captured` its day.
         - A page whose prices load from scripts gives none: its price files are other targets (`files`).
+        - A page holding frames is read with their tables spliced in place, each frame fetched from the archive at the
+          page's capture time (its nearest capture, `FRAME_DRIFT_DAYS` at most away), so its prices have the page's
+          keys and headings. A pricing table drawn from a script layout is rendered as a table first. A frame the
+          archive cannot give leaves the page's own prices. Only the frames the capture index lists are asked (one
+          index query per folder of frames and run): the archive answers `404` for the others whatever the time, and
+          asking them would only slow the crawl.
         - The captures are read one at a time, `request_delay_ms` apart: the archive answers a faster pace with `429`
           (too many requests), each one costing a `retry_wait_s` wait.
         - Once the last capture requested of a snapshot is read, a `settled` item follows its prices in the stream
@@ -85,13 +129,31 @@ class WaybackPriceCrawler(BaseCloudCrawler):
     CAPTURE_URL: ClassVar[str] = "https://web.archive.org/web/{timestamp}id_/{url}"
     CAPTURE_KEY: ClassVar[re.Pattern[str]] = re.compile(r"/web/(\d{8,14})id_/(.+)$")
     PAGE_PREFIX: ClassVar[re.Pattern[str]] = re.compile(r"^(?:[a-z]+://)?(?:www\.)?")
-    TRACKING: ClassVar[re.Pattern[str]] = re.compile(r"^(?:utm_[a-z_]*|gclid|fbclid|msclkid|mc_cid|mc_eid|_ga|ref)=")
+    TRACKING: ClassVar[re.Pattern[str]] = re.compile(
+        r"^(?:utm_[a-z_]*|gclid|fbclid|msclkid|mc_cid|mc_eid|_ga|ref|spm|scm|aly_as|usercode|from_qcintl|_vtm_)="
+    )
     SCHEME: ClassVar[re.Pattern[str]] = re.compile(r"^[a-z]+://", re.IGNORECASE)
     SERVICE_LENGTH: ClassVar[int] = 300
     TIMESTAMP_FORMAT: ClassVar[str] = "%Y%m%d"
     SOURCE_KIND: ClassVar[PriceSourceKind] = PriceSourceKind.WAYBACK
     SETTLED_SERVICE_KEY: ClassVar[str] = "service"
     SETTLED_DAY_KEY: ClassVar[str] = "day"
+    FRAME_ELEMENT: ClassVar[re.Pattern[str]] = re.compile(r"<devsite-iframe\b[^>]*>.*?</devsite-iframe>", re.S | re.I)
+    FRAME_SOURCE: ClassVar[re.Pattern[str]] = re.compile(r"<iframe\b[^>]*\bsrc=[\"']([^\"']+)[\"']", re.I)
+    FRAME_BODY: ClassVar[re.Pattern[str]] = re.compile(r"<body\b[^>]*>(.*)</body>", re.S | re.I)
+    FRAME_DRIFT_DAYS: ClassVar[int] = 31
+    FRAME_TIMEOUT_S: ClassVar[int] = 180
+    FRAME_INDEX_LIMIT: ClassVar[int] = 20000
+    BUSY_STATUSES: ClassVar[FrozenSet[int]] = frozenset({429, 500, 502, 503, 504})
+    PRICING_TABLE: ClassVar[re.Pattern[str]] = re.compile(
+        r"<cloudx-pricing-table\b[^>]*\blayout=\"([^\"]*)\"[^>]*>.*?</cloudx-pricing-table>", re.S | re.I
+    )
+    PRICING_REGIONS: ClassVar[Tuple[str, ...]] = ("uscentral1",)
+    PRICING_PRICE: ClassVar[re.Pattern[str]] = re.compile(r"%\{price(?:/(\d+(?:\.\d+)?))?\}%")
+    PRICING_RATE: ClassVar[str] = "%{rate}%"
+    PRICING_RATE_SHOWN: ClassVar[str] = "hour"
+    PRICING_CURRENCY: ClassVar[str] = "$"
+    PRICING_FORMAT: ClassVar[str] = "%{price}% / %{rate}%"
     name = "wayback-prices"
     catalogue_url: ClassVar[str] = "https://web.archive.org/"
     lazy_browser: ClassVar[bool] = True
@@ -129,6 +191,8 @@ class WaybackPriceCrawler(BaseCloudCrawler):
         self.concurrent_requests = 1
         self.max_blocked_retries = config.max_retries
         self.captures = 0
+        self.frame_indexes: Dict[str, FrozenSet[str]] = {}
+        self.listed_services: Set[str] = set()
         self.logger.setLevel(self.PRICE_LOG_LEVEL)
         self.logger.info(
             "The %s archive crawl logs at %s and above.", self.name, logging.getLevelName(self.PRICE_LOG_LEVEL)
@@ -150,17 +214,63 @@ class WaybackPriceCrawler(BaseCloudCrawler):
         """Get the key of a page: its lower-case URL without scheme, `www.`, port, closing slash or tracking parameters.
 
         Args:
-            url (str): The URL, with or without scheme.
+            url (str): The URL, with or without scheme, escaped or not.
 
         Returns:
-            str: The key shared by every capture of the page.
+            str: The key shared by every capture of the page, its path and each query parameter unescaped (one at a
+                time, so that an escaped `&` or `=` stays in its parameter).
         """
         key = self.PAGE_PREFIX.sub("", url.strip().lower()).replace("&amp;", "&")
         key, _, query = key.partition("?")
-        kept = "&".join(part for part in query.split("&") if part and not self.TRACKING.match(part))
+        parts = (unquote(part).lower() for part in query.split("&"))
+        kept = "&".join(part for part in parts if part and not self.TRACKING.match(part))
         host, _, path = key.partition("/")
-        page = f"{host.split(':')[0]}/{path}".rstrip("/")
+        page = f"{host.split(':')[0]}/{unquote(path).lower()}".rstrip("/")
         return f"{page}?{kept}" if kept else page
+
+    def _service(self, url: str) -> str:
+        """Name the service of a page listed under a prefix: its URL without scheme, fragment or tracking parameters.
+
+        Args:
+            url (str): The URL listed.
+
+        Returns:
+            str: The service: the URL as listed when it has no tracking parameter, else without them, its case and
+                other parameters kept (an HTML-escaped ampersand read as `&` to find the tracking parameters only).
+        """
+        listed = self.SCHEME.sub("", url.split("#")[0])
+        address, _, query = listed.partition("?")
+        parts = [part for part in query.split("&") if part]
+        kept = [part for part in parts if not self.TRACKING.match(unquote(part).lower().removeprefix("amp;"))]
+        if len(kept) == len(parts):
+            return listed
+        return f"{address}?{'&'.join(kept)}" if kept else address
+
+    def _asset(self, page: str) -> bool:
+        """Tell whether a page is a static asset: its file has an extension of `asset_extensions`.
+
+        Args:
+            page (str): The page key.
+
+        Returns:
+            bool: Whether the last part of its path ends with an asset extension (never for a site's root).
+        """
+        name = page.partition("?")[0].partition("/")[2].rpartition("/")[2]
+        return "." in name and name.rpartition(".")[2] in self.config.asset_extensions
+
+    def _skipped(self, page: str, target: Optional[ArchiveTarget]) -> bool:
+        """Tell whether a page listed under a prefix target is never read.
+
+        Args:
+            page (str): The page key.
+            target (Optional[ArchiveTarget]): The target listing it, `None` when unknown (every page read).
+
+        Returns:
+            bool: Whether the target excludes it, or it is a static asset listed under a `page` target.
+        """
+        if target is None:
+            return False
+        return target.excluded(page) or (target.kind is ArchiveKind.PAGE and self._asset(page))
 
     def _index_done(self) -> None:
         """Sort the captures already read by page: the days read, and those which gave prices."""
@@ -330,27 +440,41 @@ class WaybackPriceCrawler(BaseCloudCrawler):
             response (Response): The listing of the prefix.
 
         Returns:
-            List[Request]: One capture index request per distinct page.
+            List[Request]: One capture index request per URL key listed (each spelling of a page), named by its page's
+                service.
         """
         body = response.body.decode("utf-8", errors="replace").strip()
         document = self._json_body(response) if body else []
         rows = [row for row in document[1:] if isinstance(row, list)] if isinstance(document, list) else []
         parser = str(response.meta.get(WaybackPriceMeta.PARSER) or ArchiveParser.PAGE.value)
         until = response.meta.get(WaybackPriceMeta.UNTIL)
+        key = response.meta.get(WaybackPriceMeta.TARGET)
+        target = next((target for target in self.targets if target.key() == key), None)
         seen: Set[str] = set()
         requests: List[Request] = []
+        skipped = 0
         for row in rows:
             original = str(row[2]) if len(row) > 2 else ""
-            page = self._page_key(original)
-            service = self.SCHEME.sub("", original.split("#")[0])
-            if not original or page in seen:
+            spelling = str(row[0]) if len(row) > 2 else original
+            page, service = self._page_key(original), self._service(original)
+            if not original or spelling in seen:
                 continue
-            seen.add(page)
+            seen.add(spelling)
+            if self._skipped(page, target):
+                skipped += 1
+                continue
             if len(service) > self.SERVICE_LENGTH:
                 self.logger.warning("The page %s has too long a URL to name its service: not read.", original)
                 continue
+            self.listed_services.update({service, self.SCHEME.sub("", original.split("#")[0])})
             requests.append(self._index_request(original, service, parser, str(until) if until else None))
-        self.logger.info("%d %s pages listed under %s.", len(requests), self.price_provider.value, response.url)
+        self.logger.info(
+            "%d %s pages listed under %s, %d assets or excluded pages left out.",
+            len(requests),
+            self.price_provider.value,
+            response.url,
+            skipped,
+        )
         return requests
 
     def _list(self, value: JsonValue) -> List[JsonValue]:
@@ -434,8 +558,10 @@ class WaybackPriceCrawler(BaseCloudCrawler):
             response (Response): The raw capture.
 
         Returns:
-            List[ServicePrice]: Its prices, marked as read from the capture.
+            List[ServicePrice]: Its prices, marked as read from the capture: those of the price tables it embeds as
+                JSON (the Alibaba Cloud China site's detail pages, `AliyunDetailReader`), else those of its page.
         """
+        self.logger.debug("Reading the prices of the capture %s.", response.url)
         timestamp = str(response.meta.get(WaybackPriceMeta.TIMESTAMP) or "")
         original = str(response.meta.get(WaybackPriceMeta.ORIGINAL) or "")
         try:
@@ -457,11 +583,270 @@ class WaybackPriceCrawler(BaseCloudCrawler):
             case ArchiveParser.AWS_EC2_SCRIPT:
                 facts = self._script_prices(response.body.decode("utf-8", errors="replace"), page.meta)
             case _:
-                facts = list(self._product_page_prices(page)) or list(self._page_text_prices(page))
+                facts = (
+                    AliyunDetailReader(self._price_fact, self.logger).prices(
+                        response.body.decode("utf-8", errors="replace"),
+                        str(page.meta.get(self.PRODUCT_PAGE_META)),
+                        original,
+                    )
+                    or list(self._product_page_prices(page))
+                    or list(self._page_text_prices(page))
+                )
         return [
             fact.model_copy(update={"source_kind": self.SOURCE_KIND, "source_url": str(response.url), "captured": day})
             for fact in facts
         ]
+
+    def _drifted(self, url: str, timestamp: str) -> bool:
+        """Tell whether the frame capture the archive gave is too far in time from its page's capture.
+
+        Args:
+            url (str): The address of the frame capture, after the archive's redirects.
+            timestamp (str): The timestamp of the page's capture.
+
+        Returns:
+            bool: Whether the two captures are more than `FRAME_DRIFT_DAYS` apart (`False` when the address holds
+                no timestamp).
+        """
+        self.logger.debug("Check the time of the frame capture %s against %s.", url, timestamp)
+        found = self.CAPTURE_KEY.search(url)
+        if found is None:
+            return False
+        try:
+            frame = datetime.strptime(found.group(1)[:8], self.TIMESTAMP_FORMAT).date()
+            page = datetime.strptime(timestamp[:8], self.TIMESTAMP_FORMAT).date()
+        except ValueError:
+            return False
+        return abs((frame - page).days) > self.FRAME_DRIFT_DAYS
+
+    async def _ask(self, url: str) -> Optional[Tuple[str, str]]:
+        """Ask the archive for an address outside the crawl queue, at its pace, asking again while it is busy.
+
+        Args:
+            url (str): The address asked.
+
+        Returns:
+            Optional[Tuple[str, str]]: The answer's final address (after the archive's redirects) and body, `None`
+                when the archive cannot give it (failed, missing or busy past the retries).
+        """
+        self.logger.debug("Asking the archive for %s.", url)
+        for attempt in range(self.config.max_retries + 1):
+            await asyncio.sleep(self.download_delay)
+            try:
+                answer = await AsyncFetcher.get(
+                    url, timeout=self.FRAME_TIMEOUT_S, retries=self.fetch_retries, stealthy_headers=False
+                )
+            except OSError as e:  # The HTTP client errors (`CurlError`), timeouts included, once the retries are spent.
+                self.logger.warning("The archive address %s cannot be fetched: %r", url, e)
+                return None
+            if answer.status in self.BUSY_STATUSES and attempt < self.config.max_retries:
+                self.logger.info("The archive answered %s for %s: asking again.", answer.status, url)
+                await asyncio.sleep(self.config.retry_wait_s)
+                continue
+            if answer.status != 200:
+                self.logger.warning("The archive answered %s for %s: not read.", answer.status, url)
+                return None
+            return str(answer.url), answer.body.decode("utf-8", errors="replace")
+        return None
+
+    async def _fetch_frame(self, url: str, timestamp: str) -> Optional[str]:
+        """Fetch a frame capture, outside the crawl queue, at the archive's pace.
+
+        Args:
+            url (str): The frame capture asked (the frame at its page's capture time).
+            timestamp (str): The timestamp of the page's capture.
+
+        Returns:
+            Optional[str]: The frame, `None` when the archive cannot give it (failed, missing, busy past the retries,
+                or captured too far from the page).
+        """
+        self.logger.debug("Fetching the frame capture %s.", url)
+        answer = await self._ask(url)
+        if answer is None:
+            return None
+        final, frame = answer
+        if self._drifted(final, timestamp):
+            self.logger.warning("The frame %s was captured too far from its page (%s): not read.", final, url)
+            return None
+        return frame
+
+    def _frame_key(self, url: str) -> str:
+        """Get the key of a frame address: its page key without its query (a frame is captured under several).
+
+        Args:
+            url (str): The frame address, with or without scheme.
+
+        Returns:
+            str: The key shared by every capture of the frame.
+        """
+        self.logger.debug("Getting the key of the frame %s.", url)
+        return self._page_key(url).partition("?")[0]
+
+    async def _frame_index(self, frames: List[str]) -> Optional[FrozenSet[str]]:
+        """Get the frame addresses the archive holds among those sharing the prefix of a folder's frames.
+
+        Args:
+            frames (List[str]): The frame addresses of a page capture in one folder.
+
+        Returns:
+            Optional[FrozenSet[str]]: Their keys the capture index lists, `None` when it cannot tell (no frame, the
+                index failed or was cut at `FRAME_INDEX_LIMIT`).
+        """
+        self.logger.debug("Getting the frame index of %d frames.", len(frames))
+        if not frames:
+            return None
+        low, high = min(frames), max(frames)  # The text the first and last address share, every address shares.
+        size = next((at for at, (one, other) in enumerate(zip(low, high, strict=False)) if one != other), len(low))
+        prefix = self.PAGE_PREFIX.sub("", low[:size].partition("?")[0])
+        if prefix in self.frame_indexes:
+            return self.frame_indexes[prefix]
+        parameters: List[Tuple[str, str]] = [
+            (CdxParameter.URL, prefix),
+            (CdxParameter.MATCH_TYPE, ArchiveMatch.PREFIX.value),
+            (CdxParameter.OUTPUT, CdxField.JSON),
+            (CdxParameter.FIELDS, CdxField.ORIGINAL),
+            (CdxParameter.COLLAPSE, CdxField.URLKEY),
+            (CdxParameter.LIMIT, str(self.FRAME_INDEX_LIMIT)),
+        ]
+        answer = await self._ask(f"{self.config.cdx_url}?{urlencode(parameters)}")
+        try:
+            rows = json.loads(answer[1]) if answer is not None else None
+        except json.JSONDecodeError as e:
+            self.logger.warning("The frame index of %s cannot be read: %r", prefix, e)
+            return None
+        if not isinstance(rows, list) or len(rows) > self.FRAME_INDEX_LIMIT:
+            self.logger.warning("The frame index of %s is missing or cut: every frame is asked.", prefix)
+            return None
+        index = frozenset(self._frame_key(str(row[0])) for row in rows[1:] if isinstance(row, list) and row)
+        self.frame_indexes[prefix] = index
+        self.logger.info("The archive holds %d frame addresses under %s.", len(index), prefix)
+        return index
+
+    async def _spliced(self, page: str, original: str, timestamp: str) -> str:
+        """Splice the frames of a page capture in place, each fetched at the capture's time.
+
+        Args:
+            page (str): The page capture.
+            original (str): The URL captured (the base of the frames' addresses).
+            timestamp (str): The timestamp of the capture.
+
+        Returns:
+            str: The page, each frame replaced by the body of its capture (left out when the archive cannot give it).
+        """
+        self.logger.debug("Splicing the frames of the capture of %s at %s.", original, timestamp)
+        sources = [self.FRAME_SOURCE.search(element.group(0)) for element in self.FRAME_ELEMENT.finditer(page)]
+        frames = [urljoin(original, source.group(1)) if source else "" for source in sources]
+        folders: Dict[str, List[str]] = {}
+        for address in frames:
+            if address:
+                folders.setdefault(address.rpartition("/")[0], []).append(address)
+        indexes = {folder: await self._frame_index(addresses) for folder, addresses in folders.items()}
+        bodies: List[str] = []
+        for address in frames:
+            index = indexes.get(address.rpartition("/")[0]) if address else None
+            held = bool(address) and (index is None or self._frame_key(address) in index)
+            url = self.CAPTURE_URL.format(timestamp=timestamp, url=address) if held else ""
+            frame = await self._fetch_frame(url, timestamp) if url else None
+            body = self.FRAME_BODY.search(frame) if frame else None
+            bodies.append(body.group(1) if body else (frame or ""))
+        self.logger.info("%d frames of the capture of %s read, %d missing.", len(bodies), original, bodies.count(""))
+        parts = iter(bodies)
+        return self.FRAME_ELEMENT.sub(lambda _: next(parts, ""), page)
+
+    def _pricing_cell(self, cell: JsonValue) -> str:
+        """Write a cell of a pricing table layout as the page shows it.
+
+        Args:
+            cell (JsonValue): The cell: a text, or a price by region with its format and decimals.
+
+        Returns:
+            str: The text, else the price of the first of `PRICING_REGIONS` stated (else of the first region) in its
+                format (`PRICING_FORMAT` when it states none), in US dollars and per hour, "" for a cell stating no
+                price (a catalogue reference).
+        """
+        self.logger.debug("Write a pricing table cell.")
+        if isinstance(cell, str):
+            return cell
+        entry = self._as_object(cell)
+        regions = self._as_object(entry.get("priceByRegion"))
+        region = next((name for name in self.PRICING_REGIONS if regions.get(name) is not None), None)
+        raw = regions.get(region) if region else next((value for value in regions.values() if value is not None), None)
+        try:
+            price = Decimal(str(raw)) if raw is not None else None
+        except InvalidOperation:
+            price = None
+        if price is None:
+            return ""
+        places = entry.get("decimalPlaces")
+        written = str(entry.get("format") or self.PRICING_FORMAT).replace(self.PRICING_RATE, self.PRICING_RATE_SHOWN)
+
+        def shown(found: re.Match[str]) -> str:
+            value = price / Decimal(found.group(1)) if found.group(1) else price
+            exact = value.quantize(Decimal(1).scaleb(-places)) if isinstance(places, int) and found.group(1) else value
+            return f"{self.PRICING_CURRENCY}{exact}"
+
+        return self.PRICING_PRICE.sub(shown, written)
+
+    def _rendered(self, page: str) -> str:
+        """Render the pricing tables a page script draws from their layout as plain tables.
+
+        Args:
+            page (str): The page capture.
+
+        Returns:
+            str: The page, each readable `cloudx-pricing-table` replaced by a table of its header and rows.
+        """
+        self.logger.debug("Rendering the pricing tables of a capture.")
+
+        def table(found: re.Match[str]) -> str:
+            try:
+                layout: JsonValue = ast.literal_eval(html.unescape(found.group(1)))
+            except (ValueError, SyntaxError, TypeError, RecursionError) as e:
+                self.logger.warning("A pricing table layout is unreadable (%r): left as it is.", e)
+                return found.group(0)
+            rows: List[str] = []
+            for row in self._list(self._as_object(layout).get("rows")):
+                entry = self._as_object(row)
+                tag = "th" if entry.get("header") else "td"
+                cells = "".join(
+                    f"<{tag}>{html.escape(self._pricing_cell(cell))}</{tag}>" for cell in self._list(entry.get("cells"))
+                )
+                rows.append(f"<tr>{cells}</tr>")
+            return f"<table>{''.join(rows)}</table>"
+
+        return self.PRICING_TABLE.sub(table, page)
+
+    async def _assembled(self, response: Response) -> Response:
+        """Assemble a page capture as its page showed it: its frames spliced in, its drawn pricing tables rendered.
+
+        Args:
+            response (Response): The raw capture.
+
+        Returns:
+            Response: The capture assembled, the same one when it holds neither.
+        """
+        self.logger.debug("Assembling the capture %s.", response.url)
+        page = response.body.decode("utf-8", errors="replace")
+        framed = self.FRAME_ELEMENT.search(page) is not None
+        drawn = self.PRICING_TABLE.search(page) is not None
+        if not framed and not drawn:
+            return response
+        timestamp = str(response.meta.get(WaybackPriceMeta.TIMESTAMP) or "")
+        original = str(response.meta.get(WaybackPriceMeta.ORIGINAL) or "")
+        if framed:
+            page = await self._spliced(page, original, timestamp)
+        if drawn:
+            page = self._rendered(page)
+        return Response(
+            url=str(response.url),
+            content=page.encode("utf-8"),
+            status=response.status,
+            reason="OK",
+            cookies={},
+            headers={},
+            request_headers={},
+            meta=dict(response.meta),
+        )
 
     def _settled(self, snapshot: Tuple[str, str]) -> List[PriceItem]:
         """Count a capture of a snapshot as read, and settle the snapshot once its last capture is.
@@ -519,6 +904,9 @@ class WaybackPriceCrawler(BaseCloudCrawler):
             for item in self._settled(snapshot):
                 yield item
             return
+        parser = ArchiveParser(str(response.meta.get(WaybackPriceMeta.PARSER) or ArchiveParser.PAGE.value))
+        if parser is ArchiveParser.PAGE:
+            response = await self._assembled(response)
         prices = self._capture_prices(response)
         self.captures += 1
         self._record_price_source(str(response.url), len(prices), version=timestamp)
@@ -593,6 +981,7 @@ class WaybackPriceCrawler(BaseCloudCrawler):
                     WaybackPriceMeta.STAGE: WaybackPriceMeta.LISTING.value,
                     WaybackPriceMeta.PARSER: target.parser.value,
                     WaybackPriceMeta.UNTIL: until,
+                    WaybackPriceMeta.TARGET: target.key(),
                 }
                 yield Request(
                     self._listing_query(target), sid=self._http_session_id(), priority=self.PRIMARY_PRIORITY, meta=meta

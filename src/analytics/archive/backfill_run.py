@@ -12,9 +12,10 @@ from operator import itemgetter
 from typing import ClassVar, Dict, List, Optional, Set, Tuple
 from urllib.parse import urljoin
 
-# First Party Imports.
-from analytics.archive.archive_files import ArchiveFiles
 from analytics.archive.exception import ArchiveError
+
+# First Party Imports.
+from analytics.archive.files import ArchiveFiles
 from analytics.archive.workers.aws_file_stager import AwsFileStager, init_worker, stage_share
 from crawler.archive.archived_sources.crawler import ArchivedSourceCrawler
 from crawler.archive.aws_prices.crawler import AwsArchivePriceCrawler
@@ -490,6 +491,11 @@ class ArchiveBackfillRun:
 
         Raises:
             StorageError: If the storage cannot be read or written.
+
+        Notes:
+            With an `until`, the archived rows of its service, or of every page a prefix lists (their services under
+            both names, see `WaybackPriceCrawler.listed_services`), still open on that day end then, those of the
+            pages read by an earlier run included.
         """
         crawler = WaybackPriceCrawler(provider, [target], config, done)
         runs: Dict[Tuple[str, str], str] = {}
@@ -522,7 +528,7 @@ class ArchiveBackfillRun:
             ended, inserted = ended + done_now[0], inserted + done_now[1]
         if target.until is not None:
             last = datetime.combine(target.until, time.min, tzinfo=UTC)
-            services = {service for service, _ in runs} | {target.service or target.url}
+            services = {service for service, _ in runs} | crawler.listed_services | {target.service or target.url}
             for service in sorted(services):
                 ended += await self.storage.prices.end_backfill(
                     provider.value, PriceSourceKind.WAYBACK.value, service, last
@@ -530,10 +536,10 @@ class ArchiveBackfillRun:
         await self.storage.price_sources.upsert(list(crawler.price_reads.values()))
         done.update({key: source.rows for key, source in crawler.price_reads.items()})
         self.logger.info(
-            "%s Internet Archive history of %s: %d snapshots, %d rows ended, %d inserted.",
+            "%s Internet Archive history of %s: %d snapshots merged, %d rows ended, %d inserted.",
             provider.value,
             target.url,
-            len(runs),
+            sum(len(days) for days in merged.values()),
             ended,
             inserted,
         )
@@ -598,11 +604,11 @@ class ArchiveBackfillRun:
         await self.storage.price_sources.upsert(list(crawler.price_reads.values()))
         done.update({key: source.rows for key, source in crawler.price_reads.items()})
         self.logger.info(
-            "%s %s history of %s: %d snapshots (%d complete source captures), %d rows ended, %d inserted.",
+            "%s %s history of %s: %d snapshots merged (%d complete source captures), %d rows ended, %d inserted.",
             provider.value,
             crawler.name,
             target.url,
-            len(runs),
+            sum(len(days) for days in merged.values()),
             len(crawler.whole),
             ended,
             inserted,

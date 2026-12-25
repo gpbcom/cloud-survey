@@ -15,6 +15,7 @@ class WaybackPriceMeta(StrEnum):
         SERVICE (str): The service the page prices.
         PARSER (str): How the capture is read.
         UNTIL (str): The last day of the captures read.
+        TARGET (str): The key of the prefix target a listing lists the pages of.
         LISTING (str): The stage of the listing of the pages under a prefix.
         INDEX (str): The stage of a capture index.
         CAPTURE (str): The stage of a capture.
@@ -26,6 +27,7 @@ class WaybackPriceMeta(StrEnum):
     SERVICE = "wayback_service"
     PARSER = "wayback_parser"
     UNTIL = "wayback_until"
+    TARGET = "wayback_target"
     LISTING = "listing"
     INDEX = "index"
     CAPTURE = "capture"

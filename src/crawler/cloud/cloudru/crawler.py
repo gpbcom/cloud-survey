@@ -43,7 +43,7 @@ class CloudRuCrawler(BaseCloudCrawler):
         catalogue_url (ClassVar[str]): The services catalogue page.
         TARIFFS_URL (ClassVar[str]): The tariffs home page, whose navigation lists every tariff document.
         FREE_URL (ClassVar[str]): The rules of the Evolution free tier promotion.
-        FREE_SERVICES (ClassVar[str]): The XPath of the services of the standard package (the list following the
+        FREE_SERVICES (ClassVar[str]): The XPath of the services of the standard package (the first list after the
             paragraph defining the quota), the partner package left out.
         FREE_SERVICE_NAME (ClassVar[str]): The CSS selector of the name of a service of the list.
         FREE_QUOTAS (ClassVar[str]): The XPath of the quotas of a service (the first paragraph of each item of its
@@ -60,8 +60,18 @@ class CloudRuCrawler(BaseCloudCrawler):
         NAME_LIMIT (ClassVar[int]): The longest instance type kept, a longer name being replaced by its flavor code.
         UNITS (ClassVar[Dict[Tuple[CloudRuTariffUnit, CloudRuTariffPeriod], Tuple[PriceUnit, Decimal]]]): The unit
             of a price by its unit and billing period, and the normalized units in one.
+        TRAFFIC (ClassVar[re.Pattern[str]]): A row pricing a volume sent (traffic, a download): per GiB sent, whatever
+            its billing period, not per GiB stored.
+        TRAFFIC_TIER (ClassVar[re.Pattern[str]]): The volume band of a traffic row (`от 51200 до 153600 ГБ`).
+        TRAFFIC_PACKAGE (ClassVar[re.Pattern[str]]): A prepaid traffic package and its volume (`пакета ... 100 ТБ`).
+        TIB_GIB (ClassVar[Decimal]): The GiB in a TiB.
         PRICE_CURRENCY (ClassVar[str]): The currency of the prices.
         REGION (ClassVar[str]): The region of the prices (Russia).
+        GRID_HEADER_ROWS (ClassVar[str]): The XPath of the header row of each HTML price grid of a document.
+        GRID_HEADERS (ClassVar[str]): The XPath of the column headers of a header row.
+        GRID_ROWS (ClassVar[str]): The XPath of the body rows of the grid of a header row (under its parent).
+        GRID_CELLS (ClassVar[str]): The XPath of the cells of a body row, in column order.
+        UNIT_SEPARATOR (ClassVar[str]): The separator of the unit and the period in a grid cell (`шт. / час`).
         SERVICE_META (ClassVar[str]): The request meta holding the service of a document.
         VAT_ATTRIBUTE (ClassVar[str]): The attribute telling whether the price includes the VAT.
         VAT_EXCLUDED (ClassVar[str]): The prices kept exclude it.
@@ -83,7 +93,9 @@ class CloudRuCrawler(BaseCloudCrawler):
         not dated.
         In price mode it reads the tariff documents (the appendices of the contract): the navigation of the tariffs
         home page lists them by platform (Evolution, Advanced, VMware, ML Space, CRS), each document being a page
-        whose flight data holds its price tables (`columnDefinitions` and `data`). A row gives the service or
+        drawing its price tables as HTML grids (`role="row"`, `role="columnheader"`, `role="cell"`, since
+        December 2026, the unit and period in one column), or, in the earlier captures, whose flight data holds them
+        (`columnDefinitions` and `data`). A row gives the service or
         resource priced, its unit and billing period, and its price in rubles with and without VAT. The price
         without VAT is kept (the other being an attribute), with the date the document takes effect. Each
         document is a source.
@@ -98,7 +110,11 @@ class CloudRuCrawler(BaseCloudCrawler):
     MARKETING_CATEGORIES: ClassVar[FrozenSet[CloudRuCatalogueTab]] = frozenset({CloudRuCatalogueTab.POPULAR})
     TARIFFS_URL: ClassVar[str] = "https://cloud.ru/documents/tariffs/index"
     FREE_URL: ClassVar[str] = "https://cloud.ru/documents/promotions/active/evolution-free-tier"
-    FREE_SERVICES: ClassVar[str] = '//p[contains(., "Квоты (Free Tier)")]/following-sibling::ul[1]/li'
+    FREE_SERVICES: ClassVar[str] = (
+        '//p[contains(., "Квоты (Free Tier)")'
+        ' and substring(normalize-space(.), string-length(normalize-space(.))) = ":"]'
+        "/following::ul[1]/li"
+    )
     FREE_SERVICE_NAME: ClassVar[str] = 'span[data-test-id="command-HtmlTransformer"]'
     FREE_QUOTAS: ClassVar[str] = "./ul/li/p[1]"
     FREE_MONTHLY: ClassVar[re.Pattern[str]] = re.compile(r"каждого месяца")
@@ -141,8 +157,21 @@ class CloudRuCrawler(BaseCloudCrawler):
         (CloudRuTariffUnit.TB, CloudRuTariffPeriod.MONTH): (PriceUnit.GIB_MONTH, Decimal(1024)),
         (CloudRuTariffUnit.TB, CloudRuTariffPeriod.ONCE): (PriceUnit.GIB, Decimal(1024)),
     }
+    TRAFFIC: ClassVar[re.Pattern[str]] = re.compile(r"трафик|выгрузк|download|исходящ", re.IGNORECASE)
+    TRAFFIC_TIER: ClassVar[re.Pattern[str]] = re.compile(
+        r"(?:\bот\s+(?P<start>\d+)(?:\s+до\s+(?P<end>\d+))?|\bдо\s+(?P<upto>\d+))\s*(?P<size>ГБ|ТБ)\b"  # noqa: RUF001
+    )
+    TRAFFIC_PACKAGE: ClassVar[re.Pattern[str]] = re.compile(
+        r"пакет\w*\b.*?(?P<volume>\d+(?:[.,]\d+)?)\s*(?P<size>ГБ|ТБ)\b", re.IGNORECASE
+    )
+    TIB_GIB: ClassVar[Decimal] = Decimal(1024)
     PRICE_CURRENCY: ClassVar[str] = "RUB"
     REGION: ClassVar[str] = "ru"
+    GRID_HEADER_ROWS: ClassVar[str] = '//*[@role="row"][.//*[@role="columnheader"]]'
+    GRID_HEADERS: ClassVar[str] = './/*[@role="columnheader"]'
+    GRID_ROWS: ClassVar[str] = './..//*[@role="row"][.//*[@role="cell"]]'
+    GRID_CELLS: ClassVar[str] = './/*[@role="cell"]'
+    UNIT_SEPARATOR: ClassVar[str] = " / "
     SERVICE_META: ClassVar[str] = "price_service"
     VAT_ATTRIBUTE: ClassVar[str] = "vat"
     VAT_EXCLUDED: ClassVar[str] = "excluded"
@@ -160,7 +189,7 @@ class CloudRuCrawler(BaseCloudCrawler):
             interval (float): Seconds between periodic checkpoint saves.
         """
         super().__init__(crawldir=crawldir, interval=interval)
-        self.flight = NextFlightData(self.name, self.logger)
+        self.flight = NextFlightData(self.name)
 
     ############################
     # Internal Helpers Methods #
@@ -298,6 +327,70 @@ class CloudRuCrawler(BaseCloudCrawler):
         text = re.sub(r"\s", "", str(value or "")).replace(",", ".")
         return Decimal(text) if re.fullmatch(r"\d+(?:\.\d+)?", text) else None
 
+    def _gib(self, amount: str, size: str) -> Decimal:
+        """Convert a volume written in GB or TB into GiB.
+
+        Args:
+            amount (str): The volume, e.g. `100`, `2,5`.
+            size (str): Its unit as written (`ГБ`, `ТБ`).
+
+        Returns:
+            Decimal: The volume, in GiB.
+        """
+        self.logger.debug("Convert the %s volume %s %s into GiB.", self.name, amount, size)
+        volume = Decimal(amount.replace(",", "."))
+        return volume * self.TIB_GIB if size == CloudRuTariffUnit.TB else volume
+
+    def _tariff_unit(self, unit_raw: str) -> Optional[CloudRuTariffUnit]:
+        """Name the unit of a tariff row, whatever its case or final dot (`Гб`, `ГБ.`, `шт`).
+
+        Args:
+            unit_raw (str): The unit as written.
+
+        Returns:
+            Optional[CloudRuTariffUnit]: The unit, None for one not mapped (e.g. `млн шт`).
+        """
+        self.logger.debug("Name the %s tariff unit %r.", self.name, unit_raw)
+        written = unit_raw.strip().rstrip(".").casefold()
+        return next((unit for unit in CloudRuTariffUnit if unit.rstrip(".").casefold() == written), None)
+
+    def _traffic_fields(self, name: str, unit: Optional[CloudRuTariffUnit]) -> Dict[str, RawValue]:
+        """Read what a traffic row changes in its price: per GiB sent, its volume tier, or its prepaid volume.
+
+        Args:
+            name (str): The name of the row.
+            unit (Optional[CloudRuTariffUnit]): Its unit (`ГБ`, `ТБ`, `шт.`), None when not mapped.
+
+        Returns:
+            Dict[str, RawValue]: The fields replacing those of its unit and period, none for a row pricing no volume
+                sent (a stored volume, a piece).
+
+        Notes:
+            The tariffs price a volume sent per GB "per month" (the month it is billed in): it is a price per GiB
+            sent, not stored. A prepaid traffic package (`Покупка пакета исходящего трафика 100 ТБ`) is priced
+            whole: one package is its volume in GiB, a commitment.
+        """
+        self.logger.debug("Read whether the %s tariff row %r prices a volume sent.", self.name, name[:80])
+        if unit not in (CloudRuTariffUnit.GB, CloudRuTariffUnit.TB) or not self.TRAFFIC.search(name):
+            return {}
+        package = self.TRAFFIC_PACKAGE.search(name)
+        if package is not None:
+            return {
+                "unit": PriceUnit.GIB,
+                "unit_factor": self._gib(package.group("volume"), package.group("size")),
+                "model": PriceModel.COMMITMENT,
+            }
+        fields: Dict[str, RawValue] = {
+            "unit": PriceUnit.GIB,
+            "unit_factor": self.TIB_GIB if unit == CloudRuTariffUnit.TB else Decimal(1),
+        }
+        tier = self.TRAFFIC_TIER.search(name)
+        if tier is not None:
+            end = tier.group("end") or tier.group("upto")
+            fields["tier_start"] = self._gib(tier.group("start") or "0", tier.group("size"))
+            fields["tier_end"] = self._gib(end, tier.group("size")) if end else None
+        return fields
+
     def _row_price(
         self, row: Dict[str, str], service: str, url: str, effective: Optional[date]
     ) -> Optional[ServicePrice]:
@@ -319,11 +412,10 @@ class CloudRuCrawler(BaseCloudCrawler):
             self.logger.debug("The tariff row %r has no name or price, skipping it.", name)
             return None
         unit_raw, period_raw = row.get(CloudRuTariffColumn.UNIT, ""), row.get(CloudRuTariffColumn.PERIOD, "")
+        tariff_unit = self._tariff_unit(unit_raw)
         unit, factor = (
-            self.UNITS.get(
-                (CloudRuTariffUnit(unit_raw), CloudRuTariffPeriod(period_raw)), (PriceUnit.OTHER, Decimal(1))
-            )
-            if unit_raw in CloudRuTariffUnit and period_raw in CloudRuTariffPeriod
+            self.UNITS.get((tariff_unit, CloudRuTariffPeriod(period_raw)), (PriceUnit.OTHER, Decimal(1)))
+            if tariff_unit is not None and period_raw in CloudRuTariffPeriod
             else (PriceUnit.OTHER, Decimal(1))
         )
         attributes: Dict[str, JsonValue] = {self.VAT_ATTRIBUTE: self.VAT_EXCLUDED if price is not None else "included"}
@@ -347,6 +439,10 @@ class CloudRuCrawler(BaseCloudCrawler):
             "source_url": url,
             "source_kind": PriceSourceKind.DOCUMENT,
         }
+        traffic = self._traffic_fields(name, tariff_unit)
+        if amount == 0:
+            traffic.pop("model", None)
+        fields.update(traffic)
         instance = self.INSTANCE.search(name)
         if instance is not None and unit == PriceUnit.UNIT_HOUR:
             flavor = self.FLAVOR.search(name)
@@ -364,8 +460,69 @@ class CloudRuCrawler(BaseCloudCrawler):
             )
         return self._price_fact(fields)
 
+    def _column(self, header: str) -> Optional[CloudRuTariffColumn]:
+        """Name the column of a tariff table header.
+
+        Args:
+            header (str): The header, e.g. the price without VAT (`PRICE_WITHOUT_VAT`) followed by its currency.
+
+        Returns:
+            Optional[CloudRuTariffColumn]: The column it starts with, None for a column not read (e.g. the VAT).
+        """
+        self.logger.debug("Name the %s tariff column %r.", self.name, header)
+        return next((column for column in CloudRuTariffColumn if header.startswith(column)), None)
+
+    def _grid_cells(self, columns: List[Optional[CloudRuTariffColumn]], cells: List[str]) -> Dict[str, str]:
+        """Read the cells of a grid row by their column, the unit and period column split in two.
+
+        Args:
+            columns (List[Optional[CloudRuTariffColumn]]): The column of each header, in order.
+            cells (List[str]): The cell texts of the row, in the same order.
+
+        Returns:
+            Dict[str, str]: The row, by column header start (`CloudRuTariffColumn`), the other columns left out.
+        """
+        self.logger.debug("Read a %s grid row of %d cells.", self.name, len(cells))
+        row: Dict[str, str] = {}
+        for column, text in zip(columns, cells, strict=False):
+            if column == CloudRuTariffColumn.UNIT_PERIOD:
+                unit, _, period = text.rpartition(self.UNIT_SEPARATOR)
+                row[CloudRuTariffColumn.UNIT] = unit if period else text
+                row[CloudRuTariffColumn.PERIOD] = period if unit else ""
+            elif column is not None:
+                row[column] = text
+        return row
+
+    def _grid_tables(self, response: Response) -> List[Dict[str, str]]:
+        """Read the rows of the HTML price grids of a tariff document, each under its own headers.
+
+        Args:
+            response (Response): The document page.
+
+        Returns:
+            List[Dict[str, str]]: Each row, by column header start (`CloudRuTariffColumn`), the other columns left
+            out, none when the page draws no grid.
+        """
+        rows: List[Dict[str, str]] = []
+        grids = response.xpath(self.GRID_HEADER_ROWS)
+        for header in grids:
+            columns = [
+                self._column(self._clean_text(cell.get_all_text(separator=" ", strip=True)))
+                for cell in header.xpath(self.GRID_HEADERS)
+            ]
+            for line in header.xpath(self.GRID_ROWS):
+                cells = [
+                    self._clean_text(cell.get_all_text(separator=" ", strip=True))
+                    for cell in line.xpath(self.GRID_CELLS)
+                ]
+                rows.append(self._grid_cells(columns, cells))
+        self.logger.debug(
+            "%d price grids, %d rows in the %s tariff document %s.", len(grids), len(rows), self.name, response.url
+        )
+        return rows
+
     def _tables(self, response: Response) -> Iterator[Dict[str, str]]:
-        """Read the rows of the price tables of a tariff document.
+        """Read the rows of the price tables of a tariff document: its HTML grids, else its flight data tables.
 
         Args:
             response (Response): The document page.
@@ -373,6 +530,10 @@ class CloudRuCrawler(BaseCloudCrawler):
         Yields:
             Dict[str, str]: Each row, by column header start (`CloudRuTariffColumn`), the other columns left out.
         """
+        grid = self._grid_tables(response)
+        if grid:
+            yield from grid
+            return
         tables = 0
         for table in self.flight.objects(self.flight.documents(response)):
             definitions, data = table.get(CloudRuTariffField.COLUMN_DEFINITIONS), table.get(CloudRuTariffField.DATA)
@@ -383,7 +544,7 @@ class CloudRuCrawler(BaseCloudCrawler):
             for definition in definitions:
                 header = definition.get(CloudRuTariffField.HEADER) if isinstance(definition, dict) else None
                 key = definition.get(CloudRuTariffField.ACCESSOR_KEY) if isinstance(definition, dict) else None
-                column = next((column for column in CloudRuTariffColumn if str(header).startswith(column)), None)
+                column = self._column(str(header))
                 if column is not None and isinstance(key, str):
                     keys[key] = column
             if not keys:

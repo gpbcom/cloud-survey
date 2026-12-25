@@ -225,9 +225,9 @@ async def test_unknown_template_is_skipped(
     response.meta.update(TEMPLATE_META)
 
     assert await crawl_page(ChinaMobileCloudCrawler(), response) == []
-    assert caplog.records[-1].getMessage() == (
-        f"Skipping the product 'MobileClaw', its page template {TEMPLATE_URL} is unknown."
-    )
+    assert f"Skipping the product 'MobileClaw', its page template {TEMPLATE_URL} is unknown." in [
+        record.getMessage() for record in caplog.records
+    ]
 
 
 async def test_template_of_a_streamed_product_is_skipped(crawl_page: CrawlPage) -> None:

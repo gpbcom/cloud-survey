@@ -145,6 +145,7 @@ class CloudRuTariffColumn(StrEnum):
         NAME (str): The service or resource priced.
         UNIT (str): Its unit, e.g. `шт.` or `ГБ`.
         PERIOD (str): Its billing period, e.g. `час`.
+        UNIT_PERIOD (str): Both in one column of the HTML grids, e.g. `шт. / час` (split into `UNIT` and `PERIOD`).
         PRICE_WITHOUT_VAT (str): The price without VAT.
         PRICE_WITH_VAT (str): The price with VAT (its one-letter Cyrillic preposition escaped).
     """
@@ -152,6 +153,7 @@ class CloudRuTariffColumn(StrEnum):
     NAME = "Наименование"
     UNIT = "Единица тарификации"
     PERIOD = "Период тарификации"
+    UNIT_PERIOD = "Единица / Период тарификации"
     PRICE_WITHOUT_VAT = "Цена, без НДС"
     PRICE_WITH_VAT = "Цена \u0441 НДС"
 

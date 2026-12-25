@@ -14,7 +14,7 @@ from scrapling.spiders.session import SessionManager
 
 from crawler.cloud.base import BaseCloudCrawler
 from crawler.exception import CatalogueFormatError, EmptyCatalogueError, ParseNotImplementedError
-from models.cloud.enums import CloudProvider, PriceModel, PriceUnit
+from models.cloud.enums import CloudProvider, PriceModel, PriceTerm, PriceUnit
 from models.cloud.products.product import CloudProduct
 
 CrawlPage = Callable[[BaseCloudCrawler, Response], Awaitable[List[Union[Dict[str, JsonValue], Request]]]]
@@ -1028,6 +1028,105 @@ def test_the_unit_of_a_page_price_comes_from_the_closest_text() -> None:
     assert crawler._page_unit("0.5 元/时")[0] == PriceUnit.HOUR
 
 
+@pytest.mark.parametrize(
+    ("texts", "unit", "factor"),
+    [
+        (("55点/(核*小时)（0.055元/(核*小时)）",), PriceUnit.VCPU_HOUR, Decimal(1)),  # noqa: RUF001
+        (("32点/(GB*小时)（0.032元/(GB*小时)）",), PriceUnit.GIB_HOUR, Decimal(1)),  # noqa: RUF001
+        (("0.0770436 元/小时/核",), PriceUnit.VCPU_HOUR, Decimal(1)),
+        (("0.1041元/vCPU/时", "按量计费"), PriceUnit.VCPU_HOUR, Decimal(1)),
+        (("0.000021401 元/秒/核",), PriceUnit.VCPU_SECOND, Decimal(1)),
+        (("0.000081元/核/秒", "单价（秒）"), PriceUnit.VCPU_SECOND, Decimal(1)),  # noqa: RUF001
+        (("0.000015456 元 / GB / 秒", "**单价**"), PriceUnit.GIB_SECOND, Decimal(1)),
+        (("3元/千次", "单价"), PriceUnit.REQUEST, Decimal(1000)),
+        (("4 元 / 千次调用", "**单价**"), PriceUnit.REQUEST, Decimal(1000)),
+        (("US$ 0.010/10,000 次请求", "按量单价 免费", "冷归档型存储"), PriceUnit.REQUEST, Decimal(10_000)),
+        (("5元/万字符", "**单价**"), PriceUnit.CHARACTER, Decimal(10_000)),
+        (("US$ 0.26 / 1,000 images", "Pay-As-You-Go"), PriceUnit.IMAGE, Decimal(1000)),
+        (("Desensitized images: USD 4 per 10,000 images per month",), PriceUnit.IMAGE, Decimal(10_000)),
+        (("0.3元/个/小时",), PriceUnit.UNIT_HOUR, Decimal(1)),
+        (("0.8 元/GB/天", "按天付费", "内存"), PriceUnit.GIB_HOUR, Decimal(24)),
+        (("0.23 元/天/GB", "**单价**"), PriceUnit.GIB_HOUR, Decimal(24)),
+        (("10.08", "元/GB/3年（5折）", "高性能云磁盘"), PriceUnit.GIB_MONTH, Decimal(36)),  # noqa: RUF001
+        (("10080", "单价（元/2年/节点）", "Kafka.g4.c2m8"), PriceUnit.MONTH, Decimal(24)),  # noqa: RUF001
+        (("1001056.18元/2年", "预付费（2年，7折）"), PriceUnit.MONTH, Decimal(24)),  # noqa: RUF001
+        (("10298.64", "参考价（元/个/年）", "实例"), PriceUnit.YEAR, Decimal(1)),  # noqa: RUF001
+    ],
+)
+def test_a_page_price_per_vcpu_item_count_day_or_term_of_years_has_its_unit(
+    texts: Tuple[str, ...], unit: PriceUnit, factor: Decimal
+) -> None:
+    assert DummyCrawler()._page_unit(*texts)[:2] == (unit, factor)
+
+
+@pytest.mark.parametrize(
+    ("written", "term"),
+    [
+        ("/3年", PriceTerm.THREE_YEARS),
+        ("（2年", PriceTerm.TWO_YEARS),  # noqa: RUF001
+        ("/年", PriceTerm.NONE),
+        ("小时", PriceTerm.NONE),
+    ],
+)
+def test_a_page_price_for_several_years_is_prepaid_for_that_term(written: str, term: PriceTerm) -> None:
+    assert DummyCrawler()._page_term(written) == term
+
+
+@pytest.mark.parametrize(
+    ("text", "worked"),
+    [
+        ("10GB × 0.5 元/GB = 5 元", True),
+        ("1个 × 0.3元/小时 × 720小时", True),
+        ("450 \\* 2 = 900 元/月", True),
+        ("4*0.1=0.4元", True),
+        ("0.3元/个/小时", False),
+        ("500<X<=600: USD 10 per column per month", False),
+        ("0.6 元/秒 ； 输入时长≤输出时长：总时长= 输出时长*2", False),  # noqa: RUF001
+        ("32点/(GB*小时)（0.032元/(GB*小时)）", False),  # noqa: RUF001
+    ],
+)
+def test_a_text_working_a_cost_out_is_told_from_a_price(text: str, worked: bool) -> None:
+    assert DummyCrawler()._calculation(text) is worked
+
+
+def test_a_billing_example_is_no_price_a_free_row_says_so_in_any_cell_and_a_term_is_prepaid() -> None:
+    page = (
+        "<html><body><table><tr><th>类型</th><th>单价</th><th>说明</th></tr>"
+        "<tr><td>极速型 SSD</td><td>0 元/小时/GiB</td><td>* 当前免费赠送 40 GiB 可用存储空间。</td></tr>"
+        "<tr><td>公网流出流量费用</td><td>10GB × 0.5 元/GB = 5 元</td><td></td></tr>"
+        "<tr><td>标准型</td><td>0.00114 元/小时/GiB</td><td></td></tr></table>"
+        "<table><tr><th>规格</th><th>单价（元/2年/节点）</th></tr>"  # noqa: RUF001
+        "<tr><td>Kafka.g4.c2m8</td><td>10080</td></tr></table>"
+        "<p>示例二</p><p>450 \\* 2 = 900 元/月</p><p>防火墙实例费</p><p>2.5元/个/小时</p></body></html>"
+    )
+    crawler = DummyCrawler()
+    crawler.use_prices(CloudProvider.VOLCENGINE, {}, 2.0)
+    response = Response(
+        url="https://x.example/billing",
+        content=page.encode(),
+        status=200,
+        reason="OK",
+        cookies={},
+        headers={},
+        request_headers={},
+        meta={crawler.PRODUCT_PAGE_META: "弹性文件存储"},
+    )
+
+    tables = [
+        (price.attributes["row"], price.price, price.unit, price.unit_factor, price.model, price.term)
+        for price in crawler._product_page_prices(response)
+    ]
+    texts = [(price.attributes["label"], price.price, price.unit) for price in crawler._page_text_prices(response)]
+
+    assert tables == [
+        ("极速型 SSD", Decimal(0), PriceUnit.GIB_HOUR, Decimal(1), PriceModel.FREE, PriceTerm.NONE),
+        ("标准型", Decimal("0.00114"), PriceUnit.GIB_HOUR, Decimal(1), PriceModel.ON_DEMAND, PriceTerm.NONE),
+        ("Kafka.g4.c2m8", Decimal(10080), PriceUnit.MONTH, Decimal(24), PriceModel.COMMITMENT, PriceTerm.TWO_YEARS),
+    ]
+    assert ("示例二", Decimal(900), PriceUnit.MONTH) not in texts
+    assert ("防火墙实例费", Decimal("2.5"), PriceUnit.UNIT_HOUR) in texts
+
+
 def test_a_zero_amount_is_a_price_only_when_the_page_says_it_is_free() -> None:
     page = (
         "<html><body><table><tr><th>Plan</th><th>Monthly price</th></tr>"
@@ -1082,6 +1181,176 @@ def test_spanned_table_cells_are_repeated_and_placeholders_skipped() -> None:
         ["qwen", "small", "$1", "$2"],
         ["qwen", "large", "$3", "$4"],
     ]
+
+
+def test_cloud_pricer_cells_are_read_from_their_region_attributes() -> None:
+    page = (
+        "<table><tr><th>Monthly Usage</th><th>Worldwide</th><th>Australia</th><th>Asia</th></tr>"
+        "<tr><td>0-1 TB</td>"
+        "<td cloud-pricer region='ctrl.region' rate=\"'monthly'\" eu-monthly='$0.13' us-monthly='$0.12'></td>"
+        "<td>$0.19</td>"
+        "<td cloud-pricer rate=\"'monthly'\" asia-monthly='$0.14' asia-hourly='$1'></td></tr>"
+        "<tr><td>1-10 TB</td><td cloud-pricer rate=\"'monthly'\"></td><td>$0.18</td><td></td></tr></table>"
+    )
+    response = Response(
+        url="https://x.example/p",
+        content=page.encode(),
+        status=200,
+        reason="OK",
+        cookies={},
+        headers={},
+        request_headers={},
+        meta={},
+    )
+
+    [(_, rows)] = DummyCrawler()._price_tables(response)
+
+    assert rows == [
+        ["Monthly Usage", "Worldwide", "Australia", "Asia"],
+        ["0-1 TB", "$0.12", "$0.19", "$0.14"],
+        ["1-10 TB", "", "$0.18", ""],
+    ]
+
+
+def test_cloud_pricer_cells_follow_the_rate_the_page_picks_and_its_default_region() -> None:
+    page = (
+        "<h3>Standard machine types</h3><table><thead><tr><th>Machine type</th><th>Virtual CPUs</th>"
+        "<th>Memory</th><th>Price (USD)</th><th>Preemptible price (USD)</th></tr></thead><tbody><tr>"
+        "<td>n1-standard-1</td>"
+        "<td cloud-pricer region='ctrl.region' rate='ctrl.rate' us-hourly='1' us-monthly='1' default='1'></td>"
+        "<td cloud-pricer region='ctrl.region' rate='ctrl.rate' us-hourly='3.75GB' us-monthly='3.75GB'></td>"
+        "<td cloud-pricer region='ctrl.region' rate='ctrl.rate' io-hourly='$0.0475' io-monthly='$24.2725' "
+        "eu-hourly='$0.0523' eu-monthly='$26.73'></td>"
+        "<td cloud-pricer region='ctrl.region' rate='ctrl.rate' eu-hourly='$0.0110' eu-monthly='$8.03'></td>"
+        "</tr></tbody></table>"
+    )
+    response = Response(
+        url="https://cloud.google.com/compute/pricing",
+        content=page.encode(),
+        status=200,
+        reason="OK",
+        cookies={},
+        headers={},
+        request_headers={},
+        meta={},
+    )
+
+    [(_, rows)] = DummyCrawler()._price_tables(response)
+
+    assert rows[1] == ["n1-standard-1", "1", "3.75GB", "$0.0475", "$0.0110"]
+
+
+def test_the_archived_egress_cells_of_a_storage_page_give_their_us_price_per_gb() -> None:
+    page = (
+        "<h3>General network usage</h3><table><thead><tr><th>Monthly Usage</th>"
+        "<th>Egress to Worldwide Destinations (excluding Asia &amp; Australia)<br>(per GB)</th>"
+        "<th>Egress to Australia Destinations <br>(per GB)</th></tr></thead><tbody><tr><td>0-1 TB</td>"
+        '<td cloud-pricer region="ctrl.region" rate="\'monthly\'" us-monthly="$0.12" eu-monthly="$0.12" '
+        'syd-monthly="$0.19" ja-monthly="$0.14"></td><td>$0.19</td></tr></tbody></table>'
+    )
+    response = Response(
+        url="https://cloud.google.com/storage/pricing",
+        content=page.encode(),
+        status=200,
+        reason="OK",
+        cookies={},
+        headers={},
+        request_headers={},
+        meta={DummyCrawler.PRODUCT_PAGE_META: "Cloud Storage"},
+    )
+
+    crawler = DummyCrawler()
+    crawler.use_prices(CloudProvider.GCP, {}, 2.0)
+
+    egress = {str(price.attributes["column"])[:30]: price for price in crawler._product_page_prices(response)}
+
+    worldwide = egress["Egress to Worldwide Destinatio"]
+    assert (worldwide.price, worldwide.currency, worldwide.unit) == (Decimal("0.12"), "USD", PriceUnit.GIB)
+    assert egress["Egress to Australia Destinatio"].price == Decimal("0.19")
+
+
+def test_capacity_columns_written_as_bare_numbers_are_not_prices() -> None:
+    page = (
+        "<h3>按量计费</h3><table><tr><th>实例</th><th>CPU（核）</th><th>内存（GB）</th>"  # noqa: RUF001
+        "<th>CPU （元/核/小时）</th><th>内存 （元/GiB/月）</th></tr>"  # noqa: RUF001
+        "<tr><td>标准型 S1</td><td>4</td><td>64</td><td>0.125</td><td>29.30</td></tr></table>"
+        "<h3>Standard machine types</h3><table><tr><th>Machine type</th><th>Virtual CPUs</th><th>Memory</th>"
+        "<th>Price (USD)</th></tr><tr><td>n1-standard-96</td><td>96</td><td>360</td><td>$4.56</td></tr></table>"
+    )
+    response = Response(
+        url="https://x.example/p",
+        content=page.encode(),
+        status=200,
+        reason="OK",
+        cookies={},
+        headers={},
+        request_headers={},
+        meta={DummyCrawler.PRODUCT_PAGE_META: "Cloud Virtual Machine"},
+    )
+
+    crawler = DummyCrawler()
+    crawler.use_prices(CloudProvider.TENCENT, {}, 2.0)
+
+    found = [(str(price.attributes["column"]), price.price) for price in crawler._product_page_prices(response)]
+
+    assert found == [
+        ("CPU （元/核/小时）", Decimal("0.125")),  # noqa: RUF001
+        ("内存 （元/GiB/月）", Decimal("29.30")),  # noqa: RUF001
+        ("Price (USD)", Decimal("4.56")),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("cell", "column", "capacity"),
+    [
+        ("16", "CPU（核）", True),  # noqa: RUF001
+        ("58", "vCPU （Core）", True),  # noqa: RUF001
+        ("2558", "Basic Edition 16-core 64 GB ~300 ~150000 ~150", False),
+        ("0.16875", "CPU 按量 （元/核/小时）", False),  # noqa: RUF001
+        ("40", "系统盘-SSD（GB）", True),  # noqa: RUF001
+        ("20", "峰值带宽（Mbps）", True),  # noqa: RUF001
+        ("200", "SSD云磁盘（GB）", True),  # noqa: RUF001
+        ("2", "有效期（年）", True),  # noqa: RUF001
+        ("1.65", "云硬盘类型 SSD 云硬盘", False),
+        ("0.72", "**单线日峰值带宽（元/Mbps/日）**", False),  # noqa: RUF001
+        ("3", "有效期（月）", True),  # noqa: RUF001
+        ("6", "Validity (months)", True),
+        ("12", "购买时长/月", True),
+        ("8", "CPU/核", True),
+        ("32", "内存/GB", True),
+        ("120", "存储（G） 存储（G）", True),  # noqa: RUF001
+        ("1", "IP（个） IP（个）", True),  # noqa: RUF001
+        ("0.5", "元/GB/月", False),
+        ("30", "价格（元/核/月）", False),  # noqa: RUF001
+        ("20", "包月价格（元/月）", False),  # noqa: RUF001
+    ],
+)
+def test_a_capacity_header_names_no_size_of_its_own(cell: str, column: str, capacity: bool) -> None:
+    assert DummyCrawler()._capacity_cell(cell, column) is capacity
+
+
+def test_a_calculator_total_followed_by_its_price_per_gib_is_no_price() -> None:
+    page = (
+        "<html><body><h2>Block Storage</h2><p>Monthly Price</p><p>£15</p><p>£0.15/GB/mo</p>"
+        "<p>Hourly Price</p><p>£0.02</p><p>£0.00/GB/hr</p><p>Archive</p><p>£4.50</p><p>/month</p></body></html>"
+    )
+    response = Response(
+        url="https://krystal.io/cloud/storage/block-storage",
+        content=page.encode(),
+        status=200,
+        reason="OK",
+        cookies={},
+        headers={},
+        request_headers={},
+        meta={DummyCrawler.PRODUCT_PAGE_META: "Block Storage"},
+    )
+
+    crawler = DummyCrawler()
+    crawler.use_prices(CloudProvider.KRYSTAL, {}, 2.0)
+
+    found = [(price.attributes["text"], price.unit) for price in crawler._page_text_prices(response)]
+
+    assert found == [("£0.15/GB/mo", PriceUnit.GIB_MONTH), ("£4.50", PriceUnit.MONTH)]
 
 
 def test_a_page_without_price_table_is_read_for_the_prices_in_its_text() -> None:
@@ -1153,18 +1422,21 @@ def test_a_bandwidth_is_not_an_amount_of_pounds() -> None:
     assert crawler._money("1 297,50 \u0420\u0443\u0431.") == (Decimal("1297.50"), "RUB")
 
 
-def page_keys(crawler: BaseCloudCrawler, body: str) -> Dict[str, str]:
-    response = Response(
-        url="https://x.example/pricing",
+def priced_page(body: str, url: str = "https://x.example/pricing") -> Response:
+    return Response(
+        url=url,
         content=f"<html><body>{body}</body></html>".encode(),
         status=200,
         reason="OK",
         cookies={},
         headers={},
         request_headers={},
-        meta={crawler.PRODUCT_PAGE_META: "Compute"},
+        meta={BaseCloudCrawler.PRODUCT_PAGE_META: "Compute"},
     )
-    return {str(price.attributes["row"]): price.sku_key for price in crawler._product_page_prices(response)}
+
+
+def page_keys(crawler: BaseCloudCrawler, body: str) -> Dict[str, str]:
+    return {str(price.attributes["row"]): price.sku_key for price in crawler._product_page_prices(priced_page(body))}
 
 
 def test_a_table_added_above_leaves_the_keys_of_the_others_unchanged() -> None:
@@ -1236,3 +1508,113 @@ def test_a_page_price_with_a_long_header_gets_a_short_stable_key() -> None:
     assert len(first[0].sku_key) <= crawler.KEY_LIMIT
     assert len(first[0].unit_raw) <= crawler.UNIT_RAW_LIMIT
     assert first[0].sku_key == again[0].sku_key
+
+
+def test_a_validity_column_in_months_written_as_bare_numbers_is_no_price() -> None:
+    body = (
+        "<h3>外网下行流量包定价</h3><table><tr><th>资源包类型</th><th>适用地域</th><th>有效期（月）</th>"  # noqa: RUF001
+        "<th>规格</th><th>售价（元）</th></tr>"  # noqa: RUF001
+        "<tr><td>外网下行流量包</td><td>北京、上海</td><td>3</td><td>10GB</td><td>4.35</td></tr>"
+        "<tr><td>外网下行流量包</td><td>北京、上海</td><td>3</td><td>20GB</td><td>8.7</td></tr></table>"
+    )
+    crawler = DummyCrawler()
+    crawler.use_prices(CloudProvider.TENCENT, {}, 2.0)
+
+    found = [(price.attributes["column"], price.price) for price in crawler._product_page_prices(priced_page(body))]
+
+    assert found == [("售价（元）", Decimal("4.35")), ("售价（元）", Decimal("8.7"))]  # noqa: RUF001
+
+
+def package_tables(*tables: List[Tuple[str, str, str, str]]) -> str:
+    header = "<tr><th>资源类型</th><th>规格</th><th>单价</th><th>时长</th></tr>"
+    return "".join(
+        f"<h2>套餐包规格</h2><table>{header}"
+        + "".join(
+            f"<tr><td>{kind}</td><td>{size}</td><td>{price}</td><td>{term}</td></tr>"
+            for kind, size, price, term in rows
+        )
+        + "</table>"
+        for rows in tables
+    )
+
+
+def region_tabs(*regions: Tuple[str, str]) -> str:
+    labels = "".join(f"<li>{region}</li>" for region, _ in regions)
+    panes = "".join(
+        f"<li><table><tr><th>计费项</th><th>单价（元/GB）</th></tr><tr><td>流量</td><td>{price}</td></tr></table></li>"  # noqa: RUF001
+        for _, price in regions
+    )
+    return f"<section><div><h2>地域</h2><ul>{labels}</ul></div><ul>{panes}</ul></section>"
+
+
+def keyed_prices(crawler: BaseCloudCrawler, body: str) -> Dict[str, Optional[Decimal]]:
+    return {
+        price.sku_key: price.price
+        for price in crawler._product_page_prices(priced_page(body, "https://cloud.baidu.com/product-price/cfc.html"))
+    }
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (
+            package_tables(
+                [("资源使用量", "10万GBs", "8.25元", "1月"), ("函数调用次数", "100 万次", "0.98元", "1月")],
+                [("函数调用次数", "500万次", "4.55元", "1月"), ("函数调用次数", "1000万次", "8.45元", "1月")],
+                [("函数调用次数", "1亿次", "78元", "1年")],
+            ),
+            package_tables(
+                [("函数调用次数", "500万次", "4.55元", "1月"), ("函数调用次数", "1000万次", "8.45元", "1月")],
+                [("函数调用次数", "1亿次", "78元", "1年")],
+            ),
+        ),
+        (
+            region_tabs(("华北-北京", "0.8"), ("华南-广州", "0.8"), ("香港", "1.04")),
+            region_tabs(("华南-广州", "0.8"), ("香港", "1.04")),
+        ),
+    ],
+    ids=["tier-rows", "region-tabs"],
+)
+def test_a_row_removed_above_leaves_the_prices_of_the_others_under_their_keys(before: str, after: str) -> None:
+    crawler = DummyCrawler()
+    crawler.use_prices(CloudProvider.BAIDU, {}, 2.0)
+
+    old, new = keyed_prices(crawler, before), keyed_prices(crawler, after)
+
+    assert {key: old.get(key) for key in new} == new
+
+
+def test_a_row_label_found_once_keeps_its_key_and_identical_rows_are_numbered() -> None:
+    crawler = DummyCrawler()
+    crawler.use_prices(CloudProvider.BAIDU, {}, 2.0)
+    body = package_tables(
+        [("资源使用量", "10万GBs", "8.25元", "1月"), ("外网出流量", "1GB", "0.57元", "1月")],
+        [("外网出流量", "5GB", "2.66元", "1月"), ("外网出流量", "1GB", "0.57元", "1月")],
+    )
+
+    keys = list(keyed_prices(crawler, body))
+
+    assert keys[0].endswith("/资源使用量/单价")
+    assert keys[1].endswith("/外网出流量 | 1GB | 1月/单价")
+    assert keys[2].endswith("/外网出流量 | 5GB | 1月/单价")
+    assert keys[3] == f"{keys[1]}#1"
+
+
+def test_a_promotional_banner_is_no_list_price() -> None:
+    body = (
+        "<h2>定价专区 - 天翼云</h2><p>爆款云服务器2核2G仅需35元/年！</p><p>云服务器2核4G特惠85.5元/3个月起！</p>"  # noqa: RUF001
+        "<p>云服务器53.3元/年起，AI上云一步到位！</p><p>热门云主机122元起/年！</p><p>1C2G首购37元/年</p>"  # noqa: RUF001
+        "<p>官网版</p><p>首年3880元/年 次年1280元/年</p><p>包年包月计费</p><p>1450元/月起。</p>"
+    )
+    crawler = DummyCrawler()
+    crawler.use_prices(CloudProvider.CTYUN, {}, 2.0)
+
+    found = [
+        (price.attributes["label"], price.price, price.unit)
+        for price in crawler._page_text_prices(priced_page(body, "https://www.ctyun.cn/price/"))
+    ]
+
+    assert found == [
+        ("官网版", Decimal(3880), PriceUnit.YEAR),
+        ("包年包月计费", Decimal(1450), PriceUnit.MONTH),
+    ]

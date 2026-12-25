@@ -50,6 +50,7 @@ class ServicePrice(BaseModel):
 
     Attributes:
         CHECK (ClassVar[PriceFieldCheck]): The checks of the raw fields (each field raises its own error).
+        COMPONENT_KEY (ClassVar[str]): The attribute stating a price is a part of an offer (a `PriceComponent`).
         provider (CloudProvider): The cloud provider.
         sku_key (str): The key of the priced dimension, stable from crawl to crawl (the provider's SKU, with the
             dimension, term and tier it prices).
@@ -91,6 +92,7 @@ class ServicePrice(BaseModel):
     """
 
     CHECK: ClassVar[PriceFieldCheck] = PriceFieldCheck()
+    COMPONENT_KEY: ClassVar[str] = "component"
     UNPRICED: ClassVar[FrozenSet[PriceModel]] = frozenset(
         {PriceModel.QUOTE, PriceModel.INCLUDED, PriceModel.NOT_PUBLIC}
     )

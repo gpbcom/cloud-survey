@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import asyncio
 import pickle
+from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import AsyncGenerator, ClassVar, Dict, List, Optional, Set
+from typing import AsyncGenerator, ClassVar, Dict, List, Optional, Set, Tuple
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -21,7 +22,7 @@ from models.archive.workers.aws_file_share import AwsFileShare
 from models.cloud.enums import CloudProvider, PriceSourceKind, PriceUnit
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.stored.price_source import PriceSource
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from storage.exception import StorageWriteError
 
 VERSION = OfferVersion(version="20190405005217", begins=date(2019, 4, 1))
@@ -192,12 +193,30 @@ async def test_the_next_version_is_staged_while_the_current_one_merges() -> None
     steps: List[str] = []
     run = ArchiveBackfillRun(MagicMock())
 
-    async def stage(offer: str, version: OfferVersion, *_: object) -> List[AwsFileShare]:
+    async def stage(
+        offer: str,
+        version: OfferVersion,
+        regions: List[str],
+        done: Dict[str, int],
+        config: ArchiveConfig,
+        pool: Optional[ProcessPoolExecutor],
+    ) -> List[AwsFileShare]:
         steps.append(f"stage {version.begins.month}")
         await asyncio.sleep(0)
         return [AwsFileShare(runs={f"file-{version.begins.month}": f"run-{version.begins.month}"})]
 
-    async def merge(offer: str, version: OfferVersion, *_: object) -> tuple[int, int]:
+    async def merge(
+        offer: str,
+        version: OfferVersion,
+        regions: List[str],
+        shares: List[AwsFileShare],
+        live: datetime,
+        done: Dict[str, int],
+        merged: Dict[Tuple[str, str], List[str]],
+        begins: Dict[str, date],
+        config: ArchiveConfig,
+        index: str,
+    ) -> Tuple[int, int]:
         steps.append(f"merge {version.begins.month}")
         return 0, 1
 
@@ -224,7 +243,14 @@ async def test_a_version_staged_but_never_merged_is_discarded() -> None:
     run = ArchiveBackfillRun(MagicMock())
     run.storage.prices.discard = AsyncMock(return_value=0)
 
-    async def stage(offer: str, version: OfferVersion, *_: object) -> List[AwsFileShare]:
+    async def stage(
+        offer: str,
+        version: OfferVersion,
+        regions: List[str],
+        done: Dict[str, int],
+        config: ArchiveConfig,
+        pool: Optional[ProcessPoolExecutor],
+    ) -> List[AwsFileShare]:
         return [AwsFileShare(runs={f"file-{version.begins.month}": f"run-{version.begins.month}"})]
 
     with (

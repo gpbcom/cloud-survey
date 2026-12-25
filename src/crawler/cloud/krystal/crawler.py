@@ -60,6 +60,8 @@ class KrystalCrawler(BaseCloudCrawler):
         HOSTING_SERVICE (ClassVar[str]): The service of the hosting plans.
         PRODUCT_PAGE_PRICES (ClassVar[bool]): The catalogue product pages are read too, for their price tables.
         PAGE_TEXT_PRICES (ClassVar[bool]): A product page without price table is read for the prices in its text.
+        HOURLY_AMOUNT (ClassVar[re.Pattern[str]]): The hourly amount of a cell stating a monthly and an hourly price
+            (`£3,360.00/mo £4.6027/hr`).
 
     Notes:
         The main source is the https://krystal.io/cloud/products page, whose cards list the Katapult cloud products
@@ -130,6 +132,7 @@ class KrystalCrawler(BaseCloudCrawler):
     CLOUD_SERVICE: ClassVar[str] = "Katapult Cloud"
     GPU_SERVICE: ClassVar[str] = "Katapult GPUs"
     HOSTING_SERVICE: ClassVar[str] = "Website Hosting"
+    HOURLY_AMOUNT: ClassVar[re.Pattern[str]] = re.compile(r"£\s*[\d,]+(?:\.\d+)?(?=\s*/\s*hr\b)")
 
     def __init__(self, crawldir: Optional[Union[str, Path]] = None, interval: float = 300.0) -> None:
         """Initialize the crawler.
@@ -270,6 +273,26 @@ class KrystalCrawler(BaseCloudCrawler):
             "%d %s product pages to read from the sitemap (%d pages).", len(requests), self.name, len(urls)
         )
         return requests
+
+    def _cell_money(self, cell: str, currency: Optional[str]) -> Optional[Tuple[Decimal, str]]:
+        """Read the amount of a price table cell, the hourly one of a cell stating a monthly and an hourly price.
+
+        Args:
+            cell (str): The cell, e.g. `£3,360.00/mo £4.6027/hr`.
+            currency (Optional[str]): The currency the table states, if any.
+
+        Returns:
+            Optional[Tuple[Decimal, str]]: The amount and its currency, `None` when the cell holds none.
+
+        Notes:
+            The compute tables state both prices in one cell, and the unit read from the cell is its hour: the
+            amount read must be the hourly one, not the first one written (the monthly price).
+        """
+        self.logger.debug("Read the amount of the %s price cell %r.", self.name, cell[:60])
+        hourly = self.HOURLY_AMOUNT.search(cell)
+        if hourly is not None and hourly.start() > 0:
+            return super()._cell_money(hourly.group(0), currency)
+        return super()._cell_money(cell, currency)
 
     def _currency_price(self, prices: JsonValue) -> Optional[Decimal]:
         """Find the price in pounds of a list of prices by currency.

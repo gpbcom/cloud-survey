@@ -26,6 +26,7 @@ from crawler.cloud.ibm.enums import (
     IbmPriceField,
     IbmPriceStage,
     IbmPricingType,
+    IbmReservationCharge,
     IbmScriptVariable,
     IbmStateField,
 )
@@ -33,7 +34,15 @@ from crawler.enums import HtmlAttribute, TextEncoding
 from crawler.exception import CatalogueFormatError
 
 # First Party Imports.
-from models.cloud.enums import DateCaveat, FreeTierKind, PriceModel, PriceSourceKind, PriceUnit
+from models.cloud.enums import (
+    DateCaveat,
+    FreeTierKind,
+    PriceComponent,
+    PriceModel,
+    PriceSourceKind,
+    PriceTerm,
+    PriceUnit,
+)
 from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
@@ -73,8 +82,18 @@ class IBMCloudCrawler(BaseCloudCrawler):
         DEPLOYMENTS_URL (ClassVar[str]): The deployments (regions) of a plan.
         PRICE_COUNTRY (ClassVar[str]): The country whose price list is read (the dollar one).
         PRICE_CURRENCY (ClassVar[str]): Its currency.
-        CHARGE_UNITS (ClassVar[Tuple[Tuple[re.Pattern[str], PriceUnit], ...]]): The rules normalizing a charge
-            unit, in order.
+        CHARGE_UNITS (ClassVar[Tuple[Tuple[re.Pattern[str], PriceUnit, Decimal], ...]]): The rules normalizing a
+            charge unit, in order: the unit, and the normalized units in one charged (1,024 GiB in a terabyte).
+        SCALE_WORDS (ClassVar[Tuple[Tuple[re.Pattern[str], Decimal], ...]]): The words of a charge unit counting
+            its units by the thousand or the million (`Million API Calls`), with what they multiply.
+        LICENCE (ClassVar[re.Pattern[str]]): A charge name of a software licence charged on top of a server (an
+            operating system, a database engine, a hypervisor), e.g. `REDHAT_VCPU_HOURS`.
+        SPOT (ClassVar[re.Pattern[str]]): A charge name of a spot instance (`INSTANCE_MULTI_TENANT_SPOT`).
+        BURSTABLE (ClassVar[re.Pattern[str]]): A charge name of an instance guaranteed a share of its vCPUs,
+            capturing the share in percent (`INSTANCE_MULTI_TENANT_50_PERCENT`).
+        RESERVATION_TERMS (ClassVar[Dict[IbmReservationCharge, PriceTerm]]): The term of each reservation charge.
+        VCPU_PERCENTAGE (ClassVar[str]): The attribute of a burstable instance holding its guaranteed vCPU share.
+        BURST_VCPU (ClassVar[str]): The attribute of a burstable instance holding the vCPUs it may burst to.
         PROFILE (ClassVar[re.Pattern[str]]): A VPC profile plan name, capturing its vCPUs and memory (`bx2-2x8`).
         PLAN_UNIT (ClassVar[str]): The unit written for a plan without priced metric.
         NO_PRICING_REASON (ClassVar[str]): Why a plan without pricing has no price.
@@ -167,22 +186,51 @@ class IBMCloudCrawler(BaseCloudCrawler):
     DEPLOYMENTS_URL: ClassVar[str] = GLOBAL_CATALOG_URL + "/{id}/deployment?_limit=200"
     PRICE_COUNTRY: ClassVar[str] = "USA"
     PRICE_CURRENCY: ClassVar[str] = "USD"
-    CHARGE_UNITS: ClassVar[Tuple[Tuple[re.Pattern[str], PriceUnit], ...]] = (
-        (re.compile(r"\btokens?\b", re.IGNORECASE), PriceUnit.TOKEN),
-        (re.compile(r"Core[- ]Hour|VCPU_HOUR|vCPU", re.IGNORECASE), PriceUnit.VCPU_HOUR),
-        (re.compile(r"(?:Gigabyte|GIGABYTE|\bGB)[-_ ]?(?:Hour|HOUR)", re.IGNORECASE), PriceUnit.GIB_HOUR),
-        (re.compile(r"(?:Gigabyte|GIGABYTE|\bGB)[-_ ]?(?:Month|MONTH)", re.IGNORECASE), PriceUnit.GIB_MONTH),
-        (re.compile(r"Gigabyte|GIGABYTE|\bGB\b", re.IGNORECASE), PriceUnit.GIB),
-        (re.compile(r"\bHours?\b|_HOURS?\b|-Hour", re.IGNORECASE), PriceUnit.HOUR),
-        (re.compile(r"\bMonths?\b|_MONTHS?\b|-Month", re.IGNORECASE), PriceUnit.MONTH),
-        (re.compile(r"\bMinutes?\b|_MINUTES?\b", re.IGNORECASE), PriceUnit.MINUTE),
-        (re.compile(r"\bSeconds?\b|_SECONDS?\b", re.IGNORECASE), PriceUnit.SECOND),
+    CHARGE_UNITS: ClassVar[Tuple[Tuple[re.Pattern[str], PriceUnit, Decimal], ...]] = (
+        (re.compile(r"\btokens?\b", re.IGNORECASE), PriceUnit.TOKEN, Decimal(1)),
+        (re.compile(r"Terabytes?[-_ ]?Hours?", re.IGNORECASE), PriceUnit.GIB_HOUR, Decimal(1024)),
+        (re.compile(r"Terabytes?[-_ ]?Months?", re.IGNORECASE), PriceUnit.GIB_MONTH, Decimal(1024)),
+        (re.compile(r"Terabytes?[-_ ]?Transmitted", re.IGNORECASE), PriceUnit.GIB, Decimal(1024)),
+        (re.compile(r"Capacity[-_ ]Units?[-_ ]?Hours?", re.IGNORECASE), PriceUnit.UNIT_HOUR, Decimal(1)),
+        (re.compile(r"\bAPI[-_ ]Calls?\b", re.IGNORECASE), PriceUnit.REQUEST, Decimal(1)),
+        (re.compile(r"Core[- ]Hour|VCPU_HOUR|vCPU", re.IGNORECASE), PriceUnit.VCPU_HOUR, Decimal(1)),
+        (re.compile(r"(?:Gigabyte|GIGABYTE|\bGB)[-_ ]?(?:Hour|HOUR)", re.IGNORECASE), PriceUnit.GIB_HOUR, Decimal(1)),
+        (
+            re.compile(r"(?:Gigabyte|GIGABYTE|\bGB)[-_ ]?(?:Month|MONTH)", re.IGNORECASE),
+            PriceUnit.GIB_MONTH,
+            Decimal(1),
+        ),
+        (re.compile(r"Gigabyte|GIGABYTE|\bGB\b", re.IGNORECASE), PriceUnit.GIB, Decimal(1)),
+        (re.compile(r"\bHours?\b|_HOURS?\b|-Hour", re.IGNORECASE), PriceUnit.HOUR, Decimal(1)),
+        (re.compile(r"\bMonths?\b|_MONTHS?\b|-Month", re.IGNORECASE), PriceUnit.MONTH, Decimal(1)),
+        (re.compile(r"\bMinutes?\b|_MINUTES?\b", re.IGNORECASE), PriceUnit.MINUTE, Decimal(1)),
+        (re.compile(r"\bSeconds?\b|_SECONDS?\b", re.IGNORECASE), PriceUnit.SECOND, Decimal(1)),
         (
             re.compile(r"API|Calls?|Requests?|Transactions?|Events?|Messages?|Operations?", re.IGNORECASE),
             PriceUnit.REQUEST,
+            Decimal(1),
         ),
-        (re.compile(r"Items?|Instances?|Users?|Seats?|Units?", re.IGNORECASE), PriceUnit.UNIT),
+        (re.compile(r"Items?|Instances?|Users?|Seats?|Units?", re.IGNORECASE), PriceUnit.UNIT, Decimal(1)),
     )
+    SCALE_WORDS: ClassVar[Tuple[Tuple[re.Pattern[str], Decimal], ...]] = (
+        (re.compile(r"(?<![A-Za-z])hundred[-_ ]thousand(?![A-Za-z])", re.IGNORECASE), Decimal(100_000)),
+        (re.compile(r"(?<![A-Za-z])billion(?![A-Za-z])", re.IGNORECASE), Decimal(1_000_000_000)),
+        (re.compile(r"(?<![A-Za-z])million(?![A-Za-z])", re.IGNORECASE), Decimal(1_000_000)),
+        (re.compile(r"(?<![A-Za-z])thousand(?![A-Za-z])", re.IGNORECASE), Decimal(1000)),
+    )
+    LICENCE: ClassVar[re.Pattern[str]] = re.compile(
+        r"(?:^|_)(?:SUSE[A-Z]*|SLES|RHEL[A-Z]*|REDHAT|RHCOS|WINDO?WS|MSSQL|CENTOS|DEBIAN|FEDORACORE|ROCKY[A-Z]*"
+        r"|UBUNTU|ESXIOS|VCF(?:ENT|ADV)|OCP|RHOAI|IBMI|WAZI|HPC[CR])(?=_|$)|LICENS",
+        re.IGNORECASE,
+    )
+    SPOT: ClassVar[re.Pattern[str]] = re.compile(r"(?:^|_)SPOT(?:_|$)", re.IGNORECASE)
+    BURSTABLE: ClassVar[re.Pattern[str]] = re.compile(r"_(\d{1,2})_PERCENT$", re.IGNORECASE)
+    RESERVATION_TERMS: ClassVar[Dict[IbmReservationCharge, PriceTerm]] = {
+        IbmReservationCharge.ONE_YEAR: PriceTerm.ONE_YEAR,
+        IbmReservationCharge.THREE_YEARS: PriceTerm.THREE_YEARS,
+    }
+    VCPU_PERCENTAGE: ClassVar[str] = "vcpu_percentage"
+    BURST_VCPU: ClassVar[str] = "burst_vcpu"
     PROFILE: ClassVar[re.Pattern[str]] = re.compile(r"^[a-z]+\d*[a-z]*-(\d+)x(\d+)\b")
     PLAN_UNIT: ClassVar[str] = "plan"
     NO_PRICING_REASON: ClassVar[str] = "The IBM Global Catalog states no pricing for the plan."
@@ -483,46 +531,6 @@ class IBMCloudCrawler(BaseCloudCrawler):
         """
         return {IbmGlobalCatalogParameter.QUERY: text, IbmGlobalCatalogParameter.LIMIT: str(self.SEARCH_LIMIT)}
 
-    async def _created_by_id(self, catalog_id: str) -> Optional[datetime]:
-        """Read the creation of the Global Catalog resource of a catalogue offer, by its identifier.
-
-        Args:
-            catalog_id (str): The offer identifier.
-
-        Returns:
-            Optional[datetime]: The creation, `None` when the Global Catalog does not know the identifier.
-
-        Raises:
-            CatalogueFormatError: If the API response is not JSON.
-        """
-        self.logger.debug("Reading the %s Global Catalog resource %s.", self.name, catalog_id)
-        response = await self._fetch_launch_page(f"{self.GLOBAL_CATALOG_URL}/{quote(catalog_id, safe='')}")
-        if response is None:
-            self.logger.warning("The %s Global Catalog resource %s could not be read.", self.name, catalog_id)
-            return None
-        return self._resource_created(self._json_body(response), catalog_id)
-
-    async def _created_by_name(self, name: str, alias: Optional[str]) -> Optional[datetime]:
-        """Read the earliest creation of the Global Catalog resources displayed under a product name.
-
-        Args:
-            name (str): The catalogue name.
-            alias (Optional[str]): The name the launch dates catalogue's aliases give it, if any.
-
-        Returns:
-            Optional[datetime]: The earliest creation, `None` when no resource is displayed under the name.
-
-        Raises:
-            CatalogueFormatError: If the API response is not JSON.
-        """
-        keys = [self._name_key(candidate) for candidate in (name, alias) if candidate]
-        self.logger.debug("Searching the %s Global Catalog for %r (alias %r).", self.name, name, alias)
-        response = await self._fetch_launch_page(self.GLOBAL_CATALOG_URL, self._search_query(alias or name))
-        if response is None:
-            self.logger.warning("The %s Global Catalog search for %r could not be read.", self.name, name)
-            return None
-        return self._earliest_match(self._json_body(response), keys, name)
-
     def _created_caveat(self, created: datetime) -> Tuple[datetime, DateCaveat]:
         """Qualify the creation of a Global Catalog resource as a launch.
 
@@ -541,30 +549,6 @@ class IBMCloudCrawler(BaseCloudCrawler):
                 created.date().isoformat(),
             )
         return created, DateCaveat.WEBSITE_RECORD if migrated else DateCaveat.CATALOGUE_ENTRY
-
-    async def _launch_source(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
-        """Read the launch of a product from the creation of its IBM Global Catalog resource.
-
-        Args:
-            product (CloudProduct): The product, undated.
-
-        Returns:
-            Optional[Tuple[datetime, DateCaveat]]: The launch and its caveat, `None` when the Global Catalog has no
-                resource for the product or cannot be read.
-
-        Raises:
-            CatalogueFormatError: If the API response is not JSON.
-        """
-        key = self._name_key(product.name)
-        catalog_id = self.catalog_ids.get(key)
-        created = await self._created_by_id(catalog_id) if catalog_id else None
-        if created is None:
-            created = await self._created_by_name(product.name, self.launch_aliases.get(key))
-        if created is None:
-            self.logger.debug("No Global Catalog resource dates %r.", product.name)
-            return None
-        self.logger.debug("%r created in the Global Catalog on %s.", product.name, created.date().isoformat())
-        return self._created_caveat(created)
 
     def _catalog_request(self, url: str, meta: Dict[str, JsonValue]) -> Request:
         """Build a Global Catalog request of the price crawl, counted until it is read.
@@ -587,16 +571,20 @@ class IBMCloudCrawler(BaseCloudCrawler):
 
         Returns:
             Tuple[PriceUnit, Decimal]: The unit of the first matching `CHARGE_UNITS` rule (on the charge unit and
-                its code), other when none matches, and the charge units a price is per.
+                its code), other when none matches, and the normalized units a price is per: the charge units, times
+                the units in one (1,024 GiB in a terabyte), times the count its words state (`Million API Calls`).
         """
+        written = str(metric.get(IbmPriceField.CHARGE_UNIT) or metric.get(IbmPriceField.CHARGE_UNIT_NAME) or "")
+        self.logger.debug("Normalize the IBM charge unit %r.", written)
         text = f"{metric.get(IbmPriceField.CHARGE_UNIT) or ''} {metric.get(IbmPriceField.CHARGE_UNIT_NAME) or ''}"
         quantity = metric.get(IbmPriceField.CHARGE_UNIT_QUANTITY)
         factor = Decimal(str(quantity)) if isinstance(quantity, (int, float)) and quantity > 0 else Decimal(1)
-        for pattern, unit in self.CHARGE_UNITS:
+        scale = next((count for pattern, count in self.SCALE_WORDS if pattern.search(written)), Decimal(1))
+        for pattern, unit, size in self.CHARGE_UNITS:
             if pattern.search(text):
-                return unit, factor
+                return unit, factor * size * scale
         self.logger.debug("The IBM charge unit %r has no known unit: kept as other.", text.strip())
-        return PriceUnit.OTHER, factor
+        return PriceUnit.OTHER, factor * scale
 
     def _plan_specs(self, plan_name: str) -> Dict[str, RawValue]:
         """Read the vCPUs and the memory a VPC profile plan names, e.g. `bx2-2x8`.
@@ -611,6 +599,78 @@ class IBMCloudCrawler(BaseCloudCrawler):
         if profile is None:
             return {}
         return {"instance_type": plan_name, "vcpu": int(profile[1]), "memory_gib": int(profile[2])}
+
+    def _is_licence(self, charge_name: str) -> bool:
+        """Tell whether a metric charges a software licence on top of a server, from its charge name.
+
+        Args:
+            charge_name (str): The charge name, e.g. `REDHAT_VCPU_HOURS`.
+
+        Returns:
+            bool: Whether it names an operating system, a database engine or a hypervisor, or a licence.
+        """
+        self.logger.debug("Tell whether the IBM charge %s is a licence.", charge_name)
+        return self.LICENCE.search(charge_name) is not None
+
+    def _part_terms(self, charge_name: str, price: Decimal) -> Tuple[PriceModel, PriceTerm]:
+        """Tell how a metric of a plan is charged: free, reserved for a term, spot, or on demand.
+
+        Args:
+            charge_name (str): The charge name, e.g. `INSTANCE_MULTI_TENANT_SPOT`.
+            price (Decimal): Its price.
+
+        Returns:
+            Tuple[PriceModel, PriceTerm]: The pricing model and the commitment term.
+        """
+        self.logger.debug("Tell how the IBM charge %s is charged.", charge_name)
+        term = next((term for charge, term in self.RESERVATION_TERMS.items() if charge == charge_name), None)
+        if price == 0:
+            return PriceModel.FREE, PriceTerm.NONE
+        if term is not None:
+            return PriceModel.RESERVED, term
+        if self.SPOT.search(charge_name):
+            return PriceModel.SPOT, PriceTerm.NONE
+        return PriceModel.ON_DEMAND, PriceTerm.NONE
+
+    def _part_specs(self, charge_name: str, plan_name: str) -> Dict[str, RawValue]:
+        """Read the shape of a metric of a plan: the profile's, the vCPUs a burstable instance is guaranteed.
+
+        Args:
+            charge_name (str): The charge name, e.g. `INSTANCE_MULTI_TENANT_50_PERCENT`.
+            plan_name (str): The plan name, e.g. `bxf-4x16`.
+
+        Returns:
+            Dict[str, RawValue]: Its `instance_type`, `vcpu` and `memory_gib` (`_plan_specs`). A burstable instance
+                is named after its share (`bxf-4x16 (50% vCPU)`) and counts the vCPUs it is guaranteed (2 of 4).
+        """
+        self.logger.debug("Read the shape of the IBM charge %s of the plan %s.", charge_name, plan_name)
+        specs = self._plan_specs(plan_name)
+        burstable = self.BURSTABLE.search(charge_name)
+        if burstable is None or not specs:
+            return specs
+        share = int(burstable[1])
+        vcpu = int(str(specs["vcpu"]))
+        return {**specs, "instance_type": f"{plan_name} ({share}% vCPU)", "vcpu": Decimal(vcpu * share) / 100}
+
+    def _part_attributes(self, charge_name: str, plan_name: str) -> Dict[str, JsonValue]:
+        """State what a metric of a plan is beside its price: a licence part, or the vCPU share of a burstable one.
+
+        Args:
+            charge_name (str): The charge name.
+            plan_name (str): The plan name.
+
+        Returns:
+            Dict[str, JsonValue]: The `component` of a licence (`PriceComponent.LICENCE`), the guaranteed vCPU share
+                and the vCPUs a burstable instance may burst to, none for another metric.
+        """
+        self.logger.debug("State the part of the IBM charge %s of the plan %s.", charge_name, plan_name)
+        if self._is_licence(charge_name):
+            return {ServicePrice.COMPONENT_KEY: PriceComponent.LICENCE.value}
+        burstable = self.BURSTABLE.search(charge_name)
+        profile = self.PROFILE.search(plan_name)
+        if burstable is None or profile is None:
+            return {}
+        return {self.VCPU_PERCENTAGE: int(burstable[1]), self.BURST_VCPU: int(profile[1])}
 
     def _unpriced_plan(
         self, meta: Dict[str, JsonValue], model: PriceModel, reason: Optional[str]
@@ -692,6 +752,8 @@ class IBMCloudCrawler(BaseCloudCrawler):
                     break
             unit, factor = self._charge_unit(metric)
             metric_key = metric.get(IbmPriceField.METRIC_ID) or metric.get(IbmPriceField.CHARGE_UNIT_NAME)
+            charge_name = str(metric.get(IbmPriceField.CHARGE_UNIT_NAME) or "")
+            part = self._part_attributes(charge_name, plan_name)
             previous = Decimal(0)
             tiers = [tier for tier in prices if isinstance(tier, dict)]
             for index, tier in enumerate(tiers):
@@ -700,6 +762,7 @@ class IBMCloudCrawler(BaseCloudCrawler):
                 if not isinstance(value, (int, float)):
                     continue
                 price = Decimal(str(value))
+                model, term = self._part_terms(charge_name, price)
                 last = index == len(tiers) - 1
                 end = Decimal(str(bound)) if isinstance(bound, (int, float)) and not last else None
                 fields: Dict[str, RawValue] = {
@@ -712,6 +775,7 @@ class IBMCloudCrawler(BaseCloudCrawler):
                         IbmPriceField.RESOURCE_DISPLAY_NAME.value: metric.get(IbmPriceField.RESOURCE_DISPLAY_NAME),
                         IbmPriceField.CHARGE_UNIT_NAME.value: metric.get(IbmPriceField.CHARGE_UNIT_NAME),
                         IbmPriceField.TIER_MODEL.value: metric.get(IbmPriceField.TIER_MODEL),
+                        **part,
                     },
                     "unit": unit,
                     "unit_raw": str(
@@ -720,13 +784,14 @@ class IBMCloudCrawler(BaseCloudCrawler):
                     "unit_factor": factor,
                     "price": price,
                     "currency": self.PRICE_CURRENCY,
-                    "model": PriceModel.FREE if price == 0 else PriceModel.ON_DEMAND,
+                    "model": model,
+                    "term": term,
                     "tier_start": previous if len(tiers) > 1 else Decimal(0),
                     "tier_end": end if len(tiers) > 1 and end is not None and end > previous else None,
                     "effective_from": effective_day,
                     "source_url": self.GLOBAL_CATALOG_URL,
                     "source_kind": PriceSourceKind.API,
-                    **self._plan_specs(plan_name),
+                    **self._part_specs(charge_name, plan_name),
                 }
                 if isinstance(bound, (int, float)):
                     previous = Decimal(str(bound))
@@ -933,6 +998,70 @@ class IBMCloudCrawler(BaseCloudCrawler):
             return
         self._record_price_source(self.FREE_URL, len(offers))
         self.logger.info("The IBM Cloud free tier page is read: %d offers.", len(offers))
+
+    async def _created_by_id(self, catalog_id: str) -> Optional[datetime]:
+        """Read the creation of the Global Catalog resource of a catalogue offer, by its identifier.
+
+        Args:
+            catalog_id (str): The offer identifier.
+
+        Returns:
+            Optional[datetime]: The creation, `None` when the Global Catalog does not know the identifier.
+
+        Raises:
+            CatalogueFormatError: If the API response is not JSON.
+        """
+        self.logger.debug("Reading the %s Global Catalog resource %s.", self.name, catalog_id)
+        response = await self._fetch_launch_page(f"{self.GLOBAL_CATALOG_URL}/{quote(catalog_id, safe='')}")
+        if response is None:
+            self.logger.warning("The %s Global Catalog resource %s could not be read.", self.name, catalog_id)
+            return None
+        return self._resource_created(self._json_body(response), catalog_id)
+
+    async def _created_by_name(self, name: str, alias: Optional[str]) -> Optional[datetime]:
+        """Read the earliest creation of the Global Catalog resources displayed under a product name.
+
+        Args:
+            name (str): The catalogue name.
+            alias (Optional[str]): The name the launch dates catalogue's aliases give it, if any.
+
+        Returns:
+            Optional[datetime]: The earliest creation, `None` when no resource is displayed under the name.
+
+        Raises:
+            CatalogueFormatError: If the API response is not JSON.
+        """
+        keys = [self._name_key(candidate) for candidate in (name, alias) if candidate]
+        self.logger.debug("Searching the %s Global Catalog for %r (alias %r).", self.name, name, alias)
+        response = await self._fetch_launch_page(self.GLOBAL_CATALOG_URL, self._search_query(alias or name))
+        if response is None:
+            self.logger.warning("The %s Global Catalog search for %r could not be read.", self.name, name)
+            return None
+        return self._earliest_match(self._json_body(response), keys, name)
+
+    async def _launch_source(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
+        """Read the launch of a product from the creation of its IBM Global Catalog resource.
+
+        Args:
+            product (CloudProduct): The product, undated.
+
+        Returns:
+            Optional[Tuple[datetime, DateCaveat]]: The launch and its caveat, `None` when the Global Catalog has no
+                resource for the product or cannot be read.
+
+        Raises:
+            CatalogueFormatError: If the API response is not JSON.
+        """
+        key = self._name_key(product.name)
+        catalog_id = self.catalog_ids.get(key)
+        created = await self._created_by_id(catalog_id) if catalog_id else None
+        if created is None:
+            created = await self._created_by_name(product.name, self.launch_aliases.get(key))
+        if created is None:
+            self.logger.debug("No Global Catalog resource dates %r.", product.name)
+            return None
+        self.logger.debug("%r created in the Global Catalog on %s.", product.name, created.date().isoformat())
+        return self._created_caveat(created)
 
     async def _price_requests(self) -> AsyncGenerator[Request]:
         """Request the first page of the services of the Global Catalog, then the free tier page.

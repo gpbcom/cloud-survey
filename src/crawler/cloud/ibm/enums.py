@@ -268,3 +268,19 @@ class IbmFreeTab(StrEnum):
 
     ALWAYS_FREE = "Always-free"
     FREE_TRIAL = "Free trial"
+
+
+@unique
+class IbmReservationCharge(StrEnum):
+    """Enums representing the charge names of the IBM VPC reservations bought for a term.
+
+    Attributes:
+        ONE_YEAR (str): A reservation committed for one year, priced per reservation-hour.
+        THREE_YEARS (str): A reservation committed for three years, priced per reservation-hour.
+
+    Notes:
+        The hourly reservation (`RESERVATION_HOURS_HOURLY`) commits to no term: it stays an on-demand price.
+    """
+
+    ONE_YEAR = "RESERVATION_HOURS_ONE_YEAR"
+    THREE_YEARS = "RESERVATION_HOURS_THREE_YEAR"

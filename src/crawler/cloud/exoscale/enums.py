@@ -146,3 +146,50 @@ class ExoscalePriceLiteral(StrEnum):
     INCLUDED = "included"
     NOT_APPLICABLE = "not applicable"
     NONE = "-"
+
+
+@unique
+class ExoscalePriceMarkup(StrEnum):
+    """Enums representing the HTML markup of the price cells of the Exoscale pricing page (its current markup).
+
+    Attributes:
+        SPAN (str): The CSS selector of the span holding a price, rendered from the price API.
+        ENDPOINT (str): The attribute of the span naming its endpoint of the price API, e.g. `dbaas-pg`.
+        FEATURE (str): The attribute of the span naming its key in that endpoint, e.g. `hobbyist-2`.
+        FACTOR (str): The attribute of the span multiplying its API price (the zones of a DNS plan, the hours of
+            a month, the tokens of a million), absent when 1.
+    """
+
+    SPAN = "span[data-price]"
+    ENDPOINT = "data-price"
+    FEATURE = "data-feature"
+    FACTOR = "data-factor"
+
+
+@unique
+class ExoscaleInstanceSize(StrEnum):
+    """Enums representing the sizes of the Exoscale instances, keyed `running_<size>` in the price API when standard.
+
+    Attributes:
+        MICRO (str): The micro size.
+        TINY (str): The tiny size.
+        SMALL (str): The small size.
+        MEDIUM (str): The medium size.
+        LARGE (str): The large size.
+        EXTRA_LARGE (str): The extra-large size, the only size of two words.
+        HUGE (str): The huge size.
+        MEGA (str): The mega size.
+        TITAN (str): The titan size.
+        JUMBO (str): The jumbo size.
+    """
+
+    MICRO = "micro"
+    TINY = "tiny"
+    SMALL = "small"
+    MEDIUM = "medium"
+    LARGE = "large"
+    EXTRA_LARGE = "extra_large"
+    HUGE = "huge"
+    MEGA = "mega"
+    TITAN = "titan"
+    JUMBO = "jumbo"

@@ -3,7 +3,7 @@ from __future__ import annotations
 # Standard Library Imports.
 import re
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import AsyncGenerator, ClassVar, Dict, Iterator, List, Optional, Set, Tuple, Union
 from urllib.parse import urljoin, urlparse
@@ -18,10 +18,12 @@ from crawler.cloud.base import BaseCloudCrawler, PriceFact
 from crawler.cloud.exoscale.enums import (
     ExoscaleChangelogMarkup,
     ExoscaleChangelogTag,
+    ExoscaleInstanceSize,
     ExoscaleLaunchKeyword,
     ExoscaleMenuMarkup,
     ExoscalePriceColumn,
     ExoscalePriceLiteral,
+    ExoscalePriceMarkup,
 )
 from crawler.enums import HtmlAttribute, PageMetaName
 from crawler.exception import CatalogueFormatError
@@ -29,6 +31,9 @@ from models.cloud.enums import DateCaveat, PriceModel, PriceSourceKind, PriceUni
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
 from models.cloud.products.product import CloudProduct
+
+type PriceReference = Tuple[List[str], Decimal, Optional[str]]
+type PricingRow = Tuple[str, List[str], List[str], List[Optional[PriceReference]]]
 
 
 class ExoscaleCrawler(BaseCloudCrawler):
@@ -60,13 +65,15 @@ class ExoscaleCrawler(BaseCloudCrawler):
         DNS_ENDPOINT (ClassVar[str]): The endpoint of the DNS plans.
         STANDARD_FAMILY (ClassVar[str]): The family of the instances named without family in the API.
         INSTANCE_PREFIX (ClassVar[str]): The prefix of the instance keys of the API.
-        PRICE_EXPRESSION (ClassVar[re.Pattern[str]]): The page template of a price cell, capturing its path, its
-            multiplier (`* 10` zones) and its monthly conversion (`monthly_price(...)`).
+        PRICE_EXPRESSION (ClassVar[re.Pattern[str]]): The page template of a price cell (former markup),
+            capturing its path, its multiplier (`* 10` zones) and its monthly conversion (`monthly_price(...)`).
         PATH_PART (ClassVar[re.Pattern[str]]): A part of a template path, dotted or quoted.
         HOURS_PER_MONTH (ClassVar[Decimal]): The hours of the monthly price of the page.
-        PRICE_HEADER (ClassVar[re.Pattern[str]]): The header of a price column.
+        PRICE_HEADER (ClassVar[re.Pattern[str]]): The header of a price column (`Current Price / Hour` when the
+            next column states the price from a coming date).
         TOKENS_HEADER (ClassVar[re.Pattern[str]]): The header of a price per million tokens.
-        CURRENCY_LABEL (ClassVar[re.Pattern[str]]): The currency template of a header.
+        HEADER_LABEL (ClassVar[re.Pattern[str]]): What a price column is named without: the currency of its
+            header, a template (`({{ currency | uppercase }})`) or rendered (`( EUR )`), and its `Current`.
         HEADER_UNITS (ClassVar[Tuple[Tuple[re.Pattern[str], PriceUnit, int], ...]]): The unit of a price column,
             with the normalized units in one.
         DETAIL_UNITS (ClassVar[Tuple[Tuple[re.Pattern[str], PriceUnit], ...]]): The unit of a price whose column
@@ -87,7 +94,7 @@ class ExoscaleCrawler(BaseCloudCrawler):
             keys), read once per crawl, `None` until read.
         price_api (Dict[str, Dict[str, str]]): The prices of each endpoint of the price API read, in price mode.
         price_endpoints (Set[str]): The endpoints the pricing page shows not read yet, in price mode.
-        price_table (List[Tuple[str, List[str], List[str]]]): The rows of the pricing page, in price mode.
+        price_table (List[PricingRow]): The rows of the pricing page, in price mode.
 
     Notes:
         Exoscale has no catalogue page. The main source is the products mega menu embedded in every page
@@ -108,9 +115,15 @@ class ExoscaleCrawler(BaseCloudCrawler):
         page without entries (a soft 404) dates nothing.
         In price mode it reads the pricing page (`PRICING_URL`), whose tables name every service, its hardware and
         what its price is per, then the endpoints of the price API (`PRICES_API_URL`) its price cells read, the
-        page keying them as its own script structures them (`_api_price`). A price written in the page is read
-        from it (`FREE`, `INCLUDED`, a number, else a formula stored as not public). The page and its endpoints
-        are one source, recorded once all are read. The prices are the same in every zone (`global`).
+        page keying them as its own script structures them (`_api_price`). A price cell names its API price in
+        either markup of the page: an Angular template in the former one (`{{ prices.opencompute.standard.micro
+        [currency] | number:8 }}`), a span in the current one (`<span data-price="opencompute"
+        data-feature="running_micro">0.00729000</span>`), whose feature is turned into the path of the template
+        (`_feature_path`), so that both give the same keys and the stored history goes on. A span the API does
+        not price is read from the price it renders. A price written in the page is read from it (`FREE`,
+        `INCLUDED`, a number, else a formula stored as not public). A language model price is keyed by its model
+        and its column in both markups, the former page writing it out. The page and its endpoints are one
+        source, recorded once all are read. The prices are the same in every zone (`global`).
     """
 
     SITEMAP_URL: ClassVar[str] = "https://www.exoscale.com/sitemap.xml"
@@ -161,9 +174,11 @@ class ExoscaleCrawler(BaseCloudCrawler):
     )
     PATH_PART: ClassVar[re.Pattern[str]] = re.compile(r"\.([\w-]+)|\['([\w.-]+)'\]")
     HOURS_PER_MONTH: ClassVar[Decimal] = Decimal(720)
-    PRICE_HEADER: ClassVar[re.Pattern[str]] = re.compile(r"^Price\b|per 1M tokens", re.IGNORECASE)
+    PRICE_HEADER: ClassVar[re.Pattern[str]] = re.compile(r"^(?:Current )?Price\b|per 1M tokens", re.IGNORECASE)
     TOKENS_HEADER: ClassVar[re.Pattern[str]] = re.compile(r"per 1M tokens", re.IGNORECASE)
-    CURRENCY_LABEL: ClassVar[re.Pattern[str]] = re.compile(r"\s*\(\{\{.*?\}\}\)")
+    HEADER_LABEL: ClassVar[re.Pattern[str]] = re.compile(
+        r"^Current\s+|\s*\((?:\{\{.*?\}\}|\s*" + PRICE_CURRENCY + r"\s*)\)", re.IGNORECASE
+    )
     HEADER_UNITS: ClassVar[Tuple[Tuple[re.Pattern[str], PriceUnit, int], ...]] = (
         (re.compile(r"Price / Hour", re.IGNORECASE), PriceUnit.HOUR, 1),
         (re.compile(r"Price / Month", re.IGNORECASE), PriceUnit.MONTH, 1),
@@ -221,7 +236,7 @@ class ExoscaleCrawler(BaseCloudCrawler):
         self.changelog: Optional[List[Tuple[datetime, str, Tuple[str, ...]]]] = None
         self.price_api: Dict[str, Dict[str, str]] = {}
         self.price_endpoints: Set[str] = set()
-        self.price_table: List[Tuple[str, List[str], List[str]]] = []
+        self.price_table: List[PricingRow] = []
 
     ############################
     # Internal Helpers Methods #
@@ -570,44 +585,119 @@ class ExoscaleCrawler(BaseCloudCrawler):
         launched = self._first_launch(await self._changelog(), product)
         return self._announced(launched) if launched is not None else None
 
-    def _pricing_rows(self, response: Response) -> List[Tuple[str, List[str], List[str]]]:
+    def _template_reference(self, cell: str) -> Optional[PriceReference]:
+        """Read the price a cell of the former pricing page shows, from its Angular template.
+
+        Args:
+            cell (str): The cell, e.g. `{{ prices.opencompute.standard.micro[currency] | number:8 }}`.
+
+        Returns:
+            Optional[PriceReference]: The path of the structured price API data (e.g. `['opencompute', 'standard',
+                'micro']`), the factor of its API price (the `* 10` zones, the hours of a `monthly_price(...)`) and
+                no rendered price, `None` when the cell states its price itself.
+        """
+        match = self.PRICE_EXPRESSION.search(cell)
+        if match is None:
+            return None
+        self.logger.debug("Reading the %s price template %r.", self.name, match["path"])
+        factor = Decimal(match["times"]) if match["times"] else Decimal(1)
+        if match["monthly"]:
+            factor *= self.HOURS_PER_MONTH
+        return [dotted or quoted for dotted, quoted in self.PATH_PART.findall(match["path"])], factor, None
+
+    def _feature_path(self, endpoint: str, feature: str) -> List[str]:
+        """Turn the feature of a price span into the path of the template the former page wrote for it.
+
+        Args:
+            endpoint (str): The endpoint of the span, e.g. `opencompute`.
+            feature (str): Its key in that endpoint, e.g. `running_cpu_huge`.
+
+        Returns:
+            List[str]: The path, its endpoint first, e.g. `['opencompute', 'cpu', 'huge']`.
+
+        Notes:
+            It undoes `_api_price`: an instance (`running_<family>_<size>`) is keyed by its family and size, the
+            standard family unnamed (`running_extra_large` is `opencompute.standard.extra_large`), and a DNS plan
+            by its size (`dns-small-1` is `dns.small`). Any other feature is the key itself.
+        """
+        self.logger.debug("Reading the %s price path of the feature %s.%s.", self.name, endpoint, feature)
+        prefix = f"{self.INSTANCE_PREFIX}_"
+        if endpoint == self.COMPUTE_ENDPOINT and feature.startswith(prefix):
+            instance = feature.removeprefix(prefix)
+            family, _, size = instance.partition("_")
+            if instance in ExoscaleInstanceSize or not size:
+                return [endpoint, self.STANDARD_FAMILY, instance]
+            return [endpoint, family, size]
+        parts = feature.split("-")
+        if endpoint == self.DNS_ENDPOINT and len(parts) > 1:
+            return [endpoint, parts[1]]
+        return [endpoint, feature]
+
+    def _span_reference(self, span: Selector) -> Optional[PriceReference]:
+        """Read the price a span of the current pricing page shows.
+
+        Args:
+            span (Selector): The span, e.g. `<span data-price="dns" data-feature="dns-medium-10" data-factor="10">`.
+
+        Returns:
+            Optional[PriceReference]: The path of the template the former page wrote for it (`_feature_path`), the
+                factor of its API price and the price it renders, `None` when it names no endpoint or feature.
+        """
+        endpoint = span.attrib.get(ExoscalePriceMarkup.ENDPOINT, "")
+        feature = span.attrib.get(ExoscalePriceMarkup.FEATURE, "")
+        self.logger.debug("Reading the %s price span %s.%s.", self.name, endpoint, feature)
+        if not endpoint or not feature:
+            self.logger.warning("A %s price span names no endpoint or feature: %s.%s.", self.name, endpoint, feature)
+            return None
+        written = span.attrib.get(ExoscalePriceMarkup.FACTOR)
+        try:
+            factor = Decimal(written) if written else Decimal(1)
+        except InvalidOperation:
+            self.logger.warning(
+                "The %s price span %s.%s has no number factor %r.", self.name, endpoint, feature, written
+            )
+            return None
+        rendered = self._clean_text(span.get_all_text(separator="", strip=True))
+        return self._feature_path(endpoint, feature), factor, rendered
+
+    def _cell_reference(self, cell: Selector, text: str) -> Optional[PriceReference]:
+        """Read the price API data a cell of the pricing page shows, in either markup of the page.
+
+        Args:
+            cell (Selector): The cell.
+            text (str): Its text.
+
+        Returns:
+            Optional[PriceReference]: The API path, factor and rendered price of its price span, else of its
+                template, `None` when the cell states its price itself.
+        """
+        span = cell.css(ExoscalePriceMarkup.SPAN).first
+        return self._span_reference(span) if span is not None else self._template_reference(text)
+
+    def _pricing_rows(self, response: Response) -> List[PricingRow]:
         """Read the rows of the tables of the pricing page, as text.
 
         Args:
             response (Response): The pricing page.
 
         Returns:
-            List[Tuple[str, List[str], List[str]]]: For each row, the title of its section (e.g. `Managed
-                PostgreSQL`), the headers of its table and its cells (a price cell holds its page template, e.g.
-                `{{ prices['dbaas-pg']['business-4'][currency] | number:8 }}`).
+            List[PricingRow]: For each row, the title of its section (e.g. `Managed PostgreSQL`), the headers of its
+                table, its cells and the price API data each cell shows (`_cell_reference`).
         """
-        rows: List[Tuple[str, List[str], List[str]]] = []
+        rows: List[PricingRow] = []
         for table in response.css("table"):
             headers = [self._clean_text(" ".join(cell.css("::text").getall())) for cell in table.css("thead th")]
             section = self._clean_text(table.xpath("preceding::h2[1]//text()").get() or "")
             for row in table.css("tbody tr"):
-                cells = [self._clean_text(" ".join(cell.css("::text").getall())) for cell in row.css("td")]
+                elements = row.css("td")
+                cells = [self._clean_text(" ".join(cell.css("::text").getall())) for cell in elements]
                 if len(cells) != len(headers) or not cells or not cells[0]:
                     self.logger.debug("A row of the %s pricing table %r is skipped: %s", self.name, section, cells)
                     continue
-                rows.append((section, headers, cells))
+                references = [self._cell_reference(cell, text) for cell, text in zip(elements, cells, strict=True)]
+                rows.append((section, headers, cells, references))
         self.logger.debug("%d rows in the %s pricing tables.", len(rows), self.name)
         return rows
-
-    def _expression_path(self, cell: str) -> Optional[List[str]]:
-        """Read the price a cell of the pricing page shows, as the path of the structured price API data.
-
-        Args:
-            cell (str): The cell, e.g. `{{ prices.opencompute.standard.micro[currency] | number:8 }}`.
-
-        Returns:
-            Optional[List[str]]: The path, e.g. `['opencompute', 'standard', 'micro']`, `None` when the cell
-                states its price itself.
-        """
-        match = self.PRICE_EXPRESSION.search(cell)
-        if match is None:
-            return None
-        return [dotted or quoted for dotted, quoted in self.PATH_PART.findall(match["path"])]
 
     def _api_price(self, path: List[str]) -> Optional[Decimal]:
         """Find the price of a path in the price API data, structured as the pricing page structures it.
@@ -639,40 +729,42 @@ class ExoscaleCrawler(BaseCloudCrawler):
             return None
         return Decimal(prices[key])
 
-    def _cell_price(self, cell: str) -> Optional[Tuple[Optional[Decimal], PriceModel, Optional[str]]]:
+    def _cell_price(
+        self, cell: str, reference: Optional[PriceReference]
+    ) -> Optional[Tuple[Optional[Decimal], PriceModel, Optional[str], PriceSourceKind]]:
         """Read the price a cell of the pricing page shows.
 
         Args:
-            cell (str): The cell: a page template, a number or a word.
+            cell (str): The cell: a page template, a rendered price, a number or a word.
+            reference (Optional[PriceReference]): The price API data it shows (`_cell_reference`), if any.
 
         Returns:
-            Optional[Tuple[Optional[Decimal], PriceModel, Optional[str]]]: The price, how it is charged and why
-                there is none, `None` when the cell prices nothing (`-`, `Not applicable`) or its API price is
-                missing.
+            Optional[Tuple[Optional[Decimal], PriceModel, Optional[str], PriceSourceKind]]: The price, how it is
+                charged, why there is none and where it was read (the API, else the page), `None` when the cell
+                prices nothing (`-`, `Not applicable`) or its API price is missing and the page renders none.
         """
-        path = self._expression_path(cell)
-        if path is not None:
+        if reference is not None:
+            path, factor, rendered = reference
             price = self._api_price(path)
-            if price is None:
+            if price is not None:
+                price *= factor
+                return price, PriceModel.FREE if price == 0 else PriceModel.ON_DEMAND, None, PriceSourceKind.API
+            if rendered is None or not self.PRICE_NUMBER.match(rendered):
                 return None
-            match = self.PRICE_EXPRESSION.search(cell)
-            if match is not None and match["times"]:
-                price *= Decimal(match["times"])
-            if match is not None and match["monthly"]:
-                price *= self.HOURS_PER_MONTH
-            return price, PriceModel.FREE if price == 0 else PriceModel.ON_DEMAND, None
+            self.logger.warning("The %s price %s is read from the page: %s.", self.name, ".".join(path), rendered)
+            cell = rendered
         folded = cell.casefold()
         if not folded or folded in (ExoscalePriceLiteral.NOT_APPLICABLE, ExoscalePriceLiteral.NONE):
             return None
         if folded == ExoscalePriceLiteral.FREE:
-            return Decimal(0), PriceModel.FREE, None
+            return Decimal(0), PriceModel.FREE, None, PriceSourceKind.PAGE
         if folded == ExoscalePriceLiteral.INCLUDED:
-            return None, PriceModel.INCLUDED, self.INCLUDED_REASON
+            return None, PriceModel.INCLUDED, self.INCLUDED_REASON, PriceSourceKind.PAGE
         if self.PRICE_NUMBER.match(cell):
             price = Decimal(self.NUMBER_SEPARATORS.sub("", cell))
-            return price, PriceModel.FREE if price == 0 else PriceModel.ON_DEMAND, None
+            return price, PriceModel.FREE if price == 0 else PriceModel.ON_DEMAND, None, PriceSourceKind.PAGE
         self.logger.debug("The %s price %r is not a number: stored as not public.", self.name, cell)
-        return None, PriceModel.NOT_PUBLIC, cell
+        return None, PriceModel.NOT_PUBLIC, cell, PriceSourceKind.PAGE
 
     def _row_unit(self, section: str, header: str, text: str) -> Tuple[PriceUnit, Decimal]:
         """Normalize the unit of a price of the pricing page.
@@ -726,13 +818,16 @@ class ExoscaleCrawler(BaseCloudCrawler):
                 attributes[header] = cell
         return specs, attributes
 
-    def _row_prices(self, section: str, headers: List[str], cells: List[str]) -> Iterator[ServicePrice]:
+    def _row_prices(
+        self, section: str, headers: List[str], cells: List[str], references: List[Optional[PriceReference]]
+    ) -> Iterator[ServicePrice]:
         """Read the prices of a row of the pricing page.
 
         Args:
             section (str): The section of its table, e.g. `Managed PostgreSQL`.
             headers (List[str]): The headers of its table.
             cells (List[str]): Its cells, its name first.
+            references (List[Optional[PriceReference]]): The price API data each cell shows.
 
         Yields:
             ServicePrice: One price per price column (three for a language model: input, output and cache read).
@@ -749,18 +844,19 @@ class ExoscaleCrawler(BaseCloudCrawler):
         details = "" if details == ExoscalePriceLiteral.NONE else details
         specs, attributes = self._row_specs(headers, cells)
         attributes[self.SECTION_ATTRIBUTE] = section
-        for header, cell in zip(headers, cells, strict=True):
+        for header, cell, reference in zip(headers, cells, references, strict=True):
             if not self.PRICE_HEADER.search(header):
                 continue
-            priced = self._cell_price(cell)
+            priced = self._cell_price(cell, reference)
             if priced is None:
                 continue
-            price, model, reason = priced
-            column = self.CURRENCY_LABEL.sub("", header).strip()
-            path = self._expression_path(cell)
-            key = "/".join(path) if path else "/".join(part for part in (section, name, details) if part)
+            price, model, reason, kind = priced
+            column = self.HEADER_LABEL.sub("", header).strip()
+            key = "/".join(part for part in (section, name, details) if part)
             if self.TOKENS_HEADER.search(header):
                 key = f"{key}/{column}"
+            elif reference is not None:
+                key = "/".join(reference[0])
             unit, factor = self._row_unit(section, header, f"{name} {details}")
             tier = self.VOLUME_TIER.search(details)
             fields: Dict[str, RawValue] = {
@@ -776,7 +872,7 @@ class ExoscaleCrawler(BaseCloudCrawler):
                 "model": model,
                 "reason": reason,
                 "source_url": self.PRICING_URL,
-                "source_kind": PriceSourceKind.API if path else PriceSourceKind.PAGE,
+                "source_kind": kind,
             }
             if "vcpu" in specs:
                 fields["instance_type"] = name
@@ -839,8 +935,9 @@ class ExoscaleCrawler(BaseCloudCrawler):
             if not self.price_table:
                 self.logger.error("The %s pricing page %s has no pricing table.", self.name, response.url)
                 raise CatalogueFormatError(self.name, response.url, "the pricing page has no pricing table")
-            paths = (self._expression_path(cell) for _, _, cells in self.price_table for cell in cells)
-            self.price_endpoints = {path[0] for path in paths if path}
+            self.price_endpoints = {
+                reference[0][0] for *_, references in self.price_table for reference in references if reference
+            }
             self.logger.info("The %s pricing page shows %d API endpoints.", self.name, len(self.price_endpoints))
             for name in sorted(self.price_endpoints):
                 yield self._price_request(self.PRICES_API_URL.format(endpoint=name), {self.PRICE_ENDPOINT: name})
@@ -848,8 +945,8 @@ class ExoscaleCrawler(BaseCloudCrawler):
             self.logger.debug("%d %s price API endpoints left to read.", len(self.price_endpoints), self.name)
             return
         found = 0
-        for section, headers, cells in self.price_table:
-            for fact in self._row_prices(section, headers, cells):
+        for section, headers, cells, references in self.price_table:
+            for fact in self._row_prices(section, headers, cells, references):
                 found += 1
                 yield fact
         self._record_price_source(self.PRICING_URL, found)

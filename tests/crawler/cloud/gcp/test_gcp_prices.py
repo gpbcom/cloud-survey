@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Callable, Dict, List, Union
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 import pytest
 from pydantic import JsonValue
@@ -9,7 +9,7 @@ from scrapling.spiders import Request, Response
 
 from crawler.cloud.base import PriceItem
 from crawler.cloud.gcp.crawler import GoogleCloudPlatformCrawler
-from models.cloud.enums import CloudProvider, PriceModel, PriceSourceKind, PriceSourceStatus, PriceUnit
+from models.cloud.enums import CloudProvider, PriceModel, PriceSourceKind, PriceSourceStatus, PriceTerm, PriceUnit
 from models.cloud.prices.facts.service_price import ServicePrice
 
 PricePage = Callable[[str, str, Dict[str, JsonValue]], Response]
@@ -165,3 +165,107 @@ def test_a_sku_without_price_is_not_public(crawler: GoogleCloudPlatformCrawler) 
         None,
         GoogleCloudPlatformCrawler.NO_PRICE_REASON,
     )
+
+
+@pytest.fixture
+async def models_page(crawler: GoogleCloudPlatformCrawler, price_page: PricePage) -> Dict[str, ServicePrice]:
+    return prices(await read(crawler, price_page(crawler.PRICES_URL, "gcp-skus-models.json", {})))
+
+
+@pytest.mark.parametrize(
+    ("key", "term", "unit"),
+    [
+        ("2EE1-B98B-865B/0", PriceTerm.ONE_YEAR, PriceUnit.HOUR),
+        ("4F50-DBAD-D6C2/0", PriceTerm.THREE_YEARS, PriceUnit.HOUR),
+        ("C7D0-03F3-0599/0", PriceTerm.THREE_YEARS, PriceUnit.GIB_HOUR),
+        ("DA9E-5280-2C7D/0", PriceTerm.THREE_YEARS, PriceUnit.HOUR),
+        ("A151-46E9-B512/0", PriceTerm.THREE_YEARS, PriceUnit.HOUR),
+    ],
+)
+async def test_a_committed_use_sku_is_a_commitment_with_its_term(
+    models_page: Dict[str, ServicePrice], key: str, term: PriceTerm, unit: PriceUnit
+) -> None:
+    price = models_page[key]
+
+    assert (price.model, price.term, price.unit, price.unit_factor) == (PriceModel.COMMITMENT, term, unit, Decimal(1))
+
+
+async def test_a_commitment_keeps_its_hourly_price(models_page: Dict[str, ServicePrice]) -> None:
+    price = models_page["2EE1-B98B-865B/0"]
+
+    assert (price.price, price.unit_raw, price.region) == (Decimal("0.021907"), "1 hour", "africa-south1")
+
+
+async def test_a_spot_sku_is_a_spot_price(models_page: Dict[str, ServicePrice]) -> None:
+    price = models_page["1B35-7EB3-EEE9/0"]
+
+    assert (price.model, price.term, price.price) == (PriceModel.SPOT, PriceTerm.NONE, Decimal("0.01374"))
+
+
+async def test_a_domain_commitment_fee_stays_on_demand(models_page: Dict[str, ServicePrice]) -> None:
+    price = models_page["7FF6-38DF-A63D/0"]
+
+    assert (price.model, price.term) == (PriceModel.ON_DEMAND, PriceTerm.NONE)
+
+
+@pytest.mark.parametrize(
+    ("description", "free", "expected"),
+    [
+        ("Commitment: Memory-optimized Ram in Iowa for 1 Year", False, (PriceModel.COMMITMENT, PriceTerm.ONE_YEAR)),
+        ("Prepay Commitment - 1 year - dollar based VCF BYOL", False, (PriceModel.COMMITMENT, PriceTerm.ONE_YEAR)),
+        ("Commitment - dollar based v1: Chronicle SIEM", False, (PriceModel.COMMITMENT, PriceTerm.NONE)),
+        ("zync,16vcpu,32gb,preemptible, Cinema 4D Vray", False, (PriceModel.SPOT, PriceTerm.NONE)),
+        ("Autopilot Spot Pod Memory Requests (africa-south1)", False, (PriceModel.SPOT, PriceTerm.NONE)),
+        ("Spot Preemptible E2 Instance Core running in Iowa", True, (PriceModel.FREE, PriceTerm.NONE)),
+        ("Spotlight Instance Core", False, (PriceModel.ON_DEMAND, PriceTerm.NONE)),
+        (None, False, (PriceModel.ON_DEMAND, PriceTerm.NONE)),
+    ],
+)
+def test_the_model_of_a_sku_is_read_from_its_description(
+    crawler: GoogleCloudPlatformCrawler, description: Optional[str], free: bool, expected: Tuple[PriceModel, PriceTerm]
+) -> None:
+    assert crawler._sku_model(description, free) == expected
+
+
+@pytest.mark.parametrize(
+    ("sku", "unit", "factor"),
+    [
+        (
+            {
+                "sku_id": "3194-8714-B3AD",
+                "description": "Autopilot Pod mCPU Requests (us-central1)",
+                "service_regions": ["us-central1"],
+                "prices": ["0.0445 USD per 1,000 hour"],
+            },
+            PriceUnit.VCPU_HOUR,
+            Decimal(1),
+        ),
+        (
+            {
+                "sku_id": "E79B-D599-AE9C",
+                "description": "Autopilot Arm Pod CPU (asia-southeast4)",
+                "service_regions": ["asia-southeast4"],
+                "prices": ["0.033768 USD per 1 hour"],
+            },
+            PriceUnit.VCPU_HOUR,
+            Decimal(1),
+        ),
+        (
+            {
+                "sku_id": "F52D-A61F-C7D1",
+                "description": "Autopilot Kubernetes Clusters",
+                "service_regions": ["global"],
+                "prices": ["0.10 USD per 1 hour"],
+            },
+            PriceUnit.HOUR,
+            Decimal(1),
+        ),
+    ],
+)
+def test_a_pod_cpu_sku_is_priced_per_vcpu_hour(
+    crawler: GoogleCloudPlatformCrawler, sku: Dict[str, JsonValue], unit: PriceUnit, factor: Decimal
+) -> None:
+    service: Dict[str, JsonValue] = {"category": "Kubernetes Engine", "cloud_service_id": "CCD8-9BF1-090E"}
+
+    [price] = list(crawler._sku_prices(service, sku))
+    assert (price.unit, price.unit_factor) == (unit, factor)

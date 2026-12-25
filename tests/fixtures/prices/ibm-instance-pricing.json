@@ -1,0 +1,182 @@
+{
+ "origin": "pricing_catalog",
+ "type": "Paid",
+ "deployment_location": "us-east",
+ "url": "https://globalcatalog.cloud.ibm.com/api/v1/63914630-34db-4ca1-97da-996834114f6d:us-east/pricing",
+ "effective_from": "2026-11-01T00:00:00Z",
+ "effective_until": "2026-11-30T23:59:59.999Z",
+ "metrics": [
+  {
+   "part_ref": "",
+   "metric_id": "part-is.instance-hours-bxf-4x16",
+   "tier_model": "Linear Tier",
+   "resource_display_name": "InstanceHours",
+   "charge_unit_display_name": "InstanceHours",
+   "charge_unit_name": "INSTANCE_HOURS_MULTI_TENANT",
+   "charge_unit": "Instance-Hour",
+   "charge_unit_quantity": 1,
+   "amounts": [
+    {
+     "country": "USA",
+     "currency": "USD",
+     "prices": [
+      {
+       "quantity_tier": 1,
+       "price": 0.193
+      }
+     ]
+    }
+   ],
+   "usage_cap_qty": 0,
+   "display_cap": 0,
+   "effective_from": "2026-11-01T00:00:00Z",
+   "effective_until": "2026-11-30T23:59:59.999Z"
+  },
+  {
+   "part_ref": "",
+   "metric_id": "part-is.spot-bxf-4x16",
+   "tier_model": "Linear Tier",
+   "resource_display_name": "INSTANCE_MULTI_TENANT_SPOT",
+   "charge_unit_display_name": "INSTANCE_MULTI_TENANT_SPOT",
+   "charge_unit_name": "INSTANCE_MULTI_TENANT_SPOT",
+   "charge_unit": "Instance-Hour",
+   "charge_unit_quantity": 1,
+   "amounts": [
+    {
+     "country": "USA",
+     "currency": "USD",
+     "prices": [
+      {
+       "quantity_tier": 1,
+       "price": 0.048167
+      }
+     ]
+    }
+   ],
+   "usage_cap_qty": 0,
+   "display_cap": 0,
+   "effective_from": "2026-11-01T00:00:00Z",
+   "effective_until": "2026-11-30T23:59:59.999Z"
+  },
+  {
+   "part_ref": "",
+   "metric_id": "part-is.burstable50-bxf-4x16",
+   "tier_model": "Linear Tier",
+   "resource_display_name": "INSTANCE_MULTI_TENANT_50_PERCENT",
+   "charge_unit_display_name": "INSTANCE_MULTI_TENANT_50_PERCENT",
+   "charge_unit_name": "INSTANCE_MULTI_TENANT_50_PERCENT",
+   "charge_unit": "Instance-Hour",
+   "charge_unit_quantity": 1,
+   "amounts": [
+    {
+     "country": "USA",
+     "currency": "USD",
+     "prices": [
+      {
+       "quantity_tier": 1,
+       "price": 0.1311
+      }
+     ]
+    }
+   ],
+   "usage_cap_qty": 0,
+   "display_cap": 0,
+   "effective_from": "2026-11-01T00:00:00Z",
+   "effective_until": "2026-11-30T23:59:59.999Z"
+  },
+  {
+   "part_ref": "",
+   "metric_id": "part-is.redhatOS",
+   "tier_model": "Simple Tier",
+   "resource_display_name": "REDHAT_VCPU_HOURS",
+   "charge_unit_display_name": "REDHAT_VCPU_HOURS",
+   "charge_unit_name": "REDHAT_VCPU_HOURS",
+   "charge_unit": "Virtual Processor Core-Hour",
+   "charge_unit_quantity": 1,
+   "amounts": [
+    {
+     "country": "USA",
+     "currency": "USD",
+     "prices": [
+      {
+       "quantity_tier": 8,
+       "price": 0.01717
+      },
+      {
+       "quantity_tier": 127,
+       "price": 0.01111
+      },
+      {
+       "quantity_tier": 10000,
+       "price": 0.00909
+      }
+     ]
+    }
+   ],
+   "usage_cap_qty": 0,
+   "display_cap": 0,
+   "effective_from": "2026-11-01T00:00:00Z",
+   "effective_until": "2026-11-30T23:59:59.999Z"
+  },
+  {
+   "part_ref": "",
+   "metric_id": "part-is.suseOS",
+   "tier_model": "Block Tier",
+   "resource_display_name": "SUSE_INSTANCE_HOURS",
+   "charge_unit_display_name": "SUSE_INSTANCE_HOURS",
+   "charge_unit_name": "SUSE_INSTANCE_HOURS",
+   "charge_unit": "Instance-Hour",
+   "charge_unit_quantity": 1,
+   "amounts": [
+    {
+     "country": "USA",
+     "currency": "USD",
+     "prices": [
+      {
+       "quantity_tier": 2,
+       "price": 0.10908
+      },
+      {
+       "quantity_tier": 4,
+       "price": 0.21715
+      },
+      {
+       "quantity_tier": 100000,
+       "price": 0.2727
+      }
+     ]
+    }
+   ],
+   "usage_cap_qty": 0,
+   "display_cap": 0,
+   "effective_from": "2026-11-01T00:00:00Z",
+   "effective_until": "2026-11-30T23:59:59.999Z"
+  },
+  {
+   "part_ref": "",
+   "metric_id": "part-is.windowsOS-BYOL",
+   "tier_model": "Linear Tier",
+   "resource_display_name": "WINDOWS_VCPU_HOURS_BYOL",
+   "charge_unit_display_name": "WINDOWS_VCPU_HOURS_BYOL",
+   "charge_unit_name": "WINDOWS_VCPU_HOURS_BYOL",
+   "charge_unit": "Virtual Processor Core-Hour",
+   "charge_unit_quantity": 1,
+   "amounts": [
+    {
+     "country": "USA",
+     "currency": "USD",
+     "prices": [
+      {
+       "quantity_tier": 1,
+       "price": 0
+      }
+     ]
+    }
+   ],
+   "usage_cap_qty": 0,
+   "display_cap": 0,
+   "effective_from": "2026-11-01T00:00:00Z",
+   "effective_until": "2026-11-30T23:59:59.999Z"
+  }
+ ]
+}

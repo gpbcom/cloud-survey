@@ -1,14 +1,18 @@
 from __future__ import annotations
 
+import json
+import logging
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import AsyncIterator, Dict, List, NamedTuple
+from typing import AsyncIterator, Dict, List, NamedTuple, Tuple
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from scrapling.spiders import Response
 
 from analytics.archive.backfill_run import ArchiveBackfillRun
 from crawler.archive.archived_sources.crawler import ArchivedSourceCrawler
+from crawler.archive.wayback_prices.crawler import WaybackPriceCrawler
 from crawler.cloud.base import PriceItem
 from models.archive.config.archive_config import ArchiveConfig
 from models.archive.config.archive_target import ArchiveTarget
@@ -62,7 +66,9 @@ def test_aws_captures_are_read_after_every_other_provider(run: ArchiveBackfillRu
 async def test_the_internet_archive_reads_aws_pages_last(run: ArchiveBackfillRun) -> None:
     read: List[CloudProvider] = []
 
-    async def target(provider: CloudProvider, *_: object) -> tuple[int, int]:
+    async def target(
+        provider: CloudProvider, target: ArchiveTarget, config: ArchiveConfig, done: Dict[str, int]
+    ) -> Tuple[int, int]:
         read.append(provider)
         return 0, 0
 
@@ -244,7 +250,9 @@ def settled(crawler: ArchivedSourceCrawler, service: str, day: str) -> PriceItem
     }
 
 
-async def test_a_settled_snapshot_is_merged_and_recorded_before_the_target_ends() -> None:
+async def test_a_settled_snapshot_is_merged_and_recorded_before_the_target_ends(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     target = ArchiveTarget(url="eu.api.ovh.com/1.0/order/catalog/public/cloud?ovhSubsidiary=FR", kind="source")
     crawler = ArchivedSourceCrawler(CloudProvider.OVH, [target], ArchiveConfig(), None)
     first, second = (
@@ -266,7 +274,7 @@ async def test_a_settled_snapshot_is_merged_and_recorded_before_the_target_ends(
         yield settled(crawler, target.url, "2020-01-01")
 
     done: Dict[str, int] = {}
-    with patch.object(crawler, "stream", stream):
+    with patch.object(crawler, "stream", stream), caplog.at_level(logging.INFO, "analytics.archive.backfill_run"):
         result = await ArchiveBackfillRun(store)._replay_target(CloudProvider.OVH, target, crawler, done)
 
     calls = store.prices.backfill.await_args_list
@@ -276,6 +284,83 @@ async def test_a_settled_snapshot_is_merged_and_recorded_before_the_target_ends(
         (datetime(2020, 1, 1, tzinfo=UTC), True, datetime(2021, 1, 1, tzinfo=UTC)),
     ]
     assert done == {first: 1, second: 1}
+    assert (
+        "history of eu.api.ovh.com/1.0/order/catalog/public/cloud?ovhSubsidiary=FR: 2 snapshots merged" in caplog.text
+    )
+
+
+async def test_the_page_history_counts_the_snapshots_merged_as_they_settle_and_as_the_target_ends(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    target = ArchiveTarget(url="www.civo.com/pricing")
+    first, second = (
+        f"https://web.archive.org/web/{stamp}id_/https://{target.url}" for stamp in ("20200101", "20210101")
+    )
+
+    async def stream(crawler: WaybackPriceCrawler) -> AsyncIterator[PriceItem]:
+        yield crawler._price_item(source_price("a", first, date(2020, 1, 1)).model_copy(update={"service": target.url}))
+        yield {
+            crawler.PRICE_KIND_KEY: PriceFactKind.SETTLED.value,
+            crawler.SETTLED_SERVICE_KEY: target.url,
+            crawler.SETTLED_DAY_KEY: "2020-01-01",
+        }
+        yield crawler._price_item(
+            source_price("a", second, date(2021, 1, 1)).model_copy(update={"service": target.url})
+        )
+
+    store = storage()
+    with (
+        patch.object(WaybackPriceCrawler, "stream", stream),
+        caplog.at_level(logging.INFO, "analytics.archive.backfill_run"),
+    ):
+        result = await ArchiveBackfillRun(store)._wayback_target(CloudProvider.CIVO, target, ArchiveConfig(), {})
+
+    assert result == (0, 2)
+    assert "history of www.civo.com/pricing: 2 snapshots merged" in caplog.text
+
+
+async def test_a_prefix_read_until_a_day_ends_the_rows_of_every_page_it_lists() -> None:
+    target = ArchiveTarget(url="buy.cloud.tencent.com/price/", match="prefix", until=date(2019, 12, 31))
+    listing = json.dumps(
+        [
+            ["urlkey", "timestamp", "original"],
+            ["com,tencent,cloud,buy)/price/cvm", "20190820000000", "https://buy.cloud.tencent.com/price/cvm"],
+            [
+                "com,tencent,cloud,buy)/price/cos?spm=1",
+                "20190820000000",
+                "https://buy.cloud.tencent.com/price/cos?spm=1",
+            ],
+        ]
+    )
+
+    async def stream(crawler: WaybackPriceCrawler) -> AsyncIterator[PriceItem]:
+        (request,) = [request async for request in crawler.start_requests()]
+        answer = Response(
+            url=request.url,
+            content=listing.encode(),
+            status=200,
+            reason="OK",
+            cookies={},
+            headers={},
+            request_headers={},
+            meta=dict(request.meta),
+        )
+        crawler._listed_pages(answer)
+        listed: List[PriceItem] = []
+        for item in listed:
+            yield item
+
+    store = storage()
+    with patch.object(WaybackPriceCrawler, "stream", stream):
+        await ArchiveBackfillRun(store)._wayback_target(CloudProvider.TENCENT, target, ArchiveConfig(), {})
+
+    assert sorted(call.args[2] for call in store.prices.end_backfill.await_args_list) == [
+        "buy.cloud.tencent.com/price/",
+        "buy.cloud.tencent.com/price/cos",
+        "buy.cloud.tencent.com/price/cos?spm=1",
+        "buy.cloud.tencent.com/price/cvm",
+    ]
+    assert {call.args[3] for call in store.prices.end_backfill.await_args_list} == {datetime(2019, 12, 31, tzinfo=UTC)}
 
 
 async def test_prices_after_their_snapshot_was_merged_end_no_other_price() -> None:

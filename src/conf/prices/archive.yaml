@@ -11,16 +11,27 @@
 #   through that reader, so their prices have the live keys). It tells the backfill how a capture is read back.
 #   `whole: true` marks a `source` one capture of which lists every price of its services and regions (a complete
 #   capture of the live crawler's own request then ends the rows it no longer lists).
+# - `until`: the last day its captures are read, its backfilled prices ending that day (a page that became an empty
+#   script shell, a file replaced by an official archive).
+# - `exclude` (prefix only): regular expressions (lower case) of the page keys never read among those listed, the
+#   key being the lower-case URL without scheme nor `www.` (`^intl\.cloud\.tencent\.com/pricing/es(\?|$)`).
 # The current price endpoints come from the appendix of docs/technical/22-price-sources.md, the older ones from the pages the
 # providers published before their APIs. The `source` targets are the URLs the live crawlers read in price mode
 # (`_price_requests`), none for AWS (its own archive holds its price lists) nor for the providers read by the page
 # reader only (their pages already give the live keys).
 
 cdx_url: https://web.archive.org/cdx/search/cdx
-request_delay_ms: 4000
+# The Internet Archive allows about 15 requests a minute from one address and blocks it for minutes past that
+# (`429`). At 5 s apart it still refused every page read for hours on end (`503`, 2026-12-24) while it answered its
+# index: 10 s apart keeps the crawl well under the limit with its retries.
+request_delay_ms: 10000
 retry_wait_s: 45
 max_retries: 4
 max_urls: 1000
+# The static assets a `page` prefix lists (scripts, styles, fonts, images, source maps) hold no price: never read.
+# Checked on the price sources on 2026-12-23: of the 203 captures of such files read from page listings, only one
+# gave a price, a JPEG read as text (a false price). A `files` or `source` prefix still reads its scripts.
+asset_extensions: [js, css, map, woff, woff2, ttf, eot, otf, png, jpg, jpeg, gif, svg, ico, webp]
 sample: 10
 aws_offers_url: https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/index.json
 aws_key_offers: [AmazonEC2, AmazonS3, AmazonRDS, AWSLambda, AmazonCloudFront, AWSDataTransfer, AmazonDynamoDB]
@@ -208,12 +219,17 @@ providers:
     - {url: www.huaweicloud.com/price/, match: prefix}
     - {url: portal-intl.huaweicloud.com/api/calculator/, match: prefix, kind: source}
   tencent-cloud:
-    - {url: cloud.tencent.com/document/product/213/6091}
+    # From 2020 on, the archived pricing pages of these three targets are empty script shells (no table, no inline
+    # price): none of their 2,176 captures since then gave a price (price sources, 2026-12-23). cvm/pricing still
+    # gave prices in 2020 and 2021, so it reads every capture.
+    - {url: cloud.tencent.com/document/product/213/6091, until: 2019-12-31}
     - {url: cloud.tencent.com/document/product/213/6091, kind: source}
     - {url: cloud.tencent.com/product/cvm/pricing}
     - {url: cloud.tencent.com/product/cvm/price}
-    - {url: intl.cloud.tencent.com/pricing/, match: prefix}
-    - {url: buy.cloud.tencent.com/price/, match: prefix}
+    # Its Elasticsearch page captured on 2019-07-16 shows the TcaplusDB price document (document 30271): its only
+    # other capture (2022) holds no price, so the page is never read.
+    - {url: intl.cloud.tencent.com/pricing/, match: prefix, until: 2019-12-31, exclude: ['^intl\.cloud\.tencent\.com/pricing/es(\?|$)']}
+    - {url: buy.cloud.tencent.com/price/, match: prefix, until: 2019-12-31}
   baidu-ai-cloud:
     - {url: cloud.baidu.com/price/, match: prefix}
     - {url: cloud.baidu.com/product/, match: prefix, contains: price}
@@ -221,12 +237,17 @@ providers:
     - {url: bce.bdstatic.com/portal-cms/online/product-price/nav.js, kind: source}
   volcano-engine:
     - {url: www.volcengine.com/pricing}
-    - {url: www.volcengine.com/, match: prefix, contains: pric}
+    # The whole site's listing is slow (4 tries on 2026-12-23): every capture that gave prices is under these two.
+    - {url: www.volcengine.com/pricing, match: prefix, contains: pric}
+    - {url: www.volcengine.com/docs/508/65935, match: prefix, contains: pric}
     - {url: www.volcengine.com/anonymous-api/trade/price, match: prefix, kind: source}
     - {url: "docs.volcengine.com/docs?lang=zh", kind: source}
   china-telecom-cloud:
-    - {url: www.ctyun.cn/price/, match: prefix}
-    - {url: www.ctyun.cn/, match: prefix, contains: price}
+    # The whole site's listing was refused 4 times on 2026-12-23: every capture that gave prices is under these three.
+    # The scripts, styles and fonts of the price calculator (and the paths read from its scripts) hold none.
+    - {url: www.ctyun.cn/price/, match: prefix, exclude: ['^ctyun\.cn/price/product/(css|fonts|js)/']}
+    - {url: www.ctyun.cn/product/, match: prefix, contains: price}
+    - {url: ctyun.cn/help/price/, match: prefix}
   china-mobile-cloud:
     - {url: ecloud.10086.cn/, match: prefix, contains: price}
   yandex-cloud:

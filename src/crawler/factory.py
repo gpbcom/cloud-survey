@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from typing import ClassVar, Dict, Final, List, Mapping, Optional, Sequence, Type, Union
+from typing import ClassVar, Dict, Final, List, Mapping, NoReturn, Optional, Sequence, Type, Union
 
 # First Party Imports.
 from classifier.software_classifier import SoftwareClassifier
@@ -99,9 +99,9 @@ from crawler.stats.home.europe.european_markets import EuropeanMarketsCrawler
 from crawler.stats.home.russia.iks_russia import IksRussiaCrawler
 from crawler.stats.hosting.crawler import WebhostingInfoCrawler
 from crawler.stats.synergy import SynergyResearchCrawler
-from llm.base.base_factory import BaseFactory
+from llm.base.factory import BaseFactory
 from models.cloud.enums import CloudProvider
-from models.companies.companies_catalog import CompaniesCatalog
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.concepts.financial_concepts import FinancialConcepts
 from models.companies.enums import CompanyFeed
 from models.companies.figures.reported_figures import ReportedFigures
@@ -109,9 +109,9 @@ from models.companies.patents.patent_window import PatentWindow
 from models.drivers.collectors.collector_catalog import CollectorCatalog
 from models.drivers.enums import MetricSource
 from models.history.chronology import Chronology
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
 from models.markets.enums import MarketFeed
-from models.markets.markets_catalog import MarketsCatalog
 
 
 class CrawlerFactory(BaseFactory[CloudProvider, BaseCloudCrawler]):
@@ -254,16 +254,31 @@ class CrawlerFactory(BaseFactory[CloudProvider, BaseCloudCrawler]):
         """
         return self.CRAWLER_MAP
 
-    def _unknown(self, key: str) -> Exception:
-        """Write the error refusing a target no crawler is built for.
+    def _unknown(self, key: str, product: str) -> NoReturn:
+        """Refuse a target no crawler is built for.
 
         Args:
             key (str): The target.
+            product (str): What the table builds, for the log (e.g. `statistics crawler`).
 
-        Returns:
-            Exception: The `UnknownCrawlerTargetError`.
+        Raises:
+            UnknownCrawlerTargetError: Always.
         """
-        return UnknownCrawlerTargetError(key)
+        self.logger.error("No %s is built for %s.", product, key)
+        raise UnknownCrawlerTargetError(key)
+
+    def _no_marketplace(self, key: str, product: str) -> NoReturn:
+        """Refuse a cloud provider without marketplace.
+
+        Args:
+            key (str): The cloud provider.
+            product (str): What the table builds, for the log (`marketplace crawler`).
+
+        Raises:
+            NoMarketplaceError: Always.
+        """
+        self.logger.error("No %s is built for %s.", product, key)
+        raise NoMarketplaceError(key)
 
     def _provider(self, target: Union[CloudProvider, str]) -> CloudProvider:
         """Get the cloud provider of a target.
@@ -281,7 +296,7 @@ class CrawlerFactory(BaseFactory[CloudProvider, BaseCloudCrawler]):
             return CloudProvider(target)
         except ValueError as e:
             self.logger.error("There is no crawler available for this target: %s", target)
-            raise self._unknown(str(target)) from e
+            raise UnknownCrawlerTargetError(str(target)) from e
 
     ############################
     # Publicly Exposed Methods #
@@ -329,7 +344,7 @@ class CrawlerFactory(BaseFactory[CloudProvider, BaseCloudCrawler]):
             NoMarketplaceError: If the cloud provider has no marketplace.
         """
         provider = self._provider(target)
-        crawler = self._lookup(self.MARKETPLACE_MAP, provider, "marketplace crawler", NoMarketplaceError)
+        crawler = self._lookup(self.MARKETPLACE_MAP, provider, "marketplace crawler", self._no_marketplace)
         return crawler(classifier=classifier)
 
     def get_statistics(self, name: str) -> BaseStatsCrawler:

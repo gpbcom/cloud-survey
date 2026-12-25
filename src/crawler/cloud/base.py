@@ -7,6 +7,7 @@ import html
 import json
 import logging
 import re
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -46,7 +47,7 @@ from crawler.exception import (
     PriceDownloadError,
 )
 from crawler.tls.ca_bundle import CaBundle
-from curated.bundle.bundle_catalogs import BundleCatalogs
+from curated.bundle.catalogs import BundleCatalogs
 from curated.exception import CuratedError
 from models.cloud.dated_item import DatedItem
 from models.cloud.enums import (
@@ -62,8 +63,8 @@ from models.cloud.enums import (
     PriceUnit,
     UrlScheme,
 )
+from models.cloud.launch.catalog import LaunchCatalog
 from models.cloud.launch.curated_launch import CuratedLaunch
-from models.cloud.launch.launch_catalog import LaunchCatalog
 from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
@@ -118,6 +119,29 @@ class BaseCloudCrawler(Spider):
         POST_METHOD (ClassVar[str]): The method of a price request with a JSON body.
         GET_METHOD (ClassVar[str]): The method of a price request without body.
         TABLE_HEADING (ClassVar[str]): The XPath of the nearest heading before a price table.
+        PRICER_ATTRIBUTE (ClassVar[str]): The attribute of a cell whose page script shows its price (`cloud-pricer`,
+            the archived Google pricing pages): its text is empty, its prices are in its attributes, per region and
+            rate (`io-hourly="$0.0475"`).
+        PRICER_RATE (ClassVar[str]): The attribute naming the rate of such a cell: written (`'monthly'`), or picked
+            by the page (`ctrl.rate`).
+        PRICER_LITERAL (ClassVar[re.Pattern[str]]): A rate written in the cell, between quotes.
+        PRICER_RATES (ClassVar[Tuple[str, ...]]): The rates read, in turn, when the page picks it (hourly first, as
+            the page shows by default).
+        PRICER_REGIONS (ClassVar[Tuple[str, ...]]): The regions read first: the page's default (`us`, the US
+            multi-region of the storage page, or `io`, Iowa, of the compute pages), else the first stated.
+        CAPACITY_COLUMN (ClassVar[re.Pattern[str]]): The header of a column of capacities (virtual CPUs, cores,
+            memory, GPUs, a disk or a bandwidth in its size unit, a count in `(个)`, a validity): a bare number
+            written in it is a size, not an amount, unless the header names a price.
+        VALIDITY_COLUMN (ClassVar[re.Pattern[str]]): The header of a validity or duration column in its period
+            (`有效期(月)`, its brackets full width or a slash, `Validity (months)`): a bare number written in it is
+            a duration, though its period is a word of `PRICE_COLUMN`.
+        PRICE_COLUMN (ClassVar[re.Pattern[str]]): The words of a header naming a price (a price, a currency or a
+            billing period, e.g. `元/核/小时`).
+        TAB_PANES (ClassVar[str]): The XPath of the tab panes holding a table: the list items of a list whose
+            previous sibling holds the tab labels (one region per pane on Baidu's price pages).
+        TAB_LABELS (ClassVar[str]): The XPath of the tab labels of a pane, from the pane.
+        TAB_SIBLINGS (ClassVar[str]): The XPath of the panes of a pane's list, from the pane.
+        TAB_BEFORE (ClassVar[str]): The XPath of the panes before a pane, from the pane.
         UNPRICED_REASON (ClassVar[Optional[str]]): Why the provider has no public price, for a provider publishing
             none: its products are then stated unpriced (`None`, the default, for a provider with price sources).
         UNPRICED_MODEL (ClassVar[PriceModel]): How the products of such a provider are priced (on request, or not
@@ -139,6 +163,12 @@ class BaseCloudCrawler(Spider):
         PRICE_LOG_LEVEL (ClassVar[int]): The level of the crawler logger in price mode: the crawl engine logs every
             scraped item at DEBUG, a dump per price (gigabytes over the AWS offer files).
         TEXT_LINE_LIMIT (ClassVar[int]): The longest text line read for a price (longer ones are prose).
+        TIER_TEXT_LIMIT (ClassVar[int]): The longest cell telling a table row from the others (`_row_tier`): longer
+            ones are descriptions, reworded more often than the row changes.
+        PROMOTION (ClassVar[re.Pattern[str]]): The words of a promotional banner (`仅需` only, `秒杀` flash sale,
+            `爆款` hit, `低至` as low as...), or a starting price followed by an exclamation mark (`53.3元/年起`,
+            then a full width `!`): its amount is an offer, not a list price. A first-year price
+            (`首年3880元/年 次年1280元/年`) and a plain starting price (`1450元/月起`) are list prices.
         GONE_STATUSES (ClassVar[FrozenSet[int]]): The answers of a price source the provider removed (often still
             listed by its own menus): a warning, not an error, its prices kept.
         KEY_LIMIT (ClassVar[int]): The longest price key (`ServicePrice.sku_key`): a page price whose row and column
@@ -147,19 +177,28 @@ class BaseCloudCrawler(Spider):
         STARTING (ClassVar[re.Pattern[str]]): The words of a starting price, e.g. `from` or `от`.
         FREE_WORDS (ClassVar[re.Pattern[str]]): The words stating a price is free, e.g. `free` or `免费`: a zero
             amount without them is a placeholder the page fills by script (e.g. `0.00 €`), not a price.
+        SIZED_UNITS (ClassVar[FrozenSet[PriceUnit]]): The units per GiB or per vCPU a calculator multiplies: a bare
+            amount just before a price in one of them is that calculator's total (`£15` then `£0.15/GB/mo`).
         MONEY (ClassVar[re.Pattern[str]]): An amount of money with its currency sign or code, before or after it (a
             code in capitals and whole, so that a bandwidth such as `5 Gbps` is not an amount of pounds).
         CURRENCY_SIGNS (ClassVar[Dict[str, str]]): The ISO currency of each sign or code (case ignored).
         PERIOD_WORDS (ClassVar[Tuple[Tuple[re.Pattern[str], PriceUnit, PriceUnit], ...]]): The words of a billing
             period, its unit, and its unit for a size (per GB).
         COUNT_WORDS (ClassVar[Tuple[Tuple[re.Pattern[str], PriceUnit, Decimal], ...]]): The words of a price per
-            count of tokens or requests, its unit and the units in one.
+            count (of tokens, requests, characters or images), per vCPU or item and time, or per GB and day, its
+            unit and the units in one (a day is 24 hours).
+        TERM_YEARS (ClassVar[re.Pattern[str]]): A prepaid term of several years written by a price (`元/2年/节点`,
+            `元/GB/3年`, `预付费(2年`, its parenthesis full width), its number of years.
+        YEAR_TERMS (ClassVar[Dict[int, PriceTerm]]): The term of a price prepaid for a number of years.
+        DIGIT (ClassVar[re.Pattern[str]]): A digit (in a column header writing a size, e.g. `16-core 64 GB`).
+        MULTIPLY (ClassVar[re.Pattern[str]]): A multiplication of a worked example (`10GB × 0.5 元/GB`).
+        EQUALS (ClassVar[re.Pattern[str]]): An equals sign that is no comparison (`=`, not `<=` or `>=`).
         ZERO_WIDTH (ClassVar[re.Pattern[str]]): The zero-width marks removed from scraped texts.
         TABLE_CONTEXT (ClassVar[str]): The XPath of the texts just before a table (its unit, often).
         BARE_NUMBER (ClassVar[re.Pattern[str]]): A cell written as a bare number.
         CONTEXT_CURRENCIES (ClassVar[Tuple[Tuple[re.Pattern[str], str], ...]]): The words stating the currency of
             a table, and its ISO code.
-        SIZE_WORD (ClassVar[re.Pattern[str]]): The words of a price per GB.
+        SIZE_WORD (ClassVar[re.Pattern[str]]): The words of a price per GB (`/GB`, `per GB`, `(GB*小时)`).
         FREE_META (ClassVar[str]): The request meta naming the free tier source of a price request, for a
             provider reading several.
         FREE_AMOUNT (ClassVar[re.Pattern[str]]): A free quantity: a number, its magnitude (`K`, `million`) and its
@@ -259,6 +298,29 @@ class BaseCloudCrawler(Spider):
     POST_METHOD: ClassVar[str] = "POST"
     GET_METHOD: ClassVar[str] = "GET"
     TABLE_HEADING: ClassVar[str] = "preceding::*[self::h1 or self::h2 or self::h3 or self::h4][1]"
+    PRICER_ATTRIBUTE: ClassVar[str] = "cloud-pricer"
+    PRICER_RATE: ClassVar[str] = "rate"
+    PRICER_LITERAL: ClassVar[re.Pattern[str]] = re.compile(r"^\s*'([a-z]+)'\s*$")
+    PRICER_RATES: ClassVar[Tuple[str, ...]] = ("hourly", "monthly", "hour")
+    PRICER_REGIONS: ClassVar[Tuple[str, ...]] = ("us", "io")
+    CAPACITY_COLUMN: ClassVar[re.Pattern[str]] = re.compile(
+        r"\b(?:v?cpus?|vcores?|cores?|memory|ram|gpus?)\b|内存|核|ядр|памят|озу"
+        r"|有效期|峰值带宽|系统盘|数据盘|硬盘规格|[（(]\s*(?:G|GB|GiB|TB|Mbps|Gbps|个)\s*[）)]",  # noqa: RUF001
+        re.I,
+    )
+    VALIDITY_COLUMN: ClassVar[re.Pattern[str]] = re.compile(
+        r"(?:有效期|时长|期限|validity|duration)\s*[（(/]\s*(?:个?月|年|天|日|months?|years?|days?)\s*(?:[）)]|$)",  # noqa: RUF001
+        re.I,
+    )
+    PRICE_COLUMN: ClassVar[re.Pattern[str]] = re.compile(
+        r"price|cost|rate|tarif|usd|eur|gbp|chf|cny|rub|\$|€|£|¥|₽|元|价|费|月|小时|цен|стоим|prix|preis|precio"
+        r"|/\s*h\b|hour|month",
+        re.I,
+    )
+    TAB_PANES: ClassVar[str] = "ancestor::li[parent::ul/preceding-sibling::*[1][.//li]]"
+    TAB_LABELS: ClassVar[str] = "../preceding-sibling::*[1]//li"
+    TAB_SIBLINGS: ClassVar[str] = "../li"
+    TAB_BEFORE: ClassVar[str] = "preceding-sibling::li"
     UNPRICED_REASON: ClassVar[Optional[str]] = None
     UNPRICED_MODEL: ClassVar[PriceModel] = PriceModel.NOT_PUBLIC
     UNPRICED_URL: ClassVar[Optional[str]] = None
@@ -272,13 +334,27 @@ class BaseCloudCrawler(Spider):
     RENDER_TIMEOUT_MS: ClassVar[int] = 60000
     PRICE_LOG_LEVEL: ClassVar[int] = logging.INFO
     TEXT_LINE_LIMIT: ClassVar[int] = 160
+    TIER_TEXT_LIMIT: ClassVar[int] = 40
+    PROMOTION: ClassVar[re.Pattern[str]] = re.compile(
+        r"仅需|仅售|只要|特惠|秒杀|限时|爆款|低至|钜惠|首购|新客|拼团|\d\s*元[^，,。；;]{0,8}起[^。]*[！!]"  # noqa: RUF001
+    )
     GONE_STATUSES: ClassVar[FrozenSet[int]] = frozenset({404, 410})
     KEY_LIMIT: ClassVar[int] = 400
     UNIT_RAW_LIMIT: ClassVar[int] = 120
     STARTING: ClassVar[re.Pattern[str]] = re.compile(r"^(from|starting|à partir|ab|от|起)\b|\bfrom\b", re.I)
     FREE_WORDS: ClassVar[re.Pattern[str]] = re.compile(
-        r"\bfree\b|\bincluded\b|\bgratuit|\bgratis\b|\bkostenlos|\binclus|\bincluso|бесплатн|включен|免费|0元",
+        r"\bfree\b|\bincluded\b|\bgratuit|\bgratis\b|\bkostenlos|\binclus|\bincluso|бесплатн|включен|免费|(?<![\d.])0\s*元",
         re.I,
+    )
+    SIZED_UNITS: ClassVar[FrozenSet[PriceUnit]] = frozenset(
+        {
+            PriceUnit.GIB,
+            PriceUnit.GIB_MONTH,
+            PriceUnit.GIB_HOUR,
+            PriceUnit.GIB_SECOND,
+            PriceUnit.VCPU_HOUR,
+            PriceUnit.VCPU_SECOND,
+        }
     )
     MONEY: ClassVar[re.Pattern[str]] = re.compile(
         r"(?P<before>US\$|€|\$|£|₽|¥|\b(?:CHF|EUR|USD|GBP|RUB|CNY)\b)\s?(?P<first>\d(?:[\d\s\u00a0\u202f.,']*\d)?)"
@@ -323,7 +399,7 @@ class BaseCloudCrawler(Spider):
         ),
         (re.compile(r"/\s*min\b|per minute|минут", re.I), PriceUnit.MINUTE, PriceUnit.MINUTE),
         (
-            re.compile(r"/\s*sec(?:ond)?\b|per second|/\s*сек|/秒|每秒", re.I),
+            re.compile(r"/\s*sec(?:ond)?\b|per second|/\s*сек|/\s*秒|每秒", re.I),
             PriceUnit.SECOND,
             PriceUnit.GIB_SECOND,
         ),
@@ -346,11 +422,53 @@ class BaseCloudCrawler(Spider):
             Decimal(1_000_000),
         ),
         (
-            re.compile(r"(?:10,000|10k|10 ?thousand)\s*(?:requests|calls)|万次", re.I),
+            re.compile(r"(?:10,000|10k|10 ?thousand)\s*(?:requests|calls|次)|万次", re.I),
             PriceUnit.REQUEST,
             Decimal(10_000),
         ),
+        (re.compile(r"(?:1,000|1k|1 ?thousand)\s*(?:requests|calls|次)|千次", re.I), PriceUnit.REQUEST, Decimal(1000)),
+        (re.compile(r"百万字符"), PriceUnit.CHARACTER, Decimal(1_000_000)),
+        (re.compile(r"万字符"), PriceUnit.CHARACTER, Decimal(10_000)),
+        (re.compile(r"千字符"), PriceUnit.CHARACTER, Decimal(1000)),
+        (re.compile(r"(?:10,000|10k)\s*images?\b", re.I), PriceUnit.IMAGE, Decimal(10_000)),
+        (re.compile(r"(?:1,000|1k)\s*images?\b", re.I), PriceUnit.IMAGE, Decimal(1000)),
+        (
+            re.compile(
+                r"核\s*[*·]\s*小?时|/\s*小?时\s*/\s*核|/\s*核\s*/\s*小?时|核时"
+                r"|/\s*vCPU\s*/\s*小?时|per vCPU[- ]hour",
+                re.I,
+            ),
+            PriceUnit.VCPU_HOUR,
+            Decimal(1),
+        ),
+        (
+            re.compile(r"核\s*[*·]\s*秒|/\s*秒\s*/\s*核|/\s*核\s*/\s*秒|/\s*vCPU\s*/\s*秒|per vCPU[- ]second", re.I),
+            PriceUnit.VCPU_SECOND,
+            Decimal(1),
+        ),
+        (
+            re.compile(r"/\s*个\s*/\s*小?时|/\s*小时\s*/\s*个|compute units?\s*/\s*h(?:ou)?r\b", re.I),
+            PriceUnit.UNIT_HOUR,
+            Decimal(1),
+        ),
+        (re.compile(r"/\s*个\s*/\s*月"), PriceUnit.UNIT_MONTH, Decimal(1)),
+        (
+            re.compile(r"/\s*GB\s*/\s*[天日]|/\s*[天日]\s*/\s*GB|per GB per day|/\s*GB\s*/\s*day\b", re.I),
+            PriceUnit.GIB_HOUR,
+            Decimal(24),
+        ),
     )
+    TERM_YEARS: ClassVar[re.Pattern[str]] = re.compile(r"(?:/|（|\()\s*(?:元\s*/\s*)?(?P<years>[2-6])\s*年")  # noqa: RUF001
+    YEAR_TERMS: ClassVar[Dict[int, PriceTerm]] = {
+        2: PriceTerm.TWO_YEARS,
+        3: PriceTerm.THREE_YEARS,
+        4: PriceTerm.FOUR_YEARS,
+        5: PriceTerm.FIVE_YEARS,
+        6: PriceTerm.SIX_YEARS,
+    }
+    DIGIT: ClassVar[re.Pattern[str]] = re.compile(r"\d")
+    MULTIPLY: ClassVar[re.Pattern[str]] = re.compile(r"\d[^\d×✕]{0,12}[×✕]\s*[(（]?\s*\d")  # noqa: RUF001
+    EQUALS: ClassVar[re.Pattern[str]] = re.compile(r"(?<![<>!=≤≥])=(?!=)")
     ZERO_WIDTH: ClassVar[re.Pattern[str]] = re.compile("[\u200b\u200c\u200d\u2060\ufeff]")
     TABLE_CONTEXT: ClassVar[str] = "preceding::text()[normalize-space()][position() <= 2]"
     BARE_NUMBER: ClassVar[re.Pattern[str]] = re.compile(r"\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?")
@@ -362,7 +480,7 @@ class BaseCloudCrawler(Spider):
         (re.compile(r"£|\bGBP\b", re.I), "GBP"),
     )
     SIZE_WORD: ClassVar[re.Pattern[str]] = re.compile(
-        r"\bper (?:1 ?)?GB\b|/\s*(?:1 ?)?GB\b|\bGB/|\u0437\u0430 \u0413\u0411|/GiB", re.I
+        r"\bper (?:1 ?)?GB\b|/\s*(?:1 ?)?GB\b|\bGB/|\bGB\s*[*·]|\u0437\u0430 \u0413\u0411|/\s*GiB", re.I
     )
     FREE_META: ClassVar[str] = "price_free_tier"
     FREE_AMOUNT: ClassVar[re.Pattern[str]] = re.compile(
@@ -853,6 +971,32 @@ class BaseCloudCrawler(Spider):
         raw = cell.attrib.get(attribute) or cell.attrib.get(attribute.casefold()) or "1"
         return int(raw) if raw.strip().isdigit() else 1
 
+    def _pricer_text(self, cell: Selector) -> str:
+        """Read the price of a `cloud-pricer` cell, which states it per region and rate in attributes its page shows.
+
+        Args:
+            cell (Selector): The cell, its text empty.
+
+        Returns:
+            str: Its value at its written rate (`rate="'monthly'"`), else at the first of `PRICER_RATES` it states
+                (the page picks the rate, `rate="ctrl.rate"`), for the first of `PRICER_REGIONS` it states, else
+                for the first region, "" when the cell is no such cell or states nothing.
+        """
+        self.logger.debug("Read the price of a %s cell from its attributes.", self.PRICER_ATTRIBUTE)
+        if self.PRICER_ATTRIBUTE not in cell.attrib:
+            return ""
+        written = self.PRICER_LITERAL.match(cell.attrib.get(self.PRICER_RATE, ""))
+        for rate in (written.group(1),) if written else self.PRICER_RATES:
+            suffix = f"-{rate}"
+            stated = {
+                name[: -len(suffix)]: value.strip() for name, value in cell.attrib.items() if name.endswith(suffix)
+            }
+            regions = [region for region in self.PRICER_REGIONS if stated.get(region)]
+            value = stated[regions[0]] if regions else next((text for text in stated.values() if text), "")
+            if value:
+                return self._clean_text(value)
+        return ""
+
     def _table_rows(self, table: Selector) -> List[List[str]]:
         """Read the rows of a table as cell texts, the spanned cells repeated on every row and column they cover.
 
@@ -873,7 +1017,7 @@ class BaseCloudCrawler(Spider):
                 if width == 0:
                     continue
                 height = self._span(cell, "rowSpan") or 1
-                text = self._clean_text(cell.get_all_text(separator=" ", strip=True))
+                text = self._clean_text(cell.get_all_text(separator=" ", strip=True)) or self._pricer_text(cell)
                 for _ in range(width):
                     if height > 1:
                         carried[len(cells)] = (text, height)
@@ -933,6 +1077,26 @@ class BaseCloudCrawler(Spider):
             self.logger.debug("The amount %r of %r is unreadable.", digits, text)
             return None
 
+    def _capacity_cell(self, cell: str, column: str) -> bool:
+        """Tell whether a cell read as an amount is a capacity: a bare number under a capacity header naming no price.
+
+        Args:
+            cell (str): The cell (an amount only because its table states its currency).
+            column (str): Its column header.
+
+        Returns:
+            bool: Whether it is a size (virtual CPUs, memory...) or a validity rather than a price. A header writing
+                a size of its own (`Basic Edition 16-core 64 GB`) names a configuration, whose column holds its
+                prices.
+        """
+        self.logger.debug("Check whether the cell %r of the column %r is a capacity.", cell, column)
+        if self._money(cell) is not None:
+            return False
+        if self.VALIDITY_COLUMN.search(column):
+            return True
+        sized = bool(self.CAPACITY_COLUMN.search(column)) and not self.DIGIT.search(column)
+        return sized and not self.PRICE_COLUMN.search(column)
+
     def _page_unit(self, *texts: str) -> Tuple[PriceUnit, Decimal, str]:
         """Find the unit of a price from the texts around it (its cell, its column header, its row label).
 
@@ -941,7 +1105,8 @@ class BaseCloudCrawler(Spider):
 
         Returns:
             Tuple[PriceUnit, Decimal, str]: The unit, the normalized units in one (e.g. a million for a price per
-                million tokens), and the words that gave it (`other` when none did).
+                million tokens, 24 months for a price per GB for two years), and the words that gave it (`other`
+                when none did).
         """
         for text in texts:
             for pattern, unit, factor in self.COUNT_WORDS:
@@ -949,6 +1114,10 @@ class BaseCloudCrawler(Spider):
                 if found is not None:
                     return unit, factor, found.group(0)
             size = self.SIZE_WORD.search(text)
+            term = self.TERM_YEARS.search(text)
+            if term is not None:
+                months = Decimal(12 * int(term.group("years")))
+                return (PriceUnit.GIB_MONTH if size else PriceUnit.MONTH), months, term.group(0)
             for pattern, unit, sized_unit in self.PERIOD_WORDS:
                 found = pattern.search(text)
                 if found is not None:
@@ -974,6 +1143,43 @@ class BaseCloudCrawler(Spider):
         self.logger.debug("%d table contexts read from the %s page %s.", len(contexts), self.name, response.url)
         return contexts
 
+    def _table_tabs(self, response: Response, selector: str = "table") -> List[List[str]]:
+        """Read the labels of the tab panes holding each table of a page (a region per pane, often).
+
+        Args:
+            response (Response): The page.
+            selector (str): The CSS selector of its tables.
+
+        Returns:
+            List[List[str]]: The labels of the panes holding each table, the outermost first, in the order of
+                `_price_tables` (none for a table outside tabs). A pane is the n-th item of a list whose previous
+                sibling lists the tab labels, as many as the panes: its label is the n-th.
+        """
+        tabs: List[List[str]] = []
+        for table in response.css(selector):
+            labels: List[str] = []
+            for pane in table.xpath(self.TAB_PANES):
+                names = pane.xpath(self.TAB_LABELS)
+                if len(names) == len(pane.xpath(self.TAB_SIBLINGS)):
+                    labels.append(self._clean_text(names[len(pane.xpath(self.TAB_BEFORE))].get_all_text(strip=True)))
+            tabs.append(labels)
+        self.logger.debug("%d tables of the %s page %s read for their tabs.", len(tabs), self.name, response.url)
+        return tabs
+
+    def _numbered_key(self, seen: Dict[str, int], key: str) -> str:
+        """Number a key already given on the page, so that each price of the page has its own.
+
+        Args:
+            seen (Dict[str, int]): How many times each key was given on the page, updated.
+            key (str): The key.
+
+        Returns:
+            str: The key the first time, then the key followed by `#1`, `#2`... (within `KEY_LIMIT`).
+        """
+        count = seen.get(key, 0)
+        seen[key] = count + 1
+        return key if not count else f"{key[: self.KEY_LIMIT - len(str(count)) - 1]}#{count}"
+
     def _context_currency(self, *texts: str) -> Optional[str]:
         """Find the currency a table states around it, for its cells written as bare numbers.
 
@@ -990,6 +1196,50 @@ class BaseCloudCrawler(Spider):
         self.logger.debug("No currency is named around the table.")
         return None
 
+    def _page_term(self, written: str) -> PriceTerm:
+        """Find the prepaid term of a page price from the words that gave its unit.
+
+        Args:
+            written (str): The words that gave its unit (`_page_unit`), e.g. `/2年`.
+
+        Returns:
+            PriceTerm: The term of a price prepaid for several years, `none` for any other price.
+        """
+        self.logger.debug("Reading the prepaid term of the unit words %r.", written)
+        found = self.TERM_YEARS.search(written)
+        return PriceTerm.NONE if found is None else self.YEAR_TERMS[int(found.group("years"))]
+
+    def _page_model(self, amount: Decimal, term: PriceTerm) -> PriceModel:
+        """Name the pricing model of a page price.
+
+        Args:
+            amount (Decimal): Its amount.
+            term (PriceTerm): Its prepaid term (`_page_term`).
+
+        Returns:
+            PriceModel: `free` for a zero amount, `commitment` for a price prepaid for a term, else `on-demand`.
+        """
+        self.logger.debug("Naming the model of a page price of %s for the term %s.", amount, term)
+        if amount == 0:
+            return PriceModel.FREE
+        return PriceModel.ON_DEMAND if term is PriceTerm.NONE else PriceModel.COMMITMENT
+
+    def _calculation(self, text: str) -> bool:
+        """Tell whether a text works a cost out (a billing example) rather than states a price.
+
+        Args:
+            text (str): The text of a cell or a line.
+
+        Returns:
+            bool: Whether it multiplies amounts (`1个 × 0.3元/小时 × 720小时`) or ends an equation with an amount
+                (`10GB × 0.5 元/GB = 5 元`, `450 * 2 = 900 元/月`): its amounts are no unit price.
+        """
+        self.logger.debug("Checking whether %r works a cost out.", text[:80])
+        if self.MULTIPLY.search(text):
+            return True
+        equals = [found.end() for found in self.EQUALS.finditer(text)]
+        return bool(equals) and self._money(text[equals[-1] :]) is not None
+
     def _cell_money(self, cell: str, currency: Optional[str]) -> Optional[Tuple[Decimal, str]]:
         """Read the amount of a table cell: written with its currency, or a bare number in a table stating it.
 
@@ -998,12 +1248,39 @@ class BaseCloudCrawler(Spider):
             currency (Optional[str]): The currency the table states, if any.
 
         Returns:
-            Optional[Tuple[Decimal, str]]: The amount and its currency, `None` when the cell holds none.
+            Optional[Tuple[Decimal, str]]: The amount and its currency, `None` when the cell holds none or works a
+                cost out (`_calculation`).
         """
+        if self._calculation(cell):
+            return None
         money = self._money(cell)
         if money is not None or currency is None or not self.BARE_NUMBER.fullmatch(cell):
             return money
         return Decimal(cell.replace(",", "")), currency
+
+    def _row_tier(self, row: List[str], header: List[str], currency: Optional[str]) -> List[str]:
+        """Read the texts telling a table row from the others: its cells holding no price.
+
+        Args:
+            row (List[str]): The cells of the row.
+            header (List[str]): The header of each column.
+            currency (Optional[str]): The currency the table states, if any.
+
+        Returns:
+            List[str]: Its cells without amount and its capacities (a type, a size, a usage range, a term), each
+                once, in order, its descriptions (longer than `TIER_TEXT_LIMIT`) left out.
+        """
+        texts = [
+            cell
+            for index, cell in enumerate(row)
+            if 0 < len(cell) <= self.TIER_TEXT_LIMIT
+            and (
+                self._cell_money(cell, currency) is None
+                or self._capacity_cell(cell, header[index] if index < len(header) else "")
+            )
+        ]
+        self.logger.debug("A row of %d cells is told apart by %d texts.", len(row), len(texts))
+        return list(dict.fromkeys(texts))
 
     def _table_signature(self, heading: str, header: List[str]) -> str:
         """Name a price table by what it is, not where it stands on the page.
@@ -1022,6 +1299,23 @@ class BaseCloudCrawler(Spider):
         text = " | ".join(" ".join(part.split()).casefold() for part in (heading, *header))
         return hashlib.blake2s(text.encode(TextEncoding.UTF_8), digest_size=4).hexdigest()
 
+    def _cell_key(self, path: str, signature: str, label: str, column: str) -> str:
+        """Key a table price by its page, its table, its row and its column.
+
+        Args:
+            path (str): The path of the page.
+            signature (str): The signature of the table (`_table_signature`).
+            label (str): What names the row.
+            column (str): Its column header, else its rank.
+
+        Returns:
+            str: The key, the row and column hashed when they make it longer than `KEY_LIMIT`.
+        """
+        key = f"page/{path}/{signature}/{label}/{column}"
+        if len(key) > self.KEY_LIMIT:
+            key = f"page/{path}/{signature}/{self._table_signature(label, [column])}"
+        return key
+
     def _product_page_prices(self, response: Response) -> Iterator[ServicePrice]:
         """Read the price tables of a catalogue product page: one price per cell holding an amount.
 
@@ -1036,15 +1330,21 @@ class BaseCloudCrawler(Spider):
             The rows before the first priced one are the header rows, joined per column (a matrix of regions by
             types has two). A cell written as a bare number is an amount when the table states its currency
             (e.g. a unit in yuan per GiB and month written before it).
+            A price is keyed by its table, its row label and its column. When several prices of the page share that
+            key (tier rows of one label, one table per region tab), each is keyed by its tab labels and the texts of
+            its row instead (`_row_tier`), so that a row or a tab added or removed leaves the others' keys as they
+            are. Only rows identical in all of them are told apart by their rank (`#1`, `#2`...).
         """
         product = str(response.meta.get(self.PRODUCT_PAGE_META) or "")
         url = str(response.url).split("#")[0]
         path = urlparse(url).path.strip("/") or urlparse(url).netloc
         self.logger.debug("Reading the price tables of the %s product page %s (product %r).", self.name, url, product)
         contexts = self._table_contexts(response)
-        seen: Dict[str, int] = {}
+        tabs = self._table_tabs(response)
+        cells: List[Tuple[str, str, PriceFields]] = []
         for number, (heading, rows) in enumerate(self._price_tables(response)):
             context = contexts[number] if number < len(contexts) else ""
+            panes = tabs[number] if number < len(tabs) else []
             currency = self._context_currency(context, heading, *(rows[0] if rows else []))
             priced = [any(self._cell_money(cell, currency) for cell in row[1:]) for row in rows]
             first = priced.index(True) if True in priced else len(rows)
@@ -1056,46 +1356,56 @@ class BaseCloudCrawler(Spider):
             signature = self._table_signature(heading, header)
             for row in rows[first:]:
                 label = next((cell for cell in row if cell and self._cell_money(cell, currency) is None), "")
+                tier = " | ".join([*panes, *self._row_tier(row, header, currency)])
                 for index, cell in enumerate(row):
                     money = self._cell_money(cell, currency)
                     if money is None:
                         continue
                     column = header[index] if index < len(header) else ""
-                    if money[0] == 0 and not self.FREE_WORDS.search(f"{cell} {column} {label}"):
+                    if self._capacity_cell(cell, column):
+                        self.logger.debug("Capacity skipped on %s: %r (%r).", url, cell, column)
+                        continue
+                    if money[0] == 0 and not self.FREE_WORDS.search(f"{' '.join(row)} {column}"):
                         self.logger.debug("Zero placeholder skipped on %s: %r (%r).", url, cell, column)
                         continue
                     unit, factor, written = self._page_unit(cell, column, label, f"{heading} {context}")
-                    key = f"page/{path}/{signature}/{label}/{column or index}"
-                    if len(key) > self.KEY_LIMIT:
-                        key = f"page/{path}/{signature}/{self._table_signature(label, [column or str(index)])}"
-                    count = seen.get(key, 0)
-                    seen[key] = count + 1
-                    fact = self._price_fact(
-                        {
-                            "sku_key": key if not count else f"{key[: self.KEY_LIMIT - len(str(count)) - 1]}#{count}",
-                            "service": product,
-                            "family": heading[:120] or None,
-                            "region": "global",
-                            "attributes": {
-                                "table": heading[:200],
-                                "context": context[:200],
-                                "row": label[:200],
-                                "column": column[:200],
-                            },
-                            "unit": unit,
-                            "unit_raw": f"{cell} ({written})"[: self.UNIT_RAW_LIMIT],
-                            "unit_factor": factor,
-                            "price": money[0],
-                            "currency": money[1],
-                            "model": PriceModel.FREE if money[0] == 0 else PriceModel.ON_DEMAND,
-                            "term": PriceTerm.NONE,
-                            "source_url": url,
-                            "source_kind": PriceSourceKind.PAGE,
-                        }
+                    term = self._page_term(written)
+                    named = column or str(index)
+                    fields: PriceFields = {
+                        "service": product,
+                        "family": heading[:120] or None,
+                        "region": "global",
+                        "attributes": {
+                            "table": heading[:200],
+                            "context": context[:200],
+                            "row": label[:200],
+                            "column": column[:200],
+                        },
+                        "unit": unit,
+                        "unit_raw": f"{cell} ({written})"[: self.UNIT_RAW_LIMIT],
+                        "unit_factor": factor,
+                        "price": money[0],
+                        "currency": money[1],
+                        "model": self._page_model(money[0], term),
+                        "term": term,
+                        "source_url": url,
+                        "source_kind": PriceSourceKind.PAGE,
+                    }
+                    cells.append(
+                        (
+                            self._cell_key(path, signature, label, named),
+                            self._cell_key(path, signature, tier, named),
+                            fields,
+                        )
                     )
-                    if fact is not None:
-                        yield fact
-        self.logger.debug("%d price cells read from the tables of the %s page %s.", len(seen), self.name, url)
+        shared = Counter(key for key, _, _ in cells)
+        seen: Dict[str, int] = {}
+        for key, tiered, fields in cells:
+            fields["sku_key"] = self._numbered_key(seen, key if shared[key] == 1 else tiered)
+            fact = self._price_fact(fields)
+            if fact is not None:
+                yield fact
+        self.logger.debug("%d price cells read from the tables of the %s page %s.", len(cells), self.name, url)
 
     def _page_text_prices(self, response: Response) -> Iterator[ServicePrice]:
         """Read the prices written in the text of a product page without price table (cards, lists).
@@ -1105,13 +1415,15 @@ class BaseCloudCrawler(Spider):
 
         Yields:
             ServicePrice: One price per text line holding an amount (a starting price when written `from`),
-                labelled by the nearest line before it without amount, its unit found in the line, the next line or
-                that label.
+                labelled by the nearest line before it without amount, its unit found in the line, the next line
+                (unless it holds an amount of its own) or that label.
 
         Notes:
             An amount without unit or period written around it is prose (e.g. a cost quoted in a sentence), not
-            a price: it is skipped. The page title is read first, as some pages state their starting price only
-            there (e.g. `VPS Lite from € 2,70 / month`).
+            a price: it is skipped. So is a bare amount just before a price per GiB or per vCPU (`SIZED_UNITS`):
+            it is a calculator's total for the size it shows by default (Krystal's `£15` then `£0.15/GB/mo`, for
+            100 GB). So is a promotional banner (`PROMOTION`, e.g. `爆款云服务器2核2G仅需35元/年`). The page title
+            is read first, as some pages state their starting price only there (e.g. `VPS Lite from € 2,70 / month`).
         """
         body = response.css("body").first
         if body is None:
@@ -1137,22 +1449,33 @@ class BaseCloudCrawler(Spider):
             if money is None:
                 label = line
                 continue
+            if self._calculation(line):
+                self.logger.debug("Worked example skipped on %s: %r.", url, line[:80])
+                continue
+            if self.PROMOTION.search(line):
+                self.logger.debug("Promotional banner skipped on %s: %r.", url, line[:80])
+                continue
             after = lines[index + 1] if index + 1 < len(lines) else ""
+            if self._money(after) is not None:
+                if self._page_unit(line)[0] is PriceUnit.OTHER and self._page_unit(after)[0] in self.SIZED_UNITS:
+                    self.logger.debug("Calculator total skipped on %s: %r before %r.", url, line, after)
+                    continue
+                self.logger.debug("The line after %r holds its own amount: its unit is not read.", line)
+                after = ""
             unit, factor, written = self._page_unit(line, after, label)
             if unit is PriceUnit.OTHER:
                 self.logger.debug("Amount without unit or period skipped on %s: %r.", url, line)
                 continue
+            term = self._page_term(written)
             if money[0] == 0 and not self.FREE_WORDS.search(f"{line} {after} {label}"):
                 self.logger.debug("Zero placeholder skipped on %s: %r.", url, line)
                 continue
             key = f"text/{path}/{label}"
             if len(key) > self.KEY_LIMIT:
                 key = f"text/{path}/{self._table_signature(label, [])}"
-            count = seen.get(key, 0)
-            seen[key] = count + 1
             fact = self._price_fact(
                 {
-                    "sku_key": key if not count else f"{key[: self.KEY_LIMIT - len(str(count)) - 1]}#{count}",
+                    "sku_key": self._numbered_key(seen, key),
                     "service": product,
                     "region": "global",
                     "attributes": {"label": label[:200], "text": line, "starting": bool(self.STARTING.search(line))},
@@ -1161,8 +1484,8 @@ class BaseCloudCrawler(Spider):
                     "unit_factor": factor,
                     "price": money[0],
                     "currency": money[1],
-                    "model": PriceModel.FREE if money[0] == 0 else PriceModel.ON_DEMAND,
-                    "term": PriceTerm.NONE,
+                    "model": self._page_model(money[0], term),
+                    "term": term,
                     "source_url": url,
                     "source_kind": PriceSourceKind.PAGE,
                 }

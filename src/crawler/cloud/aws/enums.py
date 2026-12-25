@@ -637,3 +637,81 @@ class AwsFreeSource(StrEnum):
 
     DIRECTORY = "directory"
     PAGE = "page"
+
+
+@unique
+class AwsPriceStep(StrEnum):
+    """Enums representing the steps of an AWS price crawl, which `AWS_PRICE_STEPS` may narrow.
+
+    Attributes:
+        PRICE_LIST (str): The Price List bulk API, savings plans included.
+        FREE_TIERS (str): The free tier directory and the free tier page.
+        SPOT (str): The spot price feed of the Spot pricing page.
+    """
+
+    PRICE_LIST = "price-list"
+    FREE_TIERS = "free-tiers"
+    SPOT = "spot"
+
+
+@unique
+class AwsSpotSource(StrEnum):
+    """Enums representing the spot sources of AWS, the value of the spot request meta.
+
+    Attributes:
+        SPECS (str): The Spot Instance Advisor data, giving the vCPUs and the memory of each instance type.
+        PRICES (str): The spot price feed, the current spot price per region, instance type and system.
+    """
+
+    SPECS = "specs"
+    PRICES = "prices"
+
+
+@unique
+class AwsSpotField(StrEnum):
+    """Enums representing the fields of the AWS spot price feed and of the Spot Instance Advisor data.
+
+    Attributes:
+        CONFIG (str): The body of the price feed.
+        RATE (str): What its prices are per (`perhr`).
+        REGIONS (str): Its regions.
+        REGION (str): The code of a region, e.g. `us-east-1`.
+        INSTANCE_TYPES (str): The instance families of a region.
+        TYPE (str): The name of an instance family, e.g. `generalCurrentGen`.
+        SIZES (str): The instance types of a family.
+        SIZE (str): An instance type, e.g. `m5.large`.
+        VALUE_COLUMNS (str): The prices of an instance type, one per system.
+        NAME (str): The system of a price, e.g. `linux`.
+        PRICES (str): A price, by currency.
+        ADVISOR_TYPES (str): The instance types of the advisor data.
+        CORES (str): The vCPUs of an instance type.
+        RAM_GB (str): The memory of an instance type, in GiB.
+    """
+
+    CONFIG = "config"
+    RATE = "rate"
+    REGIONS = "regions"
+    REGION = "region"
+    INSTANCE_TYPES = "instanceTypes"
+    TYPE = "type"
+    SIZES = "sizes"
+    SIZE = "size"
+    VALUE_COLUMNS = "valueColumns"
+    NAME = "name"
+    PRICES = "prices"
+    ADVISOR_TYPES = "instance_types"
+    CORES = "cores"
+    RAM_GB = "ram_gb"
+
+
+@unique
+class AwsSpotSystem(StrEnum):
+    """Enums representing the systems of the AWS spot price feed.
+
+    Attributes:
+        LINUX (str): Linux.
+        WINDOWS (str): Windows.
+    """
+
+    LINUX = "linux"
+    WINDOWS = "mswin"

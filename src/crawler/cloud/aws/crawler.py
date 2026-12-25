@@ -1,13 +1,13 @@
 from __future__ import annotations
 
+# Standard Library Imports.
 import csv
 import html
 import json
+import os
 import re
-
-# Standard Library Imports.
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import AsyncGenerator, ClassVar, Dict, FrozenSet, Iterator, List, Optional, Set, Tuple, Union
 from urllib.parse import parse_qs, urlencode, urljoin, urlparse
@@ -18,6 +18,7 @@ from pydantic import JsonValue
 from scrapling.parser import Selector
 from scrapling.spiders import Request, Response
 
+# First Party Imports.
 from crawler.cloud.aws.enums import (
     AwsBadgeField,
     AwsCapacityStatus,
@@ -33,22 +34,35 @@ from crawler.cloud.aws.enums import (
     AwsLeaseLength,
     AwsOfferField,
     AwsPriceColumn,
+    AwsPriceStep,
     AwsSavingsColumn,
+    AwsSpotField,
+    AwsSpotSource,
+    AwsSpotSystem,
     AwsTagField,
     AwsTagNamespace,
     AwsTermType,
     AwsWhatsNewField,
 )
 from crawler.cloud.base import BaseCloudCrawler, PriceFact
-from crawler.enums import HtmlAttribute
+from crawler.enums import HtmlAttribute, TextEncoding
 from crawler.exception import CatalogueFormatError, PriceDownloadError
-
-# First Party Imports.
-from models.cloud.enums import DateCaveat, FreeTierKind, PriceModel, PriceSourceKind, PriceTerm, PriceUnit
+from models.cloud.enums import (
+    DateCaveat,
+    FreeTierKind,
+    PriceComponent,
+    PriceModel,
+    PriceSourceKind,
+    PriceTerm,
+    PriceUnit,
+)
 from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
 from models.cloud.products.product import CloudProduct
+
+type SpotSpec = Tuple[Optional[Decimal], Optional[Decimal]]
+type SpotFields = Dict[str, RawValue]
 
 
 class AWSCrawler(BaseCloudCrawler):
@@ -101,7 +115,14 @@ class AWSCrawler(BaseCloudCrawler):
         NO_UNIT (ClassVar[str]): The unit written for a row without unit.
         UNIT_FIXES (ClassVar[Tuple[Tuple[re.Pattern[str], str], ...]]): The usage types whose unit a price file
             mislabels, with the unit the other regions give them (S3 tag storage is `GB-Mo` in Taipei, `Tag-Mo`
-            elsewhere: read as a storage price per GiB, it won every object storage quote).
+            elsewhere: read as a storage price per GiB, it won every object storage quote). Fargate's memory and vCPU
+            rates are written `hours`, which would make a GiB or a vCPU of a task an hour of a whole cluster.
+        COMPONENTS (ClassVar[Tuple[Tuple[AwsPriceColumn, re.Pattern[str], PriceComponent], ...]]): The rows which are
+            a part of an offer rather than an offer (`PriceComponent`), by the column and value naming them: the
+            software charge of an instance on a Dedicated Host (the host is its own `HostUsage` row) and Fargate's
+            Windows licence, Braket's device reservations, MQ's cross-region replication, RDS's change data capture,
+            EKS's capabilities and extended support, and the management fees of EKS Auto Mode, EKS Hybrid Nodes, ECS
+            Managed Instances and ECS Anywhere (charged on top of the servers they manage).
         ATTRIBUTE_LENGTH (ClassVar[int]): The longest attribute value kept.
         KEPT_COLUMNS (ClassVar[Tuple[AwsPriceColumn, ...]]): The columns kept as attributes.
         FREE_TIER_PAGE_SIZE (ClassVar[int]): The free tier offers read per directory page.
@@ -117,6 +138,23 @@ class AWSCrawler(BaseCloudCrawler):
         headlines (List[Tuple[str, datetime]]): The headlines of the announcements, lower-case, oldest first.
         free_pages (Set[int]): The pages of the free tier directory not read yet, in price mode.
         free_rows (int): The free tier offers read from the directory, in price mode.
+        SPOT_PRICES_URL (ClassVar[str]): The spot price feed the Spot pricing page loads (every region, instance
+            type and system, refreshed every few minutes).
+        SPOT_SPECS_URL (ClassVar[str]): The Spot Instance Advisor data, giving the vCPUs and the memory of each
+            instance type (the feed gives none).
+        SPOT_META (ClassVar[str]): The request meta naming the spot source of a price request (`AwsSpotSource`).
+        SPOT_JSONP (ClassVar[re.Pattern[str]]): A spot body wrapped in a JavaScript callback (`callback({...})`).
+        SPOT_SERVICE (ClassVar[str]): The service of the spot prices, as the Price List names EC2.
+        SPOT_FAMILY (ClassVar[str]): The product family of the spot prices, as the Price List names the EC2
+            instances.
+        SPOT_SKU_PREFIX (ClassVar[str]): The first part of the key of a spot price, never that of a Price List rate.
+        SPOT_CURRENCY (ClassVar[str]): The currency of the spot prices read.
+        SPOT_RATE (ClassVar[str]): What a spot price is per when the feed does not say (`perhr`).
+        SPOT_SYSTEMS (ClassVar[Dict[AwsSpotSystem, str]]): The operating system of each spot price column, spelt as
+            the Price List spells it.
+        PRICE_STEPS_VARIABLE (ClassVar[str]): The environment variable narrowing a price crawl to some of its steps
+            (`AwsPriceStep` values separated by commas, every step when empty).
+        spot_specs (Dict[str, SpotSpec]): The vCPUs and memory of each instance type, read once per price crawl.
 
     Notes:
         The main source is the JSON directory API behind the https://aws.amazon.com/products/ page, read page after
@@ -153,6 +191,16 @@ class AWSCrawler(BaseCloudCrawler):
         short-term trial (in months or days, as its first line says), else a product usable with the credits only
         (one credit offer per card, without amount). The sign-up credit (up to $200, for the 6 months of the free
         plan) is read from the text of the free tier page (`FREE_PAGE_URL`), a source of its own.
+        The Price List has no spot price: they are read from the feed of the Spot pricing page (`SPOT_PRICES_URL`,
+        its `spot.js` JSONP twin stopped being updated in May 2024), a source of its own whose prices are the
+        current spot price per hour of each region, instance type and system (`spot/<region>/<type>/<system>`
+        keys). The Spot Instance Advisor data (`SPOT_SPECS_URL`) is read first, for the vCPUs and memory of each
+        instance type, its failure leaving them empty. `AWS_PRICE_STEPS=spot` crawls the spot prices alone (the
+        prices of the other sources are kept, as they are not read). The feed states the current spot price of
+        every instance type, per region (AWS region codes, Local Zones included) and system (`linux`, `mswin`), in
+        dollars per hour. A price the region does not offer is `N/A*` and is skipped. The vCPUs and the memory come
+        from the advisor data (`instance_types`: `cores`, `ram_gb`), and stay empty for an instance type it does not
+        list.
     """
 
     API_URL: ClassVar[str] = "https://aws.amazon.com/api/dirs/items/search"
@@ -222,6 +270,20 @@ class AWSCrawler(BaseCloudCrawler):
     PRICE_FILE_URL: ClassVar[str] = PRICE_HOST + "/offers/v1.0/aws/{offer}/current/{region}/index.csv"
     PRICE_OFFER: ClassVar[str] = "price_offer"
     PRICE_SAVINGS: ClassVar[str] = "price_savings"
+    SPOT_PRICES_URL: ClassVar[str] = "https://website.spot.ec2.aws.a2z.com/spot.json"
+    SPOT_SPECS_URL: ClassVar[str] = "https://spot-bid-advisor.s3.amazonaws.com/spot-advisor-data.json"
+    SPOT_META: ClassVar[str] = "price_spot"
+    SPOT_JSONP: ClassVar[re.Pattern[str]] = re.compile(r"^\s*[\w.$]+\s*\((.*)\)\s*;?\s*$", re.DOTALL)
+    SPOT_SERVICE: ClassVar[str] = "Amazon Elastic Compute Cloud"
+    SPOT_FAMILY: ClassVar[str] = "Compute Instance"
+    SPOT_SKU_PREFIX: ClassVar[str] = "spot"
+    SPOT_CURRENCY: ClassVar[str] = "USD"
+    SPOT_RATE: ClassVar[str] = "perhr"
+    SPOT_SYSTEMS: ClassVar[Dict[AwsSpotSystem, str]] = {
+        AwsSpotSystem.LINUX: "Linux",
+        AwsSpotSystem.WINDOWS: "Windows",
+    }
+    PRICE_STEPS_VARIABLE: ClassVar[str] = "AWS_PRICE_STEPS"
     SAVINGS_FILE_URL: ClassVar[str] = PRICE_HOST + "/savingsPlan/v1.0/aws/{offer}/current/{region}/index.csv"
     SAVINGS_FAMILY: ClassVar[re.Pattern[str]] = re.compile(r"/savingsPlan/v1\.0/aws/([^/]+)/")
     EC2_OFFER: ClassVar[str] = "AmazonEC2"
@@ -273,7 +335,24 @@ class AWSCrawler(BaseCloudCrawler):
     NUMBER: ClassVar[re.Pattern[str]] = re.compile(r"^\d+(?:\.\d+)?$")
     NOT_APPLICABLE: ClassVar[str] = "NA"
     NO_UNIT: ClassVar[str] = "none"
-    UNIT_FIXES: ClassVar[Tuple[Tuple[re.Pattern[str], str], ...]] = ((re.compile(r"TagStorage-TagHrs$"), "Tag-Mo"),)
+    UNIT_FIXES: ClassVar[Tuple[Tuple[re.Pattern[str], str], ...]] = (
+        (re.compile(r"TagStorage-TagHrs$"), "Tag-Mo"),
+        (re.compile(r"Fargate-(?:ARM-|Windows-)?GB-Hours$"), "GB-Hours"),
+        (re.compile(r"Fargate-(?:ARM-|Windows-)?(?:vCPU|OS)-Hours:perCPU$"), "vCPU-Hours"),
+    )
+    COMPONENTS: ClassVar[Tuple[Tuple[AwsPriceColumn, re.Pattern[str], PriceComponent], ...]] = (
+        (AwsPriceColumn.USAGE_TYPE, re.compile(r"(?:^|-)HostBoxUsage:"), PriceComponent.LICENCE),
+        (AwsPriceColumn.USAGE_TYPE, re.compile(r"Fargate-Windows-OS-Hours"), PriceComponent.LICENCE),
+        (AwsPriceColumn.PRODUCT_FAMILY, re.compile(r"^Quantum Reservation$"), PriceComponent.RESERVATION),
+        (AwsPriceColumn.OPERATION, re.compile(r"-CRDR$"), PriceComponent.ADD_ON),
+        (AwsPriceColumn.USAGE_TYPE, re.compile(r"CDC-DataTransfer"), PriceComponent.ADD_ON),
+        (AwsPriceColumn.OPERATION, re.compile(r"^(?:ACK|KRO|ArgoCD)Usage$|^ExtendedSupport$"), PriceComponent.ADD_ON),
+        (
+            AwsPriceColumn.OPERATION,
+            re.compile(r"^(?:EKSAutoUsage|HybridNodesUsage|ECSManagedInstancesUsage|AddExternalInstance)$"),
+            PriceComponent.FEE,
+        ),
+    )
     ATTRIBUTE_LENGTH: ClassVar[int] = 300
     KEPT_COLUMNS: ClassVar[Tuple[AwsPriceColumn, ...]] = (
         AwsPriceColumn.PRICE_DESCRIPTION,
@@ -309,6 +388,7 @@ class AWSCrawler(BaseCloudCrawler):
         self.headlines: List[Tuple[str, datetime]] = []
         self.free_pages: Set[int] = set()
         self.free_rows = 0
+        self.spot_specs: Dict[str, SpotSpec] = {}
 
     ############################
     # Internal Helpers Methods #
@@ -681,6 +761,21 @@ class AWSCrawler(BaseCloudCrawler):
                 return fixed
         return unit
 
+    def _component(self, row: Dict[str, str]) -> Optional[PriceComponent]:
+        """Tell whether a row of a price file is a part of an offer rather than an offer one buys alone.
+
+        Args:
+            row (Dict[str, str]): The row, by column.
+
+        Returns:
+            Optional[PriceComponent]: Its component, from the first matching `COMPONENTS` rule, `None` for an offer.
+        """
+        for column, pattern, component in self.COMPONENTS:
+            if pattern.search(row.get(column) or ""):
+                self.logger.debug("The AWS usage %s is a %s.", row.get(AwsPriceColumn.USAGE_TYPE), component.value)
+                return component
+        return None
+
     def _row_price(self, row: Dict[str, str], offer: str, region: str, source: str) -> Optional[ServicePrice]:
         """Read the price of a row of a price file.
 
@@ -713,6 +808,14 @@ class AWSCrawler(BaseCloudCrawler):
             row.get(AwsPriceColumn.RATE_CODE)
             or f"{row.get(AwsPriceColumn.SKU)}.{row.get(AwsPriceColumn.OFFER_TERM_CODE)}"
         )
+        attributes: Dict[str, JsonValue] = {
+            column.value: value[: self.ATTRIBUTE_LENGTH]
+            for column in self.KEPT_COLUMNS
+            if (value := row.get(column) or "") and value != self.NOT_APPLICABLE
+        }
+        component = self._component(row)
+        if component is not None:
+            attributes[ServicePrice.COMPONENT_KEY] = component.value
         fields: Dict[str, RawValue] = {
             "sku_key": rate,
             "service": row.get(AwsPriceColumn.SERVICE_NAME) or offer,
@@ -722,11 +825,7 @@ class AWSCrawler(BaseCloudCrawler):
             "vcpu": vcpu if vcpu.isdigit() and int(vcpu) > 0 else None,
             "memory_gib": memory[1].replace(",", "") if memory else None,
             "os": row.get(AwsPriceColumn.OPERATING_SYSTEM) or row.get(AwsPriceColumn.DATABASE_ENGINE) or None,
-            "attributes": {
-                column.value: value[: self.ATTRIBUTE_LENGTH]
-                for column in self.KEPT_COLUMNS
-                if (value := row.get(column) or "") and value != self.NOT_APPLICABLE
-            },
+            "attributes": attributes,
             "unit": unit,
             "unit_raw": unit_text or self.NO_UNIT,
             "unit_factor": factor,
@@ -959,6 +1058,254 @@ class AWSCrawler(BaseCloudCrawler):
         self.logger.info("%s sign-up credit read from the free tier page %s.", self.name, self.FREE_PAGE_URL)
         yield offer
 
+    def _spot_payload(self, body: bytes, url: str) -> Dict[str, JsonValue]:
+        """Read a JSON body, unwrapped from its JavaScript callback if any.
+
+        Args:
+            body (bytes): The body.
+            url (str): Where it was read from.
+
+        Returns:
+            Dict[str, JsonValue]: The JSON object.
+
+        Raises:
+            CatalogueFormatError: If the body is not a JSON object.
+        """
+        text = body.decode(TextEncoding.UTF_8, errors=TextEncoding.REPLACE)
+        wrapped = self.SPOT_JSONP.match(text)
+        try:
+            data: JsonValue = json.loads(wrapped[1] if wrapped else text)
+        except json.JSONDecodeError as e:
+            self.logger.error("The AWS spot source %s is not JSON: %s", url, e)
+            raise CatalogueFormatError(self.name, url, "the spot source is not JSON") from e
+        if not isinstance(data, dict):
+            self.logger.error("The AWS spot source %s is not a JSON object.", url)
+            raise CatalogueFormatError(self.name, url, "the spot source is not a JSON object")
+        self.logger.debug("The AWS spot source %s is read (%s).", url, "JSONP" if wrapped else "JSON")
+        return data
+
+    def _spot_number(self, value: JsonValue) -> Optional[Decimal]:
+        """Read a positive number of the feeds.
+
+        Args:
+            value (JsonValue): The value, a number or its text.
+
+        Returns:
+            Optional[Decimal]: The number, `None` when it is not a positive number (`N/A*`).
+        """
+        if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+            return None
+        try:
+            number = Decimal(str(value))
+        except InvalidOperation:
+            self.logger.debug("The AWS spot value %r is not a number.", value)
+            return None
+        return number if number.is_finite() and number >= 0 else None
+
+    def _spot_size_prices(
+        self, region: str, family: str, entry: Dict[str, JsonValue], rate: str, specs: Dict[str, SpotSpec], url: str
+    ) -> List[SpotFields]:
+        """Read the prices of an instance type in a region, one per system.
+
+        Args:
+            region (str): The region code.
+            family (str): The instance family of the feed, e.g. `generalCurrentGen`.
+            entry (Dict[str, JsonValue]): The instance type entry (`size`, `valueColumns`).
+            rate (str): What the prices are per, as the feed writes it.
+            specs (Dict[str, SpotSpec]): The vCPUs and memory of each instance type.
+            url (str): The feed (the source of its prices).
+
+        Returns:
+            List[SpotFields]: The raw fields of each price, those the region does not offer left out.
+        """
+        size = entry.get(AwsSpotField.SIZE)
+        columns = entry.get(AwsSpotField.VALUE_COLUMNS)
+        if not isinstance(size, str) or not size or not isinstance(columns, list):
+            self.logger.debug("An AWS spot entry of %s names no instance type: skipped.", region)
+            return []
+        vcpu, memory = specs.get(size, (None, None))
+        found: List[SpotFields] = []
+        for column in columns:
+            name = column.get(AwsSpotField.NAME) if isinstance(column, dict) else None
+            prices = column.get(AwsSpotField.PRICES) if isinstance(column, dict) else None
+            try:
+                system = AwsSpotSystem(str(name))
+            except ValueError:
+                self.logger.debug("The AWS spot column %r of %s in %s is unknown: skipped.", name, size, region)
+                continue
+            price = self._spot_number(prices.get(self.SPOT_CURRENCY)) if isinstance(prices, dict) else None
+            if price is None:
+                continue
+            found.append(
+                {
+                    "sku_key": f"{self.SPOT_SKU_PREFIX}/{region}/{size}/{system.value}",
+                    "service": self.SPOT_SERVICE,
+                    "family": self.SPOT_FAMILY,
+                    "region": region,
+                    "instance_type": size,
+                    "vcpu": vcpu,
+                    "memory_gib": memory,
+                    "os": self.SPOT_SYSTEMS[system],
+                    "attributes": {AwsSpotField.TYPE.value: family, AwsSpotField.VALUE_COLUMNS.value: system.value},
+                    "unit": PriceUnit.HOUR,
+                    "unit_raw": rate,
+                    "unit_factor": Decimal(1),
+                    "price": price,
+                    "currency": self.SPOT_CURRENCY,
+                    "model": PriceModel.SPOT,
+                    "term": PriceTerm.NONE,
+                    "source_url": url,
+                    "source_kind": PriceSourceKind.CALCULATOR,
+                }
+            )
+        return found
+
+    def _spot_region_prices(
+        self, entry: JsonValue, rate: str, specs: Dict[str, SpotSpec], url: str
+    ) -> List[SpotFields]:
+        """Read the prices of a region of the feed.
+
+        Args:
+            entry (JsonValue): The region entry (`region`, `instanceTypes`).
+            rate (str): What the prices are per, as the feed writes it.
+            specs (Dict[str, SpotSpec]): The vCPUs and memory of each instance type.
+            url (str): The feed (the source of its prices).
+
+        Returns:
+            List[SpotFields]: The raw fields of each price of the region.
+        """
+        region = entry.get(AwsSpotField.REGION) if isinstance(entry, dict) else None
+        families = entry.get(AwsSpotField.INSTANCE_TYPES) if isinstance(entry, dict) else None
+        if not isinstance(region, str) or not region or not isinstance(families, list):
+            self.logger.warning("An AWS spot region entry of %s has no region code or no instance type.", url)
+            return []
+        found: List[SpotFields] = []
+        for family in families:
+            name = family.get(AwsSpotField.TYPE) if isinstance(family, dict) else None
+            sizes = family.get(AwsSpotField.SIZES) if isinstance(family, dict) else None
+            for size in sizes if isinstance(sizes, list) else []:
+                if isinstance(size, dict):
+                    found.extend(self._spot_size_prices(region, str(name or ""), size, rate, specs, url))
+        self.logger.debug("%d AWS spot prices in %s.", len(found), region)
+        return found
+
+    def _spot_sizes(self, body: bytes, url: str) -> Dict[str, SpotSpec]:
+        """Read the vCPUs and the memory of each instance type from the Spot Instance Advisor data.
+
+        Args:
+            body (bytes): The advisor data.
+            url (str): Where it was read from.
+
+        Returns:
+            Dict[str, SpotSpec]: The vCPUs and the memory (GiB) of each instance type, empty when the data is
+                unreadable (the spot prices are then read without sizes).
+        """
+        try:
+            data = self._spot_payload(body, url)
+        except CatalogueFormatError as e:
+            self.logger.warning("The AWS spot prices are read without instance sizes: %s", e)
+            return {}
+        types = data.get(AwsSpotField.ADVISOR_TYPES)
+        if not isinstance(types, dict):
+            self.logger.warning("The AWS Spot Instance Advisor data %s lists no instance type.", url)
+            return {}
+        specs: Dict[str, SpotSpec] = {}
+        for name, entry in types.items():
+            if isinstance(entry, dict):
+                cores, memory = (
+                    self._spot_number(entry.get(AwsSpotField.CORES)),
+                    self._spot_number(entry.get(AwsSpotField.RAM_GB)),
+                )
+                specs[name] = (cores if cores else None, memory if memory else None)
+        self.logger.info("%d AWS instance sizes read from %s.", len(specs), url)
+        return specs
+
+    def _spot_prices(self, body: bytes, url: str, specs: Dict[str, SpotSpec]) -> List[SpotFields]:
+        """Read every spot price of the feed.
+
+        Args:
+            body (bytes): The feed.
+            url (str): The feed URL (the source of its prices).
+            specs (Dict[str, SpotSpec]): The vCPUs and memory of each instance type, from the advisor data.
+
+        Returns:
+            List[SpotFields]: The raw fields of each spot price, to validate.
+
+        Raises:
+            CatalogueFormatError: If the feed is not JSON or lists no region.
+        """
+        config = self._spot_payload(body, url).get(AwsSpotField.CONFIG)
+        regions = config.get(AwsSpotField.REGIONS) if isinstance(config, dict) else None
+        if not isinstance(config, dict) or not isinstance(regions, list) or not regions:
+            self.logger.error("The AWS spot price feed %s lists no region.", url)
+            raise CatalogueFormatError(self.name, url, "the spot price feed lists no region")
+        rate = config.get(AwsSpotField.RATE)
+        unit = rate if isinstance(rate, str) and rate else self.SPOT_RATE
+        found: List[SpotFields] = []
+        for region in regions:
+            found.extend(self._spot_region_prices(region, unit, specs, url))
+        sized = sum(1 for fields in found if fields["vcpu"] is not None)
+        self.logger.info(
+            "%d AWS spot prices read from %s over %d regions (%d with their instance size).",
+            len(found),
+            url,
+            len(regions),
+            sized,
+        )
+        return found
+
+    def _spot_facts(self, response: Response) -> Iterator[PriceFact]:
+        """Read a spot source: the advisor data (then requesting the feed), or the spot price feed.
+
+        Args:
+            response (Response): The advisor data or the spot price feed (`SPOT_META`).
+
+        Yields:
+            PriceFact: The request of the spot price feed after the advisor data, or each spot price of the feed.
+
+        Raises:
+            CatalogueFormatError: If the spot price feed is not JSON or lists no region.
+        """
+        if response.meta.get(self.SPOT_META) == AwsSpotSource.SPECS:
+            self.spot_specs = self._spot_sizes(response.body, str(response.url))
+            yield self._price_request(self.SPOT_PRICES_URL, {self.SPOT_META: AwsSpotSource.PRICES})
+            return
+        rows = 0
+        for fields in self._spot_prices(response.body, self.SPOT_PRICES_URL, self.spot_specs):
+            fact = self._price_fact(fields)
+            if fact is not None:
+                rows += 1
+                yield fact
+        self._record_price_source(self.SPOT_PRICES_URL, rows)
+        self.logger.info("AWS spot prices read: %d.", rows)
+
+    def _price_steps(self) -> Set[AwsPriceStep]:
+        """Read the steps of the price crawl, from `PRICE_STEPS_VARIABLE`.
+
+        Returns:
+            Set[AwsPriceStep]: The steps named, every step when the variable is empty or names none known.
+        """
+        raw = os.getenv(self.PRICE_STEPS_VARIABLE, "").strip()
+        steps: Set[AwsPriceStep] = set()
+        for name in (part.strip().casefold() for part in raw.split(",") if part.strip()):
+            try:
+                steps.add(AwsPriceStep(name))
+            except ValueError:
+                self.logger.warning(
+                    "The AWS price step %r of %s is unknown (known: %s): ignored.",
+                    name,
+                    self.PRICE_STEPS_VARIABLE,
+                    ", ".join(step.value for step in AwsPriceStep),
+                )
+        if not steps:
+            if raw:
+                self.logger.warning(
+                    "%s names no known step: every AWS price step is crawled.", self.PRICE_STEPS_VARIABLE
+                )
+            return set(AwsPriceStep)
+        self.logger.info("The AWS price crawl is narrowed to %s.", ", ".join(sorted(step.value for step in steps)))
+        return steps
+
     async def _read_whats_new(self) -> Dict[str, datetime]:
         """Read What's New year after year, page after page: the first announcement of each product tag.
 
@@ -1088,21 +1435,49 @@ class AWSCrawler(BaseCloudCrawler):
             self.logger.warning("The AWS price file %s has no header row.", url)
 
     async def _price_requests(self) -> AsyncGenerator[Request]:
-        """Request the offer index of the Price List bulk API, then the free tier directory and page.
+        """Request the offer index of the Price List bulk API, the free tier directory and page, then the spot data.
 
         Yields:
-            Request: The request of the offer index, of the first free tier directory page and of the free tier
-                page.
+            Request: The request of the offer index, of the first free tier directory page, of the free tier page
+                and of the Spot Instance Advisor data (leading to the spot price feed), those of the steps crawled
+                (`PRICE_STEPS_VARIABLE`).
         """
+        steps = self._price_steps()
         self.free_pages = set()
         self.free_rows = 0
-        self.logger.info("Reading the AWS prices from %s.", self.OFFER_INDEX_URL)
-        yield self._price_request(self.OFFER_INDEX_URL, {self.PRICE_OFFER: ""})
-        self.logger.info("Reading the AWS free tiers from %s and %s.", self.FREE_TIER_SOURCE, self.FREE_PAGE_URL)
-        yield self._price_request(
-            self._free_directory_url(0), {self.FREE_META: AwsFreeSource.DIRECTORY, self.FREE_PAGE_META: 0}
+        self.spot_specs = {}
+        if AwsPriceStep.PRICE_LIST in steps:
+            self.logger.info("Reading the AWS prices from %s.", self.OFFER_INDEX_URL)
+            yield self._price_request(self.OFFER_INDEX_URL, {self.PRICE_OFFER: ""})
+        if AwsPriceStep.FREE_TIERS in steps:
+            self.logger.info("Reading the AWS free tiers from %s and %s.", self.FREE_TIER_SOURCE, self.FREE_PAGE_URL)
+            yield self._price_request(
+                self._free_directory_url(0), {self.FREE_META: AwsFreeSource.DIRECTORY, self.FREE_PAGE_META: 0}
+            )
+            yield self._price_request(self.FREE_PAGE_URL, {self.FREE_META: AwsFreeSource.PAGE})
+        if AwsPriceStep.SPOT in steps:
+            self.logger.info("Reading the AWS spot prices from %s and %s.", self.SPOT_SPECS_URL, self.SPOT_PRICES_URL)
+            yield self._price_request(self.SPOT_SPECS_URL, {self.SPOT_META: AwsSpotSource.SPECS})
+
+    async def _price_fallback(self, response: Response) -> AsyncGenerator[PriceFact]:
+        """Read the spot prices without instance sizes when the Spot Instance Advisor data fails.
+
+        Args:
+            response (Response): The failed price source (HTTP 400 or more).
+
+        Yields:
+            PriceFact: The request of the spot price feed when the advisor data failed, nothing otherwise (the
+                failure stands).
+        """
+        if response.meta.get(self.SPOT_META) != AwsSpotSource.SPECS:
+            self.logger.debug("The AWS price source %s has no fallback.", response.url)
+            return
+        self.logger.warning(
+            "The AWS Spot Instance Advisor data %s failed (HTTP %s): the spot prices are read without sizes.",
+            response.url,
+            response.status,
         )
-        yield self._price_request(self.FREE_PAGE_URL, {self.FREE_META: AwsFreeSource.PAGE})
+        yield self._price_request(self.SPOT_PRICES_URL, {self.SPOT_META: AwsSpotSource.PRICES})
 
     async def _extract_prices(self, response: Response) -> AsyncGenerator[PriceFact]:
         """Read the offer index (requesting each region index), or a region index (streaming each changed file).
@@ -1118,7 +1493,8 @@ class AWSCrawler(BaseCloudCrawler):
             CatalogueFormatError: If an index is not a JSON object.
 
         Notes:
-            A free tier source (`FREE_META`) is read by `_free_directory` or `_free_page` instead.
+            A free tier source (`FREE_META`) is read by `_free_directory` or `_free_page` instead, a spot source
+            (`SPOT_META`) by `_spot_facts`.
         """
         match response.meta.get(self.FREE_META):
             case AwsFreeSource.DIRECTORY:
@@ -1129,6 +1505,10 @@ class AWSCrawler(BaseCloudCrawler):
                 for credit in self._free_page(response):
                     yield credit
                 return
+        if response.meta.get(self.SPOT_META):
+            for spot in self._spot_facts(response):
+                yield spot
+            return
         data = self._json_body(response)
         if not isinstance(data, dict):
             self.logger.error("The AWS index %s is not an object.", response.url)

@@ -161,3 +161,24 @@ def test_a_tier_spanning_two_units_keeps_its_end_as_an_attribute(crawler: Huawei
     assert (first.tier_start, first.tier_end) == (Decimal(0), Decimal(100))
     assert (second.tier_start, second.tier_end) == (Decimal(100), None)
     assert (second.attributes["endValue"], second.attributes["endUnit"]) == (1, 10)
+
+
+@pytest.mark.parametrize(
+    ("description", "spec", "vcpu", "memory"),
+    [
+        ("Database type:Redis;Memory:8GB;CPU type:X86;vCPUs:2CORE", "geminidb.redis.large.4", Decimal(2), Decimal(8)),
+        (
+            "Database type:Redis;Memory:2GB;CPU type:X86;vCPUs:1005CORE",
+            "geminidb.redis.small.4",
+            Decimal("0.5"),
+            Decimal(2),
+        ),
+        ("Memory:196608MB;vCPUs:24CORE", "m9.6xlarge.8.linux", Decimal(24), Decimal(192)),
+    ],
+)
+def test_the_vcpus_of_a_spec_follow_its_memory_ratio_when_they_disagree(
+    crawler: HuaweiCloudCrawler, description: str, spec: str, vcpu: Decimal, memory: Decimal
+) -> None:
+    specs = crawler._spec(description, spec)
+
+    assert (specs["vcpu"], specs["memory_gib"]) == (vcpu, memory)

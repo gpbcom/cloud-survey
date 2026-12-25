@@ -95,6 +95,7 @@ class TCloudPriceField(StrEnum):
         PRODUCT_ID (str): The service, e.g. `API Gateway`.
         OPI_FLAVOUR (str): The flavor, e.g. `s3.large.2`.
         PRODUCT_NAME (str): The name of the priced product.
+        ADDITIONAL_TEXT (str): A note on the priced product, e.g. `MRS on m4.16xlarge.8` (a fee on a server).
         OS_UNIT (str): Its operating system, e.g. `Standard`, `Windows`.
         PRICE_AMOUNT (str): The price, as text, e.g. `0.117000 EUR`.
         UNIT (str): What the price is per, e.g. `h`, `GB/month`.
@@ -122,6 +123,7 @@ class TCloudPriceField(StrEnum):
     PRODUCT_ID = "productId"
     OPI_FLAVOUR = "opiFlavour"
     PRODUCT_NAME = "productName"
+    ADDITIONAL_TEXT = "additionalText"
     OS_UNIT = "osUnit"
     PRICE_AMOUNT = "priceAmount"
     UNIT = "unit"

@@ -14,18 +14,21 @@ from scrapling.parser import Selector
 from scrapling.spiders import Request, Response
 
 # First Party Imports.
-from crawler.cloud.base import BaseCloudCrawler, PriceFact
+from crawler.cloud.base import BaseCloudCrawler, PriceFact, PriceFields
 from crawler.cloud.civo.enums import (
     CivoFooterColumn,
     CivoJsonLdField,
     CivoPriceColumn,
     CivoPriceOption,
     CivoPricingAnchor,
+    CivoPricingField,
 )
+from crawler.cloud.civo.flight_prices import CivoFlightPrices
+from crawler.cloud.civo.price_fields import CivoPriceFields
+from crawler.cloud.next_flight_data import NextFlightData
 from crawler.enums import HtmlAttribute
 from crawler.exception import CatalogueFormatError
-from models.cloud.enums import PriceModel, PriceSourceKind, PriceTerm, PriceUnit
-from models.cloud.prices.facts.service_price import ServicePrice
+from models.cloud.enums import PriceSourceKind
 from models.cloud.prices.price_field_check import RawValue
 from models.cloud.products.product import CloudProduct
 
@@ -42,7 +45,9 @@ class CivoCrawler(BaseCloudCrawler):
             credit.
         LD_JSON (ClassVar[str]): The CSS selector of the JSON-LD scripts.
         GPU_CARDS (ClassVar[str]): The CSS selector of the GPU model cards of the Civo AI hub.
-        PRICING_NAV (ClassVar[str]): The CSS selector of the pricing navigation entries.
+        PRICING_NAV (ClassVar[str]): The CSS selector of the navigation entries of the former pricing page.
+        PRICING_SECTIONS (ClassVar[str]): The CSS selector of the headers of the priced sections of the current
+            pricing page (their title and description).
         FOOTER_COLUMNS (ClassVar[FrozenSet[CivoFooterColumn]]): The footer columns listing products.
         FOOTER_NOT_PRODUCT (ClassVar[re.Pattern[str]]): The footer links which are not product pages.
         URL_ALIASES (ClassVar[Dict[str, str]]): The short paths redirecting to a product page, by redirected path.
@@ -52,40 +57,38 @@ class CivoCrawler(BaseCloudCrawler):
         HUB_CATEGORIES (ClassVar[Dict[str, CivoFooterColumn]]): The category of the products of each hub page, by
             hub page: the label of its footer column.
         PRICE_CURRENCY (ClassVar[str]): The currency of the pricing page.
-        PRICE_VALUE (ClassVar[str]): The CSS selector of a price of a table cell (`data-option` hourly or monthly).
+        PRICE_VALUE (ClassVar[str]): The CSS selector of a price of a former table cell (`data-option` hourly or
+            monthly).
         OPTION_ATTRIBUTE (ClassVar[str]): The attribute of a price telling whether it is hourly or monthly.
         AMOUNT (ClassVar[re.Pattern[str]]): A written price, e.g. `$1,883.40`.
         TERM_ID (ClassVar[re.Pattern[str]]): The id of a commitment price container, e.g. `12_months`.
-        TERMS (ClassVar[Dict[str, PriceTerm]]): The term of a commitment, by its months.
-        PER_GIB (ClassVar[re.Pattern[str]]): A row priced per GB (a storage).
-        SIZE (ClassVar[re.Pattern[str]]): A memory or storage size, in GB or TB.
-        COUNT (ClassVar[re.Pattern[str]]): The count a cell starts with (cores).
-        TB (ClassVar[str]): The terabyte unit of a size.
-        GIB_PER_TB (ClassVar[Decimal]): The GiB of a TB.
-        FREE (ClassVar[str]): The word of a free row (case-folded).
-        TRAFFIC_UNIT (ClassVar[str]): The unit written for a free traffic row.
-        PRICING_SECTION (ClassVar[str]): The id of the pricing page container (not a service).
-        ON_DEMAND (ClassVar[str]): The key part of an on-demand price.
-        HEADING_ATTRIBUTE (ClassVar[str]): The attribute holding the heading of a table.
-        ROW_ATTRIBUTE (ClassVar[str]): The attribute holding the plain cells of a row.
+        PRICING_SECTION (ClassVar[str]): The id of the former pricing page container (not a service).
         PRODUCT_PAGE_PRICES (ClassVar[bool]): The catalogue product pages are read too, for their price tables.
         PAGE_TEXT_PRICES (ClassVar[bool]): A product page without price table is read for the prices in its text.
+        flight (NextFlightData): The reader of the Next.js flight data of the pricing page.
+        price_fields (CivoPriceFields): The builder of the fields of the prices, shared by both markups.
+        flight_prices (CivoFlightPrices): The reader of the pricing data of the current pricing page.
 
     Notes:
         The main source is the JSON-LD service of the three hub pages (https://www.civo.com/public-cloud,
         `/private-cloud` and `/ai`): its offer catalogue (`hasOfferCatalog.itemListElement`) gives the name,
         description and URL of each product. The Civo AI hub also lists the GPU models as cards. The pricing
-        navigation adds the priced services without a product page (Object Store), the other entries being
-        covered by their product pages. Last, the footer columns "Public Cloud", "Private Cloud" and "Civo AI"
+        page adds the priced services without a product page (Object Store), the other ones being covered by their
+        product pages: the entries of its navigation (the former page), else its priced sections (the current page,
+        since December 2026), anchored as the former entries so that the product URLs stay the same
+        (`/pricing#object-store`). Last, the footer columns "Public Cloud", "Private Cloud" and "Civo AI"
         link to the remaining product pages, read for their description and named after the footer label.
         A hub product is filed under its hub (`HUB_CATEGORIES`, e.g. `Civo AI`), a footer product under its footer
         columns, a priced service under none (the pricing navigation is not grouped).
         The JSON-LD links are short paths redirecting to the product pages: they are replaced by the product page
         URLs, and compared with them, through `URL_ALIASES`.
-        In price mode it reads the tables of the pricing page (`PRICING_URL`, in dollars): each row has an hourly
-        and a monthly price (`data-option`), on demand and, for a GPU, per commitment term (`6_months` to
-        `36_months`), its service and group being the ids of its sections. A storage row is priced per GB, the free
-        traffic as free.
+        In price mode it reads the pricing page (`PRICING_URL`, in dollars). The current page (a Next.js page since
+        December 2026) renders its tables for one zone, hourly and for one commitment term only: its whole price list
+        is read from its flight data (`CivoFlightPrices`). A page without it (the former markup, kept by the
+        Internet Archive) is read from its tables: each row has an hourly and a monthly price (`data-option`), on
+        demand and, for a GPU, per commitment term (`6_months` to `36_months`), its service and group being the ids
+        of its sections. Both give the same keys and fields (`CivoPriceFields`). A storage row is priced per GB, the
+        free traffic as free.
         The same page states the sign-up credit (`FREE_CREDIT_TEXTS`, `Sign up and get $250 free credits`), read as
         a credit offer of the page without duration (the page and the documentation only say it expires).
     """
@@ -100,6 +103,7 @@ class CivoCrawler(BaseCloudCrawler):
     LD_JSON: ClassVar[str] = 'script[type="application/ld+json"]::text'
     GPU_CARDS: ClassVar[str] = "div[data-card] article a[href]"
     PRICING_NAV: ClassVar[str] = "aside.pricing-nav a.pricing-nav-item"
+    PRICING_SECTIONS: ClassVar[str] = "section[id] > header"
     FOOTER_COLUMNS: ClassVar[FrozenSet[CivoFooterColumn]] = frozenset(
         {CivoFooterColumn.PUBLIC_CLOUD, CivoFooterColumn.PRIVATE_CLOUD, CivoFooterColumn.CIVO_AI}
     )
@@ -142,23 +146,7 @@ class CivoCrawler(BaseCloudCrawler):
     OPTION_ATTRIBUTE: ClassVar[str] = "data-option"
     AMOUNT: ClassVar[re.Pattern[str]] = re.compile(r"\$\s*([\d,]+(?:\.\d+)?)")
     TERM_ID: ClassVar[re.Pattern[str]] = re.compile(r"^(\d+)_months$")
-    TERMS: ClassVar[Dict[str, PriceTerm]] = {
-        "6": PriceTerm.SIX_MONTHS,
-        "12": PriceTerm.ONE_YEAR,
-        "24": PriceTerm.TWO_YEARS,
-        "36": PriceTerm.THREE_YEARS,
-    }
-    PER_GIB: ClassVar[re.Pattern[str]] = re.compile(r"^Per (?:1 )?GB$", re.IGNORECASE)
-    SIZE: ClassVar[re.Pattern[str]] = re.compile(r"([\d.]+)\s*(GB|TB)\b", re.IGNORECASE)
-    COUNT: ClassVar[re.Pattern[str]] = re.compile(r"^(\d+)")
-    TB: ClassVar[str] = "TB"
-    GIB_PER_TB: ClassVar[Decimal] = Decimal(1024)
-    FREE: ClassVar[str] = "free"
-    TRAFFIC_UNIT: ClassVar[str] = "GB"
     PRICING_SECTION: ClassVar[str] = "pricing"
-    ON_DEMAND: ClassVar[str] = "on-demand"
-    HEADING_ATTRIBUTE: ClassVar[str] = "heading"
-    ROW_ATTRIBUTE: ClassVar[str] = "row"
 
     def __init__(self, crawldir: Optional[Union[str, Path]] = None, interval: float = 300.0) -> None:
         """Initialize the crawler.
@@ -168,6 +156,9 @@ class CivoCrawler(BaseCloudCrawler):
             interval (float): Seconds between periodic checkpoint saves.
         """
         super().__init__(crawldir=crawldir, interval=interval)
+        self.flight = NextFlightData(self.name, self.logger)
+        self.price_fields = CivoPriceFields(self.PRICE_CURRENCY, self.PRICING_URL, self.logger)
+        self.flight_prices = CivoFlightPrices(self.price_fields, self.logger)
 
     ############################
     # Internal Helpers Methods #
@@ -309,8 +300,56 @@ class CivoCrawler(BaseCloudCrawler):
         yield from self._offer_products(response, categories)
         yield from self._gpu_products(response, categories)
 
+    def _nav_entries(self, response: Response) -> List[Tuple[str, Optional[str], Optional[str]]]:
+        """Read the entries of the navigation of the former pricing page.
+
+        Args:
+            response (Response): The pricing page.
+
+        Returns:
+            List[Tuple[str, Optional[str], Optional[str]]]: The anchor, title and description of each entry, e.g.
+                `#object-store`, `Object Store`, `An S3 compatible object storage solution.`.
+        """
+        entries: List[Tuple[str, Optional[str], Optional[str]]] = []
+        for entry in response.css(self.PRICING_NAV):
+            title, description = entry.css("h4").first, entry.css("p").first
+            entries.append(
+                (
+                    entry.attrib.get(HtmlAttribute.HREF, ""),
+                    title.get_all_text(separator=" ", strip=True) if title is not None else None,
+                    description.get_all_text(separator=" ", strip=True) if description is not None else None,
+                )
+            )
+        self.logger.debug("%d former pricing navigation entries in %s.", len(entries), response.url)
+        return entries
+
+    def _section_entries(self, response: Response) -> List[Tuple[str, Optional[str], Optional[str]]]:
+        """Read the priced sections of the current pricing page, anchored as the former navigation entries.
+
+        Args:
+            response (Response): The pricing page.
+
+        Returns:
+            List[Tuple[str, Optional[str], Optional[str]]]: The former anchor (the slug of the section title, e.g.
+                `#object-store` for the section `objectStore` titled `Object Store`), title and description of each
+                section.
+        """
+        entries: List[Tuple[str, Optional[str], Optional[str]]] = []
+        for header in response.css(self.PRICING_SECTIONS):
+            title, description = header.css("h2").first, header.css("p").first
+            name = title.get_all_text(separator=" ", strip=True) if title is not None else None
+            entries.append(
+                (
+                    f"#{self.flight_prices.slug(name or '')}",
+                    name,
+                    description.get_all_text(separator=" ", strip=True) if description is not None else None,
+                )
+            )
+        self.logger.debug("%d pricing sections in %s.", len(entries), response.url)
+        return entries
+
     def _pricing_products(self, response: Response) -> Iterator[CloudProduct]:
-        """Extract the priced services of the pricing navigation which have no product page.
+        """Extract the priced services of the pricing page which have no product page.
 
         Args:
             response (Response): The pricing page.
@@ -318,20 +357,14 @@ class CivoCrawler(BaseCloudCrawler):
         Yields:
             Iterator[CloudProduct]: Each valid priced service without product page, e.g. Object Store.
         """
-        entries = response.css(self.PRICING_NAV)
-        self.logger.debug("%d pricing navigation entries in %s.", len(entries), response.url)
-        for entry in entries:
-            anchor = entry.attrib.get(HtmlAttribute.HREF, "")
-            title, description = entry.css("h4").first, entry.css("p").first
-            name = title.get_all_text(separator=" ", strip=True) if title is not None else None
+        for anchor, name, description in [*self._nav_entries(response), *self._section_entries(response)]:
             if anchor in self.PRICING_NOT_PRODUCT:
                 self.logger.debug("Skipping the pricing entry %r, not a product.", name)
                 continue
             if anchor in self.PRICING_PAGES:
                 self.logger.debug("Skipping the pricing entry %r, covered by %s.", name, self.PRICING_PAGES[anchor])
                 continue
-            text = description.get_all_text(separator=" ", strip=True) if description is not None else None
-            if product := self._build_product(name, text, urljoin(self.PRICING_URL, anchor)):
+            if product := self._build_product(name, description, urljoin(self.PRICING_URL, anchor)):
                 yield product
 
     def _footer_links(self, response: Response) -> List[Tuple[str, str, List[str]]]:
@@ -377,22 +410,8 @@ class CivoCrawler(BaseCloudCrawler):
         self.logger.info("%d %s product pages to read from the footer of %s.", len(requests), self.name, response.url)
         return requests
 
-    def _size_gib(self, text: str) -> Optional[Decimal]:
-        """Read a memory or storage size in GiB, e.g. `96 GB`, `2.5TB`, `200GB NVMe`.
-
-        Args:
-            text (str): The size.
-
-        Returns:
-            Optional[Decimal]: The size, `None` when unreadable.
-        """
-        match = self.SIZE.search(text)
-        if match is None:
-            return None
-        return Decimal(match[1]) * (self.GIB_PER_TB if match[2].upper() == self.TB else 1)
-
     def _row_specs(self, headers: List[str], cells: List[str]) -> Dict[str, RawValue]:
-        """Read the hardware of a row of a pricing table.
+        """Read the hardware of a row of a former pricing table.
 
         Args:
             headers (List[str]): The headers of its table.
@@ -401,41 +420,35 @@ class CivoCrawler(BaseCloudCrawler):
         Returns:
             Dict[str, RawValue]: Its `vcpu`, `memory_gib` and `storage_gib`, those stated.
         """
-        specs: Dict[str, RawValue] = {}
-        for header, cell in zip(headers, cells, strict=False):
-            count = self.COUNT.match(cell)
-            if header in (CivoPriceColumn.CPU, CivoPriceColumn.VCPU) and count:
-                specs["vcpu"] = int(count[1])
-            elif header == CivoPriceColumn.RAM and self._size_gib(cell) is not None:
-                specs["memory_gib"] = self._size_gib(cell)
-            elif header == CivoPriceColumn.STORAGE and self._size_gib(cell) is not None:
-                specs["storage_gib"] = self._size_gib(cell)
-        return specs
+        columns = dict(zip(headers, cells, strict=False))
+        return self.price_fields.specs(
+            columns.get(CivoPriceColumn.CPU) or columns.get(CivoPriceColumn.VCPU) or "",
+            columns.get(CivoPriceColumn.RAM, ""),
+            columns.get(CivoPriceColumn.STORAGE, ""),
+        )
 
-    def _value_price(
-        self, value: Selector, base: Dict[str, RawValue], group: str, plain: List[str], per_gib: bool
-    ) -> Iterator[ServicePrice]:
-        """Read one price of a row: hourly or monthly, on demand or for a commitment term.
+    def _value_fields(
+        self, value: Selector, row: Dict[str, RawValue], group: str, plain: List[str]
+    ) -> Optional[PriceFields]:
+        """Read one price of a row of a former table: hourly or monthly, on demand or for a commitment term.
 
         Args:
             value (Selector): The price element (`data-option` hourly or monthly).
-            base (Dict[str, RawValue]): The fields of the row.
+            row (Dict[str, RawValue]): The fields of the row.
             group (str): The table group of the row.
             plain (List[str]): The cells of the row which are not prices (its identity).
-            per_gib (bool): Whether the row is priced per GiB (a storage).
 
-        Yields:
-            ServicePrice: The price, when stated (not `N/A`).
+        Returns:
+            Optional[PriceFields]: The fields of the price, `None` when not stated (`N/A`) or of an unknown option.
         """
-        option = value.attrib.get(self.OPTION_ATTRIBUTE) or ""
+        written = value.attrib.get(self.OPTION_ATTRIBUTE) or ""
         amount = self.AMOUNT.search(" ".join(value.css("::text").getall()))
-        if amount is None:
+        if amount is None or written not in tuple(CivoPriceOption):
             self.logger.debug(
-                "The %s %s price of the row %r is not stated, skipped.", self.name, option, " | ".join(plain)
+                "The %s %s price of the row %r is not stated, skipped.", self.name, written, " | ".join(plain)
             )
-            return
-        price = Decimal(amount[1].replace(",", ""))
-        term_id = next(
+            return None
+        term = next(
             (
                 match[1]
                 for ident in value.xpath("ancestor::div[@id]/@id").getall()
@@ -443,37 +456,19 @@ class CivoCrawler(BaseCloudCrawler):
             ),
             None,
         )
-        hourly = option == CivoPriceOption.HOURLY
-        unit = (
-            (PriceUnit.GIB_HOUR if hourly else PriceUnit.GIB_MONTH)
-            if per_gib
-            else PriceUnit.HOUR
-            if hourly
-            else PriceUnit.MONTH
+        return self.price_fields.price(
+            row, group, plain, CivoPriceOption(written), Decimal(amount[1].replace(",", "")), term
         )
-        fact = self._price_fact(
-            {
-                **base,
-                "sku_key": f"{group}/{' | '.join(plain)}/{option}/{term_id or self.ON_DEMAND}",
-                "unit": unit,
-                "unit_raw": option,
-                "price": price,
-                "model": PriceModel.FREE if price == 0 else PriceModel.COMMITMENT if term_id else PriceModel.ON_DEMAND,
-                "term": self.TERMS.get(term_id or "", PriceTerm.NONE),
-            }
-        )
-        if fact is not None:
-            yield fact
 
-    def _table_prices(self, table: Selector) -> Iterator[ServicePrice]:
-        """Read the prices of a table of the pricing page.
+    def _table_fields(self, table: Selector) -> Iterator[PriceFields]:
+        """Read the prices of a table of the former pricing page.
 
         Args:
             table (Selector): The table.
 
         Yields:
-            ServicePrice: For each row, an hourly and a monthly price, on demand and per commitment term (a GPU),
-                per GiB for a storage row, a free row as free.
+            PriceFields: For each row, the fields of an hourly and a monthly price, on demand and per commitment term
+                (a GPU), per GiB for a storage row, a free row as free.
         """
         ids = table.xpath("ancestor::*[@id]/@id").getall()
         group = ids[-1] if ids else self.PRICING_SECTION
@@ -484,38 +479,42 @@ class CivoCrawler(BaseCloudCrawler):
         if not rows:
             self.logger.warning("The %s pricing table %r of the group %s has no row.", self.name, heading, group)
         self.logger.debug("Reading the %d rows of the %s pricing table %r (%s).", len(rows), self.name, heading, group)
-        for row in rows:
-            cells = row.css("td")
+        for line in rows:
+            cells = line.css("td")
             texts = [self._clean_text(" ".join(cell.css("::text").getall())) for cell in cells]
             plain = [text for cell, text in zip(cells, texts, strict=True) if not cell.css(self.PRICE_VALUE)]
-            name = plain[0] if plain else group
-            per_gib = self.PER_GIB.search(name) is not None
-            base: Dict[str, RawValue] = {
-                "service": section.replace("-", " ").title(),
-                "family": group,
-                "instance_type": name if not per_gib else None,
-                "attributes": {self.HEADING_ATTRIBUTE: heading, self.ROW_ATTRIBUTE: " | ".join(plain)},
-                "currency": self.PRICE_CURRENCY,
-                "source_url": self.PRICING_URL,
-                "source_kind": PriceSourceKind.PAGE,
-                **self._row_specs(headers, texts),
-            }
-            values = row.css(self.PRICE_VALUE)
-            if not values and texts and texts[-1].casefold() == self.FREE:
-                fact = self._price_fact(
-                    {
-                        **base,
-                        "sku_key": f"{group}/{name}",
-                        "unit": PriceUnit.GIB,
-                        "unit_raw": self.TRAFFIC_UNIT,
-                        "price": Decimal(0),
-                        "model": PriceModel.FREE,
-                    }
-                )
-                if fact is not None:
-                    yield fact
+            row = self.price_fields.row(section, group, plain, heading, self._row_specs(headers, texts))
+            values = line.css(self.PRICE_VALUE)
+            if not values and texts and self.price_fields.is_free(texts[-1]):
+                yield self.price_fields.free(row, group, plain[0] if plain else group)
             for value in values:
-                yield from self._value_price(value, base, group, plain, per_gib)
+                if (fields := self._value_fields(value, row, group, plain)) is not None:
+                    yield fields
+
+    def _page_fields(self, response: Response) -> Tuple[str, Iterator[PriceFields]]:
+        """Pick the reader of the pricing page: its pricing data, else its former tables.
+
+        Args:
+            response (Response): The pricing page.
+
+        Returns:
+            Tuple[str, Iterator[PriceFields]]: What is read (for the logs) and the fields of its prices.
+
+        Raises:
+            CatalogueFormatError: If the page has neither pricing data nor table.
+        """
+        pricing = self.flight.find(self.flight.rows(response), CivoPricingField.ZONES)
+        if pricing is not None:
+            self.logger.debug("The Civo pricing page %s embeds its pricing data.", response.url)
+            return "the pricing data", self.flight_prices.prices(pricing)
+        tables = response.css("table")
+        if not tables:
+            self.logger.error("The Civo pricing page %s has neither pricing data nor table.", response.url)
+            raise CatalogueFormatError(self.name, response.url, "the pricing page has neither pricing data nor table")
+        self.logger.debug(
+            "The Civo pricing page %s has no pricing data: its %d tables are read.", response.url, len(tables)
+        )
+        return f"{len(tables)} tables", (fields for table in tables for fields in self._table_fields(table))
 
     async def _price_requests(self) -> AsyncGenerator[Request]:
         """Request the pricing page.
@@ -527,24 +526,21 @@ class CivoCrawler(BaseCloudCrawler):
         yield self._price_request(self.PRICING_URL)
 
     async def _extract_prices(self, response: Response) -> AsyncGenerator[PriceFact]:
-        """Read the prices of the tables of the pricing page.
+        """Read the prices of the pricing page.
 
         Args:
             response (Response): The pricing page.
 
         Yields:
-            PriceFact: The prices of its tables, then the sign-up credit it states.
+            PriceFact: The prices of its pricing data (else of its former tables), then the sign-up credit it states.
 
         Raises:
-            CatalogueFormatError: If the page has no pricing table.
+            CatalogueFormatError: If the page has neither pricing data nor table.
         """
-        tables = response.css("table")
-        if not tables:
-            self.logger.error("The Civo pricing page %s has no table.", response.url)
-            raise CatalogueFormatError(self.name, response.url, "the pricing page has no table")
+        source, prices = self._page_fields(response)
         found = 0
-        for table in tables:
-            for fact in self._table_prices(table):
+        for fields in prices:
+            if (fact := self._price_fact(fields)) is not None:
                 found += 1
                 yield fact
         credit = self._page_credit(
@@ -554,7 +550,7 @@ class CivoCrawler(BaseCloudCrawler):
             found += 1
             yield credit
         self._record_price_source(self.PRICING_URL, found)
-        self.logger.info("The Civo pricing page is read: %d prices of %d tables.", found, len(tables))
+        self.logger.info("The Civo pricing page is read: %d prices of %s.", found, source)
 
     ############################
     # Publicly Exposed Methods #

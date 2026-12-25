@@ -17,7 +17,7 @@ from crawler.cloud.base import BaseCloudCrawler, PriceFact
 from crawler.cloud.tcloud.enums import TCloudPriceField, TCloudPriceUnit
 from crawler.enums import HtmlAttribute
 from crawler.exception import CatalogueFormatError
-from models.cloud.enums import PriceModel, PriceSourceKind, PriceTerm, PriceUnit
+from models.cloud.enums import PriceComponent, PriceModel, PriceSourceKind, PriceTerm, PriceUnit
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
 from models.cloud.products.product import CloudProduct
@@ -44,10 +44,15 @@ class TCloudPublicCrawler(BaseCloudCrawler):
         RESERVATIONS (ClassVar[Tuple[Tuple[TCloudPriceField, PriceTerm, bool], ...]]): The reserved prices of a
             record: their field, term and whether paid upfront.
         RESERVED_UNIT (ClassVar[str]): The unit of a reserved price (a month).
+        RESERVED_ID (ClassVar[re.Pattern[str]]): The end of the identifier of a record that is itself a reservation
+            (`OTC_DWS_M3XLARGE_R12`: its price is the monthly reserved one, whatever unit it states).
+        LICENCE_NAME (ClassVar[re.Pattern[str]]): The name of a record that is a licence charged on top of a server.
+        FEE_TEXT (ClassVar[str]): How a record notes a fee charged on top of its own flavor (`MRS on m4.16xlarge.8`).
         UNBOUNDED (ClassVar[int]): The upper bound written for a tier without one.
         GLOBAL_REGION (ClassVar[str]): The region of a record without region.
         NO_UNIT (ClassVar[str]): The unit written for a record without unit.
-        price_pages (Set[int]): The offsets of the pages not read yet, in price mode.
+        api_pages (Set[int]): The offsets of the price API pages not read yet, in price mode (`price_pages` being the
+            base crawler's curated price pages).
         price_rows (int): The prices read, in price mode.
 
     Notes:
@@ -116,7 +121,10 @@ class TCloudPublicCrawler(BaseCloudCrawler):
         (TCloudPriceField.UPFRONT_36, PriceTerm.THREE_YEARS, True),
     )
     RESERVED_UNIT: ClassVar[str] = "month"
-    UNBOUNDED: ClassVar[int] = 999_999_999_999
+    RESERVED_ID: ClassVar[re.Pattern[str]] = re.compile(r"_(R12|R24|R36)$")
+    LICENCE_NAME: ClassVar[re.Pattern[str]] = re.compile(r"^licen[cs]e\b", re.IGNORECASE)
+    FEE_TEXT: ClassVar[str] = " on {flavour}"
+    UNBOUNDED: ClassVar[int] = 999999999999
     GLOBAL_REGION: ClassVar[str] = "global"
     NO_UNIT: ClassVar[str] = "none"
 
@@ -128,7 +136,7 @@ class TCloudPublicCrawler(BaseCloudCrawler):
             interval (float): Seconds between periodic checkpoint saves.
         """
         super().__init__(crawldir=crawldir, interval=interval)
-        self.price_pages: Set[int] = set()
+        self.api_pages: Set[int] = set()
         self.price_rows = 0
 
     ############################
@@ -290,6 +298,42 @@ class TCloudPublicCrawler(BaseCloudCrawler):
         match = self.AMOUNT.match(text) if isinstance(text, str) else None
         return Decimal(match[1].replace(",", "")) if match else None
 
+    def _reservation(self, identifier: str) -> Optional[PriceTerm]:
+        """Find the term of a record that is itself a reservation, from the end of its identifier.
+
+        Args:
+            identifier (str): The identifier of the record, e.g. `OTC_DWS_M3XLARGE_R12`.
+
+        Returns:
+            Optional[PriceTerm]: The term of its reservation, `None` for a pay-as-you-go record.
+        """
+        self.logger.debug("Find whether the T Cloud Public record %s is a reservation.", identifier)
+        found = self.RESERVED_ID.search(identifier)
+        if found is None:
+            return None
+        field = TCloudPriceField(found.group(1))
+        return next(term for reserved, term, upfront in self.RESERVATIONS if reserved is field and not upfront)
+
+    def _component(self, record: Dict[str, JsonValue]) -> Optional[PriceComponent]:
+        """Find whether a record is a part of an offer: a licence or a fee charged on top of a server.
+
+        Args:
+            record (Dict[str, JsonValue]): The record.
+
+        Returns:
+            Optional[PriceComponent]: Its component, `None` for an offer one buys alone.
+        """
+        self.logger.debug(
+            "Find whether the T Cloud Public record %s is a part of an offer.", record.get(TCloudPriceField.ID)
+        )
+        flavour = str(record.get(TCloudPriceField.OPI_FLAVOUR) or "")
+        note = str(record.get(TCloudPriceField.ADDITIONAL_TEXT) or "")
+        if self.LICENCE_NAME.search(str(record.get(TCloudPriceField.PRODUCT_NAME) or "")):
+            return PriceComponent.LICENCE
+        if flavour and note.endswith(self.FEE_TEXT.format(flavour=flavour)):
+            return PriceComponent.FEE
+        return None
+
     def _record_prices(self, record: Dict[str, JsonValue], source: str) -> Iterator[ServicePrice]:
         """Read the prices of a record of the price API: pay as you go, then each reservation.
 
@@ -312,6 +356,10 @@ class TCloudPublicCrawler(BaseCloudCrawler):
         except ValueError:
             self.logger.debug("The T Cloud Public unit %r has no known unit: kept as other.", unit_text)
             unit, factor = PriceUnit.OTHER, Decimal(1)
+        reservation = self._reservation(identifier)
+        if reservation is not None:
+            unit, factor, unit_text = PriceUnit.MONTH, Decimal(1), self.RESERVED_UNIT
+        component = self._component(record)
         vcpu = record.get(TCloudPriceField.VCPU)
         memory = self.GIB.match(str(record.get(TCloudPriceField.RAM) or ""))
         tiered = bool(record.get(TCloudPriceField.ID_GROUP_TIERED))
@@ -326,16 +374,22 @@ class TCloudPublicCrawler(BaseCloudCrawler):
             "memory_gib": memory[1] if memory and Decimal(memory[1]) > 0 else None,
             "os": record.get(TCloudPriceField.OS_UNIT) or None,
             "attributes": {
-                field.value: record.get(field)
-                for field in (TCloudPriceField.PRODUCT_NAME, TCloudPriceField.PRODUCT_SECTION)
-                if record.get(field)
+                **{
+                    field.value: record.get(field)
+                    for field in (TCloudPriceField.PRODUCT_NAME, TCloudPriceField.PRODUCT_SECTION)
+                    if record.get(field)
+                },
+                **({ServicePrice.COMPONENT_KEY: component.value} if component is not None else {}),
             },
             "unit": unit,
             "unit_raw": unit_text or self.NO_UNIT,
             "unit_factor": factor,
             "price": price,
             "currency": self.PRICE_CURRENCY,
-            "model": PriceModel.FREE if price == 0 else PriceModel.ON_DEMAND,
+            "model": PriceModel.FREE
+            if price == 0
+            else (PriceModel.ON_DEMAND if reservation is None else PriceModel.RESERVED),
+            "term": reservation or PriceTerm.NONE,
             "tier_start": start if tiered and isinstance(start, int) else 0,
             "tier_end": end if tiered and isinstance(end, int) and end < self.UNBOUNDED else None,
             "source_url": source,
@@ -373,7 +427,7 @@ class TCloudPublicCrawler(BaseCloudCrawler):
         Yields:
             Request: The request of the first page.
         """
-        self.price_pages = set()
+        self.api_pages = set()
         self.price_rows = 0
         self.logger.info("Reading the T Cloud Public prices from %s.", self.PRICES_URL)
         yield self._price_request(self.PRICES_URL.format(offset=0), {self.PRICE_OFFSET: 0})
@@ -402,7 +456,7 @@ class TCloudPublicCrawler(BaseCloudCrawler):
             stats = body.get(TCloudPriceField.STATS)
             pages = stats.get(TCloudPriceField.MAX_PAGES) if isinstance(stats, dict) else None
             following = [page * self.PAGE_SIZE for page in range(1, pages if isinstance(pages, int) else 1)]
-            self.price_pages = set(following)
+            self.api_pages = set(following)
             for start in following:
                 yield self._price_request(self.PRICES_URL.format(offset=start), {self.PRICE_OFFSET: start})
             self.logger.info("The T Cloud Public price API has %d pages.", len(following) + 1)
@@ -414,8 +468,8 @@ class TCloudPublicCrawler(BaseCloudCrawler):
                     found += 1
                     yield fact
         self.price_rows += found
-        self.price_pages.discard(offset)
-        if not self.price_pages:
+        self.api_pages.discard(offset)
+        if not self.api_pages:
             self._record_price_source(source, self.price_rows)
             self.logger.info("The T Cloud Public price API is read whole: %d prices.", self.price_rows)
 

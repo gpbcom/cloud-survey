@@ -1,0 +1,88 @@
+{
+  "BillingCurrency": "USD",
+  "CustomerEntityId": "Default",
+  "CustomerEntityType": "Retail",
+  "Items": [
+    {
+      "currencyCode": "USD",
+      "tierMinimumUnits": 0.0,
+      "retailPrice": 0.026,
+      "unitPrice": 0.026,
+      "armRegionName": "westeurope",
+      "location": "EU West",
+      "effectiveStartDate": "2021-05-01T00:00:00Z",
+      "meterId": "7667394a-a091-5af0-82d4-9d1d2717a1e8",
+      "meterName": "Point-in-time Restore LRS Data Processed",
+      "productId": "DZH318Z0CBTJ",
+      "skuId": "DZH318Z0CBTJ/01CM",
+      "productName": "Blob Features",
+      "skuName": "Point-in-time Restore LRS",
+      "serviceName": "Storage",
+      "serviceId": "DZH317F1HKN0",
+      "serviceFamily": "Storage",
+      "unitOfMeasure": "1 MB",
+      "type": "Consumption",
+      "isPrimaryMeterRegion": true,
+      "armSkuName": ""
+    },
+    {
+      "currencyCode": "USD",
+      "tierMinimumUnits": 0.0,
+      "retailPrice": 729.344,
+      "unitPrice": 729.344,
+      "armRegionName": "",
+      "location": "",
+      "effectiveStartDate": "2024-09-01T00:00:00Z",
+      "meterId": "ec261b3c-8b52-5789-a5fc-9adb5146eee0",
+      "meterName": "1792 vCPU VM License",
+      "productId": "DZH318Z0BJS1",
+      "skuId": "DZH318Z0BJS1/004B",
+      "productName": "SQL Server Enterprise SLES",
+      "skuName": "1792 vCPU VM",
+      "serviceName": "Virtual Machines Licenses",
+      "serviceId": "DZH317WPTGV0",
+      "serviceFamily": "Compute",
+      "unitOfMeasure": "1 Hour",
+      "type": "Consumption",
+      "isPrimaryMeterRegion": true,
+      "armSkuName": "1792 vCPU VM",
+      "savingsPlan": [
+        {
+          "unitPrice": 729.344,
+          "retailPrice": 729.344,
+          "term": "1 Year"
+        },
+        {
+          "unitPrice": 729.344,
+          "retailPrice": 729.344,
+          "term": "3 Years"
+        }
+      ]
+    },
+    {
+      "currencyCode": "USD",
+      "tierMinimumUnits": 0.0,
+      "retailPrice": 0.0196,
+      "unitPrice": 0.0196,
+      "armRegionName": "westeurope",
+      "location": "EU West",
+      "effectiveStartDate": "2017-02-03T00:00:00Z",
+      "effectiveEndDate": "2027-01-31T23:59:00Z",
+      "meterId": "10e5ee74-8fd6-4972-909f-65a83f92f0ce",
+      "meterName": "Hot LRS Data Stored",
+      "productId": "DZH318Z0BPH7",
+      "skuId": "DZH318Z0BPH7/00BJ",
+      "productName": "General Block Blob v2",
+      "skuName": "Hot LRS",
+      "serviceName": "Storage",
+      "serviceId": "DZH317F1HKN0",
+      "serviceFamily": "Storage",
+      "unitOfMeasure": "1 GB/Month",
+      "type": "Consumption",
+      "isPrimaryMeterRegion": false,
+      "armSkuName": ""
+    }
+  ],
+  "NextPageLink": null,
+  "Count": 3
+}

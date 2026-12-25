@@ -145,7 +145,7 @@ class OracleCloudCrawler(BaseCloudCrawler):
     METRIC_UNITS: ClassVar[Tuple[Tuple[re.Pattern[str], PriceUnit, int], ...]] = (
         (re.compile(r"\btokens?\b", re.IGNORECASE), PriceUnit.TOKEN, 1),
         (re.compile(r"\bOCPU\b|\bECPU\b|\bvCPU\b|\bCPU Core\b", re.IGNORECASE), PriceUnit.VCPU_HOUR, 1),
-        (re.compile(r"\bGPU\b", re.IGNORECASE), PriceUnit.UNIT_HOUR, 1),
+        (re.compile(r"\bGPU\b|\b(?:AI|Inferencing|Storage) Units?\b.*\bHour\b", re.IGNORECASE), PriceUnit.UNIT_HOUR, 1),
         (re.compile(r"\bPerformance Units\b|\bMilliseconds\b", re.IGNORECASE), PriceUnit.OTHER, 1),
         (re.compile(r"\bTerabyte\b.*\bMonth\b", re.IGNORECASE), PriceUnit.GIB_MONTH, 1024),
         (re.compile(r"\bTerabyte\b.*\bHour\b", re.IGNORECASE), PriceUnit.GIB_HOUR, 1024),
@@ -459,33 +459,6 @@ class OracleCloudCrawler(BaseCloudCrawler):
         self.logger.info("%d %s documentation pages to read from the table of contents.", len(requests), self.name)
         return requests
 
-    async def _release_notes_index(self) -> Dict[str, Tuple[str, str]]:
-        """Read the services of the release notes, once per crawl.
-
-        Returns:
-            Dict[str, Tuple[str, str]]: The slug and title of each service, by normalized title, empty when the list
-                is missing.
-
-        Raises:
-            CatalogueFormatError: If the services list is not JSON (once, the list is then left empty).
-        """
-        if self.release_notes_services is not None:
-            return self.release_notes_services
-        self.release_notes_services = {}
-        response = await self._fetch_launch_page(self.RELEASE_NOTES_SERVICES_URL)
-        if response is None:
-            self.logger.warning("The %s release notes services list cannot be read.", self.name)
-            return self.release_notes_services
-        data = self._json_body(response)
-        for entry in data if isinstance(data, list) else []:
-            service = self._as_object(entry)
-            slug = self._as_text(service.get(OracleReleaseNotesField.SLUG))
-            title = self._clean_text(self._as_text(service.get(OracleReleaseNotesField.TITLE)))
-            if slug and title:
-                self.release_notes_services.setdefault(self._name_key(title), (slug, title))
-        self.logger.info("%d services in the %s release notes.", len(self.release_notes_services), self.name)
-        return self.release_notes_services
-
     def _release_notes_service(self, name: str, services: Dict[str, Tuple[str, str]]) -> Optional[Tuple[str, str]]:
         """Find the release notes service of a product.
 
@@ -552,30 +525,6 @@ class OracleCloudCrawler(BaseCloudCrawler):
             self.logger.debug("No dated release note in %s.", response.url)
             return None
         return min(dates)
-
-    async def _launch_source(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
-        """Read the launch of a product from the earliest note of its service release notes.
-
-        Args:
-            product (CloudProduct): The product, undated.
-
-        Returns:
-            Optional[Tuple[datetime, DateCaveat]]: The launch and its caveat, `None` when no release notes service
-                is titled after the product or its page has no dated note.
-
-        Raises:
-            CatalogueFormatError: If the release notes services list is not JSON.
-        """
-        service = self._release_notes_service(product.name, await self._release_notes_index())
-        if service is None:
-            return None
-        slug, title = service
-        response = await self._fetch_launch_page(self.RELEASE_NOTES_URL.format(slug=slug))
-        launched = self._earliest_note(response, title) if response is not None else None
-        if launched is None:
-            return None
-        self.logger.debug("%r first noted in the %r release notes on %s.", product.name, title, launched.date())
-        return self._announced(launched)
 
     def _metric_unit(self, metric: str, name: str) -> Tuple[PriceUnit, Decimal]:
         """Normalize what a price of the price list is per.
@@ -729,6 +678,57 @@ class OracleCloudCrawler(BaseCloudCrawler):
         self._record_price_source(self.FREE_TRIAL_URL, 1)
         self.logger.info("%s Free Trial credit read from %s.", self.name, self.FREE_TRIAL_URL)
         yield credit
+
+    async def _release_notes_index(self) -> Dict[str, Tuple[str, str]]:
+        """Read the services of the release notes, once per crawl.
+
+        Returns:
+            Dict[str, Tuple[str, str]]: The slug and title of each service, by normalized title, empty when the list
+                is missing.
+
+        Raises:
+            CatalogueFormatError: If the services list is not JSON (once, the list is then left empty).
+        """
+        if self.release_notes_services is not None:
+            return self.release_notes_services
+        self.release_notes_services = {}
+        response = await self._fetch_launch_page(self.RELEASE_NOTES_SERVICES_URL)
+        if response is None:
+            self.logger.warning("The %s release notes services list cannot be read.", self.name)
+            return self.release_notes_services
+        data = self._json_body(response)
+        for entry in data if isinstance(data, list) else []:
+            service = self._as_object(entry)
+            slug = self._as_text(service.get(OracleReleaseNotesField.SLUG))
+            title = self._clean_text(self._as_text(service.get(OracleReleaseNotesField.TITLE)))
+            if slug and title:
+                self.release_notes_services.setdefault(self._name_key(title), (slug, title))
+        self.logger.info("%d services in the %s release notes.", len(self.release_notes_services), self.name)
+        return self.release_notes_services
+
+    async def _launch_source(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
+        """Read the launch of a product from the earliest note of its service release notes.
+
+        Args:
+            product (CloudProduct): The product, undated.
+
+        Returns:
+            Optional[Tuple[datetime, DateCaveat]]: The launch and its caveat, `None` when no release notes service
+                is titled after the product or its page has no dated note.
+
+        Raises:
+            CatalogueFormatError: If the release notes services list is not JSON.
+        """
+        service = self._release_notes_service(product.name, await self._release_notes_index())
+        if service is None:
+            return None
+        slug, title = service
+        response = await self._fetch_launch_page(self.RELEASE_NOTES_URL.format(slug=slug))
+        launched = self._earliest_note(response, title) if response is not None else None
+        if launched is None:
+            return None
+        self.logger.debug("%r first noted in the %r release notes on %s.", product.name, title, launched.date())
+        return self._announced(launched)
 
     async def _price_requests(self) -> AsyncGenerator[Request]:
         """Request the price list, then the free tier pages of the documentation.

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Optional
+from typing import Dict, Optional
 
 import pytest
-from pydantic import ValidationError
+import yaml
+from pydantic import JsonValue, ValidationError
 
+from conf import PRICE_ARCHIVE_PATH, PRICE_ARCHIVE_SURVEY_PATH
 from models.archive.config.archive_config import ArchiveConfig
 from models.archive.config.archive_target import ArchiveTarget
 from models.archive.config.common_crawl_config import CommonCrawlConfig
@@ -34,6 +36,88 @@ def test_a_target_listed_twice_is_rejected_but_not_with_another_filter() -> None
         ArchiveConfig.model_validate({"providers": {"civo": [target, target]}})
     config = ArchiveConfig.model_validate({"providers": {"civo": [target, {**target, "contains": "prezz"}]}})
     assert config.targets() == 2
+
+
+def test_a_prefix_target_excludes_the_pages_its_patterns_find() -> None:
+    target = ArchiveTarget(url="intl.cloud.tencent.com/pricing/", match="prefix", exclude=[r"/pricing/es(\?|$)"])
+
+    assert target.excluded("intl.cloud.tencent.com/pricing/es")
+    assert target.excluded("intl.cloud.tencent.com/pricing/es?tab=1")
+    assert not target.excluded("intl.cloud.tencent.com/pricing/escalation")
+    assert not ArchiveTarget(url="www.civo.com/", match="prefix").excluded("civo.com/pricing")
+
+
+@pytest.mark.parametrize(
+    ("target", "error"),
+    [
+        ({"url": "www.civo.com/pricing", "exclude": ["/es$"]}, "`prefix` target"),
+        ({"url": "www.civo.com/", "match": "prefix", "exclude": ["/(es$"]}, "regular expression"),
+        ({"url": "www.civo.com/", "match": "prefix", "exclude": ["/Pricing"]}, "lower-case"),
+    ],
+)
+def test_the_excluded_pages_are_lower_case_patterns_of_a_prefix_target(
+    target: Dict[str, JsonValue], error: str
+) -> None:
+    with pytest.raises(ValidationError, match=error):
+        ArchiveTarget.model_validate(target)
+
+
+def test_the_asset_extensions_are_lower_case_names_without_dot_listed_once() -> None:
+    assert ArchiveConfig(asset_extensions=["js", "woff2"]).asset_extensions == ["js", "woff2"]
+    with pytest.raises(ValidationError, match="without dot"):
+        ArchiveConfig(asset_extensions=[".js"])
+    with pytest.raises(ValidationError, match="without dot"):
+        ArchiveConfig(asset_extensions=["PNG"])
+    with pytest.raises(ValidationError, match="listed twice"):
+        ArchiveConfig(asset_extensions=["css", "css"])
+
+
+def shipped() -> ArchiveConfig:
+    return ArchiveConfig.model_validate(yaml.safe_load(PRICE_ARCHIVE_PATH.read_text(encoding="utf-8")))
+
+
+def test_the_tencent_pages_drawn_by_scripts_since_2020_are_read_until_2019_only() -> None:
+    targets = {target.key(): target for target in shipped().providers[CloudProvider.TENCENT]}
+
+    assert {key: target.until for key, target in targets.items() if target.until} == {
+        "exact:cloud.tencent.com/document/product/213/6091": date(2019, 12, 31),
+        "prefix:intl.cloud.tencent.com/pricing/": date(2019, 12, 31),
+        "prefix:buy.cloud.tencent.com/price/": date(2019, 12, 31),
+    }
+
+
+def test_the_tencent_elasticsearch_page_showing_the_tcaplusdb_prices_is_never_read() -> None:
+    (target,) = [
+        target
+        for target in shipped().providers[CloudProvider.TENCENT]
+        if target.url == "intl.cloud.tencent.com/pricing/"
+    ]
+
+    assert target.excluded("intl.cloud.tencent.com/pricing/es")
+    assert not target.excluded("intl.cloud.tencent.com/pricing/tcaplus")
+    assert not target.excluded("intl.cloud.tencent.com/pricing/cvm")
+
+
+def test_no_whole_site_listing_is_left_where_narrower_prefixes_hold_every_price() -> None:
+    config = shipped()
+    survey = ArchiveSurvey.model_validate(yaml.safe_load(PRICE_ARCHIVE_SURVEY_PATH.read_text(encoding="utf-8")))
+    providers = (CloudProvider.CTYUN, CloudProvider.VOLCENGINE)
+    surveyed = {
+        (row.provider, row.url, row.match, row.contains, row.kind)
+        for provider in providers
+        for row in survey.of(provider)
+    }
+    keys = {provider: [target.key() for target in config.providers[provider]] for provider in providers}
+
+    assert "prefix:www.ctyun.cn/~price" not in keys[CloudProvider.CTYUN]
+    assert "prefix:www.volcengine.com/~pric" not in keys[CloudProvider.VOLCENGINE]
+    assert "prefix:www.ctyun.cn/product/~price" in keys[CloudProvider.CTYUN]
+    assert {"prefix:www.volcengine.com/pricing~pric", "prefix:www.volcengine.com/docs/508/65935~pric"} <= set(
+        keys[CloudProvider.VOLCENGINE]
+    )
+    for provider in providers:
+        for target in config.providers[provider]:
+            assert (provider, target.url, target.match, target.contains, target.kind) in surveyed, target.key()
 
 
 def test_the_key_names_the_match_and_the_filter() -> None:

@@ -1,0 +1,99 @@
+)]}'
+{
+ "skus": [
+  {
+   "cloud_service_id": "6F81-5844-456A",
+   "category": "Compute Engine",
+   "skus": [
+    {
+     "sku_id": "2EE1-B98B-865B",
+     "description": "Commitment v1: N2 Cpu in Johannesburg for 1 Year",
+     "service_regions": [
+      "africa-south1"
+     ],
+     "prices": [
+      "0.021907 USD per 1 hour"
+     ]
+    },
+    {
+     "sku_id": "4F50-DBAD-D6C2",
+     "description": "Commitment v1: N2 Cpu in Johannesburg for 3 Years",
+     "service_regions": [
+      "africa-south1"
+     ],
+     "prices": [
+      "0.015648 USD per 1 hour"
+     ]
+    },
+    {
+     "sku_id": "C7D0-03F3-0599",
+     "description": "Commitment v1: C2D AMD Ram in Finland for 3 Year",
+     "service_regions": [
+      "europe-north1"
+     ],
+     "prices": [
+      "0.001961 USD per 1 gibibyte hour"
+     ]
+    },
+    {
+     "sku_id": "1B35-7EB3-EEE9",
+     "description": "Spot Preemptible E2 Custom Instance Core running in Iowa",
+     "service_regions": [
+      "na"
+     ],
+     "prices": [
+      "0.01374 USD per 1 hour"
+     ]
+    }
+   ]
+  },
+  {
+   "cloud_service_id": "C079-64FE-9109",
+   "category": "VMware Engine",
+   "skus": [
+    {
+     "sku_id": "DA9E-5280-2C7D",
+     "description": "Commitment - 3 years - dollar based VCF BYOL: VMware Engine VE2 Standard 112 Node for europe-west4",
+     "service_regions": [
+      "europe-west4"
+     ],
+     "prices": [
+      "0.004336 USD per 1 hour"
+     ]
+    }
+   ]
+  },
+  {
+   "cloud_service_id": "57D6-8E6B-2DE0",
+   "category": "Cloud Dataflow",
+   "skus": [
+    {
+     "sku_id": "A151-46E9-B512",
+     "description": "Commitment - dollar based v1: Cloud Dataflow Streaming CUD for 3 years",
+     "service_regions": [
+      "global"
+     ],
+     "prices": [
+      "0.006 USD per 1 hour"
+     ]
+    }
+   ]
+  },
+  {
+   "cloud_service_id": "8534-F08B-BEBD",
+   "category": "Cloud Domains",
+   "skus": [
+    {
+     "sku_id": "7FF6-38DF-A63D",
+     "description": "Commitment fee for domain with TLD .best",
+     "service_regions": [
+      "global"
+     ],
+     "prices": [
+      "1.6667 USD per 1 month"
+     ]
+    }
+   ]
+  }
+ ]
+}

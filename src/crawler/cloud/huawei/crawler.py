@@ -75,6 +75,8 @@ class HuaweiCloudCrawler(BaseCloudCrawler):
         TERMS (ClassVar[Dict[int, PriceTerm]]): The term of a subscription, by its months.
         MONTHS_PER_YEAR (ClassVar[int]): The months of a yearly subscription period.
         VCPUS (ClassVar[re.Pattern[str]]): The vCPUs of a written specification.
+        MEMORY_RATIO (ClassVar[re.Pattern[str]]): The memory per vCPU a specification code ends with, in GiB
+            (`large.4`).
         MEMORY (ClassVar[re.Pattern[str]]): The memory of a written specification.
         MB (ClassVar[str]): The megabyte unit of a memory.
         GIB_PRECISION (ClassVar[Decimal]): The precision of a memory, in GiB.
@@ -230,6 +232,7 @@ class HuaweiCloudCrawler(BaseCloudCrawler):
     }
     MONTHS_PER_YEAR: ClassVar[int] = 12
     VCPUS: ClassVar[re.Pattern[str]] = re.compile(r"vCPUs:(\d+)")
+    MEMORY_RATIO: ClassVar[re.Pattern[str]] = re.compile(r"\.(\d+)$")
     MEMORY: ClassVar[re.Pattern[str]] = re.compile(r"Memory:(\d+(?:\.\d+)?)\s*(MB|GB)", re.IGNORECASE)
     MB: ClassVar[str] = "MB"
     GIB_PRECISION: ClassVar[Decimal] = Decimal("0.001")
@@ -613,22 +616,34 @@ class HuaweiCloudCrawler(BaseCloudCrawler):
         self.logger.debug("The Huawei Cloud measure %r has no known unit: kept as other.", measure)
         return PriceUnit.OTHER, Decimal(1)
 
-    def _spec(self, description: str) -> Dict[str, RawValue]:
+    def _spec(self, description: str, spec: str) -> Dict[str, RawValue]:
         """Read the vCPUs and the memory of a resource from its written specification.
 
         Args:
             description (str): The specification, e.g. `Memory:196608MB` and `vCPUs:24CORE`, semicolon-separated.
+            spec (str): The specification code, e.g. `geminidb.redis.large.4`: a code ending with a number states
+                the memory per vCPU, in GiB.
 
         Returns:
-            Dict[str, RawValue]: Its `vcpu` and `memory_gib`, those stated.
+            Dict[str, RawValue]: Its `vcpu` and `memory_gib`, those stated. When the stated vCPUs disagree with the
+                memory per vCPU of the code (`vCPUs:1005CORE` for 2 GB at 4 GiB per vCPU), the code wins: the vCPUs
+                are the memory over that ratio.
         """
+        self.logger.debug("Reading the vCPUs and the memory of the specification %s.", spec)
         found: Dict[str, RawValue] = {}
         vcpus, memory = self.VCPUS.search(description), self.MEMORY.search(description)
         if vcpus is not None and int(vcpus[1]) > 0:
-            found["vcpu"] = int(vcpus[1])
+            found["vcpu"] = Decimal(vcpus[1])
         if memory is not None:
             size = Decimal(memory[1])
             found["memory_gib"] = (size / 1024 if memory[2].upper() == self.MB else size).quantize(self.GIB_PRECISION)
+        ratio = self.MEMORY_RATIO.search(spec)
+        stated, gib = found.get("vcpu"), found.get("memory_gib")
+        if ratio is not None and int(ratio[1]) > 0 and isinstance(stated, Decimal) and isinstance(gib, Decimal):
+            implied = (gib / int(ratio[1])).normalize()
+            if stated * int(ratio[1]) != gib:
+                self.logger.debug("The %s vCPUs of %s disagree with its code: %s vCPUs kept.", stated, spec, implied)
+                found["vcpu"] = implied
         return found
 
     def _plan_prices(
@@ -763,7 +778,7 @@ class HuaweiCloudCrawler(BaseCloudCrawler):
                 spec = str(resource.get(HuaweiPriceField.RESOURCE_SPEC_CODE) or "")
                 description = str(resource.get(HuaweiPriceField.PRODUCT_SPEC_SYS_DESC) or "")
                 sized = self.SIZED.search(resource_type) is not None
-                specs = self._spec(description)
+                specs = self._spec(description, spec)
                 base: Dict[str, RawValue] = {
                     "service": meta.get(self.SERVICE_META),
                     "family": meta.get(self.CATEGORY_META) or None,

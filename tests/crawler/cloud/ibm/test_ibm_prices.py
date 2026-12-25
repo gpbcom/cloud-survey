@@ -9,7 +9,14 @@ from scrapling.spiders import Request, Response
 
 from crawler.cloud.base import PriceItem
 from crawler.cloud.ibm.crawler import IBMCloudCrawler
-from models.cloud.enums import CloudProvider, PriceModel, PriceSourceStatus, PriceUnit
+from models.cloud.enums import (
+    CloudProvider,
+    PriceComponent,
+    PriceModel,
+    PriceSourceStatus,
+    PriceTerm,
+    PriceUnit,
+)
 from models.cloud.prices.facts.service_price import ServicePrice
 
 PricePage = Callable[[str, str, Dict[str, JsonValue]], Response]
@@ -19,6 +26,18 @@ PLAN: Dict[str, JsonValue] = {
     IBMCloudCrawler.SERVICE_NAME_META: "is.instance",
     IBMCloudCrawler.PLAN_META: "plan-bx3d",
     IBMCloudCrawler.PLAN_NAME_META: "bx3d-128x640",
+}
+INSTANCE_PLAN: Dict[str, JsonValue] = {
+    **PLAN,
+    IBMCloudCrawler.PLAN_META: "63914630-34db-4ca1-97da-996834114f6d",
+    IBMCloudCrawler.PLAN_NAME_META: "bxf-4x16",
+}
+RESERVATION_PLAN: Dict[str, JsonValue] = {
+    **PLAN,
+    IBMCloudCrawler.SERVICE_META: "IBM Cloud Reservations for VPC",
+    IBMCloudCrawler.SERVICE_NAME_META: "is.reservation",
+    IBMCloudCrawler.PLAN_META: "0229d6f4-aa2e-414d-bfa7-07ff100191c7",
+    IBMCloudCrawler.PLAN_NAME_META: "0229d6f4-aa2e-414d-bfa7-07ff100191c7",
 }
 
 
@@ -181,3 +200,133 @@ async def test_a_failure_keeps_the_catalog_unrecorded(crawler: IBMCloudCrawler) 
 )
 def test_the_charge_units(crawler: IBMCloudCrawler, charge: Dict[str, JsonValue], unit: PriceUnit) -> None:
     assert crawler._charge_unit(charge)[0] is unit
+
+
+@pytest.mark.parametrize(
+    ("charge", "unit", "factor"),
+    [
+        ({"charge_unit": "Terabyte-Hour", "charge_unit_name": "BLOCK_TERABYTE_HOURS"}, PriceUnit.GIB_HOUR, 1024),
+        (
+            {
+                "charge_unit": "10 Terabyte-Hours",
+                "charge_unit_name": "BLOCK_TEN_TERABYTE_HOURS",
+                "charge_unit_quantity": 10,
+            },
+            PriceUnit.GIB_HOUR,
+            10240,
+        ),
+        ({"charge_unit": "Terabyte-Hour", "charge_unit_name": "POWER_IAAS_VTL_CORE_HOUR"}, PriceUnit.GIB_HOUR, 1024),
+        ({"charge_unit": "TERABYTE_MONTHS", "charge_unit_name": "TERABYTE_MONTHS"}, PriceUnit.GIB_MONTH, 1024),
+        (
+            {
+                "charge_unit": "Terabyte-transmitted",
+                "charge_unit_name": "TERABYTE_TRANSMITTED_AWS_INTERNET_DATA_TRANSFER",
+            },
+            PriceUnit.GIB,
+            1024,
+        ),
+        (
+            {
+                "charge_unit": "Capacity Unit-Hour",
+                "charge_unit_name": "CAPACITY_UNIT_HOURS",
+                "charge_unit_quantity": 50,
+            },
+            PriceUnit.UNIT_HOUR,
+            50,
+        ),
+        (
+            {"charge_unit": "Thousand Capacity Unit Hours", "charge_unit_name": "THOUSAND_CAPACITY_UNIT_HOURS"},
+            PriceUnit.UNIT_HOUR,
+            1000,
+        ),
+        (
+            {"charge_unit": "API Call", "charge_unit_name": "API_CALL_HOURS", "charge_unit_quantity": 1000},
+            PriceUnit.REQUEST,
+            1000,
+        ),
+        (
+            {"charge_unit": "Hundred Thousand API Calls", "charge_unit_name": "HUNDRED_THOUSAND_API_CALLS"},
+            PriceUnit.REQUEST,
+            100_000,
+        ),
+        ({"charge_unit": "Million Request Event", "charge_unit_name": "MILLION_EVENTS"}, PriceUnit.REQUEST, 1_000_000),
+        (
+            {"charge_unit": "Instance-Hour", "charge_unit_name": "HOST_FORTYEIGHT_ONEHUNDREDNINETYTWO_FLEX"},
+            PriceUnit.HOUR,
+            1,
+        ),
+    ],
+)
+def test_the_charge_units_and_their_scale(
+    crawler: IBMCloudCrawler, charge: Dict[str, JsonValue], unit: PriceUnit, factor: int
+) -> None:
+    assert crawler._charge_unit(charge) == (unit, Decimal(factor))
+
+
+async def test_an_instance_plan_states_its_spot_burstable_and_licence_parts(
+    crawler: IBMCloudCrawler, price_page: PricePage
+) -> None:
+    found = prices(await read(crawler, price_page("https://pricing", "ibm-instance-pricing.json", INSTANCE_PLAN)))
+
+    plan = "63914630-34db-4ca1-97da-996834114f6d@us-east"
+    instance = found[f"{plan}/part-is.instance-hours-bxf-4x16/0"]
+    assert (instance.model, instance.price, instance.vcpu, instance.memory_gib) == (
+        PriceModel.ON_DEMAND,
+        Decimal("0.193"),
+        Decimal(4),
+        Decimal(16),
+    )
+    assert ServicePrice.COMPONENT_KEY not in instance.attributes
+    spot = found[f"{plan}/part-is.spot-bxf-4x16/0"]
+    assert (spot.model, spot.price, spot.instance_type) == (PriceModel.SPOT, Decimal("0.048167"), "bxf-4x16")
+    burstable = found[f"{plan}/part-is.burstable50-bxf-4x16/0"]
+    assert (burstable.model, burstable.instance_type, burstable.vcpu, burstable.memory_gib) == (
+        PriceModel.ON_DEMAND,
+        "bxf-4x16 (50% vCPU)",
+        Decimal(2),
+        Decimal(16),
+    )
+    assert (burstable.attributes["vcpu_percentage"], burstable.attributes["burst_vcpu"]) == (50, 4)
+    for licence in ("part-is.redhatOS/0", "part-is.suseOS/2", "part-is.windowsOS-BYOL/0"):
+        assert found[f"{plan}/{licence}"].attributes[ServicePrice.COMPONENT_KEY] == PriceComponent.LICENCE
+    on_demand = [
+        price
+        for price in found.values()
+        if price.model is PriceModel.ON_DEMAND
+        and price.unit is PriceUnit.HOUR
+        and ServicePrice.COMPONENT_KEY not in price.attributes
+        and (price.vcpu or 0) >= 4
+        and (price.memory_gib or 0) >= 16
+    ]
+    assert min(on_demand, key=lambda price: price.price or 0) is instance
+
+
+async def test_a_reservation_plan_states_its_commitment_terms(crawler: IBMCloudCrawler, price_page: PricePage) -> None:
+    found = prices(await read(crawler, price_page("https://pricing", "ibm-reservation-pricing.json", RESERVATION_PLAN)))
+
+    plan = "0229d6f4-aa2e-414d-bfa7-07ff100191c7@us-east/part-is.reservation-hours-bx3d-4x20"
+    hourly, one_year, three_years = (found[f"{plan}-{term}/0"] for term in ("hourly", "one-year", "three-year"))
+    assert (hourly.model, hourly.term) == (PriceModel.ON_DEMAND, PriceTerm.NONE)
+    assert (one_year.model, one_year.term) == (PriceModel.RESERVED, PriceTerm.ONE_YEAR)
+    assert (three_years.model, three_years.term) == (PriceModel.RESERVED, PriceTerm.THREE_YEARS)
+
+
+@pytest.mark.parametrize(
+    ("name", "licence"),
+    [
+        ("REDHAT_VCPU_HOURS", True),
+        ("SUSESAP_INSTANCE_HOURS", True),
+        ("MSSQL_CORE_HOURS", True),
+        ("WINDWS_VCPU_HOURS_BYOL", True),
+        ("POWER_IAAS_RHEL_SAP_CORE_HOUR", True),
+        ("PPCAAS_IBMI_TIER_OS_P10_CORE_HOUR", True),
+        ("ESXIOS", True),
+        ("VEEAM_LICENSES", True),
+        ("INSTANCE_HOURS_MULTI_TENANT", False),
+        ("HOST_VCPU_HOURS", False),
+        ("HIGHEND_PROCESSOR_ANYOS_CORE_HOUR", False),
+        ("INSTANCE_MULTI_TENANT_SPOT", False),
+    ],
+)
+def test_the_licence_parts_are_told_by_their_charge_name(crawler: IBMCloudCrawler, name: str, licence: bool) -> None:
+    assert crawler._is_licence(name) is licence

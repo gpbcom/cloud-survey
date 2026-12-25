@@ -26,7 +26,7 @@ from crawler.cloud.gcp.enums import (
 )
 from crawler.enums import HtmlAttribute, TextEncoding
 from crawler.exception import CatalogueFormatError
-from models.cloud.enums import DateCaveat, FreeTierKind, PriceModel, PriceSourceKind, PriceUnit
+from models.cloud.enums import DateCaveat, FreeTierKind, PriceModel, PriceSourceKind, PriceTerm, PriceUnit
 from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
@@ -70,6 +70,16 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
         NO_PRICE_TIER (ClassVar[str]): The tier part of the key of a SKU without price.
         PRICE_UNITS (ClassVar[Dict[GcpPriceUnit, Tuple[PriceUnit, Decimal]]]): The normalized unit of a written unit,
             and the normalized units in one.
+        POD_CPU (ClassVar[re.Pattern[str]]): The descriptions of the SKUs pricing the CPU of a pod per hour, in
+            vCPUs or in thousandths of one (`Autopilot Arm Pod CPU`, `Autopilot Pod mCPU Requests`).
+        MILLI (ClassVar[Decimal]): The thousandths of a vCPU in one (an mCPU price is written per 1,000 hours).
+        SPOT_SKU (ClassVar[re.Pattern[str]]): The descriptions of the spot SKUs (`Spot Preemptible E2 Instance Core
+            running in Iowa`, `Autopilot Spot Pod Memory Requests`, `Tpu-v2 Preemptible Accelerator`).
+        COMMITMENT_SKU (ClassVar[re.Pattern[str]]): The descriptions of the committed use SKUs (`Commitment v1: N2 Cpu
+            in Americas for 1 Year`, `Commitment: ...`, `Commitment - 3 years - dollar based ...`, `Prepay Commitment
+            - ...`), not the `Commitment fee for domain ...` monthly fees of Cloud Domains.
+        COMMITMENT_TERM (ClassVar[re.Pattern[str]]): The term a committed use SKU states (`for 3 Years`, `- 1 year -`).
+        COMMITMENT_TERMS (ClassVar[Dict[str, PriceTerm]]): The term of each number of years stated.
         GLOBAL_REGION (ClassVar[str]): The region of a SKU without region.
         MULTI_REGION (ClassVar[str]): The region of a SKU of several regions (listed in its attributes).
         FREE_URL (ClassVar[str]): The free features page: the Free Trial credit, the Free Tier usage limits and the
@@ -104,7 +114,10 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
         In price mode it reads the SKU search behind the public SKUs page (`PRICES_URL`, no Billing API key), page
         by page (`pageToken`): every SKU of every service, its prices written out, one per tier of the monthly
         usage of an account (`for 0 gibibyte to 5 gibibyte`). The search is one source, recorded once its last page
-        is read.
+        is read. A committed use SKU (`COMMITMENT_SKU`) is a commitment price, its term read from its description
+        (none when it states none), and a spot or preemptible SKU (`SPOT_SKU`) a spot price. A commitment keeps the
+        unit the search writes (per hour while committed, as the AWS reservations and the savings plans are stored),
+        never turned into a price for its whole term.
         The free offers are read from the free features page (`FREE_URL`), a source of its own: the Free Trial
         credit ($300 for 90 days), one always-free offer per line of the Free Tier usage limits table (e.g. `1 TiB
         of querying per month` for BigQuery, one per product when its limits are not a list), and one trial per
@@ -172,6 +185,16 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
         GcpPriceUnit.GIBIBYTE_SECOND: (PriceUnit.GIB_SECOND, Decimal(1)),
         GcpPriceUnit.TEBIBYTE_MONTH: (PriceUnit.GIB_MONTH, Decimal(1024)),
         GcpPriceUnit.COUNT: (PriceUnit.REQUEST, Decimal(1)),
+    }
+    POD_CPU: ClassVar[re.Pattern[str]] = re.compile(r"\bPod (?P<milli>m)?CPU\b")
+    MILLI: ClassVar[Decimal] = Decimal(1000)
+    SPOT_SKU: ClassVar[re.Pattern[str]] = re.compile(r"\b(?:spot|preemptible)\b", re.IGNORECASE)
+    COMMITMENT_SKU: ClassVar[re.Pattern[str]] = re.compile(r"^(?:(?:Prepay|Postpay) )?Commitment(?: v1:|:| - )")
+    COMMITMENT_TERM: ClassVar[re.Pattern[str]] = re.compile(r"\b(\d+)[ -]years?\b", re.IGNORECASE)
+    COMMITMENT_TERMS: ClassVar[Dict[str, PriceTerm]] = {
+        "1": PriceTerm.ONE_YEAR,
+        "3": PriceTerm.THREE_YEARS,
+        "5": PriceTerm.FIVE_YEARS,
     }
     GLOBAL_REGION: ClassVar[str] = "global"
     MULTI_REGION: ClassVar[str] = "multi-region"
@@ -261,26 +284,6 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
             self.logger.debug("No dated release note in %s.", response.url)
             return None
         return min(dates)
-
-    async def _launch_source(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
-        """Read the launch of a product from the earliest note of its release notes (archive first).
-
-        Args:
-            product (CloudProduct): The product, undated.
-
-        Returns:
-            Optional[Tuple[datetime, DateCaveat]]: The launch and its caveat, `None` when the product has no
-                readable release notes.
-        """
-        self.logger.debug("Dating the %s product %r from its release notes.", self.name, product.name)
-        for page in self._release_notes_pages(product.url):
-            response = await self._fetch_launch_page(page)
-            launched = self._earliest_note(response) if response is not None else None
-            if launched is not None:
-                self.logger.debug("The %s product %r is dated from %s.", self.name, product.name, page)
-                return self._announced(launched)
-        self.logger.debug("No readable release note dates the %s product %r.", self.name, product.name)
-        return None
 
     def _url_key(self, url: str) -> str:
         """Compare the documentation links (`docs.cloud.google.com`) as product site links.
@@ -529,6 +532,24 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
             self.logger.debug("The Google Cloud price unit %r has no known unit: kept as other.", unit)
             return PriceUnit.OTHER, Decimal(1)
 
+    def _sku_unit(self, description: JsonValue, unit: PriceUnit, factor: Decimal) -> Tuple[PriceUnit, Decimal]:
+        """Price the CPU of a pod per vCPU hour rather than per hour of the SKU.
+
+        Args:
+            description (JsonValue): The description of the SKU, e.g. `Autopilot Pod mCPU Requests (us-central1)`.
+            unit (PriceUnit): The unit its price is written per.
+            factor (Decimal): The normalized units in one written unit.
+
+        Returns:
+            Tuple[PriceUnit, Decimal]: A vCPU hour for an hourly pod CPU SKU (a thousandth of one per mCPU hour), else
+                the unit and factor as written.
+        """
+        self.logger.debug("Read the unit of the Google Cloud SKU %r.", description)
+        found = self.POD_CPU.search(description) if isinstance(description, str) else None
+        if found is None or unit is not PriceUnit.HOUR:
+            return unit, factor
+        return PriceUnit.VCPU_HOUR, factor / self.MILLI if found["milli"] else factor
+
     def _tier_key(self, sku: Dict[str, JsonValue], tier: str, seen: Dict[str, int]) -> str:
         """Name a tier of a SKU by where it starts, not by its rank in the SKU's list of prices.
 
@@ -545,6 +566,30 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
         seen[key] = count + 1
         return key if not count else f"{key}#{count}"
 
+    def _sku_model(self, description: JsonValue, free: bool) -> Tuple[PriceModel, PriceTerm]:
+        """Tell how a SKU is charged from its description.
+
+        Args:
+            description (JsonValue): The description of the SKU, e.g. `Commitment v1: N2 Cpu in Americas for 1 Year`.
+            free (bool): Whether its price is free (zero, or written `(Free)`).
+
+        Returns:
+            Tuple[PriceModel, PriceTerm]: Free, a commitment with the term it states, spot, else on demand (without
+                term but for a commitment).
+        """
+        text = description if isinstance(description, str) else ""
+        if free:
+            return PriceModel.FREE, PriceTerm.NONE
+        if self.COMMITMENT_SKU.match(text):
+            stated = self.COMMITMENT_TERM.search(text)
+            term = self.COMMITMENT_TERMS.get(stated[1], PriceTerm.NONE) if stated else PriceTerm.NONE
+            if term is PriceTerm.NONE:
+                self.logger.debug("The Google Cloud commitment %r states no known term.", text)
+            return PriceModel.COMMITMENT, term
+        if self.SPOT_SKU.search(text):
+            return PriceModel.SPOT, PriceTerm.NONE
+        return PriceModel.ON_DEMAND, PriceTerm.NONE
+
     def _sku_prices(self, service: Dict[str, JsonValue], sku: Dict[str, JsonValue]) -> Iterator[ServicePrice]:
         """Read the prices of a SKU, one per tier.
 
@@ -554,7 +599,8 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
 
         Yields:
             ServicePrice: One price per written price (a tier of the daily or monthly usage of an account or a
-                project, its unit, period and scope in its attributes), a SKU without price as not public.
+                project, its unit, period and scope in its attributes, its model and term read from its
+                description), a SKU without price as not public.
         """
         regions = sku.get(GcpSkuField.SERVICE_REGIONS)
         regions = [region for region in regions if isinstance(region, str)] if isinstance(regions, list) else []
@@ -585,7 +631,7 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
             if match is None:
                 self.logger.warning("The Google Cloud price %r of %s is unreadable.", text, sku.get(GcpSkuField.SKU_ID))
                 continue
-            unit, factor = self._written_unit(match["unit"])
+            unit, factor = self._sku_unit(sku.get(GcpSkuField.DESCRIPTION), *self._written_unit(match["unit"]))
             price = Decimal(match["price"].replace(",", ""))
             tier_unit = (match["end_unit"] or match["start_unit"] or "").strip()
             tier: Dict[str, JsonValue] = {
@@ -598,6 +644,7 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
                 if value
             }
             start = format(Decimal(match["start"].replace(",", "")).normalize(), "f") if match["start"] else "0"
+            model, term = self._sku_model(sku.get(GcpSkuField.DESCRIPTION), price == 0 or bool(match["free"]))
             fields: Dict[str, RawValue] = {
                 "sku_key": self._tier_key(sku, f"{start}/{match['period']}" if match["period"] else start, seen),
                 "service": service.get(GcpSkuField.CATEGORY),
@@ -614,7 +661,8 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
                 "unit_factor": factor * Decimal((match["quantity"] or "1").replace(",", "")),
                 "price": price,
                 "currency": match["currency"],
-                "model": PriceModel.FREE if price == 0 or match["free"] else PriceModel.ON_DEMAND,
+                "model": model,
+                "term": term,
                 "tier_start": Decimal(match["start"].replace(",", "")) if match["start"] else Decimal(0),
                 "tier_end": Decimal(match["end"].replace(",", "")) if match["end"] else None,
                 "source_url": self.PRICES_URL,
@@ -708,6 +756,26 @@ class GoogleCloudPlatformCrawler(BaseCloudCrawler):
             return
         self._record_price_source(self.FREE_URL, len(offers))
         self.logger.info("The Google Cloud free features page is read: %d free offers.", len(offers))
+
+    async def _launch_source(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
+        """Read the launch of a product from the earliest note of its release notes (archive first).
+
+        Args:
+            product (CloudProduct): The product, undated.
+
+        Returns:
+            Optional[Tuple[datetime, DateCaveat]]: The launch and its caveat, `None` when the product has no
+                readable release notes.
+        """
+        self.logger.debug("Dating the %s product %r from its release notes.", self.name, product.name)
+        for page in self._release_notes_pages(product.url):
+            response = await self._fetch_launch_page(page)
+            launched = self._earliest_note(response) if response is not None else None
+            if launched is not None:
+                self.logger.debug("The %s product %r is dated from %s.", self.name, product.name, page)
+                return self._announced(launched)
+        self.logger.debug("No readable release note dates the %s product %r.", self.name, product.name)
+        return None
 
     async def _price_requests(self) -> AsyncGenerator[Request]:
         """Request the first page of the SKU search, every SKU in dollars, then the free features page.

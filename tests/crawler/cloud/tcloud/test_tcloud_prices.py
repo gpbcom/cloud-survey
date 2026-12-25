@@ -9,7 +9,7 @@ from scrapling.spiders import Request, Response
 
 from crawler.cloud.base import PriceItem
 from crawler.cloud.tcloud.crawler import TCloudPublicCrawler
-from models.cloud.enums import CloudProvider, PriceModel, PriceSourceStatus, PriceTerm, PriceUnit
+from models.cloud.enums import CloudProvider, PriceComponent, PriceModel, PriceSourceStatus, PriceTerm, PriceUnit
 from models.cloud.prices.facts.service_price import ServicePrice
 
 PricePage = Callable[[str, str, Dict[str, JsonValue]], Response]
@@ -99,3 +99,29 @@ async def test_a_flavor_has_its_hardware(pages: List[Union[PriceItem, Request]])
 
 async def test_a_storage_record_is_per_gib_month(pages: List[Union[PriceItem, Request]]) -> None:
     assert prices(pages)["OTC_OBCBRCRR_OUTB"].unit is PriceUnit.GIB_MONTH
+
+
+async def test_a_reservation_record_is_a_monthly_reserved_price(pages: List[Union[PriceItem, Request]]) -> None:
+    found = prices(pages)
+    reserved = found["OTC_DWS_M3XLARGE_R12"]
+
+    assert (reserved.price, reserved.unit, reserved.model, reserved.term) == (
+        Decimal(237),
+        PriceUnit.MONTH,
+        PriceModel.RESERVED,
+        PriceTerm.ONE_YEAR,
+    )
+    assert (found["OTC_DWS_M3XLarge"].model, found["OTC_DWS_M3XLarge"].unit) == (PriceModel.ON_DEMAND, PriceUnit.HOUR)
+
+
+@pytest.mark.parametrize(
+    ("key", "component"),
+    [("OTC_M4_16XL8_MRS", PriceComponent.FEE), ("OTC_DEH_LIC_WI", PriceComponent.LICENCE)],
+)
+async def test_a_part_of_an_offer_is_tagged_as_its_component(
+    pages: List[Union[PriceItem, Request]], key: str, component: PriceComponent
+) -> None:
+    found = prices(pages)
+
+    assert found[key].attributes[ServicePrice.COMPONENT_KEY] == component
+    assert ServicePrice.COMPONENT_KEY not in found["OTC_DWS_M3XLarge"].attributes

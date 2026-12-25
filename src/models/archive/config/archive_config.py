@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from typing import Dict, List
+from typing import ClassVar, Dict, List, Tuple
 
 # Third Party Imports.
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationInfo, field_validator
 
 # First Party Imports.
 from models.archive.config.archive_target import ArchiveTarget
@@ -18,11 +18,15 @@ class ArchiveConfig(BaseModel):
     """Where the past prices of each provider may be archived, read from `conf/prices/archive.yaml`.
 
     Attributes:
+        NAMES (ClassVar[Dict[str, Tuple[str, str]]]): What each list of lower-case names holds, and the format of a
+            name, for its errors.
         cdx_url (str): The capture index (CDX) API of the Internet Archive.
         request_delay_ms (int): The wait between two requests to the archive.
         retry_wait_s (int): The wait before asking again after the archive answered it is busy (HTTP 429 or 5xx).
         max_retries (int): How many times a busy answer is asked again.
         max_urls (int): The most distinct URLs listed for a prefix target.
+        asset_extensions (List[str]): The file extensions (lower case, without dot) of the static assets a `page`
+            prefix lists (scripts, styles, fonts, images, source maps): never holding prices, they are not read.
         sample (int): The URLs of a prefix target kept as examples in the survey.
         aws_offers_url (str): The offer index of the AWS Price List archive, whose offers list their versions.
         aws_key_offers (List[str]): The AWS offers shown one by one in the document (the others are summed up).
@@ -60,6 +64,11 @@ class ArchiveConfig(BaseModel):
         providers (Dict[CloudProvider, List[ArchiveTarget]]): The targets of each provider.
     """
 
+    NAMES: ClassVar[Dict[str, Tuple[str, str]]] = {
+        "source_free_parameters": ("free query parameter", "a lower-case name"),
+        "asset_extensions": ("asset extension", "a lower-case extension without dot"),
+    }
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     cdx_url: str = Field(
@@ -69,6 +78,7 @@ class ArchiveConfig(BaseModel):
     retry_wait_s: int = Field(default=45, ge=1, le=600, description="The wait before asking again.")
     max_retries: int = Field(default=4, ge=0, le=10, description="How many times a busy answer is asked again.")
     max_urls: int = Field(default=1000, ge=1, le=100000, description="The most URLs listed for a prefix.")
+    asset_extensions: List[str] = Field(default_factory=list, description="The extensions of the assets never read.")
     sample: int = Field(default=10, ge=0, le=100, description="The URLs of a prefix kept as examples.")
     aws_offers_url: str = Field(
         default="https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/index.json",
@@ -122,27 +132,29 @@ class ArchiveConfig(BaseModel):
                     raise InvalidArchiveValueError("first page values", repr(starts), "a list of values")
         return value
 
-    @field_validator("source_free_parameters", mode="before")
-    def validate_source_free_parameters(cls, value: JsonValue) -> JsonValue:
-        """Validate the raw free query parameters: lower case, each once.
+    @field_validator("source_free_parameters", "asset_extensions", mode="before")
+    def validate_names(cls, value: JsonValue, info: ValidationInfo) -> JsonValue:
+        """Validate a raw list of names (free query parameters, asset extensions): lower case, no dot, each once.
 
         Args:
-            value (JsonValue): The raw parameter names.
+            value (JsonValue): The raw names.
+            info (ValidationInfo): The field validated (what the names are, see `NAMES`).
 
         Returns:
             JsonValue: The names (checked by pydantic afterwards).
 
         Raises:
-            InvalidArchiveValueError: If a name is not in lower case.
+            InvalidArchiveValueError: If a name is not in lower case or holds a dot.
             DuplicateArchiveEntryError: If a name is listed twice.
         """
+        kind, expected = cls.NAMES[str(info.field_name)]
         if isinstance(value, list):
             seen: List[str] = []
             for name in value:
-                if isinstance(name, str) and name != name.lower():
-                    raise InvalidArchiveValueError("free query parameter", name, "a lower-case name")
+                if isinstance(name, str) and (name != name.lower() or "." in name):
+                    raise InvalidArchiveValueError(kind, name, expected)
                 if str(name) in seen:
-                    raise DuplicateArchiveEntryError("free query parameter", str(name))
+                    raise DuplicateArchiveEntryError(kind, str(name))
                 seen.append(str(name))
         return value
 

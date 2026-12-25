@@ -32,18 +32,18 @@ from models.cloud.products.catalogue import CloudCatalogue
 from models.cloud.products.product import CloudProduct
 from models.cloud.software.marketplace import CloudMarketplace
 from models.cloud.software.marketplace_software import MarketplaceSoftware
-from models.companies.companies_catalog import CompaniesCatalog
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.concepts.financial_concepts import FinancialConcepts
 from models.companies.enums import CompanyFeed
 from models.companies.figures.reported_figures import ReportedFigures
 from models.companies.patents.patent_window import PatentWindow
-from models.configuration.llm.llm_settings import LLMSettings
+from models.configuration.llm.settings import LLMSettings
 from models.drivers.collectors.collector_catalog import CollectorCatalog
 from models.drivers.enums import MetricSource
 from models.history.chronology import Chronology
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
 from models.markets.enums import MarketFeed
-from models.markets.markets_catalog import MarketsCatalog
 from models.stats.market_report import MarketReport
 from models.stats.market_statistics import MarketStatistics
 from models.storage.crawl_summary import CrawlSummary
@@ -149,8 +149,7 @@ class CatalogueRunner:
             valid = raw.isdigit() and int(raw) > 0
             if raw and not valid:
                 self.logger.warning(
-                    "%s=%r is not a positive number: %d providers "  # noqa: E501
-                    "are crawled at the same time.",
+                    "%s=%r is not a positive number: %d providers are crawled at the same time.",
                     self.CONCURRENCY_VARIABLE,
                     raw,
                     self.DEFAULT_CONCURRENCY,
@@ -245,8 +244,7 @@ class CatalogueRunner:
         connections = self.storage.settings.pool_size + self.storage.settings.max_overflow
         if min(self.concurrency, len(targets)) + 1 > connections:
             self.logger.warning(
-                "%d crawls at the same time need more connections "  # noqa: E501
-                "than the %d of the storage pool: they will wait.",
+                "%d crawls at the same time need more connections than the %d of the storage pool: they will wait.",
                 self.concurrency,
                 connections,
             )
@@ -373,8 +371,7 @@ class CatalogueRunner:
             self.logger.warning("The language model tasks after the %s crawl stopped: %s", provider.value, e)
             return
         self.logger.info(
-            "After the %s crawl, the language model translated %d labels, "  # noqa: E501
-            "categorized %d items, matched %d services.",
+            "After the %s crawl, the language model translated %d labels, categorized %d items, matched %d services.",
             provider.value,
             translated,
             classified,

@@ -10,11 +10,13 @@ from typing import ClassVar, List, Optional, Sequence, Tuple, Union
 # Third Party Imports.
 from sqlalchemy import Table, text
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 # First Party Imports.
 from storage.engine.database import Database
 from storage.exception import StorageWriteError
 from storage.internals.locks.advisory_lock_parameters import AdvisoryLockParameters
+from storage.repositories.prices.internals.merges.guard_parameters import GuardParameters
 from storage.repositories.prices.internals.merges.merge_parameters import MergeParameters
 from storage.repositories.prices.internals.merges.run_parameters import RunParameters
 
@@ -31,6 +33,11 @@ class StagedMerge:
         CLOSE_CHANGED (ClassVar[str]): Closes the current rows whose fingerprint changed (`{table}`, `{stage}`,
             `{key}`).
         CLOSE_MISSING (ClassVar[str]): Closes the current rows of the sources read whole the crawl no longer found.
+        GUARD_ROWS (ClassVar[int]): The current rows a source read whole holds at least for the guard to keep them.
+        GUARD_SHARE (ClassVar[Decimal]): The share of its current rows such a source must give again for the
+            others to be closed (a tenth).
+        GUARDED (ClassVar[str]): Lists the sources read whole that gave fewer than that share of their current
+            rows (`{table}`, `{stage}`, `{key}`), with the rows they hold and the rows found.
         INSERT (ClassVar[str]): Inserts the new and changed rows (`{names}`, and `{staged}` prefixed by the stage).
         CLEAR (ClassVar[str]): Removes the staged rows of a crawl (`{stage}`).
         database (Database): The open database.
@@ -52,6 +59,10 @@ class StagedMerge:
         - A row a person wrote or changed (`edited`, origin `user`) is never closed nor replaced by a crawl, and a
           row a person closed (its latest row closed and `edited`) is not opened again by a crawl.
         - Two merges of a provider never run at once (a transaction advisory lock).
+        - A source read whole that gave almost none of its rows (fewer than `GUARD_SHARE` of at least `GUARD_ROWS`
+          current ones) keeps them all, with a warning: a page or a file whose layout changed reads as empty
+          while its prices are still offered (cloud.ru's tariff documents, 2026-12-22). A source holding fewer
+          rows, or giving back a larger part of them, closes what it no longer lists.
     """
 
     LOCK_KIND: ClassVar[int] = 7
@@ -67,6 +78,16 @@ class StagedMerge:
         "WHERE t.provider = :provider AND t.valid_to IS NULL AND NOT t.edited AND t.origin = 'crawler' "
         "AND t.source_url = ANY(:sources) "
         "AND NOT EXISTS (SELECT 1 FROM {stage} AS s WHERE s.run_id = :run AND s.{key} = t.{key})"
+    )
+    GUARD_ROWS: ClassVar[int] = 5
+    GUARD_SHARE: ClassVar[Decimal] = Decimal("0.1")
+    GUARDED: ClassVar[str] = (
+        "SELECT t.source_url, count(*) AS held, coalesce(max(s.found), 0) AS found FROM {table} AS t "
+        "LEFT JOIN (SELECT source_url, count(DISTINCT {key}) AS found FROM {stage} WHERE run_id = :run "
+        "GROUP BY source_url) AS s ON s.source_url = t.source_url "
+        "WHERE t.provider = :provider AND t.valid_to IS NULL AND NOT t.edited AND t.origin = 'crawler' "
+        "AND t.source_url = ANY(:sources) GROUP BY t.source_url "
+        "HAVING count(*) >= :rows AND coalesce(max(s.found), 0) < count(*) * CAST(:share AS numeric)"
     )
     INSERT: ClassVar[str] = (
         "INSERT INTO {table} ({names}) SELECT DISTINCT ON (s.{key}) {staged} FROM {stage} AS s "
@@ -126,6 +147,33 @@ class StagedMerge:
         self.logger.debug("Merge lock of %s: (%d, %d).", provider, self.LOCK_KIND, signed)
         return signed
 
+    async def _closable(self, connection: AsyncConnection, parameters: MergeParameters) -> List[str]:
+        """Get the sources read whole whose missing rows may be closed: all but those found almost empty.
+
+        Args:
+            connection (AsyncConnection): The connection of the merge, in its transaction.
+            parameters (MergeParameters): The parameters of the merge.
+
+        Returns:
+            List[str]: The sources read whole, less those that gave fewer than `GUARD_SHARE` of at least
+                `GUARD_ROWS` current rows.
+        """
+        self.logger.debug("Checking the %d sources read whole of %s.", len(parameters["sources"]), parameters["run"])
+        guard = GuardParameters(**parameters, rows=self.GUARD_ROWS, share=self.GUARD_SHARE)
+        statement = text(self.GUARDED.format(table=self.table.name, stage=self.stage.name, key=self.key))
+        guarded = (await connection.execute(statement, guard)).all()
+        for source, held, found in guarded:
+            self.logger.warning(
+                "The %s crawl %s found %d of the %d current rows of %s: they are kept (its layout may have changed).",
+                self.label,
+                parameters["run"],
+                found,
+                held,
+                source,
+            )
+        kept = {source for source, _, _ in guarded}
+        return [source for source in parameters["sources"] if source not in kept]
+
     ############################
     # Publicly Exposed Methods #
     ############################
@@ -168,7 +216,8 @@ class StagedMerge:
             run_id (str): The crawl.
             provider (str): Its provider.
             sources (Sequence[str]): The sources the crawl read whole: only their rows it missed are closed (the
-                rows of a source unchanged since its last read, or not readable, are kept).
+                rows of a source unchanged since its last read, or not readable, are kept, and those of a source
+                that gave almost none of them too).
 
         Returns:
             Tuple[int, int]: The rows closed, then the rows inserted.
@@ -189,9 +238,11 @@ class StagedMerge:
                     text(self.LOCK),
                     AdvisoryLockParameters(kind=self.LOCK_KIND, key=self._lock_key(provider)),
                 )
+                closable = await self._closable(connection, parameters) if sources else []
                 closed = (await connection.execute(close_changed, parameters)).rowcount
-                if sources:
-                    closed += (await connection.execute(close_missing, parameters)).rowcount
+                if closable:
+                    missing = MergeParameters(run=run_id, provider=provider, sources=closable)
+                    closed += (await connection.execute(close_missing, missing)).rowcount
                 inserted = (await connection.execute(insert, parameters)).rowcount
                 await connection.execute(text(self.CLEAR.format(stage=stage)), RunParameters(run=run_id))
         except SQLAlchemyError as e:

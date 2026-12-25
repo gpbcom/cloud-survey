@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 # Standard Library Imports.
+import re
 from datetime import date
-from typing import ClassVar, Optional, Tuple
+from typing import ClassVar, List, Optional, Tuple
 
 # Third Party Imports.
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationInfo, field_validator
@@ -28,6 +29,9 @@ class ArchiveTarget(BaseModel):
             after it, or replaced by an official archive), `None` for every capture.
         whole (bool): For a `source` target, whether one capture of it lists every price of its services and regions:
             the archived rows a complete capture no longer lists then end at its day (delisted).
+        exclude (List[str]): For a prefix target, the regular expressions (lower case) of the page keys never read
+            among those listed (lower-case URL without scheme nor `www.`, e.g. `/price/product/js/`): pages
+            that hold no price, or another page's prices.
 
     Notes:
         A `source` target may name the URL of a `page` target: the page is then read twice, once by the page
@@ -46,6 +50,7 @@ class ArchiveTarget(BaseModel):
     service: Optional[str] = Field(default=None, min_length=2, max_length=120, description="The service priced.")
     contains: Optional[str] = Field(default=None, min_length=2, max_length=60, description="The text the URLs contain.")
     whole: bool = Field(default=False, description="Whether one capture lists every price of its services.")
+    exclude: List[str] = Field(default_factory=list, description="The patterns of the page keys never read.")
 
     @field_validator("url", mode="before")
     def validate_url(cls, value: JsonValue) -> JsonValue:
@@ -99,9 +104,46 @@ class ArchiveTarget(BaseModel):
             raise InvalidArchiveValueError("completeness flag", str(value), "a `source` target")
         return value
 
+    @field_validator("exclude", mode="before")
+    def validate_exclude(cls, value: JsonValue, info: ValidationInfo) -> JsonValue:
+        """Validate the raw patterns of the excluded pages: lower-case regular expressions of a prefix target.
+
+        Args:
+            value (JsonValue): The raw patterns.
+            info (ValidationInfo): The fields validated before them (the match).
+
+        Returns:
+            JsonValue: The patterns (checked by pydantic afterwards).
+
+        Raises:
+            InvalidArchiveValueError: If an exact target excludes pages, or a pattern is not a lower-case regular
+                expression (the page keys are lower case: an upper-case letter would never match).
+        """
+        if isinstance(value, list) and value and info.data.get("match") is ArchiveMatch.EXACT:
+            raise InvalidArchiveValueError("page exclusion", str(value), "a `prefix` target")
+        for pattern in value if isinstance(value, list) else []:
+            if isinstance(pattern, str) and pattern != pattern.lower():
+                raise InvalidArchiveValueError("page key pattern", pattern, "a lower-case pattern")
+            try:
+                re.compile(str(pattern))
+            except re.error as e:
+                raise InvalidArchiveValueError("page key pattern", str(pattern), "a regular expression") from e
+        return value
+
     ############################
     # Publicly Exposed Methods #
     ############################
+
+    def excluded(self, page: str) -> bool:
+        """Tell whether a page listed under the target is never read.
+
+        Args:
+            page (str): The page key (lower-case URL without scheme nor `www.`).
+
+        Returns:
+            bool: Whether one of the `exclude` patterns finds it.
+        """
+        return any(re.search(pattern, page) for pattern in self.exclude)
 
     def key(self) -> str:
         """Name the target.

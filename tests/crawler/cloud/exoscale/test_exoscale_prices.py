@@ -14,6 +14,27 @@ from models.cloud.prices.facts.service_price import ServicePrice
 
 PricePage = Callable[[str, str, Dict[str, JsonValue]], Response]
 ENDPOINTS = ["cdn", "dbaas-pg", "dns", "kms", "network", "opencompute", "sos"]
+CURRENT_PAGE = "exoscale-pricing-2026-12.html"
+CURRENT_ENDPOINTS = [
+    "ai",
+    "blockstorage",
+    "cdn",
+    "dbaas-clickhouse",
+    "dbaas-grafana",
+    "dbaas-kafka",
+    "dbaas-mysql",
+    "dbaas-opensearch",
+    "dbaas-pg",
+    "dbaas-thanos",
+    "dbaas-valkey",
+    "dns",
+    "kms",
+    "licenses",
+    "network",
+    "opencompute",
+    "sks",
+    "sos",
+]
 
 
 async def read(crawler: ExoscaleCrawler, response: Response) -> List[Union[PriceItem, Request]]:
@@ -35,22 +56,38 @@ def crawler() -> ExoscaleCrawler:
     return crawler
 
 
-@pytest.fixture
-async def pricing(crawler: ExoscaleCrawler, price_page: PricePage) -> List[Union[PriceItem, Request]]:
-    results = await read(crawler, price_page(crawler.PRICING_URL, "exoscale-pricing.html", {}))
-    for endpoint in ENDPOINTS:
+async def read_whole(
+    crawler: ExoscaleCrawler, price_page: PricePage, page: str, endpoints: List[str]
+) -> List[Union[PriceItem, Request]]:
+    results = await read(crawler, price_page(crawler.PRICING_URL, page, {}))
+    for endpoint in endpoints:
         url = crawler.PRICES_API_URL.format(endpoint=endpoint)
         meta: Dict[str, JsonValue] = {crawler.PRICE_ENDPOINT: endpoint}
         results += await read(crawler, price_page(url, f"exoscale-api-{endpoint}.json", meta))
     return results
 
 
-async def test_the_page_requests_the_endpoints_its_prices_read(crawler: ExoscaleCrawler, price_page: PricePage) -> None:
-    results = await read(crawler, price_page(crawler.PRICING_URL, "exoscale-pricing.html", {}))
+@pytest.fixture
+async def pricing(crawler: ExoscaleCrawler, price_page: PricePage) -> List[Union[PriceItem, Request]]:
+    return await read_whole(crawler, price_page, "exoscale-pricing.html", ENDPOINTS)
+
+
+@pytest.fixture
+async def current_pricing(crawler: ExoscaleCrawler, price_page: PricePage) -> List[Union[PriceItem, Request]]:
+    return await read_whole(crawler, price_page, CURRENT_PAGE, CURRENT_ENDPOINTS)
+
+
+@pytest.mark.parametrize(
+    ("page", "endpoints"), [("exoscale-pricing.html", ENDPOINTS), (CURRENT_PAGE, CURRENT_ENDPOINTS)]
+)
+async def test_the_page_requests_the_endpoints_its_prices_read(
+    crawler: ExoscaleCrawler, price_page: PricePage, page: str, endpoints: List[str]
+) -> None:
+    results = await read(crawler, price_page(crawler.PRICING_URL, page, {}))
 
     requests = [result for result in results if isinstance(result, Request)]
-    assert [request.meta[crawler.PRICE_ENDPOINT] for request in requests] == ENDPOINTS
-    assert requests[0].url == "https://portal.exoscale.com/api/pricing/cdn"
+    assert [request.meta[crawler.PRICE_ENDPOINT] for request in requests] == endpoints
+    assert requests[0].url == f"https://portal.exoscale.com/api/pricing/{endpoints[0]}"
     assert prices(results) == {}
 
 
@@ -134,12 +171,67 @@ async def test_the_written_prices_are_read(pricing: List[Union[PriceItem, Reques
 
 async def test_a_missing_endpoint_price_skips_the_row(crawler: ExoscaleCrawler) -> None:
     crawler.price_api = {"opencompute": {"running_micro": "0.00729000"}}
+    tiny = "{{ prices.opencompute.standard.tiny[currency] | number:8 }}"
+    micro = "{{ prices.opencompute.standard.micro[currency] | number:8 }}"
 
-    assert crawler._cell_price("{{ prices.opencompute.standard.tiny[currency] | number:8 }}") is None
-    assert crawler._cell_price("{{ prices.opencompute.standard.micro[currency] | number:8 }}") == (
+    assert crawler._cell_price(tiny, crawler._template_reference(tiny)) is None
+    assert crawler._cell_price(micro, crawler._template_reference(micro)) == (
         Decimal("0.00729"),
         PriceModel.ON_DEMAND,
         None,
+        PriceSourceKind.API,
+    )
+
+
+@pytest.mark.parametrize(
+    ("sku", "unit", "price", "kind"),
+    [
+        ("opencompute/standard/micro", PriceUnit.HOUR, Decimal("0.00729"), PriceSourceKind.API),
+        ("opencompute/standard/extra_large", PriceUnit.HOUR, Decimal("0.18667"), PriceSourceKind.API),
+        ("opencompute/cpu/extra_large", PriceUnit.HOUR, Decimal("0.23333"), PriceSourceKind.API),
+        ("opencompute/gpurtx6000pro/huge", PriceUnit.HOUR, Decimal("15.9722222"), PriceSourceKind.API),
+        ("opencompute/volume_data", PriceUnit.GIB_HOUR, Decimal("0.00006"), PriceSourceKind.API),
+        ("dbaas-pg/so-business-32", PriceUnit.HOUR, Decimal("1.818771"), PriceSourceKind.API),
+        ("dns/medium", PriceUnit.MONTH, Decimal(5), PriceSourceKind.API),
+        ("kms/additional_key", PriceUnit.MONTH, Decimal("1.0000008"), PriceSourceKind.API),
+        ("ai/dedicated_inference_gpurtx6000pro", PriceUnit.HOUR, Decimal("2.15277778"), PriceSourceKind.API),
+        ("On-Demand Inference/Qwen3.8-27B/Output per 1M tokens", PriceUnit.TOKEN, Decimal("2.40"), PriceSourceKind.API),
+        (
+            "On-Demand Inference/Qwen4-35B-A3B New/Output per 1M tokens",
+            PriceUnit.TOKEN,
+            Decimal("0.40"),
+            PriceSourceKind.PAGE,
+        ),
+        ("Network/Traffic INBOUND", PriceUnit.GIB, Decimal(0), PriceSourceKind.PAGE),
+    ],
+)
+async def test_the_spans_of_the_current_page_keep_the_keys_of_the_templates(
+    current_pricing: List[Union[PriceItem, Request]], sku: str, unit: PriceUnit, price: Decimal, kind: PriceSourceKind
+) -> None:
+    found = prices(current_pricing)[sku]
+
+    assert (found.unit, found.price, found.source_kind) == (unit, price, kind)
+
+
+async def test_a_price_column_is_named_without_its_rendered_currency(
+    current_pricing: List[Union[PriceItem, Request]],
+) -> None:
+    found = prices(current_pricing)
+
+    assert {
+        found[sku].attributes["column"] for sku in ("opencompute/standard/micro", "opencompute/gpurtx6000pro/huge")
+    } == {"Price / Hour"}
+    assert found["kms/additional_key"].unit_raw == "per key"
+
+
+async def test_a_span_the_api_does_not_price_falls_back_to_its_rendered_price(crawler: ExoscaleCrawler) -> None:
+    crawler.price_api = {"network": {}}
+
+    assert crawler._cell_price("1,000.00", (["network", "scion-connect-setup"], Decimal(1), "1,000.00")) == (
+        Decimal(1000),
+        PriceModel.ON_DEMAND,
+        None,
+        PriceSourceKind.PAGE,
     )
 
 

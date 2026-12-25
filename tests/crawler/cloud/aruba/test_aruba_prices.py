@@ -116,6 +116,50 @@ async def test_a_price_of_a_storage_size_is_per_gb_and_each_page_is_a_source(
     assert (source.status, source.rows) == (PriceSourceStatus.FETCHED, len(found))
 
 
+async def test_a_price_per_gb_is_per_gib(
+    crawler: ArubaCloudCrawler, pages: List[Request], price_page: PricePage
+) -> None:
+    found = await page(crawler, pages, price_page, "aruba-block-storage", "aruba-block-storage.html")
+    units = {
+        (price.attributes["group"], price.sku_key.split("/")[3], price.attributes["column"]): (
+            price.price,
+            price.unit,
+            price.unit_factor,
+        )
+        for price in found
+    }
+
+    assert units[("Block Storage Performance", "Availability Zone", "Hourly price")] == (
+        Decimal("0.00009"),
+        PriceUnit.GIB_HOUR,
+        Decimal(1),
+    )
+    assert units[("Block Storage Standard", "Regional", "Monthly price*")] == (
+        Decimal("0.0584"),
+        PriceUnit.GIB_MONTH,
+        Decimal(1),
+    )
+    assert units[("Block Storage Snapshot", "Block Storage Snapshot", "Hourly price")][1] == PriceUnit.HOUR
+    assert len(found) == 10
+
+
+@pytest.mark.parametrize(
+    ("model", "hourly", "price"),
+    [
+        ("Etcd Backup", "€ 0.00003 + VAT / hour every GB", "0.00003"),
+        ("Image repository, additional space", "€ 0.00008 + VAT / hour for each GB", "0.00008"),
+    ],
+)
+def test_a_price_for_every_gb_is_per_gib(crawler: ArubaCloudCrawler, model: str, hourly: str, price: str) -> None:
+    rows = [["Model", "Hourly price"], [model, hourly]]
+
+    [found] = crawler._table_prices(
+        "https://www.arubacloud.com/pricing/public-cloud/virtual-data-center", "Virtual Data Center", "Storage", rows
+    )
+
+    assert (found.price, found.unit, found.unit_factor) == (Decimal(price), PriceUnit.GIB_HOUR, Decimal(1))
+
+
 async def test_a_price_written_amount_first_takes_its_period_from_its_column(
     crawler: ArubaCloudCrawler, pages: List[Request], price_page: PricePage
 ) -> None:

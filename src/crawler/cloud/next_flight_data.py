@@ -74,10 +74,10 @@ class NextFlightData:
                     "Skipping an unreadable %s flight data script of %s: %s", self.crawler, response.url, e
                 )
                 continue
-            if isinstance(pushed, list) and len(pushed) > 1 and pushed[0] == self.DATA_CHUNK:  # noqa: E501
+            if isinstance(pushed, list) and len(pushed) > 1 and pushed[0] == self.DATA_CHUNK:
                 chunk = pushed[1]
                 chunks.extend([chunk] if isinstance(chunk, str) else [])
-        self.logger.debug("%d %s flight data chunks in %s.", len(chunks), self.crawler, response.url)  # noqa: E501
+        self.logger.debug("%d %s flight data chunks in %s.", len(chunks), self.crawler, response.url)
         return chunks
 
     def _walk(self, value: JsonValue) -> Iterator[Dict[str, JsonValue]]:
@@ -117,7 +117,7 @@ class NextFlightData:
                 self.logger.debug("Skipping an unreadable %s flight data row of %s.", self.crawler, url)
                 continue
             documents.append(document)
-        self.logger.debug("%d JSON rows in the %s flight data of %s.", len(documents), self.crawler, url)  # noqa: E501
+        self.logger.debug("%d JSON rows in the %s flight data of %s.", len(documents), self.crawler, url)
         return documents
 
     ############################
@@ -149,11 +149,11 @@ class NextFlightData:
         """
         chunks = self._chunks(response)
         if not chunks:
-            self.logger.error("The %s page %s holds no flight data.", self.crawler, response.url)  # noqa: E501
+            self.logger.error("The %s page %s holds no flight data.", self.crawler, response.url)
             raise CatalogueFormatError(self.crawler, response.url, "the page holds no Next.js flight data")
         return self._decode("".join(chunks), str(response.url))
 
-    def objects(self, documents: Sequence[JsonValue]) -> Iterator[Dict[str, JsonValue]]:  # noqa: E501
+    def objects(self, documents: Sequence[JsonValue]) -> Iterator[Dict[str, JsonValue]]:
         """Walk every JSON object of the flight data.
 
         Args:
@@ -165,7 +165,7 @@ class NextFlightData:
         for document in documents:
             yield from self._walk(document)
 
-    def find(self, documents: Sequence[JsonValue], *lists: str) -> Optional[Dict[str, JsonValue]]:  # noqa: E501
+    def find(self, documents: Sequence[JsonValue], *lists: str) -> Optional[Dict[str, JsonValue]]:
         """Find the first object of the flight data holding some lists.
 
         Args:
@@ -179,5 +179,5 @@ class NextFlightData:
             if all(isinstance(value.get(key), list) for key in lists):
                 self.logger.debug("Flight data object with the lists %s found.", ", ".join(lists))
                 return value
-        self.logger.debug("No flight data object with the lists %s.", ", ".join(lists))  # noqa: E501
+        self.logger.debug("No flight data object with the lists %s.", ", ".join(lists))
         return None

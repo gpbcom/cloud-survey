@@ -510,6 +510,29 @@ class PriceUnit(StrEnum):
 
 
 @unique
+class PriceComponent(StrEnum):
+    """Enums representing a price that is a part of an offer rather than an offer one buys alone.
+
+    Attributes:
+        LICENCE (str): A software licence charged on top of an instance or a host (an operating system, a database
+            engine), stated with the instance's shape.
+        ADD_ON (str): An option or a feature of a service charged on top of it (replication, change data capture, a
+            resource controller, a storage feature).
+        RESERVATION (str): A dedicated reservation of a device for a period (a quantum processor).
+        FEE (str): A management fee charged on top of the servers a service runs on.
+
+    Notes:
+        A crawler states it under the `component` key of a price's attributes (`ServicePrice.COMPONENT_KEY`). The
+        offer queries leave these prices out: they price no item of a use case alone.
+    """
+
+    LICENCE = "licence"
+    ADD_ON = "add-on"
+    RESERVATION = "reservation"
+    FEE = "fee"
+
+
+@unique
 class PriceModel(StrEnum):
     """Enums representing how a price is charged, or why a service has none.
 
@@ -834,3 +857,18 @@ class CompanySegment(StrEnum):
     MID_MARKET = "mid-market"
     LARGE_ENTERPRISE = "large-enterprise"
     PUBLIC_SECTOR = "public-sector"
+
+
+@unique
+class StorageAccess(StrEnum):
+    """Enums representing how often the data of a storage item is read, which decides the storage classes it may use.
+
+    Attributes:
+        FREQUENT (str): Read every day: the standard (hot) classes only.
+        INFREQUENT (str): Read a few times a month: the infrequent-access (cool, nearline) classes too.
+        ARCHIVE (str): Kept for years, rarely read: the cold and archive (Glacier, archive) classes too.
+    """
+
+    FREQUENT = "frequent"
+    INFREQUENT = "infrequent"
+    ARCHIVE = "archive"

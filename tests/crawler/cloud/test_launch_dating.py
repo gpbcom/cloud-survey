@@ -14,7 +14,7 @@ from crawler.cloud.azure.crawler import AzureCrawler
 from crawler.cloud.baidu.crawler import BaiduAICloudCrawler
 from crawler.cloud.base import BaseCloudCrawler
 from models.cloud.enums import DateCaveat
-from models.cloud.launch.launch_catalog import LaunchCatalog
+from models.cloud.launch.catalog import LaunchCatalog
 from models.cloud.products.product import CloudProduct
 
 CrawlPage = Callable[[BaseCloudCrawler, Response], Awaitable[List[Union[Dict[str, JsonValue], Request]]]]
@@ -192,9 +192,7 @@ async def test_a_first_entry_in_the_first_months_of_the_feed_may_be_older(dated_
 
 
 def test_curated_launch_of_a_stored_name(bundled_launches: MagicMock) -> None:
-    curate(
-        bundled_launches, {"crawler": "azure", "name": "Virtual Machines", "launched": "2012-06", "source": SOURCE}
-    )
+    curate(bundled_launches, {"crawler": "azure", "name": "Virtual Machines", "launched": "2012-06", "source": SOURCE})
     crawler = AzureCrawler()
 
     assert crawler.curated_launch("Azure Virtual Machines") == (datetime(2012, 6, 1, tzinfo=UTC), DateCaveat.CURATED)

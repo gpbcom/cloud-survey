@@ -17,7 +17,9 @@ PricePage = Callable[[str, str, Dict[str, JsonValue]], Response]
 @pytest.fixture
 def crawler() -> DEEPCrawler:
     crawler = DEEPCrawler()
-    crawler.use_prices(CloudProvider.DEEP, {}, 2.0, {"Cloud Backup": None, "Private Cloud": "https://www.deep.eu/private"})
+    crawler.use_prices(
+        CloudProvider.DEEP, {}, 2.0, {"Cloud Backup": None, "Private Cloud": "https://www.deep.eu/private"}
+    )
     return crawler
 
 

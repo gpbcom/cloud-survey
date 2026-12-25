@@ -120,9 +120,7 @@ async def test_menu_links_listed_in_several_groups_get_all_their_categories(craw
     )
 
     streamed = [result for result in await crawl_page(crawler, service) if isinstance(result, dict)]
-    assert [result.get("catalogue_categories") for result in streamed] == [
-        ["Cloud", "Solutions", "Cloud Consulting"]
-    ]
+    assert [result.get("catalogue_categories") for result in streamed] == [["Cloud", "Solutions", "Cloud Consulting"]]
 
 
 @pytest.mark.parametrize(

@@ -55,7 +55,7 @@ async def test_the_catalog_is_recorded_with_its_version(
     source = crawler.price_reads[crawler.PRICES_URL.format(catalog="cloud")]
 
     assert (source.status, source.version, source.rows) == (PriceSourceStatus.FETCHED, "9694", len(cloud))
-    assert len(cloud) == 8
+    assert len(cloud) == 14
 
 
 async def test_an_instance_has_its_hardware(cloud: Dict[str, ServicePrice]) -> None:
@@ -117,6 +117,25 @@ async def test_a_consumption_tier_keeps_its_quantities(cloud: Dict[str, ServiceP
 )
 async def test_the_units_are_normalized(cloud: Dict[str, ServicePrice], sku: str, unit: PriceUnit, price: str) -> None:
     assert (cloud[sku].unit, cloud[sku].unit_factor, cloud[sku].price) == (unit, Decimal(1), Decimal(price))
+
+
+@pytest.mark.parametrize(
+    ("code", "unit", "price"),
+    [
+        ("databases.postgresql-production-storage-gb.hour.consumption", PriceUnit.GIB_HOUR, "0.000154"),
+        ("databases.kafka-production-additionnal-storage-gb.hour.consumption", PriceUnit.GIB_HOUR, "0.0005"),
+        ("storage-deep-archive.consumption", PriceUnit.GIB_HOUR, "0.00000228"),
+        ("earlydelete_storage-deep-archive.consumption", PriceUnit.GIB_HOUR, "0.00000228"),
+        ("ai-endpoints.whisper-large-v3-seconds.unit.consumption", PriceUnit.SECOND, "0.00004083"),
+        ("storage-api-call.consumption", PriceUnit.HOUR, "0"),
+    ],
+)
+async def test_a_consumption_is_per_what_its_plan_code_names(
+    cloud: Dict[str, ServicePrice], code: str, unit: PriceUnit, price: str
+) -> None:
+    price_row = cloud[f"cloud/addons/{code}/default/consumption/0none/0/0/1"]
+
+    assert (price_row.unit, price_row.unit_factor, price_row.price) == (unit, Decimal(1), Decimal(price))
 
 
 async def test_a_commitment_has_its_term(crawler: OVHcloudCrawler, price_page: PricePage) -> None:

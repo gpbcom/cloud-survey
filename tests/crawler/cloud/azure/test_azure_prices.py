@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Callable, Dict, List, Union
+from typing import Callable, Dict, List, Optional, Union
 
 import pytest
 from pydantic import JsonValue
@@ -9,7 +9,7 @@ from scrapling.spiders import Request, Response
 
 from crawler.cloud.azure.crawler import AzureCrawler
 from crawler.cloud.base import PriceItem
-from models.cloud.enums import CloudProvider, PriceModel, PriceSourceStatus, PriceTerm, PriceUnit
+from models.cloud.enums import CloudProvider, PriceComponent, PriceModel, PriceSourceStatus, PriceTerm, PriceUnit
 from models.cloud.prices.facts.service_price import ServicePrice
 
 PricePage = Callable[[str, str, Dict[str, JsonValue]], Response]
@@ -141,3 +141,53 @@ async def test_a_dev_test_price_is_kept_apart(pages: List[Union[PriceItem, Reque
     dev = [price for price in prices(pages).values() if "/DevTestConsumption/" in price.sku_key]
 
     assert [(price.attributes["type"], price.unit_factor) for price in dev] == [("DevTestConsumption", Decimal(1))]
+
+
+@pytest.fixture
+async def spot_page(crawler: AzureCrawler, price_page: PricePage) -> Dict[str, ServicePrice]:
+    return prices(await read(crawler, price_page(SOURCE, "azure-prices-spot.json", META)))
+
+
+@pytest.mark.parametrize(
+    ("key", "sku_name"),
+    [
+        ("DZH318Z0BQ50/02P8/feb87166-5659-592a-afdc-f56e7927f3f3/Consumption//0.0", "D2s v3 Spot"),
+        ("DZH318Z0BQ50/00VB/4558f69a-fd4a-4685-a142-b47d46ab9226/Consumption//0.0", "D2s v3 Low Priority"),
+        ("DZH318Z0BPWB/0096/547e424c-7996-4378-b077-c192d1efcddd/Consumption//0.0", "A1 v2 Low Priority"),
+    ],
+)
+async def test_a_spot_or_low_priority_meter_is_a_spot_price(
+    spot_page: Dict[str, ServicePrice], key: str, sku_name: str
+) -> None:
+    price = spot_page[key]
+
+    assert (price.model, price.term, price.unit) == (PriceModel.SPOT, PriceTerm.NONE, PriceUnit.HOUR)
+    assert price.attributes["skuName"] == sku_name
+
+
+async def test_a_pay_as_you_go_meter_stays_on_demand_with_its_savings_plans(
+    spot_page: Dict[str, ServicePrice],
+) -> None:
+    key = "DZH318Z0BQ50/00V9/f052e8d7-f936-4165-af21-bf7c12c22216/Consumption//0.0"
+
+    assert spot_page[key].model is PriceModel.ON_DEMAND
+    assert {spot_page[f"{key}/savings-plan/{term}"].model for term in ("1 Year", "3 Years")} == {
+        PriceModel.SAVINGS_PLAN
+    }
+    assert len(spot_page) == 6
+
+
+@pytest.mark.parametrize(
+    ("key", "component"),
+    [
+        ("DZH318Z0CBTJ/01CM/7667394a-a091-5af0-82d4-9d1d2717a1e8/Consumption//0.0", PriceComponent.ADD_ON),
+        ("DZH318Z0BJS1/004B/ec261b3c-8b52-5789-a5fc-9adb5146eee0/Consumption//0.0", PriceComponent.LICENCE),
+        ("DZH318Z0BPH7/00BJ/10e5ee74-8fd6-4972-909f-65a83f92f0ce/Consumption//0.0", None),
+    ],
+)
+async def test_a_storage_feature_or_a_licence_is_a_part_of_an_offer(
+    crawler: AzureCrawler, price_page: PricePage, key: str, component: Optional[PriceComponent]
+) -> None:
+    components = prices(await read(crawler, price_page(SOURCE, "azure-prices-components.json", META)))
+
+    assert components[key].attributes.get(ServicePrice.COMPONENT_KEY) == component

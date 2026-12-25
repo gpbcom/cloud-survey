@@ -8,7 +8,7 @@ import pytest
 
 from models.cloud.enums import CloudProvider, PriceOrigin, PriceSourceKind, PriceUnit
 from models.cloud.prices.facts.service_price import ServicePrice
-from models.cloud.prices.stored.stored_price import StoredPrice
+from models.cloud.prices.stored.price import StoredPrice
 from models.cloud.products.product import CloudProduct
 from storage.storage import Storage
 
@@ -69,6 +69,25 @@ class TestMerge:
         assert await crawl(storage, "run-2", [price("a")], complete=False) == (0, 0)
         assert await crawl(storage, "run-3", [price("a")], complete=True) == (1, 0)
         assert [row.sku_key for row in await storage.prices.list({"provider": [PROVIDER]})] == ["a"]
+
+    async def test_a_whole_source_read_with_almost_none_of_its_prices_keeps_them(self, storage: Storage) -> None:
+        await crawl(storage, "run-1", [price(f"p{n}") for n in range(20)])
+
+        assert await crawl(storage, "run-2", []) == (0, 0)
+        assert await crawl(storage, "run-3", [price("p0")]) == (0, 0)
+        assert await storage.prices.count({"provider": [PROVIDER]}) == 20
+
+    async def test_a_whole_source_read_with_part_of_its_prices_closes_the_others(self, storage: Storage) -> None:
+        await crawl(storage, "run-1", [price(f"p{n}") for n in range(20)])
+
+        assert await crawl(storage, "run-2", [price(f"p{n}") for n in range(5)]) == (15, 0)
+        assert await storage.prices.count({"provider": [PROVIDER]}) == 5
+
+    async def test_a_small_whole_source_read_empty_closes_its_prices(self, storage: Storage) -> None:
+        await crawl(storage, "run-1", [price(f"p{n}") for n in range(4)])
+
+        assert await crawl(storage, "run-2", []) == (4, 0)
+        assert await storage.prices.count({"provider": [PROVIDER]}) == 0
 
     async def test_a_price_changed_by_a_person_is_never_replaced_by_a_crawl(self, storage: Storage) -> None:
         await crawl(storage, "run-1", [price("a", "0.10")])

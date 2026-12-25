@@ -31,7 +31,15 @@ from crawler.cloud.azure.enums import (
 from crawler.cloud.base import BaseCloudCrawler, PriceFact
 from crawler.enums import HtmlAttribute
 from crawler.exception import CatalogueFormatError
-from models.cloud.enums import DateCaveat, FreeTierKind, PriceModel, PriceSourceKind, PriceTerm, PriceUnit
+from models.cloud.enums import (
+    DateCaveat,
+    FreeTierKind,
+    PriceComponent,
+    PriceModel,
+    PriceSourceKind,
+    PriceTerm,
+    PriceUnit,
+)
 from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.price_field_check import RawValue
@@ -57,13 +65,19 @@ class AzureCrawler(BaseCloudCrawler):
         MEASURE_UNITS (ClassVar[Dict[AzureUnitSuffix, Tuple[PriceUnit, Decimal]]]): The normalized unit of a suffix,
             and the normalized units in one.
         TERMS (ClassVar[Dict[str, PriceTerm]]): The term of a reservation or of a savings plan.
-        TERM_YEARS (ClassVar[Dict[str, int]]): The years of a term (a reservation is priced for its whole term).
+        RESERVATION_YEARS (ClassVar[Dict[str, int]]): The years of a term (a reservation is priced for its whole term).
+        SPOT_SKU (ClassVar[re.Pattern[str]]): The SKU names of the spot meters: `... Spot`, and `... Low Priority`
+            (the former name of the spot and Batch low-priority virtual machines).
         GLOBAL_REGION (ClassVar[str]): The region of a price without region.
         COMPUTE_FAMILY (ClassVar[str]): The service family whose resource SKU is an instance type.
         VM_SERVICE (ClassVar[str]): The service of the virtual machines (their operating system read).
         WINDOWS_PRODUCT (ClassVar[re.Pattern[str]]): A Windows virtual machine product.
         WINDOWS (ClassVar[str]): The operating system of a Windows virtual machine.
         LINUX (ClassVar[str]): The operating system of another virtual machine.
+        LICENCE_SERVICE (ClassVar[str]): The service of the software licences charged on top of a virtual machine
+            (SQL Server, Red Hat, SUSE, Ubuntu Pro, Windows Server), stated per size of the machine.
+        ADD_ON_PRODUCT (ClassVar[re.Pattern[str]]): The products of the options charged on top of a service
+            (`Blob Features`: encryption scopes, priority replication, point-in-time restore, SFTP, endpoints).
         PRICE_FILTERS (ClassVar[Tuple[str, ...]]): The OData filters splitting the API into listings of fewer than a
             million items (it refuses to skip more), each a source: the compute pay-as-you-go prices, the other
             compute prices, then every other family.
@@ -93,7 +107,8 @@ class AzureCrawler(BaseCloudCrawler):
         older (`FEED_START`).
         In price mode it reads the Retail Prices API (`PRICES_URL`), page by page (`NextPageLink`): a price per
         meter, region, kind and tier (`tierMinimumUnits`), in dollars, and one more per savings plan term. A
-        reservation is priced for its whole term, so it is per year, its factor being the years of its term. The
+        reservation is priced for its whole term, so it is per year, its factor being the years of its term. A
+        meter whose SKU name is a spot one (`SPOT_SKU`) is a spot price, its SKU name kept in its attributes. The
         API refuses to skip a million items: it is read as filtered listings (`PRICE_FILTERS`), each a source
         recorded once its last page is read.
         The free offers are read from the cards of the free services page (`FREE_SERVICES_URL`, the JSON its
@@ -156,18 +171,21 @@ class AzureCrawler(BaseCloudCrawler):
         AzureTerm.FIVE_YEARS: PriceTerm.FIVE_YEARS,
         AzureTerm.TEN_YEARS: PriceTerm.TEN_YEARS,
     }
-    TERM_YEARS: ClassVar[Dict[str, int]] = {
+    RESERVATION_YEARS: ClassVar[Dict[str, int]] = {
         AzureTerm.ONE_YEAR: 1,
         AzureTerm.THREE_YEARS: 3,
         AzureTerm.FIVE_YEARS: 5,
         AzureTerm.TEN_YEARS: 10,
     }
+    SPOT_SKU: ClassVar[re.Pattern[str]] = re.compile(r" Spot$|Low Priority")
     GLOBAL_REGION: ClassVar[str] = "global"
     COMPUTE_FAMILY: ClassVar[str] = "Compute"
     VM_SERVICE: ClassVar[str] = "Virtual Machines"
     WINDOWS_PRODUCT: ClassVar[re.Pattern[str]] = re.compile(r"\bWindows\b")
     WINDOWS: ClassVar[str] = "windows"
     LINUX: ClassVar[str] = "linux"
+    LICENCE_SERVICE: ClassVar[str] = "Virtual Machines Licenses"
+    ADD_ON_PRODUCT: ClassVar[re.Pattern[str]] = re.compile(r"\bFeatures$")
     PRICE_FILTERS: ClassVar[Tuple[str, ...]] = (
         "serviceFamily eq 'Compute' and priceType eq 'Consumption'",
         "serviceFamily eq 'Compute' and priceType ne 'Consumption'",
@@ -319,26 +337,6 @@ class AzureCrawler(BaseCloudCrawler):
         self.logger.debug("%r first named by Azure Updates on %s.", name, min(dates).date().isoformat())
         return self._announced(min(dates))
 
-    async def _launch_source(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
-        """Read the launch of a product from the earliest Azure updates naming it.
-
-        Args:
-            product (CloudProduct): The product, undated.
-
-        Returns:
-            Optional[Tuple[datetime, DateCaveat]]: The launch and its caveat, `None` when no update names it or the
-                API cannot be read.
-
-        Raises:
-            CatalogueFormatError: If the API response is not JSON.
-        """
-        alias = self.launch_aliases.get(self._name_key(product.name))
-        response = await self._fetch_launch_page(self.UPDATES_URL, self._updates_query(product.name, alias))
-        if response is None:
-            self.logger.debug("No Azure Updates answer for %r, it stays undated.", product.name)
-            return None
-        return self._first_update(self._json_body(response), product.name)
-
     def _products_page_cards(self, response: Response) -> Iterator[CloudProduct]:
         """Extract the product cards of the products page, each with the category heading it is listed under.
 
@@ -457,6 +455,21 @@ class AzureCrawler(BaseCloudCrawler):
             return PriceUnit.UNIT, Decimal(1)
         return unit, count * factor
 
+    def _component(self, service: str, product: str) -> Optional[PriceComponent]:
+        """Tell whether a meter prices a part of an offer rather than an offer one buys alone.
+
+        Args:
+            service (str): The service of the meter, e.g. `Virtual Machines Licenses`.
+            product (str): Its product, e.g. `Blob Features`.
+
+        Returns:
+            Optional[PriceComponent]: A licence for a licence service, an add-on for an options product, else `None`.
+        """
+        self.logger.debug("Tell whether the Azure meter of %s / %s is a part of an offer.", service, product)
+        if service == self.LICENCE_SERVICE:
+            return PriceComponent.LICENCE
+        return PriceComponent.ADD_ON if self.ADD_ON_PRODUCT.search(product) else None
+
     def _meter_prices(self, item: Dict[str, JsonValue], source: str) -> Iterator[ServicePrice]:
         """Read the prices of a meter of the Retail Prices API.
 
@@ -465,8 +478,8 @@ class AzureCrawler(BaseCloudCrawler):
             source (str): The filtered listing it was read from (the source of its prices).
 
         Yields:
-            ServicePrice: Its price (pay as you go, or a reservation for its whole term, per year), then its
-                savings plan prices.
+            ServicePrice: Its price (pay as you go, spot for a spot SKU name, or a reservation for its whole term,
+                per year), then its savings plan prices.
         """
         kind = str(item.get(AzurePriceField.TYPE) or "")
         term = item.get(AzurePriceField.RESERVATION_TERM)
@@ -475,9 +488,12 @@ class AzureCrawler(BaseCloudCrawler):
         model = PriceModel.ON_DEMAND
         price_term = PriceTerm.NONE
         if kind == AzurePriceType.RESERVATION and isinstance(term, str):
-            years = self.TERM_YEARS.get(term)
+            years = self.RESERVATION_YEARS.get(term)
             unit, factor, model = PriceUnit.YEAR, Decimal(years or 1), PriceModel.RESERVED
             price_term = self.TERMS.get(term, PriceTerm.NONE)
+        elif self.SPOT_SKU.search(str(item.get(AzurePriceField.SKU_NAME) or "")):
+            self.logger.debug("The Azure meter %s is a spot price.", item.get(AzurePriceField.METER_ID))
+            model = PriceModel.SPOT
         retail = item.get(AzurePriceField.RETAIL_PRICE)
         if not isinstance(retail, (int, float)):
             self.logger.debug("The Azure meter %s has no price: skipped.", item.get(AzurePriceField.METER_ID))
@@ -531,6 +547,9 @@ class AzureCrawler(BaseCloudCrawler):
             fields["instance_type"] = item.get(AzurePriceField.ARM_SKU_NAME) or None
         if service == self.VM_SERVICE:
             fields["os"] = self.WINDOWS if self.WINDOWS_PRODUCT.search(product) else self.LINUX
+        component = self._component(str(service or ""), product)
+        if component is not None and isinstance(fields["attributes"], dict):
+            fields["attributes"][ServicePrice.COMPONENT_KEY] = component.value
         fact = self._price_fact(fields)
         if fact is not None:
             yield fact
@@ -649,6 +668,26 @@ class AzureCrawler(BaseCloudCrawler):
         self._record_price_source(self.FREE_ACCOUNT_URL, 1)
         self.logger.info("%s sign-up credit read from the free account page %s.", self.name, self.FREE_ACCOUNT_URL)
         yield credit
+
+    async def _launch_source(self, product: CloudProduct) -> Optional[Tuple[datetime, DateCaveat]]:
+        """Read the launch of a product from the earliest Azure updates naming it.
+
+        Args:
+            product (CloudProduct): The product, undated.
+
+        Returns:
+            Optional[Tuple[datetime, DateCaveat]]: The launch and its caveat, `None` when no update names it or the
+                API cannot be read.
+
+        Raises:
+            CatalogueFormatError: If the API response is not JSON.
+        """
+        alias = self.launch_aliases.get(self._name_key(product.name))
+        response = await self._fetch_launch_page(self.UPDATES_URL, self._updates_query(product.name, alias))
+        if response is None:
+            self.logger.debug("No Azure Updates answer for %r, it stays undated.", product.name)
+            return None
+        return self._first_update(self._json_body(response), product.name)
 
     async def _price_requests(self) -> AsyncGenerator[Request]:
         """Request the first page of each filtered listing of the Retail Prices API, then the free tier sources.

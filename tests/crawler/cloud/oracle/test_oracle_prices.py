@@ -110,6 +110,10 @@ async def test_an_unchanged_list_is_not_read_again(price_page: PricePage) -> Non
         ("5K Messages Per Hour", PriceUnit.HOUR, Decimal(1)),
         ("NVMe Terabyte Per Hour", PriceUnit.GIB_HOUR, Decimal(1024)),
         ("Resource Possession Per Day", PriceUnit.UNIT_HOUR, Decimal(24)),
+        ("AI Unit Per Hour", PriceUnit.UNIT_HOUR, Decimal(1)),
+        ("Inferencing Unit Hour", PriceUnit.UNIT_HOUR, Decimal(1)),
+        ("Logging Analytics Storage Unit Per Hour", PriceUnit.UNIT_HOUR, Decimal(1)),
+        ("Gigabyte Outbound Data Transfer Per Month", PriceUnit.GIB, Decimal(1)),
         ("A fortnight of something", PriceUnit.OTHER, Decimal(1)),
     ],
 )

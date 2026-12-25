@@ -1,0 +1,52 @@
+{
+ "instance_types": {
+  "a1.medium": {
+   "emr": false,
+   "cores": 1,
+   "ram_gb": 2.0
+  },
+  "m5.large": {
+   "emr": false,
+   "cores": 2,
+   "ram_gb": 8.0
+  },
+  "m8g.medium": {
+   "emr": false,
+   "cores": 1,
+   "ram_gb": 4.0
+  }
+ },
+ "ranges": [
+  {
+   "index": 0,
+   "label": "<5%",
+   "dots": 0,
+   "max": 5
+  },
+  {
+   "index": 1,
+   "label": "5-10%",
+   "dots": 1,
+   "max": 11
+  },
+  {
+   "index": 2,
+   "label": "10-15%",
+   "dots": 2,
+   "max": 16
+  },
+  {
+   "index": 3,
+   "label": "15-20%",
+   "dots": 3,
+   "max": 22
+  },
+  {
+   "index": 4,
+   "label": ">20%",
+   "dots": 4,
+   "max": 100
+  }
+ ],
+ "global_rate": "<10%"
+}

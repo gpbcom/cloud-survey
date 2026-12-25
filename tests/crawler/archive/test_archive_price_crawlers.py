@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import AsyncGenerator, Callable, Dict, List, Union
+from typing import AsyncGenerator, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 import pytest
 from pydantic import JsonValue
@@ -18,7 +19,7 @@ from crawler.exception import PriceDownloadError
 from models.archive.config.archive_config import ArchiveConfig
 from models.archive.config.archive_target import ArchiveTarget
 from models.archive.survey.offer_version import OfferVersion
-from models.cloud.enums import CloudProvider, PriceFactKind, PriceSourceKind
+from models.cloud.enums import CloudProvider, PriceFactKind, PriceSourceKind, PriceUnit
 from models.cloud.prices.facts.service_price import ServicePrice
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "prices"
@@ -36,8 +37,13 @@ def answer(url: str, body: Union[str, bytes], meta: Dict[str, JsonValue]) -> Res
     )
 
 
-def prices(items: List[Union[PriceItem, Request, Dict[str, JsonValue]]]) -> List[ServicePrice]:
-    return [item["model"] for item in items if isinstance(item, dict) and isinstance(item.get("model"), ServicePrice)]
+def prices(items: Sequence[Union[PriceItem, Request, Dict[str, JsonValue]]]) -> List[ServicePrice]:
+    found: List[ServicePrice] = []
+    for item in items:
+        model = item.get("model") if isinstance(item, dict) else None
+        if isinstance(model, ServicePrice):
+            found.append(model)
+    return found
 
 
 @pytest.fixture
@@ -353,6 +359,43 @@ async def test_a_prefix_lists_its_pages_each_read_under_its_own_url() -> None:
     assert all(request.meta[WaybackPriceMeta.STAGE] == WaybackPriceMeta.INDEX.value for request in requests)
 
 
+async def test_every_tracking_variant_of_a_page_is_indexed_under_the_service_of_the_page() -> None:
+    target = ArchiveTarget(url="www.alibabacloud.com/product/", match="prefix", contains="pric")
+    crawler = WaybackPriceCrawler(CloudProvider.ALIBABA, [target], ArchiveConfig())
+    (listing,) = [request async for request in crawler.start_requests()]
+    page = "https://www.alibabacloud.com/product/oss/pricing"
+    rows = [
+        ["urlkey", "timestamp", "original"],
+        ["com,alibabacloud)/product/oss/pricing", "20200101000000", page],
+        ["com,alibabacloud)/product/oss/pricing?spm=a3c0i.1", "20200201000000", f"{page}?spm=a3c0i.1"],
+        ["com,alibabacloud)/product/oss/pricing?spm=a3c0i.2&tab=gpu", "20200301000000", f"{page}?spm=a3c0i.2&tab=gpu"],
+    ]
+
+    requests = [
+        item
+        async for item in crawler.parse(answer(listing.url, json.dumps(rows), dict(listing.meta)))
+        if isinstance(item, Request)
+    ]
+
+    assert [request.url.split("url=")[1].split("&")[0] for request in requests] == [
+        "https%3A%2F%2Fwww.alibabacloud.com%2Fproduct%2Foss%2Fpricing",
+        "https%3A%2F%2Fwww.alibabacloud.com%2Fproduct%2Foss%2Fpricing%3Fspm%3Da3c0i.1",
+        "https%3A%2F%2Fwww.alibabacloud.com%2Fproduct%2Foss%2Fpricing%3Fspm%3Da3c0i.2%26tab%3Dgpu",
+    ]
+    assert [request.meta[WaybackPriceMeta.SERVICE] for request in requests] == [
+        "www.alibabacloud.com/product/oss/pricing",
+        "www.alibabacloud.com/product/oss/pricing",
+        "www.alibabacloud.com/product/oss/pricing?tab=gpu",
+    ]
+    assert crawler._service("http://intl.aliyun.com:80/pricing/ecs?") == "intl.aliyun.com:80/pricing/ecs?"
+    assert crawler.listed_services == {
+        "www.alibabacloud.com/product/oss/pricing",
+        "www.alibabacloud.com/product/oss/pricing?spm=a3c0i.1",
+        "www.alibabacloud.com/product/oss/pricing?tab=gpu",
+        "www.alibabacloud.com/product/oss/pricing?spm=a3c0i.2&tab=gpu",
+    }
+
+
 @pytest.mark.parametrize(
     ("url", "key"),
     [
@@ -360,12 +403,92 @@ async def test_a_prefix_lists_its_pages_each_read_under_its_own_url() -> None:
         ("https://www.exoscale.com/pricing/?utm_content=nvidia-a5000&amp;utm_source=getdeploy", "exoscale.com/pricing"),
         ("http://www.exoscale.com:80/pricing?gclid=abc&tab=gpu", "exoscale.com/pricing?tab=gpu"),
         ("https://gcore.com/pricing/cloud?tab=id_ai", "gcore.com/pricing/cloud?tab=id_ai"),
+        (
+            "https://www.alibabacloud.com/product/ecs/pricing?spm=a3c0i.7911826.6791778070.41.4419&scm=20140722.1",
+            "alibabacloud.com/product/ecs/pricing",
+        ),
+        (
+            "https://intl.aliyun.com/pricing?aly_as=Hk9_NOYh&userCode=okjhlpr5&tab=ecs",
+            "intl.aliyun.com/pricing?tab=ecs",
+        ),
+        (
+            "https://intl.cloud.tencent.com/pricing/cvm/calculator?from_qcintl=click_common_pricing_left&ext1=Pricing",
+            "intl.cloud.tencent.com/pricing/cvm/calculator?ext1=pricing",
+        ),
+        (
+            "https://www.volcengine.com/pricing?product=ECS&tab=2&_vtm_=a441938.b75322.0_0.0_0.0.1_1481413104121050846",
+            "volcengine.com/pricing?product=ecs&tab=2",
+        ),
     ],
 )
 def test_the_tracking_parameters_of_a_page_are_left_out_of_its_key(
     wayback: WaybackPriceCrawler, url: str, key: str
 ) -> None:
     assert wayback._page_key(url) == key
+
+
+@pytest.mark.parametrize(
+    ("recorded", "listed"),
+    [
+        (
+            "https://intl.cloud.tencent.com/pricing/cvm?regionId%5C%5Cu003d15%5C%5Cu0026zoneId%5C%5Cu003d150001",
+            "https://intl.cloud.tencent.com/pricing/cvm?regionId\\\\u003d15\\\\u0026zoneId\\\\u003d150001",
+        ),
+        (
+            "https://cloud.ru/documents/tariffs/%D1%82%D0%B0%D1%80%D0%B8%D1%84",
+            "https://cloud.ru/documents/tariffs/тариф",
+        ),
+        (
+            "https://cloud.ru/documents/tariffs/тариф",
+            "https://cloud.ru/documents/tariffs/%D0%A2%D0%B0%D1%80%D0%B8%D1%84",
+        ),
+    ],
+)
+async def test_a_capture_recorded_under_its_escaped_address_is_not_read_again(recorded: str, listed: str) -> None:
+    timestamp = "20230521235741"
+    done = {WaybackPriceCrawler.CAPTURE_URL.format(timestamp=timestamp, url=recorded): 0}
+    target = ArchiveTarget(url=WaybackPriceCrawler.SCHEME.sub("", listed))
+    crawler = WaybackPriceCrawler(CloudProvider.TENCENT, [target], ArchiveConfig(wayback_step_months=0), done)
+    (index,) = [request async for request in crawler.start_requests()]
+    body = json.dumps([["timestamp", "original"], [timestamp, listed], ["20240101000000", listed]])
+
+    requests = [
+        item async for item in crawler.parse(answer(index.url, body, dict(index.meta))) if isinstance(item, Request)
+    ]
+
+    assert crawler._page_key(recorded) == crawler._page_key(listed)
+    assert [request.meta[WaybackPriceMeta.TIMESTAMP] for request in requests] == ["20240101000000"]
+
+
+async def test_a_page_listing_skips_the_static_assets_and_the_excluded_pages() -> None:
+    page = ArchiveTarget(url="www.ctyun.cn/", match="prefix", exclude=[r"^ctyun\.cn/price/product/(css|fonts|js)/"])
+    files = ArchiveTarget(url="g.alicdn.com/aliyun/", match="prefix", kind="files")
+    config = ArchiveConfig(asset_extensions=["js", "css", "woff"])
+    crawler = WaybackPriceCrawler(CloudProvider.CTYUN, [page, files], config)
+    page_listing, files_listing = [request async for request in crawler.start_requests()]
+    pages = [
+        "https://www.ctyun.cn",
+        "https://www.ctyun.cn/price/",
+        "https://www.ctyun.cn/price/product/vm",
+        "https://www.ctyun.cn/price/product/js/vm/module.js",
+        "https://www.ctyun.cn/h5/price/static/css/app.css?73b9f87a",
+        "https://www.ctyun.cn/price/product/fonts/element-icons.ff18efd1.woff",
+        "https://www.ctyun.cn/price/product/js/edge/",
+        "https://g.alicdn.com/aliyun/ecs-price/js_price/diskPrice.js",
+    ]
+    body = json.dumps([["urlkey", "timestamp", "original"], *[[url, "20230101000000", url] for url in pages]])
+
+    listed = {
+        str(listing.meta[WaybackPriceMeta.TARGET]): [
+            item.meta[WaybackPriceMeta.SERVICE]
+            async for item in crawler.parse(answer(listing.url, body, dict(listing.meta)))
+            if isinstance(item, Request)
+        ]
+        for listing in (page_listing, files_listing)
+    }
+
+    assert listed[page.key()] == ["www.ctyun.cn", "www.ctyun.cn/price/", "www.ctyun.cn/price/product/vm"]
+    assert "g.alicdn.com/aliyun/ecs-price/js_price/diskPrice.js" in listed[files.key()]
 
 
 async def test_a_snapshot_settles_after_the_prices_of_its_last_capture() -> None:
@@ -396,3 +519,170 @@ async def test_a_snapshot_settles_after_the_prices_of_its_last_capture() -> None
     assert second[-1] == settled
     assert crawler.pending_captures == {}
     assert crawler.snapshot_sources[snapshot] == [capture.url, capture.url]
+
+
+FRAMED_PAGE = (
+    "<html><body><h4>E2 machine types</h4>"
+    '<devsite-iframe><iframe src="/compute/all-pricing_00fad5.frame" class="framebox inherit-locale"></iframe>'
+    "</devsite-iframe>"
+    "<h4>Licences</h4><table><tr><th>Item</th><th>Price</th></tr><tr><td>small</td><td>$0.10 per hour</td></tr>"
+    "</table></body></html>"
+)
+FRAME = (
+    "<html><body><table><thead><tr><th><strong>Item</strong></th><th><strong>On-demand price</strong></th>"
+    "</tr></thead><tbody><tr><td>Predefined vCPUs</td>"
+    '<td cloud-pricer region="ctrl.region" rate="ctrl.rate" io-hourly="$0.021811 / vCPU hour" '
+    'io-monthly="$15.92 / vCPU month" lon-hourly="$0.028103 / vCPU hour"></td></tr></tbody></table></body></html>'
+)
+CLOUDX_PAGE = (
+    "<html><body><h4>E2 machine types</h4><cloudx-pricing-table layout=\"{'rows': [{'header': True, 'cells': "
+    "['Item', 'On-demand price (USD)', 'Spot price* (USD)']}, {'cells': ['Predefined vCPUs', {'priceByRegion': "
+    "{'europewest4': '0.037412', 'uscentral1': '0.03398'}, 'decimalPlaces': 6, 'format': '%{price}% / vCPU "
+    "%{rate}%'}, {'priceByRegion': {'uscentral1': '0.003086'}, 'decimalPlaces': 6, 'format': '%{price}% / vCPU "
+    "%{rate}%'}]}]}\"></cloudx-pricing-table>"
+    "<h4>C3 standard machine types</h4><cloudx-pricing-table layout=\"{'rows': [{'header': True, 'cells': "
+    "['Machine type', 'Virtual CPUs', 'Memory', 'Price (USD)', '1 year commitment price (USD)']}, {'cells': "
+    "['c3-standard-4', '4', '16', {'priceByRegion': {'uscentral1': '0.20888'}, 'decimalPlaces': 6}, "
+    "{'priceByRegion': {'uscentral1': '0.131594'}, 'decimalPlaces': 6, 'format': ''}]}]}\"></cloudx-pricing-table>"
+    "<h4>Disks</h4><cloudx-pricing-table layout=\"{'rows': [{'header': True, 'cells': ['Type', 'Price (USD)']}, "
+    "{'cells': ['Balanced', {'priceByRegion': {'uscentral1': 73}, 'decimalPlaces': 4, 'format': "
+    "'%{price/730}% / GB hour'}]}, {'cells': ['Standard', {'taxonomy': 'GCP.Compute.Persistent_Disk', "
+    "'format': '%{price}% per GB'}]}]}\"></cloudx-pricing-table></body></html>"
+)
+
+
+def google_crawler() -> WaybackPriceCrawler:
+    crawler = WaybackPriceCrawler(
+        CloudProvider.GCP,
+        [ArchiveTarget(url="cloud.google.com/compute/all-pricing")],
+        ArchiveConfig(wayback_step_months=0),
+    )
+    crawler.download_delay = 0
+    crawler.frame_indexes["cloud.google.com/compute/all-pricing_00fad5.frame"] = frozenset(
+        {"cloud.google.com/compute/all-pricing_00fad5.frame"}
+    )
+    return crawler
+
+
+async def google_capture(crawler: WaybackPriceCrawler, timestamp: str) -> Request:
+    (index,) = [request async for request in crawler.start_requests()]
+    rows = [[timestamp, "https://cloud.google.com/compute/all-pricing"]]
+    (capture,) = [
+        item
+        async for item in crawler.parse(answer(index.url, cdx(rows), dict(index.meta)))
+        if isinstance(item, Request)
+    ]
+    return capture
+
+
+async def test_the_tables_of_a_frame_are_read_at_the_capture_time_under_the_page_heading(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    crawler = google_crawler()
+    capture = await google_capture(crawler, "20200701095842")
+    asked: List[str] = []
+
+    async def frame(url: str, timestamp: str) -> Optional[str]:
+        asked.append(url)
+        return FRAME
+
+    monkeypatch.setattr(crawler, "_fetch_frame", frame)
+
+    items = [item async for item in crawler._read_capture(answer(capture.url, FRAMED_PAGE, dict(capture.meta)))]
+
+    found = {(fact.family, fact.price) for fact in prices(items)}
+    assert asked == [
+        "https://web.archive.org/web/20200701095842id_/https://cloud.google.com/compute/all-pricing_00fad5.frame"
+    ]
+    assert found == {("E2 machine types", Decimal("0.021811")), ("Licences", Decimal("0.10"))}
+    assert all(fact.sku_key.startswith("page/compute/all-pricing/") for fact in prices(items))
+    assert items[-1] == {
+        crawler.PRICE_KIND_KEY: PriceFactKind.SETTLED.value,
+        crawler.SETTLED_SERVICE_KEY: "cloud.google.com/compute/all-pricing",
+        crawler.SETTLED_DAY_KEY: "2020-07-01",
+    }
+    assert crawler.price_reads[capture.url].rows == 2
+
+
+async def test_a_frame_the_archive_cannot_give_leaves_the_page_prices_and_the_snapshot_settles(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    crawler = google_crawler()
+    capture = await google_capture(crawler, "20210410210421")
+
+    async def missing(url: str, timestamp: str) -> Optional[str]:
+        return None
+
+    monkeypatch.setattr(crawler, "_fetch_frame", missing)
+
+    items = [item async for item in crawler._read_capture(answer(capture.url, FRAMED_PAGE, dict(capture.meta)))]
+
+    assert [(fact.family, fact.price) for fact in prices(items)] == [("Licences", Decimal("0.10"))]
+    assert items[-1][crawler.PRICE_KIND_KEY] == PriceFactKind.SETTLED.value  # type: ignore[index]
+
+
+async def test_a_frame_the_capture_index_does_not_list_is_never_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    crawler = google_crawler()
+    capture = await google_capture(crawler, "20200701095842")
+    page = FRAMED_PAGE.replace(
+        "</devsite-iframe>",
+        '</devsite-iframe><devsite-iframe><iframe src="/compute/all-pricing_99beef.frame"></iframe></devsite-iframe>'
+        '<devsite-iframe><iframe src="/products/calculator_77cafe.frame"></iframe></devsite-iframe>',
+        1,
+    )
+    indexes: List[str] = []
+    asked: List[str] = []
+
+    async def ask(url: str) -> Optional[Tuple[str, str]]:
+        indexes.append(url)
+        rows = [["original"], ["https://cloud.google.com:443/compute/all-pricing_00fad5.frame?hl=ja"]]
+        return url, json.dumps(rows)
+
+    async def frame(url: str, timestamp: str) -> Optional[str]:
+        asked.append(url)
+        return FRAME
+
+    crawler.frame_indexes.clear()
+    monkeypatch.setattr(crawler, "_ask", ask)
+    monkeypatch.setattr(crawler, "_fetch_frame", frame)
+
+    for _ in range(2):
+        items = [item async for item in crawler._read_capture(answer(capture.url, page, dict(capture.meta)))]
+
+    assert len(indexes) == 2
+    assert "url=cloud.google.com%2Fcompute%2Fall-pricing_&" in indexes[0]
+    assert "url=cloud.google.com%2Fproducts%2Fcalculator_77cafe.frame&" in indexes[1]
+    assert (
+        asked
+        == ["https://web.archive.org/web/20200701095842id_/https://cloud.google.com/compute/all-pricing_00fad5.frame"]
+        * 2
+    )
+    assert ("E2 machine types", Decimal("0.021811")) in {(fact.family, fact.price) for fact in prices(items)}
+
+
+@pytest.mark.parametrize(
+    ("final", "drifted"),
+    [
+        ("https://web.archive.org/web/20200711170030id_/https://cloud-dot-devsite-v2-prod.appspot.com/x.frame", False),
+        ("https://web.archive.org/web/20210410210421id_/https://cloud-dot-devsite-v2-prod.appspot.com/x.frame", True),
+        ("https://cloud.google.com/x.frame", False),
+    ],
+)
+def test_a_frame_captured_too_far_from_its_page_is_not_read(final: str, drifted: bool) -> None:
+    assert google_crawler()._drifted(final, "20200701095842") is drifted
+
+
+async def test_the_pricing_tables_of_the_2023_pages_are_read_as_tables() -> None:
+    crawler = google_crawler()
+    capture = await google_capture(crawler, "20230521000000")
+
+    items = [item async for item in crawler._read_capture(answer(capture.url, CLOUDX_PAGE, dict(capture.meta)))]
+
+    found = sorted((str(fact.family), fact.price, fact.currency, fact.unit) for fact in prices(items))
+    assert found == [
+        ("C3 standard machine types", Decimal("0.131594"), "USD", PriceUnit.HOUR),
+        ("C3 standard machine types", Decimal("0.20888"), "USD", PriceUnit.HOUR),
+        ("Disks", Decimal("0.1000"), "USD", PriceUnit.GIB_HOUR),
+        ("E2 machine types", Decimal("0.003086"), "USD", PriceUnit.HOUR),
+        ("E2 machine types", Decimal("0.03398"), "USD", PriceUnit.HOUR),
+    ]

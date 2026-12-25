@@ -79,3 +79,14 @@ async def test_the_partner_package_is_left_out(crawler: CloudRuCrawler, found: D
 async def test_rules_without_quota_are_not_recorded(crawler: CloudRuCrawler, price_page: PricePage) -> None:
     assert await read(crawler, price_page(crawler.FREE_URL, "aws-free.html", {crawler.FREE_META: True})) == {}
     assert crawler.FREE_URL not in crawler.price_reads
+
+
+async def test_the_quotas_are_read_when_each_paragraph_is_wrapped_in_its_own_block(
+    crawler: CloudRuCrawler, price_page: PricePage
+) -> None:
+    found = await read(
+        crawler, price_page(crawler.FREE_URL, "cloudru-free-tier-rules-reveal.html", {crawler.FREE_META: True})
+    )
+
+    assert len(found) == 9
+    assert {offer.service for offer in found.values()} >= {"Evolution Container Apps", "Evolution Object Storage"}

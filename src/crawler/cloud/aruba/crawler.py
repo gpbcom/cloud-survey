@@ -35,7 +35,8 @@ class ArubaCloudCrawler(BaseCloudCrawler):
         MENU_ITEM (ClassVar[ArubaMenuMarkup]): The class of the menu items, whose links label the menu groups.
         PRICE_PAGE (ClassVar[re.Pattern[str]]): The path of a product pricing page, `/pricing/<family>/<product>`.
         PRICE_CELL (ClassVar[re.Pattern[str]]): A price of a pricing table, e.g. `€ 13.20 + VAT / month`,
-            `€ 0.0164 + VAT / Mtoken (input)` or `€ 0.00028 + VAT / hour every 10 GB`.
+            `€ 0.0164 + VAT / Mtoken (input)`, `€ 0.00028 + VAT / hour every 10 GB` or
+            `€ 0.00009 + VAT / hour per GB` (also `every GB`, `for each GB`: one GB when no count is written).
         FREE_CELL (ClassVar[str]): The text of a free price.
         AMOUNT_FIRST (ClassVar[re.Pattern[str]]): A price written amount first, its period being its column header,
             e.g. `19.99 € + VAT` under `Monthly price`.
@@ -94,7 +95,7 @@ class ArubaCloudCrawler(BaseCloudCrawler):
     PRICE_PAGE: ClassVar[re.Pattern[str]] = re.compile(r"^/pricing/[^/]+/[^/]+$")
     PRICE_CELL: ClassVar[re.Pattern[str]] = re.compile(
         r"€\s*(?P<amount>\d[\d,]*(?:\.\d+)?)\s*\+\s*VAT\s*/\s*(?P<period>hour|month|year|Mtoken)"
-        r"(?:\s*\((?P<side>input|output)\))?(?:\s*every\s*(?P<count>\d+)\s*(?P<size>GB|TB))?"
+        r"(?:\s*\((?P<side>input|output)\))?(?:\s*(?:every|per|for\s+each)\s*(?P<count>\d+)?\s*(?P<size>GB|TB)\b)?"
     )
     FREE_CELL: ClassVar[str] = "FREE"
     AMOUNT_FIRST: ClassVar[re.Pattern[str]] = re.compile(r"(?P<amount>\d[\d,]*(?:\.\d+)?)\s*€\s*\+\s*VAT")
@@ -359,7 +360,7 @@ class ArubaCloudCrawler(BaseCloudCrawler):
             period = match.group("period")
             unit, factor = self.PERIOD_UNITS[ArubaPricePeriod(period)]
             if match.group("size"):
-                size = Decimal(match.group("count")) * (1024 if match.group("size") == "TB" else 1)
+                size = Decimal(match.group("count") or 1) * (1024 if match.group("size") == "TB" else 1)
                 unit, factor = self.SIZE_UNITS.get(ArubaPricePeriod(period), PriceUnit.GIB), size
             if match.group("side"):
                 attributes["side"] = match.group("side")

@@ -45,7 +45,9 @@ async def test_a_package_is_priced_per_month_without_its_storage(
     assert (package.vcpu, package.memory_gib, package.storage_gib) == (Decimal(1), Decimal(1), Decimal(10))
     block = cloud["price/blockStorage"]
     assert (block.price, block.unit) == (Decimal("0.15"), PriceUnit.GIB_MONTH)
-    assert package.price is not None and package.storage_gib is not None and block.price is not None
+    assert package.price is not None
+    assert package.storage_gib is not None
+    assert block.price is not None
     assert package.price + package.storage_gib * block.price == Decimal("10.00")
     assert crawler.price_reads[crawler.CLOUD_URL].status is PriceSourceStatus.FETCHED
 
@@ -84,3 +86,28 @@ async def test_a_hosting_plan_is_priced_per_period(crawler: KrystalCrawler, pric
         PriceModel.COMMITMENT,
     )
     assert crawler.price_reads[crawler.HOSTING_URL].rows == 18
+
+
+def test_a_cell_stating_a_monthly_and_an_hourly_price_gives_the_hourly_one(crawler: KrystalCrawler) -> None:
+    page = (
+        "<html><body><h2>Memory Optimised Pricing</h2><table>"
+        "<tr><th>Plan</th><th>vCPU</th><th>Price</th></tr>"
+        "<tr><td>M-48</td><td>48</td><td>£3,360.00/mo £4.6027/hr</td></tr>"
+        "<tr><td>M-1</td><td>1</td><td>£10.00/mo</td></tr>"
+        "</table></body></html>"
+    )
+    response = Response(
+        url="https://krystal.io/cloud/compute/memory-optimised",
+        content=page.encode(),
+        status=200,
+        reason="OK",
+        cookies={},
+        headers={},
+        request_headers={},
+        meta={crawler.PRODUCT_PAGE_META: "Memory Optimised"},
+    )
+
+    prices = {str(price.attributes["row"]): price for price in crawler._product_page_prices(response)}
+
+    assert (prices["M-48"].price, prices["M-48"].unit) == (Decimal("4.6027"), PriceUnit.HOUR)
+    assert (prices["M-1"].price, prices["M-1"].unit) == (Decimal(10), PriceUnit.MONTH)
