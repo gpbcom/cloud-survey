@@ -23,9 +23,10 @@ from models.cloud.prices.profiles.usage_item import UsageItem
 from models.cloud.prices.profiles.usage_profile import UsageProfile
 from models.markets.field_check import RawValue
 from models.pricing.assumptions.assumption_set import AssumptionSet
-from models.pricing.compare.compare_query import CompareQuery
+from models.pricing.compare.query import CompareQuery
 from models.pricing.compare.region_choice import RegionChoice
 from models.pricing.enums import ConfigurationKind, OptimisationMethod
+from models.pricing.finops.offer_scope import OfferScope
 from models.pricing.location.region_catalog import RegionCatalog
 from models.pricing.optimise.item_demand import ItemDemand
 from models.pricing.optimise.offer_candidate import OfferCandidate
@@ -221,7 +222,7 @@ class TestWorkloadOptimiser:
         choice = RegionChoice(provider=CloudProvider.AWS, regions=["eu-west-3"])
         query = CompareQuery(method=OptimisationMethod.SEPARABLE, alternatives=1)
 
-        configurations, notes = await optimiser.run(query, self.profile(), [choice])
+        configurations, notes, _ = await optimiser.run(query, self.profile(), [choice])
 
         kinds = [configuration.kind for configuration in configurations]
         assert kinds == [
@@ -246,7 +247,7 @@ class TestWorkloadOptimiser:
         )
         choice = RegionChoice(provider=CloudProvider.AWS, regions=["eu-west-3"])
 
-        configurations, _ = await optimiser.run(CompareQuery(alternatives=0), self.profile(), [choice])
+        configurations, _, _ = await optimiser.run(CompareQuery(alternatives=0), self.profile(), [choice])
 
         best = configurations[0]
         assert best.method is OptimisationMethod.MILP
@@ -260,7 +261,7 @@ class TestWorkloadOptimiser:
         self.stub(optimiser, {"Servers": [offer(0.2, "m5", 4, 16)], "Disk": []})
         choice = RegionChoice(provider=CloudProvider.AWS, regions=["eu-west-3"])
 
-        configurations, notes = await optimiser.run(CompareQuery(), self.profile(), [choice])
+        configurations, notes, _ = await optimiser.run(CompareQuery(), self.profile(), [choice])
 
         assert configurations == []
         assert notes == ["amazon-web-services: no offer for Disk."]
@@ -269,7 +270,7 @@ class TestWorkloadOptimiser:
         self.stub(optimiser, {"Servers": [], "Disk": []})
         choice = RegionChoice(provider=CloudProvider.AWS, reason="No region in Switzerland.")
 
-        _, notes = await optimiser.run(CompareQuery(), self.profile(), [choice])
+        _, notes, _ = await optimiser.run(CompareQuery(), self.profile(), [choice])
 
         assert notes == ["amazon-web-services: No region in Switzerland."]
 
@@ -285,8 +286,8 @@ class TestCandidateFinder:
             minimums={"vcpu": Decimal(4), "memory_gib": Decimal(16), "storage_gib": Decimal(50)},
         )
 
-        strict = finder._parameters(item, [CloudProvider.AWS], [], False, False)
-        relaxed = finder._parameters(item, [CloudProvider.AWS], [], True, True)
+        strict = finder._parameters(item, [CloudProvider.AWS], [], False, OfferScope())
+        relaxed = finder._parameters(item, [CloudProvider.AWS], [], True, OfferScope(commitments=True))
 
         assert (strict["vcpu"], strict["memory_gib"], strict["models"]) == (Decimal(4), Decimal(16), ["on-demand"])
         assert (relaxed["vcpu"], relaxed["memory_gib"], relaxed["storage_gib"]) == (None, None, Decimal(50))
@@ -332,7 +333,7 @@ class TestOptimiserWithExclusiveServices:
         optimiser.finder.find = AsyncMock(side_effect=find)  # type: ignore[method-assign]
         choice = RegionChoice(provider=CloudProvider.AWS, regions=["eu-west-3"])
 
-        configurations, notes = await optimiser.run(
+        configurations, notes, _ = await optimiser.run(
             CompareQuery(method=OptimisationMethod.SEPARABLE, alternatives=0), profile, [choice]
         )
 

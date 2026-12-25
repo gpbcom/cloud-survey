@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from models.cloud.enums import CloudProvider
 from models.markets.field_check import RawValue
-from models.pricing.compare.compare_query import CompareQuery
+from models.pricing.compare.query import CompareQuery
 from models.pricing.enums import ConfigurationKind, OptimisationMethod
 from models.pricing.exception import (
     InvalidCompareQueryError,
@@ -89,14 +89,14 @@ class TestCompareQueryOptimisation:
     def test_the_defaults_solve_the_programme_in_one_region(self) -> None:
         query = CompareQuery()
 
-        assert (query.method, query.alternatives, query.commitments, query.co_locate) == (
+        assert (query.method, query.alternatives, query.levers, query.co_locate) == (
             OptimisationMethod.MILP,
             4,
-            False,
+            [],
             True,
         )
 
-    @pytest.mark.parametrize(("field", "value"), [("method", "greedy"), ("alternatives", 21), ("commitments", "maybe")])
+    @pytest.mark.parametrize(("field", "value"), [("method", "greedy"), ("alternatives", 21), ("levers", ["magic"])])
     def test_a_bad_option_raises_its_error(self, field: str, value: RawValue) -> None:
         with pytest.raises(ValidationError) as caught:
             CompareQuery.model_validate({field: value})

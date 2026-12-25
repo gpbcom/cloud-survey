@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from typing import ClassVar
+from typing import ClassVar, List, Optional
 
 # Third Party Imports.
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 # First Party Imports.
 from models.markets.exception import MarketsModelError
 from models.markets.field_check import MarketFieldCheck, RawValue
+from models.pricing.enums import FinOpsLever
 from models.pricing.exception import InvalidConfigurationItemError
 
 
@@ -26,6 +27,10 @@ class ConfigurationItem(BaseModel):
         unit (str): The unit of the quantity.
         unit_usd (float): The price of a unit.
         cost_usd (float): What it costs a month.
+        levers (List[FinOpsLever]): The FinOps levers its cost uses (spot, commitments, office hours, sustained use,
+            negotiated discount, own licence, ARM, storage tiering), empty for a list price.
+        baseline_usd (Optional[float]): What it costs a month without any lever (its cheapest on-demand, x86,
+            licence-included, standard-storage offer, always on as its assumptions say), `None` when unknown.
     """
 
     CHECK: ClassVar[MarketFieldCheck] = MarketFieldCheck()
@@ -41,6 +46,8 @@ class ConfigurationItem(BaseModel):
     unit: str = Field(default="", description="The unit of the quantity.")
     unit_usd: float = Field(description="The price of a unit.")
     cost_usd: float = Field(description="What it costs a month.")
+    levers: List[FinOpsLever] = Field(default_factory=list, description="The FinOps levers its cost uses.")
+    baseline_usd: Optional[float] = Field(default=None, description="What it costs a month without any lever.")
 
     @field_validator("label", mode="before")
     def validate_label(cls, value: RawValue) -> RawValue:
@@ -203,3 +210,53 @@ class ConfigurationItem(BaseModel):
             return cls.CHECK.number(value, "cost_usd", 0)
         except MarketsModelError as e:
             raise InvalidConfigurationItemError("cost_usd", str(value), "a number of at least 0") from e
+
+    @field_validator("levers", mode="before")
+    def validate_levers(cls, value: RawValue) -> RawValue:
+        """Validate the raw levers: a list of FinOps levers.
+
+        Args:
+            value (RawValue): The raw levers.
+
+        Returns:
+            RawValue: The checked levers.
+
+        Raises:
+            InvalidConfigurationItemError: If it is not a list of FinOps levers.
+        """
+        if value is None:
+            return []
+        known = [lever.value for lever in FinOpsLever]
+        if not isinstance(value, (list, tuple)) or any(str(lever) not in known for lever in value):
+            raise InvalidConfigurationItemError("levers", str(value), "a list of FinOps levers")
+        return list(value)
+
+    @field_validator("baseline_usd", mode="before")
+    def validate_baseline_usd(cls, value: RawValue) -> RawValue:
+        """Validate the raw baseline cost: a number of at least 0, or nothing.
+
+        Args:
+            value (RawValue): The raw baseline cost.
+
+        Returns:
+            RawValue: The checked baseline cost.
+
+        Raises:
+            InvalidConfigurationItemError: If it is not a number of at least 0.
+        """
+        try:
+            return cls.CHECK.number(value, "baseline_usd", 0, optional=True)
+        except MarketsModelError as e:
+            raise InvalidConfigurationItemError("baseline_usd", str(value), "a number of at least 0") from e
+
+    ############################
+    # Publicly Exposed Methods #
+    ############################
+
+    def saved(self) -> float:
+        """Get what the item's levers save a month.
+
+        Returns:
+            float: Its baseline cost less its cost, 0 when its baseline is unknown or it saves nothing.
+        """
+        return max(self.baseline_usd - self.cost_usd, 0.0) if self.baseline_usd is not None else 0.0

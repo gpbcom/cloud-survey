@@ -54,3 +54,19 @@ billing:
   - {provider: scaleway, increment_s: 60, minimum_s: 60, note: "Instances: per minute."}
   - {provider: ovh-cloud, increment_s: 3600, minimum_s: 3600, note: "Public Cloud instances: per hour started."}
   - {increment_s: 3600, minimum_s: 3600, note: "Any other provider: per hour started (conservative)."}
+
+# discounts: the discounts negotiated with a provider (lever "negotiated": an enterprise discount programme, a Microsoft
+# Azure consumption commitment, a private price). They are not public: none is shipped, a person adds one with its
+# percent and enables it, and the results flag every cost it lowers as "negotiated, not public".
+#   {provider: amazon-web-services, percent: 8, enabled: true, note: "EDP 2026, 3 years"}
+discounts: []
+
+# sustained_use: the providers' automatic discounts for the machines running most of the month (lever
+# "sustained-use"), computed from their published rule, the first rule whose `pattern` (a regular expression, without
+# case) is found in an offer's machine type, family or description wins. `rates` is the share of the list price billed
+# in each quarter of the month a machine runs: always on, [1, 0.8, 0.6, 0.4] bills 70 % of the list price.
+# Google Compute Engine (https://cloud.google.com/compute/docs/sustained-use-discounts): N1, M1, M2 up to 30 %, N2,
+# N2D, C2 up to 20 %, none for E2, Tau, A2 and the newer families (they have committed-use discounts only).
+sustained_use:
+  - {provider: google-cloud-platform, pattern: '\bN1\b|\bn1-|\bM1\b|\bm1-|\bM2\b|\bm2-|Memory-optimized', rates: [1, 0.8, 0.6, 0.4], source: "https://cloud.google.com/compute/docs/sustained-use-discounts"}
+  - {provider: google-cloud-platform, pattern: '\bN2D?\b|\bn2d?-|\bC2\b|\bc2-', rates: [1, 0.8678, 0.733, 0.6], source: "https://cloud.google.com/compute/docs/sustained-use-discounts"}

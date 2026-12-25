@@ -15,6 +15,8 @@ from models.markets.exception import MarketsModelError
 from models.markets.field_check import MarketFieldCheck, RawValue
 from models.pricing.assumptions.billing_rule import BillingRule
 from models.pricing.exception import InvalidAssumptionSetError
+from models.pricing.finops.provider_discount import ProviderDiscount
+from models.pricing.finops.sustained_use_rule import SustainedUseRule
 
 
 class AssumptionSet(BaseModel):
@@ -27,6 +29,10 @@ class AssumptionSet(BaseModel):
             scale, the uptime of a start-up...).
         billing (List[BillingRule]): The billing rules, the first matching an item at a provider wins (continuous
             billing without).
+        discounts (List[ProviderDiscount]): The discounts negotiated with providers (lever `negotiated`), off until
+            a person enables one.
+        sustained_use (List[SustainedUseRule]): The providers' automatic discounts for the machines running most of
+            the month (lever `sustained-use`), the first matching an offer wins.
 
     Notes:
         - The shipped set is `conf/prices/usage-assumptions.yaml`, a person's edits are saved over it
@@ -43,6 +49,8 @@ class AssumptionSet(BaseModel):
         default_factory=dict, description="The assumptions of each company stage."
     )
     billing: List[BillingRule] = Field(default_factory=list, description="The billing rules, the first matching wins.")
+    discounts: List[ProviderDiscount] = Field(default_factory=list, description="The negotiated discounts.")
+    sustained_use: List[SustainedUseRule] = Field(default_factory=list, description="The sustained-use rules.")
 
     @field_validator("defaults", mode="before")
     def validate_defaults(cls, value: RawValue) -> RawValue:
@@ -101,6 +109,48 @@ class AssumptionSet(BaseModel):
         except MarketsModelError as e:
             raise InvalidAssumptionSetError("billing", str(value), "a list of billing rules") from e
 
+    @field_validator("discounts", mode="before")
+    def validate_discounts(cls, value: RawValue) -> RawValue:
+        """Validate the raw discounts: a list of negotiated discounts, one per provider at most.
+
+        Args:
+            value (RawValue): The raw discounts.
+
+        Returns:
+            RawValue: The checked discounts.
+
+        Raises:
+            InvalidAssumptionSetError: If it is not a list of discounts, or names a provider twice.
+        """
+        try:
+            items = [] if value is None else cls.CHECK.items(value, "discounts", "negotiated discounts")
+        except MarketsModelError as e:
+            raise InvalidAssumptionSetError("discounts", str(value), "a list of negotiated discounts") from e
+        providers = [
+            item.get("provider") if isinstance(item, dict) else getattr(item, "provider", None) for item in items
+        ]
+        if len(providers) != len(set(providers)):
+            raise InvalidAssumptionSetError("discounts", str(providers), "one discount per provider at most")
+        return items
+
+    @field_validator("sustained_use", mode="before")
+    def validate_sustained_use(cls, value: RawValue) -> RawValue:
+        """Validate the raw sustained-use rules: a list of rules.
+
+        Args:
+            value (RawValue): The raw sustained-use rules.
+
+        Returns:
+            RawValue: The checked rules.
+
+        Raises:
+            InvalidAssumptionSetError: If it is not a list of sustained-use rules.
+        """
+        try:
+            return [] if value is None else cls.CHECK.items(value, "sustained_use", "sustained-use rules")
+        except MarketsModelError as e:
+            raise InvalidAssumptionSetError("sustained_use", str(value), "a list of sustained-use rules") from e
+
     ############################
     # Publicly Exposed Methods #
     ############################
@@ -152,3 +202,26 @@ class AssumptionSet(BaseModel):
             List[BillingRule]: The rules, in order.
         """
         return [rule for rule in self.billing if rule.provider in (provider, None)]
+
+    def discount(self, provider: CloudProvider) -> Optional[ProviderDiscount]:
+        """Get the discount negotiated with a provider.
+
+        Args:
+            provider (CloudProvider): The provider.
+
+        Returns:
+            Optional[ProviderDiscount]: Its discount, enabled or not, `None` without.
+        """
+        return next((discount for discount in self.discounts if discount.provider == provider), None)
+
+    def sustained(self, provider: CloudProvider, offer: str) -> Optional[SustainedUseRule]:
+        """Get the sustained-use rule of an offer.
+
+        Args:
+            provider (CloudProvider): The offer's provider.
+            offer (str): Its machine type or family.
+
+        Returns:
+            Optional[SustainedUseRule]: The first rule matching, `None` without.
+        """
+        return next((rule for rule in self.sustained_use if rule.matches(provider, offer)), None)

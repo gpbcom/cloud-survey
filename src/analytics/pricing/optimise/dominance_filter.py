@@ -17,6 +17,8 @@ class DominanceFilter:
     Notes:
         - An offer is dominated when another of the same item, provider, region and pricing model is as cheap and as
           large (vCPUs, memory, storage) and better on one of them (`OfferCandidate.dominates`).
+        - The offers are compared within an item, provider, region, pricing model and set of FinOps levers: a cheaper
+          ARM machine never leaves out the x86 one the baseline (no lever) needs.
         - Offers of the same price and size (the same machine under two keys) keep one: the first listed.
         - The filter is exact for the cheapest configurations: a dominated offer never makes one cheaper. It shrinks
           the catalogue of a hyperscaler by about nine offers in ten, which keeps the ranking and the programme fast.
@@ -38,7 +40,7 @@ class DominanceFilter:
         """Keep the offers of one group no other offer of the group dominates.
 
         Args:
-            offers (Sequence[OfferCandidate]): The offers of one item, provider, region and model.
+            offers (Sequence[OfferCandidate]): The offers of one item, provider, region, model and set of levers.
 
         Returns:
             List[OfferCandidate]: The offers kept, cheapest first.
@@ -68,9 +70,10 @@ class DominanceFilter:
         Returns:
             List[OfferCandidate]: The offers kept, by group then price.
         """
-        groups: Dict[Tuple[str, str, str, str], List[OfferCandidate]] = {}
+        groups: Dict[Tuple[str, str, str, str, str], List[OfferCandidate]] = {}
         for offer in offers:
-            groups.setdefault((offer.label, offer.provider.value, offer.region, offer.model), []).append(offer)
+            levers = " ".join(sorted(lever.value for lever in offer.levers()))
+            groups.setdefault((offer.label, offer.provider.value, offer.region, offer.model, levers), []).append(offer)
         kept = [offer for group in groups.values() for offer in self._group(group)]
         self.logger.info("Dominance filter: %d offers kept of %d (%d groups).", len(kept), len(offers), len(groups))
         if offers and not kept:

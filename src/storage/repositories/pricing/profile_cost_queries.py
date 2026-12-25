@@ -19,6 +19,7 @@ from storage.repositories.pricing.internals.catalog.provider_scope_parameters im
 from storage.repositories.pricing.internals.profiles.concept_scope_parameters import ConceptScopeParameters
 from storage.repositories.pricing.internals.profiles.item_cost_parameters import ItemCostParameters
 from storage.repositories.pricing.internals.profiles.offer_candidate_parameters import OfferCandidateParameters
+from storage.repositories.pricing.internals.profiles.offer_row import OfferRow
 from storage.repositories.pricing.price_series_queries import PriceSeriesQueries
 
 type CostValue = Optional[Union[str, date, datetime, Decimal]]
@@ -26,7 +27,6 @@ type ItemCost = Tuple[str, date, Decimal]
 type ItemRegionCost = Tuple[str, str, date, Decimal]
 type ConceptProduct = Tuple[str, str, Optional[date]]
 type StoredRegion = Tuple[str, str, int]
-type OfferRow = Tuple[str, str, str, str, str, Optional[float], Optional[float], Optional[float], str, str, float]
 
 
 class ProfileCostQueries:
@@ -50,12 +50,22 @@ class ProfileCostQueries:
         REGIONAL_SCANNED_COST (ClassVar[str]): `SCANNED_COST` per region.
         STORED_REGIONS (ClassVar[str]): The regions of the current prices of `:providers` and their prices, the most
             priced first (`global` for a price of every region).
+        TERM_HOURS (ClassVar[str]): The hours of each commitment term (a `CASE` on the term).
+        UPFRONT_RATE (ClassVar[str]): The rate code of AWS's upfront fee rows.
+        ARM_PATTERN (ClassVar[str]): The ARM processors named in a price's attributes.
+        BYOL_PATTERN (ClassVar[str]): A bring-your-own-licence price named in its attributes.
+        ARCHIVE_PATTERN (ClassVar[str]): The archive and cold storage classes.
+        INFREQUENT_PATTERN (ClassVar[str]): The infrequent-access storage classes.
         OFFER_CANDIDATES (ClassVar[str]): The current offers an item may use, matched by capability: a price of a
             product of the item's concept (by its row or its service), of a product in one of the concept's taxonomy
             categories, or (at a provider without product of the concept) of one of its price families, in a unit
-            converted to the item's, its pricing models and terms, minimums and operating system met, a commitment
-            without upfront payment only (a partial or full upfront row prices only the hourly part), the
-            `:cheapest` cheapest per provider, region and model.
+            converted to the item's, its pricing models and terms, minimums and operating system met, the
+            `:cheapest` cheapest per provider, region, model, payment option, architecture, licence and storage
+            class. A partial or all upfront commitment is priced with its upfront fee (AWS: the row of the same SKU
+            and offer term, rate code `UPFRONT_RATE`) spread over the hours of its term. ARM machines, own-licence
+            prices (and an Azure Windows item's Linux price, Azure Hybrid Benefit) and infrequent or archive storage
+            classes are read only when asked (`:arm`, `:byol`, `:storage_classes`). A dedicated host's price
+            (AWS `Tenancy: Host`, a licence fee per host hour) is never an offer.
         CONCEPT_PRODUCT_NAMES (ClassVar[str]): The provider, name and launch (added date) of the products of the
             concept named `:concept` at `:providers` (the free tiers and the launch dates of a growth scenario).
         timeout_s (int): The longest a query may run, in seconds.
@@ -144,6 +154,19 @@ class ProfileCostQueries:
         "SELECT provider, coalesce(region, 'global'), count(*) FROM service_prices WHERE valid_to IS NULL "
         "AND provider = ANY(CAST(:providers AS text[])) GROUP BY 1, 2 ORDER BY 1, 3 DESC"
     )
+    TERM_HOURS: ClassVar[str] = (
+        "WHEN '1m' THEN 730 WHEN '3m' THEN 2190 WHEN '6m' THEN 4380 WHEN '1y' THEN 8760 WHEN '2y' THEN 17520 "
+        "WHEN '3y' THEN 26280 WHEN '4y' THEN 35040 WHEN '5y' THEN 43800 WHEN '6y' THEN 52560 WHEN '10y' THEN 87600"
+    )
+    UPFRONT_RATE: ClassVar[str] = "2TG2D8R56U"
+    ARM_PATTERN: ClassVar[str] = "graviton|arm64|aarch64|ampere|cobalt|axion|kunpeng|yitian"
+    BYOL_PATTERN: ClassVar[str] = "bring your own licen[cs]e|byol"
+    ARCHIVE_PATTERN: ClassVar[str] = (
+        "glacier|deep archive|archive|coldline|cold storage|\\mcold\\M|int-daa|int-aa-|archiveaccess|daastorage"
+    )
+    INFREQUENT_PATTERN: ClassVar[str] = (
+        "infrequent|nearline|\\mcool\\M|standard-ia|one zone-ia|onezone_ia|standard_ia|int-ia-|int-aia|iastorage"
+    )
     OFFER_CANDIDATES: ClassVar[str] = (
         CONVERSIONS + "members AS (SELECT p.id, p.service_categories FROM service_concepts AS sc "
         "JOIN concept_members AS cm ON cm.concept_id = sc.id JOIN products AS p ON p.id = cm.product_id "
@@ -156,18 +179,39 @@ class ProfileCostQueries:
         "UNION SELECT lower(CAST(:family AS text)) WHERE CAST(:family AS text) IS NOT NULL), "
         "offers AS (SELECT sp.provider, coalesce(sp.region, 'global') AS region, sp.sku_key, sp.service, "
         "coalesce(sp.instance_type, sp.family, sp.service) AS offer, sp.vcpu, sp.memory_gib, sp.storage_gib, "
-        "sp.model, sp.term, sp.price / sp.unit_factor * c.factor * (CASE WHEN sp.currency = 'USD' THEN 1 ELSE "
-        "(SELECT f.usd_per_unit FROM fx_rates AS f WHERE f.currency = sp.currency ORDER BY f.day DESC LIMIT 1) END) "
-        "AS usd FROM service_prices AS sp JOIN conversions AS c ON c.unit = sp.unit "
+        "sp.model, sp.term, (sp.price / sp.unit_factor + coalesce(up.price, 0) / CASE sp.term "
+        + TERM_HOURS
+        + " ELSE 1 END) * c.factor * fx.rate AS usd, "
+        "CASE WHEN sp.term = 'none' THEN '' ELSE coalesce(sp.attributes ->> 'PurchaseOption', '') END AS payment, "
+        "coalesce(up.price, 0) * fx.rate AS upfront_usd, "
+        "(sp.attributes::text ~* :arm_pattern OR (sp.provider = 'amazon-web-services' "
+        "AND coalesce(sp.instance_type, '') ~ '^[a-z]+[0-9]+g[a-z]*\\.')) AS arm, "
+        "(sp.attributes::text ~* :byol_pattern OR (sp.provider = 'microsoft-azure' AND CAST(:os AS text) ILIKE "
+        "'%windows%' AND coalesce(sp.os, '') NOT ILIKE '%windows%')) AS byol, "
+        "CASE WHEN concat_ws(' ', sp.service, sp.family, sp.attributes::text) ~* :archive_pattern THEN 'archive' "
+        "WHEN concat_ws(' ', sp.service, sp.family, sp.attributes::text) ~* :infrequent_pattern THEN 'infrequent' "
+        "ELSE 'frequent' END AS storage, "
+        "coalesce(sp.attributes ->> 'description', sp.attributes ->> 'productName', sp.attributes ->> 'skuName', "
+        "'') AS detail "
+        "FROM service_prices AS sp JOIN conversions AS c ON c.unit = sp.unit "
         "LEFT JOIN products AS pr ON pr.id = sp.product_id "
-        "WHERE sp.valid_to IS NULL AND sp.price > 0 AND sp.unit_factor > 0 AND sp.tier_start = 0 "
+        "LEFT JOIN service_prices AS up ON up.provider = sp.provider AND up.valid_to IS NULL "
+        "AND up.unit = 'one-time' AND sp.attributes ->> 'PurchaseOption' IN ('Partial Upfront', 'All Upfront') "
+        "AND up.sku_key = split_part(sp.sku_key, '.', 1) || '.' || split_part(sp.sku_key, '.', 2) || '.' "
+        "|| :upfront_rate "
+        "CROSS JOIN LATERAL (SELECT CASE WHEN sp.currency = 'USD' THEN 1 ELSE (SELECT f.usd_per_unit "
+        "FROM fx_rates AS f WHERE f.currency = sp.currency ORDER BY f.day DESC LIMIT 1) END AS rate) AS fx "
+        "WHERE sp.valid_to IS NULL AND sp.unit_factor > 0 AND sp.tier_start = 0 "
+        "AND (sp.price > 0 OR sp.attributes ->> 'PurchaseOption' = 'All Upfront') "
+        "AND coalesce(sp.attributes ->> 'Tenancy', '') <> 'Host' "
+        "AND sp.attributes ->> 'component' IS NULL "
         "AND sp.provider = ANY(CAST(:providers AS text[])) AND sp.model = ANY(CAST(:models AS text[])) "
         "AND sp.term = ANY(CAST(:terms AS text[])) "
-        "AND coalesce(sp.attributes ->> 'PurchaseOption', 'No Upfront') = 'No Upfront' "
         "AND (CAST(:vcpu AS numeric) IS NULL OR sp.vcpu >= CAST(:vcpu AS numeric)) "
         "AND (CAST(:memory_gib AS numeric) IS NULL OR sp.memory_gib >= CAST(:memory_gib AS numeric)) "
         "AND (CAST(:storage_gib AS numeric) IS NULL OR sp.storage_gib >= CAST(:storage_gib AS numeric)) "
-        "AND (CAST(:os AS text) IS NULL OR sp.os IS NULL OR sp.os ILIKE CAST(:os AS text)) "
+        "AND (CAST(:os AS text) IS NULL OR sp.os IS NULL OR sp.os ILIKE CAST(:os AS text) "
+        "OR (CAST(:byol AS boolean) AND sp.provider = 'microsoft-azure' AND sp.os ILIKE '%linux%')) "
         "AND (cardinality(CAST(:regions AS text[])) = 0 OR sp.region = ANY(CAST(:regions AS text[])) "
         "OR sp.region = 'global') "
         "AND (sp.product_id IN (SELECT id FROM members) "
@@ -176,10 +220,11 @@ class ProfileCostQueries:
         "OR (sp.product_id IS NULL AND (sp.provider, sp.service, sp.source_url, "
         "coalesce(sp.attributes ->> 'productName', '')) IN (SELECT pl.provider, pl.service, pl.source_url, pl.detail "
         "FROM price_links AS pl WHERE pl.product_id IN (SELECT id FROM members))))), "
-        "ranked AS (SELECT *, row_number() OVER (PARTITION BY provider, region, model ORDER BY usd) AS rank "
-        "FROM offers WHERE usd IS NOT NULL) "
-        "SELECT provider, region, sku_key, service, offer, vcpu, memory_gib, storage_gib, model, term, usd "
-        "FROM ranked WHERE rank <= :cheapest ORDER BY provider, region, usd"
+        "ranked AS (SELECT *, row_number() OVER (PARTITION BY provider, region, model, payment, arm, byol, storage "
+        "ORDER BY usd) AS rank FROM offers WHERE usd IS NOT NULL AND (arm = false OR CAST(:arm AS boolean)) "
+        "AND (byol = false OR CAST(:byol AS boolean)) AND storage = ANY(CAST(:storage_classes AS text[]))) "
+        "SELECT provider, region, sku_key, service, offer, vcpu, memory_gib, storage_gib, model, term, usd, payment, "
+        "upfront_usd, arm, byol, storage, detail FROM ranked WHERE rank <= :cheapest ORDER BY provider, region, usd"
     )
     CONCEPT_PRODUCT_NAMES: ClassVar[str] = (
         "SELECT p.provider, p.name, p.added_at FROM service_concepts AS sc "
@@ -391,8 +436,9 @@ class ProfileCostQueries:
             parameters (OfferCandidateParameters): The item's requirements and the providers and regions read.
 
         Returns:
-            List[OfferRow]: Each offer's provider, region, price key, service, name, vCPUs, memory, storage, pricing
-                model, term and price in US dollars per unit of the item, by provider, region and price.
+            List[OfferRow]: Each offer (its price in US dollars per unit of the item, a commitment's upfront fee
+                spread over its term, and what it is: payment, ARM, own licence, storage class), by provider, region
+                and price.
 
         Raises:
             StorageReadError: If they cannot be read (or the query runs too long).
@@ -400,23 +446,37 @@ class ProfileCostQueries:
         try:
             async with self.database.connect() as connection:
                 await connection.execute(text(self.TIMEOUT.format(milliseconds=self.timeout_s * 1000)))
-                rows = (await connection.execute(text(self.OFFER_CANDIDATES), parameters)).all()
+                bound = {
+                    **parameters,
+                    "upfront_rate": self.UPFRONT_RATE,
+                    "arm_pattern": self.ARM_PATTERN,
+                    "byol_pattern": self.BYOL_PATTERN,
+                    "archive_pattern": self.ARCHIVE_PATTERN,
+                    "infrequent_pattern": self.INFREQUENT_PATTERN,
+                }
+                rows = (await connection.execute(text(self.OFFER_CANDIDATES), bound)).all()
         except SQLAlchemyError as e:
             self.logger.error("The offer candidates cannot be read: %s", e)
             raise StorageReadError("offer candidates", str(e)) from e
         offers: List[OfferRow] = [
-            (
-                str(row[0]),
-                str(row[1]),
-                str(row[2]),
-                str(row[3]),
-                str(row[4]),
-                float(row[5]) if row[5] is not None else None,
-                float(row[6]) if row[6] is not None else None,
-                float(row[7]) if row[7] is not None else None,
-                str(row[8]),
-                str(row[9]),
-                float(row[10]),
+            OfferRow(
+                provider=str(row.provider),
+                region=str(row.region),
+                sku_key=str(row.sku_key),
+                service=str(row.service),
+                offer=str(row.offer),
+                vcpu=float(row.vcpu) if row.vcpu is not None else None,
+                memory_gib=float(row.memory_gib) if row.memory_gib is not None else None,
+                storage_gib=float(row.storage_gib) if row.storage_gib is not None else None,
+                model=str(row.model),
+                term=str(row.term),
+                usd=float(row.usd),
+                payment=str(row.payment or ""),
+                upfront_usd=float(row.upfront_usd or 0),
+                arm=bool(row.arm),
+                byol=bool(row.byol),
+                storage=str(row.storage),
+                detail=str(row.detail or ""),
             )
             for row in rows
         ]

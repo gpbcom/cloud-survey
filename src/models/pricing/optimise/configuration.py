@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from typing import ClassVar, List
+from typing import ClassVar, Dict, List, Optional
 
 # Third Party Imports.
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from models.cloud.enums import CloudProvider
 from models.markets.exception import MarketsModelError
 from models.markets.field_check import MarketFieldCheck, RawValue
-from models.pricing.enums import ConfigurationKind, OptimisationMethod
+from models.pricing.enums import ConfigurationKind, FinOpsLever, OptimisationMethod
 from models.pricing.exception import InvalidConfigurationError
 from models.pricing.optimise.configuration_item import ConfigurationItem
 
@@ -27,6 +27,10 @@ class Configuration(BaseModel):
         total_usd (float): What it costs a month, in US dollars (list prices, free tiers not applied).
         gap (float): How much dearer than the best, as a share (0.12 is 12 % dearer).
         items (List[ConfigurationItem]): The offer of each item.
+
+    Notes:
+        - `baseline` is what the configuration costs without any FinOps lever (each item's cheapest list price),
+          `savings` what each lever saves of it: an item using several levers shares its saving between them.
     """
 
     CHECK: ClassVar[MarketFieldCheck] = MarketFieldCheck()
@@ -166,3 +170,30 @@ class Configuration(BaseModel):
             return [] if value is None else cls.CHECK.items(value, "items", "items")
         except MarketsModelError as e:
             raise InvalidConfigurationError("items", str(value), "a list of items") from e
+
+    ############################
+    # Publicly Exposed Methods #
+    ############################
+
+    def baseline(self) -> Optional[float]:
+        """Get what the configuration costs without any FinOps lever.
+
+        Returns:
+            Optional[float]: The sum of the items' baselines, `None` when one is unknown.
+        """
+        baselines = [item.baseline_usd for item in self.items]
+        return sum(value for value in baselines if value is not None) if all(v is not None for v in baselines) else None
+
+    def savings(self) -> Dict[FinOpsLever, float]:
+        """Get what each FinOps lever saves a month.
+
+        Returns:
+            Dict[FinOpsLever, float]: The saving of each lever used, in US dollars (an item's saving shared equally
+                between its levers).
+        """
+        saved: Dict[FinOpsLever, float] = {}
+        for item in self.items:
+            amount = item.saved()
+            for lever in item.levers:
+                saved[lever] = saved.get(lever, 0.0) + amount / len(item.levers)
+        return saved

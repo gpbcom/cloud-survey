@@ -622,3 +622,83 @@ class InvalidItemDemandError(InvalidPricingFieldError):
             expected (str): What the field expects.
         """
         super().__init__("item demand", field, value, expected)
+
+
+class InvalidProviderDiscountError(InvalidPricingFieldError):
+    """Raised when a field of a negotiated discount is not what is expected.
+
+    Attributes:
+        field (str): The field.
+        value (str): The rejected value.
+        expected (str): What the field expects.
+    """
+
+    def __init__(self, field: str, value: str, expected: str) -> None:
+        """Initialize the error.
+
+        Args:
+            field (str): The field.
+            value (str): The rejected value.
+            expected (str): What the field expects.
+        """
+        super().__init__("negotiated discount", field, value, expected)
+
+
+class InvalidSustainedUseRuleError(InvalidPricingFieldError):
+    """Raised when a field of a sustained-use discount rule is not what is expected.
+
+    Attributes:
+        field (str): The field.
+        value (str): The rejected value.
+        expected (str): What the field expects.
+    """
+
+    def __init__(self, field: str, value: str, expected: str) -> None:
+        """Initialize the error.
+
+        Args:
+            field (str): The field.
+            value (str): The rejected value.
+            expected (str): What the field expects.
+        """
+        super().__init__("sustained-use rule", field, value, expected)
+
+
+class InvalidLeverCoverageError(InvalidPricingFieldError):
+    """Raised when a field of what a FinOps lever did at a provider is not what is expected.
+
+    Attributes:
+        field (str): The field.
+        value (str): The rejected value.
+        expected (str): What the field expects.
+    """
+
+    def __init__(self, field: str, value: str, expected: str) -> None:
+        """Initialize the error.
+
+        Args:
+            field (str): The field.
+            value (str): The rejected value.
+            expected (str): What the field expects.
+        """
+        super().__init__("lever coverage", field, value, expected)
+
+
+class InvalidOfferScopeError(InvalidPricingFieldError):
+    """Raised when a field of the scope of an item's offers is not what is expected.
+
+    Attributes:
+        field (str): The field.
+        value (str): The rejected value.
+        expected (str): What the field expects.
+    """
+
+    def __init__(self, field: str, value: str, expected: str) -> None:
+        """Initialize the error.
+
+        Args:
+            field (str): The field.
+            value (str): The rejected value.
+            expected (str): What the field expects.
+        """
+        super().__init__("offer scope", field, value, expected)

@@ -26,7 +26,10 @@ class ItemDemand(BaseModel):
         instances (float): The instances of its minimums it needs (a packed item).
         vcpu (Optional[float]): The vCPUs of an instance needed.
         memory_gib (Optional[float]): The memory of an instance needed.
-        candidates (List[OfferCandidate]): The offers it may use.
+        candidates (List[OfferCandidate]): The offers it may use (at their discounted price).
+        scheduled (bool): Whether office hours shortened its hours (lever `schedule`).
+        baseline_usd (Optional[float]): What it costs a month without any lever (its cheapest list price, always on
+            as its assumptions say), `None` when it has no offer without lever.
 
     Notes:
         A packed item (machines with a vCPU or memory minimum, billed per hour) may use several instances of
@@ -46,6 +49,8 @@ class ItemDemand(BaseModel):
     vcpu: Optional[float] = Field(default=None, description="The vCPUs of an instance needed.")
     memory_gib: Optional[float] = Field(default=None, description="The memory of an instance needed.")
     candidates: List[OfferCandidate] = Field(default_factory=list, description="The offers it may use.")
+    scheduled: bool = Field(default=False, description="Whether office hours shortened its hours.")
+    baseline_usd: Optional[float] = Field(default=None, description="What it costs a month without any lever.")
 
     @field_validator("label", mode="before")
     def validate_label(cls, value: RawValue) -> RawValue:
@@ -208,3 +213,39 @@ class ItemDemand(BaseModel):
             return [] if value is None else cls.CHECK.items(value, "candidates", "offers")
         except MarketsModelError as e:
             raise InvalidItemDemandError("candidates", str(value), "a list of offers") from e
+
+    @field_validator("scheduled", mode="before")
+    def validate_scheduled(cls, value: RawValue) -> RawValue:
+        """Validate the raw scheduled flag: a flag.
+
+        Args:
+            value (RawValue): The raw scheduled flag.
+
+        Returns:
+            RawValue: The checked flag.
+
+        Raises:
+            InvalidItemDemandError: If it is not a flag.
+        """
+        try:
+            return cls.CHECK.flag(value, "scheduled")
+        except MarketsModelError as e:
+            raise InvalidItemDemandError("scheduled", str(value), "a flag") from e
+
+    @field_validator("baseline_usd", mode="before")
+    def validate_baseline_usd(cls, value: RawValue) -> RawValue:
+        """Validate the raw baseline cost: a number of at least 0, or nothing.
+
+        Args:
+            value (RawValue): The raw baseline cost.
+
+        Returns:
+            RawValue: The checked baseline cost.
+
+        Raises:
+            InvalidItemDemandError: If it is not a number of at least 0.
+        """
+        try:
+            return cls.CHECK.number(value, "baseline_usd", 0, optional=True)
+        except MarketsModelError as e:
+            raise InvalidItemDemandError("baseline_usd", str(value), "a number of at least 0") from e

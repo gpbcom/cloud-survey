@@ -8,8 +8,9 @@ from typing import ClassVar, Dict, FrozenSet, List, Optional
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 
 # First Party Imports.
-from models.cloud.enums import PriceModel, PriceTerm, PriceUnit
+from models.cloud.enums import PriceModel, PriceTerm, PriceUnit, StorageAccess
 from models.cloud.prices.exception import (
+    InvalidAccessError,
     InvalidConceptError,
     InvalidFallbacksError,
     InvalidFamilyError,
@@ -49,6 +50,8 @@ class UsageItem(BaseModel):
             (a self-managed database on machines for a managed one), empty for none. One level: a fallback has none.
         optional (bool): Whether the item is left out (and said so) at a provider without equivalent nor fallback,
             rather than leaving the provider out of the comparison.
+        access (Optional[StorageAccess]): How often a storage item's data is read, deciding the storage classes it
+            may use (lever `tiering`): `None` for an item that is not storage, or read every day (standard classes).
         ATTRIBUTES (ClassVar[FrozenSet[str]]): The typed attributes a minimum may name.
     """
 
@@ -69,6 +72,7 @@ class UsageItem(BaseModel):
     usage: Optional[ItemUsage] = Field(default=None, description="What drives its billed quantity.")
     fallbacks: List[UsageItem] = Field(default_factory=list, description="The items replacing it elsewhere.")
     optional: bool = Field(default=False, description="Whether it is left out where it has no equivalent.")
+    access: Optional[StorageAccess] = Field(default=None, description="How often its stored data is read.")
 
     @field_validator("label", mode="before")
     def validate_label(cls, value: RawValue) -> RawValue:
@@ -195,6 +199,24 @@ class UsageItem(BaseModel):
             return cls.CHECK.choice(value, [member.value for member in PriceModel])
         except PriceCheckError as e:
             raise InvalidModelError(e.value, e.expected) from e
+
+    @field_validator("access", mode="before")
+    def validate_access(cls, value: RawValue) -> RawValue:
+        """Validate the raw storage access: a `StorageAccess` value, or nothing.
+
+        Args:
+            value (RawValue): The raw storage access.
+
+        Returns:
+            RawValue: The checked storage access, `None` for standard storage.
+
+        Raises:
+            InvalidAccessError: If it is not a `StorageAccess` value.
+        """
+        try:
+            return cls.CHECK.choice(value, [member.value for member in StorageAccess], optional=True)
+        except PriceCheckError as e:
+            raise InvalidAccessError(e.value, e.expected) from e
 
     @field_validator("term", mode="before")
     def validate_term(cls, value: RawValue) -> RawValue:

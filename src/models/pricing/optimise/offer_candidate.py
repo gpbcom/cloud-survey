@@ -1,15 +1,16 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from typing import ClassVar, Optional, Tuple
+from typing import ClassVar, List, Optional, Tuple
 
 # Third Party Imports.
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 # First Party Imports.
-from models.cloud.enums import CloudProvider, PriceModel
+from models.cloud.enums import CloudProvider, PriceModel, StorageAccess
 from models.markets.exception import MarketsModelError
 from models.markets.field_check import MarketFieldCheck, RawValue
+from models.pricing.enums import FinOpsLever, PaymentOption
 from models.pricing.exception import InvalidOfferCandidateError
 
 
@@ -30,7 +31,19 @@ class OfferCandidate(BaseModel):
         storage_gib (Optional[float]): Its storage, in GiB.
         model (str): Its pricing model (on-demand, reserved, savings-plan...).
         term (str): Its commitment term.
-        usd (float): Its price, in US dollars per unit of the item (at today's exchange rate).
+        usd (float): Its price, in US dollars per unit of the item (at today's exchange rate), a commitment's upfront
+            fee spread over the hours of its term.
+        payment (PaymentOption): How a commitment is paid (no, partial or all upfront), none otherwise.
+        upfront_usd (float): The upfront fee of a commitment, in US dollars for its whole term (0 without).
+        arm (bool): Whether it is an ARM machine (Graviton, Ampere, Cobalt, Axion, Kunpeng, Yitian).
+        byol (bool): Whether it prices the machine without the licence the company brings (bring your own licence).
+        storage (StorageAccess): The access its storage class is made for (frequent for every offer that is not
+            infrequent-access nor archive storage).
+        detail (str): Its description at the provider (a SKU description), matched by the sustained-use rules.
+
+    Notes:
+        - `levers` names the FinOps levers an offer stands for: the optimiser's baseline is the cheapest
+          configuration of offers standing for none (on demand, x86, licence included, standard storage).
     """
 
     CHECK: ClassVar[MarketFieldCheck] = MarketFieldCheck()
@@ -50,6 +63,12 @@ class OfferCandidate(BaseModel):
     model: str = Field(default="on-demand", description="Its pricing model.")
     term: str = Field(default="none", description="Its commitment term.")
     usd: float = Field(description="Its price.")
+    payment: PaymentOption = Field(default=PaymentOption.NONE, description="How a commitment is paid.")
+    upfront_usd: float = Field(default=0.0, description="The upfront fee of a commitment, for its term.")
+    arm: bool = Field(default=False, description="Whether it is an ARM machine.")
+    byol: bool = Field(default=False, description="Whether its licence is brought by the company.")
+    storage: StorageAccess = Field(default=StorageAccess.FREQUENT, description="The access its storage is made for.")
+    detail: str = Field(default="", description="Its description at the provider.")
 
     @field_validator("label", mode="before")
     def validate_label(cls, value: RawValue) -> RawValue:
@@ -267,6 +286,105 @@ class OfferCandidate(BaseModel):
         except MarketsModelError as e:
             raise InvalidOfferCandidateError("usd", str(value), "a number of at least 0") from e
 
+    @field_validator("payment", mode="before")
+    def validate_payment(cls, value: RawValue) -> RawValue:
+        """Validate the raw payment option: a `PaymentOption` value, nothing for none.
+
+        Args:
+            value (RawValue): The raw payment option.
+
+        Returns:
+            RawValue: The checked payment option.
+
+        Raises:
+            InvalidOfferCandidateError: If it is not a `PaymentOption` value.
+        """
+        if value is None:
+            return PaymentOption.NONE.value
+        try:
+            return cls.CHECK.choice(value, "offer payment", [option.value for option in PaymentOption])
+        except MarketsModelError as e:
+            raise InvalidOfferCandidateError("payment", str(value), "a payment option") from e
+
+    @field_validator("upfront_usd", mode="before")
+    def validate_upfront_usd(cls, value: RawValue) -> RawValue:
+        """Validate the raw upfront fee: a number of US dollars of at least 0, nothing for none.
+
+        Args:
+            value (RawValue): The raw upfront fee.
+
+        Returns:
+            RawValue: The checked upfront fee.
+
+        Raises:
+            InvalidOfferCandidateError: If it is not a number of at least 0.
+        """
+        if value is None:
+            return 0.0
+        try:
+            return cls.CHECK.number(value, "offer upfront", low=0)
+        except MarketsModelError as e:
+            raise InvalidOfferCandidateError("upfront_usd", str(value), "a number of at least 0") from e
+
+    @field_validator("arm", "byol", mode="before")
+    def validate_flags(cls, value: RawValue) -> RawValue:
+        """Validate a raw offer flag (ARM, bring your own licence): a flag, nothing for no.
+
+        Args:
+            value (RawValue): The raw flag.
+
+        Returns:
+            RawValue: The checked flag.
+
+        Raises:
+            InvalidOfferCandidateError: If it is not a flag.
+        """
+        if value is None:
+            return False
+        try:
+            return cls.CHECK.flag(value, "offer flag")
+        except MarketsModelError as e:
+            raise InvalidOfferCandidateError("flag", str(value), "a flag") from e
+
+    @field_validator("storage", mode="before")
+    def validate_storage(cls, value: RawValue) -> RawValue:
+        """Validate the raw storage access: a `StorageAccess` value, nothing for frequent.
+
+        Args:
+            value (RawValue): The raw storage access.
+
+        Returns:
+            RawValue: The checked storage access.
+
+        Raises:
+            InvalidOfferCandidateError: If it is not a `StorageAccess` value.
+        """
+        if value is None:
+            return StorageAccess.FREQUENT.value
+        try:
+            return cls.CHECK.choice(value, "offer storage", [access.value for access in StorageAccess])
+        except MarketsModelError as e:
+            raise InvalidOfferCandidateError("storage", str(value), "a storage access") from e
+
+    @field_validator("detail", mode="before")
+    def validate_detail(cls, value: RawValue) -> RawValue:
+        """Validate the raw detail: a text of at most 300 characters, nothing for none.
+
+        Args:
+            value (RawValue): The raw detail.
+
+        Returns:
+            RawValue: The checked detail (cut at 300 characters).
+
+        Raises:
+            InvalidOfferCandidateError: If it is not a text.
+        """
+        if value is None:
+            return ""
+        if not isinstance(value, str):
+            raise InvalidOfferCandidateError("detail", str(value), "a text")
+        return value.strip()[:300]
+
     ############################
     # Publicly Exposed Methods #
     ############################
@@ -278,6 +396,22 @@ class OfferCandidate(BaseModel):
             bool: Whether its model is not on-demand nor spot.
         """
         return self.model not in self.FLEXIBLE
+
+    def levers(self) -> List[FinOpsLever]:
+        """Name the FinOps levers the offer stands for.
+
+        Returns:
+            List[FinOpsLever]: Spot, commitments, ARM, bring your own licence, storage tiering (empty for an
+                on-demand, x86, licence-included, standard-storage offer).
+        """
+        pulled = [
+            (self.model == PriceModel.SPOT.value, FinOpsLever.SPOT),
+            (self.committed(), FinOpsLever.COMMITMENTS),
+            (self.arm, FinOpsLever.ARM),
+            (self.byol, FinOpsLever.BYOL),
+            (self.storage != StorageAccess.FREQUENT, FinOpsLever.TIERING),
+        ]
+        return [lever for applies, lever in pulled if applies]
 
     def dominates(self, other: OfferCandidate) -> bool:
         """Say whether the offer is as cheap and as large as another, and better on one of them.

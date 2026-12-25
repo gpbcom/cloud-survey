@@ -569,6 +569,7 @@ class CompareControl(StrEnum):
         MODE_INDICATORS (str): The Indicators mode.
         GLOSSARY (str): Open or close the glossary of the indicators.
         FOCUS (str): Show the chart alone, every row of controls hidden until brought back.
+        LEVERS (str): The FinOps levers the optimiser may pull.
         MODE (str): What the providers are compared on.
         PROFILE (str): The use case written as a usage profile.
         CATEGORY (str): The use case written as a taxonomy category.
@@ -589,7 +590,6 @@ class CompareControl(StrEnum):
         DRAW (str): Draw the comparison.
         METHOD (str): How the best set of services is searched (Optimise).
         ALTERNATIVES (str): The ranked configurations shown after the best one (Optimise).
-        COMMITMENTS (str): Whether reserved, savings-plan and commitment prices may be picked (Optimise).
         CO_LOCATE (str): Whether every item of a configuration sits in one region (Optimise).
     """
 
@@ -598,6 +598,7 @@ class CompareControl(StrEnum):
     MODE_INDICATORS = "mode-indicators"
     GLOSSARY = "glossary"
     FOCUS = "focus"
+    LEVERS = "levers"
     MODE = "compare-mode"
     PROFILE = "compare-profile"
     CATEGORY = "compare-category"
@@ -618,7 +619,6 @@ class CompareControl(StrEnum):
     DRAW = "compare-draw"
     METHOD = "compare-method"
     ALTERNATIVES = "compare-alternatives"
-    COMMITMENTS = "compare-commitments"
     CO_LOCATE = "compare-co-locate"
 
 
@@ -697,3 +697,65 @@ class ConfigurationKind(StrEnum):
     MEDIAN = "median"
     P90 = "p90"
     DEAREST = "dearest"
+
+
+@unique
+class FinOpsLever(StrEnum):
+    """Enums representing a FinOps lever the optimiser may pull to lower a use case's cost at a provider.
+
+    Attributes:
+        COMMITMENTS (str): Reserved instances, savings plans and commitments, on the steady baseline only, every
+            term and payment option (upfront spread over the term).
+        SPOT (str): Spot or preemptible capacity, for the items flagged interruptible only.
+        SCHEDULE (str): Office hours, for the items flagged scheduled only (stopped at night and at weekends).
+        SUSTAINED_USE (str): Google's automatic sustained-use discount, computed from its published rule.
+        NEGOTIATED (str): A negotiated discount per provider (EDP, MACC, private pricing): not public, set by hand.
+        BYOL (str): Licences the company owns (Windows, SQL Server): bring your own licence, Azure Hybrid Benefit.
+        ARM (str): ARM machines (Graviton, Ampere, Cobalt, Axion, Kunpeng, Yitian).
+        TIERING (str): Infrequent-access and archive storage classes, for the storage items read rarely.
+    """
+
+    COMMITMENTS = "commitments"
+    SPOT = "spot"
+    SCHEDULE = "schedule"
+    SUSTAINED_USE = "sustained-use"
+    NEGOTIATED = "negotiated"
+    BYOL = "byol"
+    ARM = "arm"
+    TIERING = "tiering"
+
+
+@unique
+class LeverStatus(StrEnum):
+    """Enums representing what a FinOps lever did for a use case at a provider.
+
+    Attributes:
+        USED (str): It lowered the best configuration's cost.
+        AVAILABLE (str): Priced there, but not cheaper for this use case.
+        MISSING (str): Not priced there (no data): a warning, the provider may be dearer than it is.
+        NOT_APPLICABLE (str): Nothing in the use case may use it (no interruptible item, no storage read rarely...).
+        OFF (str): Not asked for.
+    """
+
+    USED = "used"
+    AVAILABLE = "available"
+    MISSING = "missing"
+    NOT_APPLICABLE = "not-applicable"
+    OFF = "off"
+
+
+@unique
+class PaymentOption(StrEnum):
+    """Enums representing how a commitment is paid.
+
+    Attributes:
+        NONE (str): Not a commitment, or paid as used.
+        NO_UPFRONT (str): Paid monthly over the term.
+        PARTIAL_UPFRONT (str): Part paid at purchase, a lower rate monthly.
+        ALL_UPFRONT (str): The whole term paid at purchase.
+    """
+
+    NONE = ""
+    NO_UPFRONT = "No Upfront"
+    PARTIAL_UPFRONT = "Partial Upfront"
+    ALL_UPFRONT = "All Upfront"

@@ -1092,3 +1092,33 @@ class InvalidOptionalError(PriceFieldError):
     """
 
     FIELD: ClassVar[str] = "optional flag"
+
+
+class InvalidAccessError(PriceFieldError):
+    """Raised when the `access` of a usage item is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "storage access"
+
+
+class InvalidWorkloadFlagError(PriceFieldError):
+    """Raised when an `interruptible`, `scheduled` or `own_licences` flag of a usage assumption is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "workload flag"
+
+
+class InvalidOfficeHoursError(PriceFieldError):
+    """Raised when the `office_hours_per_day` or `office_days` of a usage assumption is malformed.
+
+    Attributes:
+        FIELD (ClassVar[str]): What the field is, in the message.
+    """
+
+    FIELD: ClassVar[str] = "office hours"

@@ -3,7 +3,7 @@ from __future__ import annotations
 # Standard Library Imports.
 from datetime import date
 from logging import Logger, getLogger
-from typing import Dict, List, Optional, Sequence, Set
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 # First Party Imports.
 from analytics.pricing.compare.price_scale import PriceScale
@@ -12,7 +12,8 @@ from analytics.pricing.costing.usage_quantifier import UsageQuantifier
 from analytics.pricing.costing.workload_calculator import WorkloadCalculator
 from analytics.pricing.evolution.price_evolution import PriceEvolution
 from analytics.pricing.evolution.unit_converter import UnitConverter
-from analytics.pricing.growth.growth_coster import GrowthCoster
+from analytics.pricing.finops.commitment_ladder import CommitmentLadder, Terms
+from analytics.pricing.growth.coster import GrowthCoster
 from analytics.pricing.location.region_locator import RegionLocator
 from analytics.pricing.optimise.candidate_finder import CandidateFinder
 from analytics.pricing.optimise.workload_optimiser import WorkloadOptimiser
@@ -21,16 +22,24 @@ from models.cloud.enums import CloudProvider
 from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.profiles.usage_profile import UsageProfile
 from models.pricing.assumptions.assumption_set import AssumptionSet
-from models.pricing.compare.compare_line import CompareLine
-from models.pricing.compare.compare_query import CompareQuery
-from models.pricing.compare.compare_result import CompareResult
+from models.pricing.compare.line import CompareLine
+from models.pricing.compare.query import CompareQuery
 from models.pricing.compare.region_choice import RegionChoice
-from models.pricing.enums import CompareMode, CostPeriod, PriceLineMode, PriceValueMode
-from models.pricing.evolution.evolution_config import EvolutionConfig
+from models.pricing.compare.result import CompareResult
+from models.pricing.enums import (
+    CompareMode,
+    ConfigurationKind,
+    CostPeriod,
+    FinOpsLever,
+    OptimisationMethod,
+    PriceLineMode,
+    PriceValueMode,
+)
+from models.pricing.evolution.config import EvolutionConfig
 from models.pricing.evolution.price_evolution_query import PriceEvolutionQuery
-from models.pricing.growth.growth_catalog import GrowthCatalog
-from models.pricing.growth.growth_line import GrowthLine
-from models.pricing.growth.growth_scenario import GrowthScenario
+from models.pricing.growth.catalog import GrowthCatalog
+from models.pricing.growth.line import GrowthLine
+from models.pricing.growth.scenario import GrowthScenario
 from models.pricing.growth.stage_prices import StagePrices
 from models.pricing.location.region_catalog import RegionCatalog
 from models.pricing.profiles.free_offer import FreeOffer
@@ -58,6 +67,7 @@ class PriceComparison:
         matcher (FreeOfferMatcher): Finds the free offers applying to a profile.
         scale (PriceScale): Makes one value of the regions, or indexes on a reference provider.
         optimiser (WorkloadOptimiser): Finds the best set of services of a use case at each provider (`optimise`).
+        ladder (CommitmentLadder): Commits the steady baseline of a growth scenario (lever `commitments`).
         logger (Logger): The comparison logger.
 
     Notes:
@@ -106,6 +116,7 @@ class PriceComparison:
         self.optimiser = WorkloadOptimiser(
             self.calculator, self.locator, CandidateFinder(self.queries, UnitConverter(config.durations))
         )
+        self.ladder = CommitmentLadder(self.logger)
 
     ############################
     # Internal Helpers Methods #
@@ -446,6 +457,62 @@ class PriceComparison:
             notes.append(result.message)
         return self._finish(query, lines, choices, result.unit, notes)
 
+    async def _commitment_terms(
+        self, query: CompareQuery, last: UsageProfile, choices: Sequence[RegionChoice]
+    ) -> Dict[CloudProvider, Terms]:
+        """Read each provider's commitment terms for a growth scenario: its last stage optimised with commitments only.
+
+        Args:
+            query (CompareQuery): The comparison (its levers).
+            last (UsageProfile): The profile of the scenario's last stage.
+            choices (Sequence[RegionChoice]): The regions chosen at each provider.
+
+        Returns:
+            Dict[CloudProvider, Terms]: The committable share, the committed ratio and the term of each provider with
+                a commitment worth it, none when the lever is not asked.
+
+        Raises:
+            StorageReadError: If the offers cannot be read.
+        """
+        if not query.pulls(FinOpsLever.COMMITMENTS):
+            return {}
+        probe = query.model_copy(
+            update={"method": OptimisationMethod.MILP, "alternatives": 0, "levers": [FinOpsLever.COMMITMENTS]}
+        )
+        configurations, _, _ = await self.optimiser.run(probe, last, choices)
+        terms: Dict[CloudProvider, Terms] = {}
+        for configuration in configurations:
+            found = self.ladder.terms(configuration) if configuration.kind == ConfigurationKind.BEST else None
+            if found is not None:
+                terms[configuration.provider] = found
+        self.logger.info("Commitment terms of the growth scenario read at %d providers.", len(terms))
+        return terms
+
+    def _committed(self, line: GrowthLine, terms: Optional[Terms]) -> Tuple[GrowthLine, Optional[str]]:
+        """Lay the commitments of a provider's growth line on its steady baseline.
+
+        Args:
+            line (GrowthLine): The growth line, on demand.
+            terms (Optional[Terms]): The provider's commitment terms, `None` without.
+
+        Returns:
+            Tuple[GrowthLine, Optional[str]]: The line with its commitments, and a note of what they saved.
+        """
+        if terms is None or not line.monthly:
+            return line, None
+        share, ratio, term = terms
+        monthly, saved = self.ladder.ladder(line.monthly, share, ratio, term)
+        cumulative: List[Tuple[date, float]] = []
+        spent = 0.0
+        for end, cost in monthly:
+            spent += cost
+            cumulative.append((end, spent))
+        note = (
+            f"{line.provider.value}: commitments on the steady baseline ({term}-month term, {share:.0%} of the cost "
+            f"committable at {1 - ratio:.0%} off) save {saved:,.0f} USD over the scenario."
+        )
+        return line.model_copy(update={"monthly": monthly, "cumulative": cumulative}), note
+
     async def _grow(
         self, query: CompareQuery, scenario: GrowthScenario, profiles: Dict[str, UsageProfile], stored: StoredRegions
     ) -> CompareResult:
@@ -483,6 +550,7 @@ class PriceComparison:
             launches[profile.name] = await self._launches(profile, providers)
         latest = max((month for lines in series.values() for line in lines for month, _ in line.points), default=today)
         factor = self.growth.factor(query.redundancy)
+        terms = await self._commitment_terms(query, used[-1], by_year[max(years)]) if used else {}
         growth: List[GrowthLine] = []
         lines: List[CompareLine] = []
         for provider in providers:
@@ -503,6 +571,9 @@ class PriceComparison:
             line = self.coster.cost(
                 scenario, founded, provider, stages, choices, latest, query.aggregate, factor, query.partial
             )
+            line, committed = self._committed(line, terms.get(provider))
+            if committed is not None:
+                notes.append(committed)
             growth.append(line)
             lines.extend(self._growth_lines(line, query.period, founded))
             if line.gaps and not line.monthly:
@@ -527,10 +598,12 @@ class PriceComparison:
             StorageReadError: If the offers cannot be read.
         """
         choices = self._choices(query, stored)
-        configurations, notes = await self.optimiser.run(query, profile, choices)
+        configurations, notes, coverage = await self.optimiser.run(query, profile, choices)
         if not configurations:
             self.logger.warning("The use case %r has no configuration at any provider.", profile.name)
-        return CompareResult(configurations=configurations, choices=choices, unit="$/month", notes=notes)
+        return CompareResult(
+            configurations=configurations, choices=choices, unit="$/month", notes=notes, coverage=coverage
+        )
 
     ############################
     # Publicly Exposed Methods #

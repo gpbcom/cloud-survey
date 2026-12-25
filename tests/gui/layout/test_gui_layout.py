@@ -5,7 +5,7 @@ from typing import List
 import pytest
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import QLabel, QLineEdit, QMainWindow, QWidget
+from PyQt6.QtWidgets import QLabel, QLineEdit, QMainWindow, QVBoxLayout, QWidget
 from pytestqt.qtbot import QtBot
 
 from gui.charts.panels.chart_panel import ChartPanel
@@ -281,6 +281,22 @@ class TestFittedScrollArea:
         chart.set_bars([(f"Type {number}", number, "#000000") for number in range(40)])
         qtbot.waitUntil(lambda: area.maximumHeight() == chart.sizeHint().height(), timeout=2000)
         assert area.minimumHeight() == 160, "below its scroll height a tall chart scrolls"
+
+    def test_a_chart_filled_while_its_card_is_folded_fits_when_unfolded(self, qtbot: QtBot) -> None:
+        chart = DomainBarChart(Theme())
+        area = FittedScrollArea(chart, 160)
+        card = QWidget()
+        layout = QVBoxLayout(card)
+        layout.addWidget(area)
+        qtbot.addWidget(card)
+        card.show()
+        area.hide()
+        chart.set_bars([(f"Domain {number}", number, "#000000") for number in range(29)])
+
+        area.show()
+
+        assert area.maximumHeight() == chart.sizeHint().height()
+        assert area.minimumHeight() == 160, "not the height of the empty chart (one row)"
 
 
 class TestStickingStack:

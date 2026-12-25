@@ -11,12 +11,14 @@ from models.cloud.prices.exception import (
     InvalidActiveDaysError,
     InvalidEgressPerUserError,
     InvalidHoursPerDayError,
+    InvalidOfficeHoursError,
     InvalidRequestsPerUserError,
     InvalidRunMinutesError,
     InvalidScaleError,
     InvalidStorageGrowthError,
     InvalidUptimeError,
     InvalidUsersError,
+    InvalidWorkloadFlagError,
     PriceCheckError,
 )
 from models.cloud.prices.price_field_check import PriceFieldCheck, RawValue
@@ -43,6 +45,15 @@ class UsageAssumptions(BaseModel):
         storage_growth (Optional[float]): The share the data stored grows each month (0.03 is 3 %).
         run_minutes (Optional[float]): The length of a run of a job driven by runs, in minutes (rounded up to the
             billing increment).
+        interruptible (Optional[bool]): Whether the instances may be stopped by the provider at short notice (a
+            batch job, a stateless worker): spot and preemptible capacity may serve them (lever `spot`).
+        scheduled (Optional[bool]): Whether the instances may be stopped outside office hours (a development or
+            test environment): they then run the office hours only (lever `schedule`).
+        office_hours_per_day (Optional[float]): The hours a day a scheduled instance runs (10 by default).
+        office_days (Optional[float]): The days a month a scheduled instance runs (21.7 by default: 5 days a week).
+        own_licences (Optional[bool]): Whether the company owns the licences of the operating systems and databases
+            it runs (Windows Server, SQL Server): bring-your-own-licence prices and Azure Hybrid Benefit may serve
+            it (lever `byol`), the licence itself not priced.
 
     Notes:
         - The assumptions are layered: the global defaults, then those of the company stage, of the use-case profile
@@ -61,6 +72,11 @@ class UsageAssumptions(BaseModel):
         "egress_gib_per_user": 0.0,
         "storage_growth": 0.0,
         "run_minutes": 60.0,
+        "interruptible": 0.0,
+        "scheduled": 0.0,
+        "office_hours_per_day": 10.0,
+        "office_days": 21.7,
+        "own_licences": 0.0,
     }
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -74,6 +90,11 @@ class UsageAssumptions(BaseModel):
     egress_gib_per_user: Optional[float] = Field(default=None, description="The GiB sent to a user a month.")
     storage_growth: Optional[float] = Field(default=None, description="The share the data stored grows a month.")
     run_minutes: Optional[float] = Field(default=None, description="The length of a run of a job.")
+    interruptible: Optional[bool] = Field(default=None, description="Whether spot capacity may serve it.")
+    scheduled: Optional[bool] = Field(default=None, description="Whether it may stop outside office hours.")
+    office_hours_per_day: Optional[float] = Field(default=None, description="The hours a day a scheduled one runs.")
+    office_days: Optional[float] = Field(default=None, description="The days a month a scheduled one runs.")
+    own_licences: Optional[bool] = Field(default=None, description="Whether it owns its Windows and SQL licences.")
 
     @field_validator("hours_per_day", mode="before")
     def validate_hours_per_day(cls, value: RawValue) -> RawValue:
@@ -254,6 +275,47 @@ class UsageAssumptions(BaseModel):
             raise InvalidRunMinutesError(e.value, e.expected) from e
         return number
 
+    @field_validator("interruptible", "scheduled", "own_licences", mode="before")
+    def validate_workload_flag(cls, value: RawValue) -> RawValue:
+        """Validate a raw workload flag (interruptible, scheduled, own licences): a flag, or nothing.
+
+        Args:
+            value (RawValue): The raw flag.
+
+        Returns:
+            RawValue: The checked flag, `None` to keep the level below.
+
+        Raises:
+            InvalidWorkloadFlagError: If it is not a flag.
+        """
+        if value is None:
+            return None
+        try:
+            return cls.CHECK.flag(value)
+        except PriceCheckError as e:
+            raise InvalidWorkloadFlagError(e.value, e.expected) from e
+
+    @field_validator("office_hours_per_day", "office_days", mode="before")
+    def validate_office_hours(cls, value: RawValue) -> RawValue:
+        """Validate raw office hours (hours a day, days a month): a number from 0 to 31, or nothing.
+
+        Args:
+            value (RawValue): The raw office hours.
+
+        Returns:
+            RawValue: The checked office hours, `None` to keep the level below.
+
+        Raises:
+            InvalidOfficeHoursError: If it is not a number from 0 to 31.
+        """
+        try:
+            number = cls.CHECK.number(value, optional=True)
+        except PriceCheckError as e:
+            raise InvalidOfficeHoursError(e.value, e.expected) from e
+        if number is not None and number > 31:
+            raise InvalidOfficeHoursError(str(value), "a number from 0 to 31")
+        return number
+
     ############################
     # Publicly Exposed Methods #
     ############################
@@ -282,6 +344,17 @@ class UsageAssumptions(BaseModel):
         """
         found = getattr(self, name, None)
         return float(found) if found is not None else self.DEFAULTS[name]
+
+    def flag(self, name: str) -> bool:
+        """Get a workload flag, off when no level sets it.
+
+        Args:
+            name (str): The flag (`interruptible`, `scheduled` or `own_licences`).
+
+        Returns:
+            bool: Whether it is on.
+        """
+        return self.value(name) > 0
 
     def set_names(self) -> List[str]:
         """List the assumptions set at this level.

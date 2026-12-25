@@ -10,24 +10,26 @@ from pytestqt.qtbot import QtBot
 from analytics.pricing.file_loader import PricingFileLoader
 from analytics.pricing.help_loader import PricingHelpLoader
 from conf import PRICE_REGIONS_PATH
-from gui.analysis.prices.compare.compare_controls import CompareControls
-from gui.analysis.prices.compare.compare_panel import ComparePanel
+from gui.analysis.prices.compare.controls import CompareControls
+from gui.analysis.prices.compare.panel import ComparePanel
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider, CompanySegment
 from models.cloud.prices.profiles.usage_profile import UsageProfile
-from models.pricing.compare.compare_line import CompareLine
-from models.pricing.compare.compare_result import CompareResult
+from models.pricing.compare.line import CompareLine
 from models.pricing.compare.region_choice import RegionChoice
+from models.pricing.compare.result import CompareResult
 from models.pricing.enums import (
     CompareMode,
     ConfigurationKind,
     CostPeriod,
+    FinOpsLever,
     GrowthGap,
     OptimisationMethod,
     PriceValueMode,
     ResidencyRule,
 )
-from models.pricing.growth.growth_line import GrowthLine
+from models.pricing.finops.lever_coverage import LeverCoverage
+from models.pricing.growth.line import GrowthLine
 from models.pricing.help.pricing_help import PricingHelp
 from models.pricing.location.region_catalog import RegionCatalog
 from models.pricing.optimise.configuration import Configuration
@@ -290,15 +292,48 @@ class TestOptimisationView:
         pick(controls.mode_box, CompareMode.OPTIMISE.value)
         pick(controls.method_box, OptimisationMethod.SEPARABLE.value)
         controls.alternatives_box.setValue(2)
-        controls.commitments_box.setChecked(True)
+        controls.lever_actions[FinOpsLever.SPOT].setChecked(False)
         controls.co_locate_box.setChecked(False)
 
         query = controls.query()
 
-        assert (query.method, query.alternatives, query.commitments, query.co_locate) == (
-            OptimisationMethod.SEPARABLE,
-            2,
-            True,
-            False,
-        )
+        assert (query.method, query.alternatives, query.co_locate) == (OptimisationMethod.SEPARABLE, 2, False)
+        assert FinOpsLever.SPOT not in query.levers
+        assert FinOpsLever.COMMITMENTS in query.levers
+        assert controls.levers_button.text().endswith(f"({len(FinOpsLever) - 1}/{len(FinOpsLever)})")
         assert "Optimise" in controls.summary()
+
+    def test_the_levers_are_shown_with_what_they_did(self, panel: ComparePanel) -> None:
+        best = Configuration(
+            provider=CloudProvider.AWS,
+            kind="best",
+            total_usd=40,
+            items=[
+                ConfigurationItem(
+                    label="Batch",
+                    offer="m7g.large",
+                    quantity=730,
+                    unit_usd=0.03,
+                    cost_usd=21.9,
+                    levers=["spot"],
+                    baseline_usd=73,
+                )
+            ],
+        )
+        coverage = [
+            LeverCoverage(provider=CloudProvider.AWS, lever="spot", status="used", saved_usd=51.1, detail="Batch"),
+            LeverCoverage(provider=CloudProvider.AWS, lever="arm", status="missing", detail="No ARM machine stored."),
+        ]
+        result = CompareResult(configurations=[best], coverage=coverage, unit="$/month")
+
+        panel.details.set_configurations(result)
+
+        titles = [panel.details.tabText(index) for index in range(panel.details.count())]
+        assert "FinOps levers" in titles
+        matrix = panel.details.widget(titles.index("FinOps levers"))
+        assert isinstance(matrix, QTextBrowser)
+        assert "lack the data" in matrix.toPlainText()
+        provider = panel.details.widget(2)
+        assert isinstance(provider, QTextBrowser)
+        assert "No ARM machine stored." in provider.toPlainText()
+        assert "spot (-51.10)" in provider.toPlainText()

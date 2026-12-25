@@ -1636,9 +1636,33 @@ pricing:
     - key: compare-alternatives
       title: Alternatives
       text: "How many ranked configurations to show after the best one, each with how much dearer it is."
-    - key: compare-commitments
+    - key: levers
+      title: FinOps levers
+      text: "The FinOps levers the optimiser may pull to lower each provider's cost. Each one serves only the items flagged for it in the usage assumptions (interruptible, scheduled, own licences) or the storage items read rarely. Every configuration is measured against its baseline (list prices, on demand, always on, no lever), and the details say what each lever saved, what is available, and what data is missing."
+    - key: lever-commitments
       title: Commitments
-      text: "Let the programme pick reserved, savings-plan and commitment prices (without upfront payment) for the machines: a committed instance is billed every hour of the month, so it is picked only where the usage pays for it."
+      text: "Reserved instances, savings plans and commitments (Google committed-use discounts) for the machines, every term and payment option (no, partial or all upfront: the upfront fee is spread over the hours of the term). A committed instance is billed every hour of its term, so the programme commits only the steady baseline, the rest on demand. Weighed by the milp method."
+    - key: lever-spot
+      title: Spot
+      text: "Spot or preemptible capacity, up to 90 % cheaper but reclaimed by the provider at short notice: only for the items flagged interruptible (a batch job, a stateless worker), never for a database."
+    - key: lever-schedule
+      title: Office hours
+      text: "The items flagged scheduled (a development or test environment) run the office hours only (10 hours a day, 21.7 days a month by default, set in the usage assumptions): about 70 % fewer hours billed."
+    - key: lever-sustained-use
+      title: Sustained use
+      text: "Google's automatic discount for the machines running most of the month (N1, M1, M2 up to 30 %, N2, N2D, C2 up to 20 %), computed from its published rule: rule-based, not a price read."
+    - key: lever-negotiated
+      title: Negotiated
+      text: "A discount negotiated with a provider (an enterprise discount programme, a Microsoft Azure consumption commitment, a private price), set by hand in the usage assumptions and off by default: not public, flagged as such."
+    - key: lever-byol
+      title: Own licences
+      text: "The company owns its Windows Server and SQL Server licences (flag own licences in the usage assumptions): the providers' bring-your-own-licence prices, and at Azure a Windows machine's Linux price (Azure Hybrid Benefit). The licences themselves are not priced."
+    - key: lever-arm
+      title: ARM
+      text: "ARM machines (AWS Graviton, Ampere, Azure Cobalt, Google Axion, Huawei Kunpeng, Alibaba Yitian), often 10 to 20 % cheaper for the same size. The software must run on ARM."
+    - key: lever-tiering
+      title: Storage tiering
+      text: "The colder storage classes (infrequent access, cool, nearline; archive, Glacier, coldline) for the storage items read rarely (their access set to infrequent or archive). Retrieval fees and minimum storage durations are not priced: a warning for data read often."
     - key: compare-co-locate
       title: One region
       text: "Keep every item of a configuration in one region (the traffic between them stays local); a price named global fits any region."

@@ -9,13 +9,14 @@ from typing import ClassVar, Dict, List, Optional, Tuple
 from PyQt6.QtWidgets import QTabWidget, QTextBrowser
 
 # First Party Imports.
+from gui.analysis.prices.compare.lever_notes import LeverNotes
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider
-from models.pricing.compare.compare_line import CompareLine
-from models.pricing.compare.compare_result import CompareResult
+from models.pricing.compare.line import CompareLine
 from models.pricing.compare.region_choice import RegionChoice
+from models.pricing.compare.result import CompareResult
 from models.pricing.enums import GrowthGap, IndicatorTone, PriceIndicator, PriceValueMode
-from models.pricing.growth.growth_line import GrowthLine
+from models.pricing.growth.line import GrowthLine
 from models.pricing.help.pricing_help import PricingHelp
 from models.pricing.optimise.configuration import Configuration
 
@@ -27,6 +28,7 @@ class ProviderNotes(QTabWidget):
         GAPS (ClassVar[Dict[GrowthGap, str]]): What each reason of a month without cost means.
         theme (Theme): The application theme.
         help (PricingHelp): The definitions (the colour of the reference index).
+        levers (LeverNotes): Writes what the FinOps levers did (an optimisation).
         logger (Logger): The notes logger.
 
     Notes:
@@ -35,6 +37,8 @@ class ProviderNotes(QTabWidget):
           each item with its share, what the free tiers saved, and for a growth scenario the months without cost
           grouped by reason, then the notes naming it.
         - Not compared: each provider without line, and why.
+        - An optimisation adds a "FinOps levers" tab (a matrix of the providers and the levers, the data missing
+          as warnings) and, in each provider's tab, what each lever saved, was available, or lacked.
     """
 
     GAPS: ClassVar[Dict[GrowthGap, str]] = {
@@ -56,6 +60,7 @@ class ProviderNotes(QTabWidget):
         super().__init__()
         self.logger = logger if logger else getLogger(__name__)
         self.theme, self.help = theme, help_texts
+        self.levers = LeverNotes(theme, help_texts)
         self.setDocumentMode(True)
         self.setUsesScrollButtons(True)
         self.setMinimumHeight(240)
@@ -235,18 +240,21 @@ class ProviderNotes(QTabWidget):
         Returns:
             str: A table: item, offer, region, model, quantity, unit price and cost.
         """
+        good = self.theme.TONE_COLORS[IndicatorTone.GOOD]
         rows = "".join(
             f"<tr><td>{html.escape(item.label)}</td><td><b>{html.escape(item.offer)}</b>"
             f"<br><span style='color:{self.theme.TEXT_MUTED}'>{html.escape(item.service)}</span></td>"
             f"<td>{html.escape(item.region)}</td><td>{html.escape(item.model)}</td>"
             f"<td align='right'>{item.quantity:,.2f} {html.escape(item.unit)}</td>"
-            f"<td align='right'>{item.unit_usd:,.4f}</td><td align='right'>{item.cost_usd:,.2f}</td></tr>"
+            f"<td align='right'>{item.unit_usd:,.4f}</td><td align='right'>{item.cost_usd:,.2f}</td>"
+            f"<td style='color:{good}'>{html.escape(', '.join(lever.value for lever in item.levers))}"
+            f"{f' (-{item.saved():,.2f})' if item.saved() > 0 else ''}</td></tr>"
             for item in configuration.items
         )
         return (
             "<table cellspacing='0' cellpadding='4'><tr><th align='left'>Item</th><th align='left'>Offer</th>"
             "<th align='left'>Region</th><th align='left'>Model</th><th>Quantity a month</th><th>Unit $</th>"
-            f"<th>$ a month</th></tr>{rows}</table>"
+            f"<th>$ a month</th><th align='left'>Levers (saved)</th></tr>{rows}</table>"
         )
 
     def _ranking(self, result: CompareResult, ranked: List[Tuple[CompareLine, Optional[float]]]) -> str:
@@ -364,6 +372,8 @@ class ProviderNotes(QTabWidget):
             f"<table cellspacing='0' cellpadding='4'><tr><th>#</th><th align='left'>Provider</th><th>Best</th>"
             f"<th align='left'>Method</th></tr>{rows}</table>",
         )
+        if result.coverage:
+            self._page("FinOps levers", self.levers.matrix(result, bests))
         for best in bests:
             found = by_provider[best.provider]
             alternatives = "".join(
@@ -377,6 +387,7 @@ class ProviderNotes(QTabWidget):
                 f"{self._name(best.provider)} · {best.total_usd:,.0f}",
                 f"<h3>{html.escape(self._name(best.provider))}: {best.total_usd:,.2f} {html.escape(result.unit)}</h3>"
                 f"<p><b>Best configuration</b> ({html.escape(best.method.value)})</p>{self._items(best)}"
+                f"{self.levers.provider(result, best) if result.coverage else ''}"
                 f"<p><b>Alternatives and spread</b> (gap to the best)</p><table cellspacing='0' cellpadding='4'>"
                 f"<tr><th>Rank</th><th align='left'>Kind</th><th>$ a month</th><th>Gap</th><th align='left'>Offers</th>"
                 f"</tr>{alternatives}</table>",

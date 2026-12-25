@@ -20,7 +20,12 @@ class OfferCandidateParameters(ConceptScopeParameters):
         storage_gib (Optional[Decimal]): The least storage in GiB, any when `None`.
         os (Optional[str]): The operating system contained (an `ILIKE` pattern), any when `None`.
         regions (List[str]): The only regions read, every region when empty.
-        cheapest (int): The cheapest offers kept per provider, region and pricing model.
+        cheapest (int): The cheapest offers kept per provider, region, pricing model and kind of offer.
+        arm (bool): Whether ARM machines are read (lever `arm`).
+        byol (bool): Whether bring-your-own-licence prices are read, and at Azure a Windows item's Linux price
+            (Azure Hybrid Benefit, lever `byol`).
+        storage_classes (List[str]): The storage accesses read (`frequent` always, `infrequent` and `archive` for
+            a storage item read rarely, lever `tiering`).
     """
 
     family: Optional[str]
@@ -34,3 +39,6 @@ class OfferCandidateParameters(ConceptScopeParameters):
     os: Optional[str]
     regions: List[str]
     cheapest: int
+    arm: bool
+    byol: bool
+    storage_classes: List[str]

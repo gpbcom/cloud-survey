@@ -6,23 +6,26 @@ import os
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Awaitable, Callable, Dict, List, Tuple, Union
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import asyncpg
 import pytest
-from pydantic import JsonValue
+from pydantic import JsonValue, ValidationError
 from scrapling.spiders import Request, Response
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
+from analytics.pricing.file_loader import PricingFileLoader
+from conf import USAGE_ASSUMPTIONS_PATH
 from conf.env_file_loader import EnvFileLoader
 from crawler.cloud.base import BaseCloudCrawler
 from crawler.companies.catalog_loader import CompaniesCatalogLoader
 from crawler.metrics.catalog_loader import CollectorCatalogLoader
 from crawler.tls.ca_bundle import CaBundle
-from curated.bundle.bundle_catalogs import BundleCatalogs
+from curated.bundle.catalogs import BundleCatalogs
 from gui.paging.identified_row import IdentifiedRow
 from gui.paging.page.paged_table_model import PagedTableModel
 from gui.storage_bridge.storage_loop import StorageLoop
@@ -38,22 +41,31 @@ from models.cloud.enums import (
     PricingPolicy,
     SoftwareCategory,
 )
-from models.cloud.launch.launch_catalog import LaunchCatalog
+from models.cloud.launch.catalog import LaunchCatalog
+from models.cloud.prices.profiles.item_usage import ItemUsage
+from models.cloud.prices.profiles.usage_assumptions import UsageAssumptions
+from models.cloud.prices.profiles.usage_item import UsageItem
+from models.cloud.prices.profiles.usage_profile import UsageProfile
 from models.cloud.products.catalogue import CloudCatalogue
 from models.cloud.products.product import CloudProduct
 from models.cloud.software.marketplace import CloudMarketplace
 from models.cloud.software.marketplace_software import MarketplaceSoftware
-from models.companies.companies_catalog import CompaniesCatalog
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.concepts.financial_concepts import FinancialConcepts
 from models.compounding.config.compounding_config import CompoundingConfig
 from models.compounding.data.compounding_data import CompoundingData
 from models.compounding.data.dated_product import DatedProduct
 from models.compounding.data.year_value import YearValue
 from models.compounding.enums import ValueOrigin
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from models.drivers.collectors.collector_catalog import CollectorCatalog
 from models.history.chronology import Chronology
-from models.markets.markets_catalog import MarketsCatalog
+from models.markets.catalog.markets import MarketsCatalog
+from models.markets.field_check import RawValue
+from models.pricing.assumptions.assumption_set import AssumptionSet
+from models.pricing.finops.provider_discount import ProviderDiscount
+from models.pricing.finops.sustained_use_rule import SustainedUseRule
+from models.pricing.optimise.offer_candidate import OfferCandidate
 from models.stats.market_report import MarketReport
 from models.storage.enums import StorageTable
 from scripts.migrate_database import DatabaseMigrator
@@ -574,3 +586,42 @@ def compounding_data() -> CompoundingData:
     return CompoundingData(
         products=products, shares=shares, market=market, snapshot=snapshot, categories=list(COMPOUNDING_CATEGORIES)
     )
+
+
+# The builders shared by the FinOps tests: a priced offer, a usage item, and the lever settings.
+def lever_offer(label: str, usd: float, provider: str = "amazon-web-services", **fields: RawValue) -> OfferCandidate:
+    values = {"label": label, "provider": provider, "region": "eu-west-3", "sku_key": f"{label}-{usd}"}
+    return OfferCandidate.model_validate({**values, "service": "EC2", "offer": "m7i.large", "usd": usd, **fields})
+
+
+def lever_item(label: str, flags: UsageAssumptions, **fields: RawValue) -> UsageItem:
+    values = {"label": label, "concept": "Virtual machines", "unit": "hour", "quantity": Decimal(730)}
+    return UsageItem.model_validate({**values, "usage": ItemUsage(driver="fixed", assumptions=flags), **fields})
+
+
+def lever_settings() -> AssumptionSet:
+    rule = SustainedUseRule(provider=CloudProvider.GCP, pattern=r"\bN1\b", rates=[1, 0.8, 0.6, 0.4])
+    discount = ProviderDiscount(provider=CloudProvider.AWS, percent=10, enabled=True)
+    return AssumptionSet(sustained_use=[rule], discounts=[discount])
+
+
+def errors_of(error: ValidationError) -> List[str]:
+    return [type(item["ctx"]["error"]).__name__ for item in error.errors() if "ctx" in item]
+
+
+# The usage profile of the assumptions dialog tests, and the shipped assumption set they edit.
+ASSUMPTIONS_PROFILE = UsageProfile.model_validate(
+    {
+        "name": "Web",
+        "segment": "startup",
+        "items": [
+            {"label": "Servers", "unit": "hour", "quantity": 1460},
+            {"label": "API", "unit": "request", "quantity": 0, "usage": {"driver": "users"}},
+        ],
+    }
+)
+
+
+@pytest.fixture(scope="module")
+def shipped_assumptions() -> AssumptionSet:
+    return PricingFileLoader().load(AssumptionSet, USAGE_ASSUMPTIONS_PATH)

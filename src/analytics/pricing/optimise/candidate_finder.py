@@ -9,6 +9,7 @@ from typing import ClassVar, List, Optional, Sequence, Tuple
 from analytics.pricing.evolution.unit_converter import UnitConverter
 from models.cloud.enums import CloudProvider, PriceModel, PriceTerm
 from models.cloud.prices.profiles.usage_item import UsageItem
+from models.pricing.finops.offer_scope import OfferScope
 from models.pricing.optimise.offer_candidate import OfferCandidate
 from storage.repositories.pricing.internals.profiles.offer_candidate_parameters import OfferCandidateParameters
 from storage.repositories.pricing.profile_cost_queries import ProfileCostQueries
@@ -34,7 +35,10 @@ class CandidateFinder:
           another kind in (a database instance as an application server).
         - `relaxed` drops the vCPU and memory minimums (the offers a packed item may combine): the instances of any
           shape whose sum meets them.
-        - With `commitments`, the reserved, savings-plan and commitment prices of every term are read too.
+        - The scope (`OfferScope`) says which FinOps levers may serve the item: with `commitments`, the reserved,
+          savings-plan and commitment prices of every term and payment option are read too, with `spot` the spot
+          prices, with `arm` the ARM machines, with `byol` the own-licence prices, and with an `access` past
+          frequent the infrequent-access and archive storage classes. The default scope is the list-price baseline.
     """
 
     CHEAPEST: ClassVar[int] = 200
@@ -62,7 +66,7 @@ class CandidateFinder:
         providers: Sequence[CloudProvider],
         regions: Sequence[str],
         relaxed: bool,
-        commitments: bool,
+        scope: OfferScope,
     ) -> OfferCandidateParameters:
         """Write the parameters of an item's offers.
 
@@ -71,14 +75,16 @@ class CandidateFinder:
             providers (Sequence[CloudProvider]): The providers.
             regions (Sequence[str]): The only regions read, every region when empty.
             relaxed (bool): Whether the vCPU and memory minimums are dropped (a packed item).
-            commitments (bool): Whether committed prices are read too.
+            scope (OfferScope): The FinOps levers that may serve it.
 
         Returns:
             OfferCandidateParameters: The parameters.
         """
         conversions = self.units.conversions(item.unit.value)
-        models = [item.model.value, *(model.value for model in self.COMMITTED if commitments and model != item.model)]
-        terms = [term.value for term in PriceTerm] if commitments else [item.term.value]
+        committed = [model.value for model in self.COMMITTED if scope.commitments and model != item.model]
+        spot = [PriceModel.SPOT.value] if scope.spot and item.model != PriceModel.SPOT else []
+        models = [item.model.value, *committed, *spot]
+        terms = [term.value for term in PriceTerm] if scope.commitments else [item.term.value]
         minimum = item.minimums.get
         return OfferCandidateParameters(
             providers=[provider.value for provider in providers],
@@ -94,6 +100,9 @@ class CandidateFinder:
             os=f"%{item.os}%" if item.os else None,
             regions=list(regions),
             cheapest=self.CHEAPEST,
+            arm=scope.arm,
+            byol=scope.byol,
+            storage_classes=scope.storage_classes(),
         )
 
     ############################
@@ -106,7 +115,7 @@ class CandidateFinder:
         providers: Sequence[CloudProvider],
         regions: Sequence[str] = (),
         relaxed: bool = False,
-        commitments: bool = False,
+        scope: Optional[OfferScope] = None,
     ) -> List[OfferCandidate]:
         """Find the offers an item may use.
 
@@ -115,7 +124,7 @@ class CandidateFinder:
             providers (Sequence[CloudProvider]): The providers.
             regions (Sequence[str]): The only regions read, every region when empty.
             relaxed (bool): Whether the vCPU and memory minimums are dropped (a packed item).
-            commitments (bool): Whether committed prices are read too.
+            scope (Optional[OfferScope]): The FinOps levers that may serve it, the list-price baseline by default.
 
         Returns:
             List[OfferCandidate]: The offers, by provider, region and price.
@@ -126,28 +135,25 @@ class CandidateFinder:
         if not item.concept and not item.family:
             self.logger.warning("The item %r names no concept nor family: no offer can be matched.", item.label)
             return []
-        rows = await self.queries.offer_candidates(self._parameters(item, providers, regions, relaxed, commitments))
+        parameters = self._parameters(item, providers, regions, relaxed, scope or OfferScope())
+        rows = await self.queries.offer_candidates(parameters)
         offers = [
-            OfferCandidate(
-                label=item.label,
-                provider=CloudProvider(provider),
-                region=region,
-                sku_key=sku_key,
-                service=service,
-                offer=offer,
-                vcpu=vcpu,
-                memory_gib=memory,
-                storage_gib=storage,
-                model=model,
-                term=term,
-                usd=usd,
-            )
-            for provider, region, sku_key, service, offer, vcpu, memory, storage, model, term, usd in rows
-            if provider in CloudProvider
+            OfferCandidate.model_validate({**row, "label": item.label})
+            for row in rows
+            if row["provider"] in CloudProvider
         ]
         if not offers:
             self.logger.warning("No offer matches the item %r at %d providers.", item.label, len(providers))
-        self.logger.debug("%d offers of %r found (%s).", len(offers), item.label, "relaxed" if relaxed else "strict")
+        self.logger.debug(
+            "%d offers of %r found (%s, models %s, ARM %s, own licence %s, storage %s).",
+            len(offers),
+            item.label,
+            "relaxed" if relaxed else "strict",
+            "/".join(parameters["models"]),
+            parameters["arm"],
+            parameters["byol"],
+            "/".join(parameters["storage_classes"]),
+        )
         return offers
 
     def minimums(self, item: UsageItem) -> Tuple[Optional[Decimal], Optional[Decimal]]:
