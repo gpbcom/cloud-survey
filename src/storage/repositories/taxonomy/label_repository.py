@@ -44,7 +44,7 @@ from storage.repositories.taxonomy.internals.labels.source_label_values import S
 from storage.repositories.taxonomy.internals.links.label_link_values import LabelLinkValues
 from storage.repositories.taxonomy.internals.links.label_sighting_update import LabelSightingUpdate
 from storage.repositories.taxonomy.internals.links.label_sighting_values import LabelSightingValues
-from storage.repositories.taxonomy.taxonomy_repository import TaxonomyRepository
+from storage.repositories.taxonomy.repository import TaxonomyRepository
 from storage.tables.base import Base
 from storage.tables.items.product_row import ProductRow
 from storage.tables.items.software_row import SoftwareRow

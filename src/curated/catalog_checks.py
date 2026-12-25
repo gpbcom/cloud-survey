@@ -5,10 +5,10 @@ from logging import Logger, getLogger
 from typing import List, Optional, Set
 
 # First Party Imports.
-from models.companies.companies_catalog import CompaniesCatalog
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.figures.reported_figures import ReportedFigures
 from models.history.chronology import Chronology
-from models.markets.markets_catalog import MarketsCatalog
+from models.markets.catalog.markets import MarketsCatalog
 
 
 class CatalogChecks:

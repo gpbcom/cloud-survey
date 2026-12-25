@@ -29,9 +29,9 @@ from models.pricing.benchmark.results.benchmark_report import BenchmarkReport
 from models.pricing.benchmark.results.dates.effective_date_check import EffectiveDateCheck
 from models.pricing.benchmark.results.history_check import HistoryCheck
 from models.pricing.benchmark.results.source_benchmark import SourceBenchmark
-from models.pricing.benchmark.results.timeline.timeline_check import TimelineCheck
+from models.pricing.benchmark.results.timeline.check import TimelineCheck
 from models.pricing.enums import BenchmarkSource, BenchmarkStatus
-from models.pricing.evolution.evolution_config import EvolutionConfig
+from models.pricing.evolution.config import EvolutionConfig
 from storage.repositories.pricing.price_benchmark_queries import PriceBenchmarkQueries
 from storage.storage import Storage
 

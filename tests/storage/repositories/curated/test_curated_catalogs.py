@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 
 from conf import CURATED_DIR
-from curated.bundle.bundle_catalogs import BundleCatalogs
-from curated.bundle.bundle_files import BundleFiles
+from curated.bundle.catalogs import BundleCatalogs
+from curated.bundle.files import BundleFiles
 from models.curated.enums import CuratedFile, IdentifierKind, IdentifierStatus, RecordOrigin
 from storage.storage import Storage
 

@@ -8,8 +8,8 @@ from typing import ClassVar, Dict, List, Mapping, Optional, Sequence, Tuple
 from pydantic import BaseModel, JsonValue
 
 # First Party Imports.
-from models.cloud.launch.launch_catalog import LaunchCatalog
-from models.companies.companies_catalog import CompaniesCatalog
+from models.cloud.launch.catalog import LaunchCatalog
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.figures.reported_figures import ReportedFigures
 from models.curated.companies.company_identifier import CompanyIdentifier
 from models.curated.companies.company_profile import CompanyProfile
@@ -21,7 +21,7 @@ from models.curated.launches.product_launch import ProductLaunch
 from models.curated.records.curated_bundle import CuratedBundle
 from models.curated.records.curated_record import CuratedRecord
 from models.history.chronology import Chronology
-from models.markets.markets_catalog import MarketsCatalog
+from models.markets.catalog.markets import MarketsCatalog
 
 
 class CatalogSplitter:

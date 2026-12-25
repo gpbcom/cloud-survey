@@ -11,9 +11,9 @@ from typing import List
 import pytest
 
 import models.configuration.logging as package
-from models.configuration.logging.base.base_formatter_config import BaseFormatterConfig
-from models.configuration.logging.base.base_handler_config import BaseHandlerConfig
 from models.configuration.logging.base.dict_config_model import DictConfigModel
+from models.configuration.logging.base.formatter_config import BaseFormatterConfig
+from models.configuration.logging.base.handler_config import BaseHandlerConfig
 
 PACKAGE_DIR = Path(package.__file__).parent
 # `enums.py` and `exception.py` group several classes each: the one class per module rules do not apply.
@@ -99,7 +99,8 @@ def test_no_class_name_starts_with_underscore(module: ModuleType) -> None:
 def test_module_is_named_after_its_class(module: ModuleType) -> None:
     for cls in classes_defined_in(module):
         snake_case = "".join(f"_{char.lower()}" if char.isupper() else char for char in cls.__name__).lstrip("_")
-        assert module.__name__.rsplit(".", 1)[-1] == snake_case
+        folder, name = module.__name__.rsplit(".", 2)[-2:]
+        assert name in {snake_case, snake_case.removeprefix(f"{folder}_")}
 
 
 @pytest.mark.parametrize("module", MODULES, ids=MODULE_IDS)

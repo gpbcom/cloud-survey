@@ -12,7 +12,7 @@ from analytics.drivers.exception import InvalidQuarterError
 from analytics.drivers.matrix.cluster_resampler import ClusterResampler
 from analytics.drivers.matrix.quarter_calendar import QuarterCalendar
 from analytics.drivers.panel.fixed_effects_demeaner import FixedEffectsDemeaner
-from analytics.drivers.panel.panel_regression import PanelRegression
+from analytics.drivers.panel.regression import PanelRegression
 from analytics.drivers.regression.driver_regression import DriverRegression
 from analytics.drivers.regression.ols_estimator import OlsEstimator
 from analytics.drivers.regression.shapley_decomposition import ShapleyDecomposition

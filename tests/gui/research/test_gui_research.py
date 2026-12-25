@@ -9,7 +9,7 @@ from PyQt6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
 from gui.research.progress.feed_table import FeedTable
-from gui.research.research_view import ResearchView
+from gui.research.view import ResearchView
 from gui.theme import Theme
 from models.companies.enums import CompanyFactKind, CompanyFeed
 from models.companies.progress.research_coverage import ResearchCoverage

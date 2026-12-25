@@ -5,7 +5,7 @@ from typing import Dict
 import pytest
 from pydantic import JsonValue
 
-from models.configuration.logging.base.base_formatter_config import BaseFormatterConfig
+from models.configuration.logging.base.formatter_config import BaseFormatterConfig
 from models.configuration.logging.enums import FormatterKind
 from models.configuration.logging.formatters.coloured_formatter_config import ColouredFormatterConfig
 from models.configuration.logging.formatters.standard_formatter_config import StandardFormatterConfig

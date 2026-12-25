@@ -4,7 +4,7 @@ from typing import Dict, List, Optional, Tuple
 
 import pytest
 
-from analytics.series.series_transformer import SeriesTransformer
+from analytics.series.transformer import SeriesTransformer
 from analytics.series.trend_forecaster import TrendForecaster
 from models.trends.enums import ChartMetric, ValueTransform
 from models.trends.metric_point import MetricPoint

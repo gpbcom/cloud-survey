@@ -15,11 +15,11 @@ from scrapling.spiders import Request, Response
 # First Party Imports.
 from crawler.markets.base import BaseMarketsCrawler, MarketFact
 from crawler.markets.statcounter.enums import StatCounterDevice, StatCounterMeta, StatCounterParameter
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.catalog.share_segment import ShareSegment
 from models.markets.crawl_scope import CrawlScope
 from models.markets.enums import AreaKind, Device, MarketFeed
 from models.markets.facts.share_observation import ShareObservation
-from models.markets.markets_catalog import MarketsCatalog
 
 
 class StatCounterCrawler(BaseMarketsCrawler):

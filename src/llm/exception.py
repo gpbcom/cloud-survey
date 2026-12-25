@@ -147,8 +147,7 @@ class LLMAccountError(LLMError):
     # Publicly Exposed Methods #
     ############################
 
-    @classmethod
-    def refuses(cls, error: Exception) -> bool:
+    def refuses(self, error: Exception) -> bool:
         """Tell whether a call failed because of the account (key, credit or quota), not of the call.
 
         Args:
@@ -157,10 +156,10 @@ class LLMAccountError(LLMError):
         Returns:
             bool: Whether every next call would fail the same way.
         """
-        if isinstance(error, cls.REFUSED):
+        if isinstance(error, self.REFUSED):
             return True
         spent = isinstance(error, (anthropic.BadRequestError, openai.RateLimitError))
-        return spent and any(words in str(error) for words in cls.SPENT)
+        return spent and any(words in str(error) for words in self.SPENT)
 
 
 # The errors of a call which only skip its batch (logged, the batch is tried again later), unless

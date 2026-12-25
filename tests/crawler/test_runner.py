@@ -18,7 +18,7 @@ from crawler.exception import CrawlerError, EmptyCrawlError, UnknownCrawlerTarge
 from crawler.factory import CrawlerFactory
 from crawler.runner import CatalogueRunner
 from models.cloud.enums import CloudProvider, DateCaveat, DateSource, SoftwareCategory
-from models.cloud.launch.launch_catalog import LaunchCatalog
+from models.cloud.launch.catalog import LaunchCatalog
 from models.cloud.products.product import CloudProduct
 from models.cloud.software.marketplace_software import MarketplaceSoftware
 from models.drivers.enums import MetricSource

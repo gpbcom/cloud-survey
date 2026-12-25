@@ -7,10 +7,10 @@ from typing import ClassVar, Dict, List, Optional, Sequence
 
 # First Party Imports.
 from models.cloud.enums import CloudProvider
-from models.compounding.compounding_report import CompoundingReport
 from models.compounding.config.compounding_config import CompoundingConfig
 from models.compounding.enums import CompoundingCard, CurveKind
 from models.compounding.help.compounding_help import CompoundingHelp
+from models.compounding.report import CompoundingReport
 from models.compounding.results.fits.estimate import Estimate
 from models.compounding.results.fits.regression_fit import RegressionFit
 

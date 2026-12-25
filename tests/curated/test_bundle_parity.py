@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from curated.assembly.catalog_assembler import CatalogAssembler
 from curated.assembly.catalog_splitter import CatalogSplitter
-from curated.bundle.bundle_catalogs import BundleCatalogs
-from curated.bundle.bundle_files import BundleFiles
+from curated.bundle.catalogs import BundleCatalogs
+from curated.bundle.files import BundleFiles
 from curated.bundle.settings_reader import SettingsReader
 
 

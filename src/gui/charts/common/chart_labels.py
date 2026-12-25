@@ -12,7 +12,7 @@ from PyQt6.QtGui import QColor
 # First Party Imports.
 from crawler.companies.catalog_loader import CompaniesCatalogLoader
 from crawler.exception import CompaniesCatalogError
-from curated.bundle.bundle_catalogs import BundleCatalogs
+from curated.bundle.catalogs import BundleCatalogs
 from curated.exception import CuratedError
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider, DeliveryMethod, GeoBloc, MarketPlayer, SoftwareAudience

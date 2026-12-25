@@ -7,14 +7,14 @@ from typing import ClassVar, Optional
 # Third Party Imports.
 from langchain_core.messages import BaseMessage
 
-from llm.base.base_task import BaseLLMTask
+from llm.base.task import BaseLLMTask
 
 # First Party Imports.
 from llm.chat_model_factory import ChatModelFactory
 from llm.tasks.taxonomy_prompt import TaxonomyPrompt
 from models.configuration.llm.enums import LLMTask
-from models.configuration.llm.llm_settings import LLMSettings
 from models.configuration.llm.model.llm_configuration import LLMConfiguration
+from models.configuration.llm.settings import LLMSettings
 from models.taxonomy.llm.translation_batch import TranslationBatch
 from models.taxonomy.nodes.taxonomy import Taxonomy
 from storage.storage import Storage

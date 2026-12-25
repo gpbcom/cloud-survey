@@ -11,7 +11,7 @@ from scrapling.spiders import Request, Response
 from crawler.cloud.base import BaseCloudCrawler
 from crawler.cloud.ibm.crawler import IBMCloudCrawler
 from models.cloud.enums import DateCaveat
-from models.cloud.launch.launch_catalog import LaunchCatalog
+from models.cloud.launch.catalog import LaunchCatalog
 
 CrawlPage = Callable[[BaseCloudCrawler, Response], Awaitable[List[Union[Dict[str, JsonValue], Request]]]]
 

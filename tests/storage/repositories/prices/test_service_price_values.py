@@ -6,7 +6,7 @@ from typing import Dict, List, Optional
 import pytest
 
 from models.cloud.enums import CloudProvider, PriceSourceKind, PriceUnit
-from models.cloud.prices.stored.stored_price import StoredPrice
+from models.cloud.prices.stored.price import StoredPrice
 from storage.exception import StorageReadError
 from storage.storage import Storage
 

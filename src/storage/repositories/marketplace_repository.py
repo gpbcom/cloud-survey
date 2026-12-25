@@ -20,7 +20,7 @@ from storage.engine.database import Database
 from storage.engine.dataset_lock import DatasetLock
 from storage.exception import StorageReadError
 from storage.mappers.item_mapper import ItemMapper
-from storage.repositories.internals.software.software_facet_counts import SoftwareFacetCounts
+from storage.repositories.internals.software.facet_counts import SoftwareFacetCounts
 from storage.repositories.item_repository import ItemRepository
 from storage.repositories.taxonomy.item_categorizer import ItemCategorizer
 from storage.tables.base import Base

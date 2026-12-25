@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import pytest
 
-from analytics.prices.prices_settings_reader import PricesSettingsReader
+from analytics.prices.settings_reader import PricesSettingsReader
 from curated.bundle.settings_reader import SettingsReader
 from curated.exception import CuratedError
 from models.cloud.prices.settings.prices_settings import PricesSettings
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 
 
 def test_an_unreadable_prices_block_gives_the_defaults(

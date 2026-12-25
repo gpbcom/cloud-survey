@@ -13,10 +13,10 @@ from scrapling.spiders import Request, Response
 # First Party Imports.
 from crawler.markets.base import BaseMarketsCrawler, MarketFact
 from crawler.markets.worldbank.enums import WorldBankField
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
 from models.markets.enums import AreaKind, MarketFeed, WeightIndicator
 from models.markets.facts.weight_observation import WeightObservation
-from models.markets.markets_catalog import MarketsCatalog
 
 
 class WorldBankCrawler(BaseMarketsCrawler):

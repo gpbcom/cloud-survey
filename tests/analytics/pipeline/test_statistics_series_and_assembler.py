@@ -7,8 +7,8 @@ import pytest
 
 from analytics.pipeline.chart_assembler import ChartAssembler
 from analytics.pipeline.statistics_series import StatisticsSeries
-from analytics.series.series_transformer import SeriesTransformer
 from analytics.series.time_axis import TimeAxis
+from analytics.series.transformer import SeriesTransformer
 from models.cloud.enums import MarketPlayer, MarketRegion
 from models.stats.market_report import MarketReport
 from models.stats.market_statistics import MarketStatistics

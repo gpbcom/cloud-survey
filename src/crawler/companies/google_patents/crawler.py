@@ -33,14 +33,14 @@ from crawler.companies.google_patents.enums import (
 )
 from crawler.enums import HtmlAttribute
 from crawler.exception import UnknownCrawlerTargetError
-from models.companies.companies_catalog import CompaniesCatalog
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.concepts.financial_concepts import FinancialConcepts
 from models.companies.enums import CompanyFeed, PatentCitationKind, PatentWindowStatus
 from models.companies.patents.patent_detail import PatentDetail
 from models.companies.patents.patent_record import PatentRecord
 from models.companies.patents.patent_window import PatentWindow
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
-from models.markets.markets_catalog import MarketsCatalog
 
 type WindowKey = Tuple[str, str, date, date, Optional[str]]
 

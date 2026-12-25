@@ -17,9 +17,9 @@ from gui.analysis.compounding.charts.placebo_chart import PlaceboChart
 from gui.analysis.markets.charts.time_series_chart import TimeSeriesChart
 from gui.theme import Theme
 from gui.widgets.compact_combo import CompactCombo
-from models.compounding.compounding_report import CompoundingReport
 from models.compounding.enums import CompoundingColumn, CompoundingControl
 from models.compounding.help.compounding_help import CompoundingHelp
+from models.compounding.report import CompoundingReport
 from models.compounding.results.fits.estimate import Estimate
 from models.compounding.results.fits.regression_fit import RegressionFit
 from models.markets.charts.chart_line import ChartLine

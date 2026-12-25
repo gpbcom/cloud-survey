@@ -10,7 +10,7 @@ from models.cloud.enums import CloudProvider
 from models.pricing.config.pricing_config import PricingConfig
 from models.pricing.enums import PricingCard, PricingColumn
 from models.pricing.help.pricing_help import PricingHelp
-from models.pricing.pricing_report import PricingReport
+from models.pricing.report import PricingReport
 
 
 class PricingDocRenderer:

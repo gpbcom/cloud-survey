@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 from analytics.markets.counterparts.counterpart_series import CounterpartSeries
 from models.history.chronology import Chronology
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.enums import CorrelationCounterpart, Granularity, ShareSource
-from models.markets.markets_catalog import MarketsCatalog
 
 S, Q, M = ShareSource.STATCOUNTER, Granularity.QUARTER, Granularity.MONTH
 

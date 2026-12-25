@@ -8,10 +8,10 @@ import pytest
 
 PROJECT_ROOT = Path(__file__).parents[3]
 SRC_DIR = PROJECT_ROOT / "src"
-# The models only validate data: they raise without logging.
+# The models, the project's and a script's own, only validate data: they raise without logging.
 CHECKED_FILES = sorted(
     [path for path in SRC_DIR.rglob("*.py") if path.relative_to(SRC_DIR).parts[0] != "models"]
-    + list((PROJECT_ROOT / "scripts").rglob("*.py"))
+    + [path for path in (PROJECT_ROOT / "scripts").rglob("*.py") if "models" not in path.parent.parts]
 )
 ERROR_LOG_METHODS = {"error", "exception"}
 

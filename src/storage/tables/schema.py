@@ -23,8 +23,8 @@ from storage.tables.companies.patents.patent_classification_row import PatentCla
 from storage.tables.companies.patents.patent_company_row import PatentCompanyRow
 from storage.tables.companies.patents.patent_inventor_row import PatentInventorRow
 from storage.tables.companies.patents.patent_row import PatentRow
+from storage.tables.correspondence.check_row import CorrespondenceCheckRow
 from storage.tables.correspondence.concept_member_row import ConceptMemberRow
-from storage.tables.correspondence.correspondence_check_row import CorrespondenceCheckRow
 from storage.tables.correspondence.service_concept_row import ServiceConceptRow
 from storage.tables.curated.companies.company_identifier_row import CompanyIdentifierRow
 from storage.tables.curated.companies.company_profile_row import CompanyProfileRow
@@ -41,7 +41,7 @@ from storage.tables.items.product_row import ProductRow
 from storage.tables.items.product_version_row import ProductVersionRow
 from storage.tables.items.software_row import SoftwareRow
 from storage.tables.items.software_version_row import SoftwareVersionRow
-from storage.tables.llm.llm_usage_row import LlmUsageRow
+from storage.tables.llm.usage_row import LlmUsageRow
 from storage.tables.markets.fx_rate_row import FxRateRow
 from storage.tables.markets.market_share_row import MarketShareRow
 from storage.tables.markets.stock_price_row import StockPriceRow
@@ -58,9 +58,9 @@ from storage.tables.prices.staging.service_price_stage_row import ServicePriceSt
 from storage.tables.prices.usage_profile_row import UsageProfileRow
 from storage.tables.taxonomy.label_link_row import LabelLinkRow
 from storage.tables.taxonomy.label_sighting_row import LabelSightingRow
+from storage.tables.taxonomy.node_row import TaxonomyNodeRow
 from storage.tables.taxonomy.source_label_row import SourceLabelRow
-from storage.tables.taxonomy.taxonomy_node_row import TaxonomyNodeRow
-from storage.tables.taxonomy.taxonomy_state_row import TaxonomyStateRow
+from storage.tables.taxonomy.state_row import TaxonomyStateRow
 
 
 class StorageSchema:
@@ -72,7 +72,7 @@ class StorageSchema:
         metadata (MetaData): The metadata of every table, index and sequence.
     """
 
-    REVISION: ClassVar[str] = "0031"
+    REVISION: ClassVar[str] = "0032"
     TABLES: ClassVar[Tuple[Type[Base], ...]] = (
         CrawlRow,
         DatasetRow,

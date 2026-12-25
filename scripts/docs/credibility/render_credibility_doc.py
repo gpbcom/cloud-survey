@@ -13,7 +13,7 @@ from typing import List, Optional, Sequence
 from analytics.pricing.compare.price_comparison import PriceComparison
 from analytics.pricing.config_loader import PricingConfigLoader
 from analytics.pricing.costing.assumptions_store import AssumptionsStore
-from analytics.pricing.credibility.credibility_doc import CredibilityDoc
+from analytics.pricing.credibility.doc import CredibilityDoc
 from analytics.pricing.credibility.reference_importer import ReferenceImporter
 from analytics.pricing.credibility.simulator_credibility import SimulatorCredibility
 from analytics.pricing.doc.pricing_doc_renderer import PricingDocRenderer
@@ -22,8 +22,8 @@ from analytics.pricing.file_loader import PricingFileLoader
 from analytics.pricing.help_loader import PricingHelpLoader
 from conf import CREDIBILITY_DOC_PATH, GROWTH_SCENARIOS_PATH, PRICE_REGIONS_PATH
 from logger import setup_logging
-from models.pricing.credibility.credibility_check import CredibilityCheck
-from models.pricing.growth.growth_catalog import GrowthCatalog
+from models.pricing.credibility.check import CredibilityCheck
+from models.pricing.growth.catalog import GrowthCatalog
 from models.pricing.location.region_catalog import RegionCatalog
 from storage.exception import StorageError
 from storage.storage import Storage

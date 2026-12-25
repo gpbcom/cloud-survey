@@ -8,9 +8,9 @@ from pydantic import JsonValue, ValidationError
 
 from models.configuration.llm.enums import LLMEffort, LLMProvider, LLMTask
 from models.configuration.llm.exception import EmptyLLMRoutingError, UnknownLLMProfileError
-from models.configuration.llm.llm_settings import LLMSettings
 from models.configuration.llm.model.llm_configuration import LLMConfiguration
 from models.configuration.llm.routing.llm_routing_config import LLMRoutingConfig
+from models.configuration.llm.settings import LLMSettings
 
 KEY_VARIABLE = "TEST_LLM_KEY"
 

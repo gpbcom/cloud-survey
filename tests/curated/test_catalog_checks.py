@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from curated.bundle.bundle_catalogs import BundleCatalogs
+from curated.bundle.catalogs import BundleCatalogs
 from curated.catalog_checks import CatalogChecks
-from models.companies.companies_catalog import CompaniesCatalog
-from models.markets.markets_catalog import MarketsCatalog
+from models.companies.catalog.companies import CompaniesCatalog
+from models.markets.catalog.markets import MarketsCatalog
 
 
 def test_the_shipped_catalogues_name_only_chronology_companies(

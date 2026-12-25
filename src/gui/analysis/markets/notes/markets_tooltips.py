@@ -10,11 +10,11 @@ from analytics.markets.correlation.coverage_checker import CoverageChecker
 from analytics.markets.correlation.pair_correlation import PairCorrelation
 from gui.theme import Theme
 from models.markets.catalog.market_area import MarketArea
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.catalog.share_segment import ShareSegment
 from models.markets.correlation.counterpart import Counterpart
 from models.markets.enums import AreaKind, CorrelationCounterpart, Granularity, MarketControl, ShareSource
 from models.markets.help.markets_help import MarketsHelp
-from models.markets.markets_catalog import MarketsCatalog
 
 
 class MarketsTooltips:

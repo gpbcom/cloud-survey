@@ -11,7 +11,7 @@ from pydantic import BaseModel, ValidationError
 
 # First Party Imports.
 from conf import LABEL_SEED_PATH, TAXONOMY_SEED_PATH
-from models.classification.classification_rules import ClassificationRules
+from models.classification.rules import ClassificationRules
 from models.taxonomy.nodes.taxonomy import Taxonomy
 from models.taxonomy.seed.label_seed import LabelSeed
 from models.taxonomy.seed.taxonomy_seed import TaxonomySeed
@@ -66,7 +66,7 @@ class TaxonomySeedLoader:
             self.logger.error("The taxonomy seed %s is invalid (%d errors).", path, e.error_count())
             raise TaxonomySeedFileError(path, f"the content is invalid.\n{e}") from e
 
-    def _unknown(self, taxonomy: Taxonomy, named: Iterable[Tuple[str, str]]) -> List[str]:  # noqa: E501
+    def _unknown(self, taxonomy: Taxonomy, named: Iterable[Tuple[str, str]]) -> List[str]:
         """List the slugs named somewhere which are not taxonomy nodes.
 
         Args:
@@ -76,7 +76,7 @@ class TaxonomySeedLoader:
         Returns:
             List[str]: One problem per unknown slug, sorted.
         """
-        return sorted({f"{where} names the unknown node {slug!r}" for where, slug in named if not taxonomy.node(slug)})  # noqa: E501
+        return sorted({f"{where} names the unknown node {slug!r}" for where, slug in named if not taxonomy.node(slug)})
 
     ############################
     # Publicly Exposed Methods #
@@ -100,7 +100,7 @@ class TaxonomySeedLoader:
         except ValidationError as e:
             self.logger.error("The taxonomy seed %s is not a valid tree (%d errors).", path, e.error_count())
             raise TaxonomySeedFileError(path, f"the nodes do not form a valid tree.\n{e}") from e
-        self.logger.debug("Taxonomy seed loaded: %d domains, %d nodes.", len(taxonomy.domains()), len(taxonomy.nodes))  # noqa: E501
+        self.logger.debug("Taxonomy seed loaded: %d domains, %d nodes.", len(taxonomy.domains()), len(taxonomy.nodes))
         return taxonomy
 
     def load_labels(self, path: Path = LABEL_SEED_PATH) -> LabelSeed:
@@ -122,7 +122,7 @@ class TaxonomySeedLoader:
         self.logger.debug("Label seed loaded: %d labels.", len(labels.labels))
         return labels
 
-    def check(self, taxonomy: Taxonomy, rules: ClassificationRules, labels: Optional[LabelSeed] = None) -> None:  # noqa: E501
+    def check(self, taxonomy: Taxonomy, rules: ClassificationRules, labels: Optional[LabelSeed] = None) -> None:
         """Check that the rules and the label seed only name taxonomy nodes, and that every former type is a category.
 
         Args:
@@ -140,14 +140,14 @@ class TaxonomySeedLoader:
             ("category_rules", rules.category_rules),
             ("keyword_rules", rules.keyword_rules),
         ):
-            named += [(f"{section} {rule.pattern!r}", slug) for rule in section_rules for slug in rule.categories]  # noqa: E501
+            named += [(f"{section} {rule.pattern!r}", slug) for rule in section_rules for slug in rule.categories]
         named += [
             (f"delivery_categories {delivery.value!r}", slug)
             for delivery, slugs in rules.delivery_categories.items()
             for slug in slugs
         ]
         if labels is not None:
-            named += [(f"label seed {label.text!r}", slug) for label in labels.labels for slug in label.links]  # noqa: E501
+            named += [(f"label seed {label.text!r}", slug) for label in labels.labels for slug in label.links]
         problems = self._unknown(taxonomy, named)
         if problems:
             self.logger.error("The taxonomy does not match its rules and seeds: %d problems.", len(problems))

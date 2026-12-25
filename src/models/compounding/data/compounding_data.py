@@ -25,7 +25,7 @@ class CompoundingData(BaseModel):
 
     Notes:
         It is read by `analytics.compounding.data.compounding_loader.CompoundingLoader` and fitted by
-        `analytics.compounding.compounding_analysis.CompoundingAnalysis`, which never opens the database.
+        `analytics.compounding.analysis.CompoundingAnalysis`, which never opens the database.
     """
 
     model_config = ConfigDict(frozen=True)

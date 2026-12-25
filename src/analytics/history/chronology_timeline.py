@@ -7,8 +7,8 @@ from typing import ClassVar, List, Optional
 
 # First Party Imports.
 from models.history.chronology import Chronology
+from models.history.timeline.entry import TimelineEntry
 from models.history.timeline.reign import Reign
-from models.history.timeline.timeline_entry import TimelineEntry
 
 
 class ChronologyTimeline:

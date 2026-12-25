@@ -10,8 +10,8 @@ from typing import Optional, Sequence
 # First Party Imports.
 from analytics.history.chronology_renderer import ChronologyRenderer
 from conf import CHRONOLOGY_DOC_PATH, CURATED_DIR
-from curated.bundle.bundle_catalogs import BundleCatalogs
-from curated.bundle.bundle_files import BundleFiles
+from curated.bundle.catalogs import BundleCatalogs
+from curated.bundle.files import BundleFiles
 from curated.exception import CuratedError
 from logger import setup_logging
 

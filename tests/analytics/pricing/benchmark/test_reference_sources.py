@@ -8,7 +8,7 @@ from typing import Dict, List, Optional, Sequence
 import pytest
 from pydantic import JsonValue
 
-from analytics.pricing.benchmark.benchmark_loader import BenchmarkLoader
+from analytics.pricing.benchmark.loader import BenchmarkLoader
 from analytics.pricing.benchmark.reference_fetcher import ReferenceFetcher
 from analytics.pricing.benchmark.sources.official.aws_price_list_source import AwsPriceListSource
 from analytics.pricing.benchmark.sources.official.azure_retail_source import AzureRetailSource

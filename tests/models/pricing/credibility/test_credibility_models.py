@@ -6,8 +6,8 @@ import pytest
 from pydantic import ValidationError
 
 from models.markets.field_check import RawValue
+from models.pricing.credibility.check import CredibilityCheck
 from models.pricing.credibility.cost_reference import CostReference
-from models.pricing.credibility.credibility_check import CredibilityCheck
 from models.pricing.credibility.reference_item import ReferenceItem
 from models.pricing.enums import Comparability, CredibilityVerdict, ReferenceMethod
 from models.pricing.exception import InvalidCostReferenceError, InvalidCredibilityCheckError, InvalidReferenceItemError

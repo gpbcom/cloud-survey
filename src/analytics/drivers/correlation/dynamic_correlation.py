@@ -9,7 +9,7 @@ from typing import ClassVar, Dict, Iterable, Iterator, List, Optional, Tuple
 import numpy
 
 # First Party Imports.
-from analytics.drivers.correlation.correlation_analysis import CorrelationAnalysis
+from analytics.drivers.correlation.analysis import CorrelationAnalysis
 from analytics.drivers.diagnosis.reach_diagnosis import ReachDiagnosis
 from analytics.drivers.matrix.driver_matrix import DriverMatrix
 from analytics.drivers.matrix.driver_panel import DriverPanel

@@ -13,10 +13,10 @@ from gui.marketplace.model.software_row import SoftwareRow
 from gui.marketplace.model.software_table_model import SoftwareTableModel
 from gui.product_model.product_row import ProductRow
 from gui.product_model.product_table_model import ProductTableModel
-from gui.selection.bulk.bulk_select_dialog import BulkSelectDialog
+from gui.selection.bulk.select_dialog import BulkSelectDialog
 from gui.selection.bulk.selection_actions import SelectionActions
 from gui.storage_bridge.storage_loop import StorageLoop
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider, SoftwareCategory
 from models.cloud.products.product import CloudProduct

@@ -8,9 +8,9 @@ from typing import ClassVar, List, Optional, Tuple
 from gui.analysis.cards.matrix_chart import MatrixTexts, MatrixValues
 from gui.analysis.compounding.cards.card_format import CardFormat
 from gui.analysis.drivers.charts.driver_bar_chart import DriverBar
-from models.compounding.compounding_report import CompoundingReport
 from models.compounding.enums import CompoundingColumn
 from models.compounding.help.compounding_help import CompoundingHelp
+from models.compounding.report import CompoundingReport
 from models.compounding.results.fits.estimate import Estimate
 from models.compounding.results.scores.summary_row import SummaryRow
 

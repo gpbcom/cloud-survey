@@ -14,16 +14,16 @@ from scrapling.spiders import Request, Response
 from crawler.companies.base import BaseCompanyCrawler, CompanyFact
 from crawler.companies.enums import CompanyMeta
 from crawler.companies.openalex.enums import OpenAlexField, OpenAlexStep
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.catalog.company_entry import CompanyEntry
 from models.companies.catalog.openalex_affiliation import OpenAlexAffiliation
-from models.companies.companies_catalog import CompaniesCatalog
 from models.companies.concepts.financial_concepts import FinancialConcepts
 from models.companies.enums import CompanyFeed
 from models.companies.papers.paper_record import PaperRecord
 from models.companies.papers.paper_year_count import PaperYearCount
 from models.companies.papers.researcher_record import ResearcherRecord
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
-from models.markets.markets_catalog import MarketsCatalog
 
 
 class OpenAlexCrawler(BaseCompanyCrawler):

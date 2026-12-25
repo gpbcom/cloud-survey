@@ -8,10 +8,10 @@ from unittest.mock import MagicMock, patch
 import pytest
 from pydantic import JsonValue
 
-from analytics.pricing.benchmark.benchmark_loader import BenchmarkLoader
 from analytics.pricing.benchmark.doc.benchmark_doc_renderer import BenchmarkDocRenderer
 from analytics.pricing.benchmark.history.literature_check import LiteratureCheck
 from analytics.pricing.benchmark.history.storage_series_check import StorageSeriesCheck
+from analytics.pricing.benchmark.loader import BenchmarkLoader
 from analytics.pricing.benchmark.price_benchmark import PriceBenchmark
 from analytics.pricing.benchmark.reference_fetcher import ReferenceFetcher
 from analytics.pricing.exception import BenchmarkSourceError
@@ -20,7 +20,7 @@ from models.pricing.benchmark.config.benchmark_config import BenchmarkConfig
 from models.pricing.benchmark.results.benchmark_report import BenchmarkReport
 from models.pricing.benchmark.results.source_benchmark import SourceBenchmark
 from models.pricing.enums import BenchmarkKind, BenchmarkSource, BenchmarkStatus
-from models.pricing.evolution.evolution_config import EvolutionConfig
+from models.pricing.evolution.config import EvolutionConfig
 from storage.repositories.pricing.internals.benchmark.storage_series_parameters import StorageSeriesParameters
 
 DATAHUB = "\n".join(

@@ -11,15 +11,15 @@ from sqlalchemy import text
 
 from conftest import build_product, seed_catalogue
 from gui.charts.sections.chart_state_store import ChartStateStore
-from gui.correspondence.correspondence_view import CorrespondenceView
 from gui.correspondence.prices.price_panel import PricePanel
+from gui.correspondence.view import CorrespondenceView
 from gui.storage_bridge.storage_loop import StorageLoop
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider, FreeTierKind, PriceSourceKind, PriceTerm, PriceUnit
-from models.cloud.prices.stored.stored_free_tier import StoredFreeTier
-from models.cloud.prices.stored.stored_price import StoredPrice
-from models.configuration.llm.llm_settings import LLMSettings
+from models.cloud.prices.stored.free_tier import StoredFreeTier
+from models.cloud.prices.stored.price import StoredPrice
+from models.configuration.llm.settings import LLMSettings
 from models.correspondence.llm.concept_answer import ConceptAnswer
 from models.correspondence.rows.concept_member import ConceptMember
 from storage.storage import Storage

@@ -34,7 +34,7 @@ poc-crawler = "crawler:main"
 poc-crawler-gui = "gui.window.app:main"
 install-stack = "scripts.install_stack:main"
 migrate-db = "scripts.migrate_database:main"
-curated = "scripts.curated.curated_cli:main"
+curated = "scripts.curated.cli:main"
 render-chronology = "scripts.docs.render_chronology:main"
 render-markets-doc = "scripts.docs.render_markets_doc:main"
 render-companies-doc = "scripts.docs.render_companies_doc:main"
@@ -44,7 +44,7 @@ render-ecosystems-doc = "scripts.docs.render_ecosystems_doc:main"
 render-price-history-doc = "scripts.docs.render_price_history_doc:main"
 render-prices-doc = "scripts.docs.render_prices_doc:main"
 render-credibility-doc = "scripts.docs.credibility.render_credibility_doc:main"
-benchmark-prices = "scripts.benchmark.benchmark_prices:main"
+benchmark-prices = "scripts.benchmark.prices:main"
 
 [build-system]
 requires = ["hatchling>=1.27"]

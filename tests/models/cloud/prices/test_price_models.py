@@ -16,9 +16,9 @@ from models.cloud.prices.profiles.price_quote import PriceQuote
 from models.cloud.prices.profiles.usage_item import UsageItem
 from models.cloud.prices.profiles.usage_profile import UsageProfile
 from models.cloud.prices.settings.prices_settings import PricesSettings
+from models.cloud.prices.stored.free_tier import StoredFreeTier
+from models.cloud.prices.stored.price import StoredPrice
 from models.cloud.prices.stored.price_source import PriceSource
-from models.cloud.prices.stored.stored_free_tier import StoredFreeTier
-from models.cloud.prices.stored.stored_price import StoredPrice
 
 PRICE: Dict[str, JsonValue] = {
     "provider": "amazon-web-services",

@@ -13,7 +13,7 @@ from pydantic import ValidationError
 # First Party Imports.
 from conf import LLM_CONFIG_PATH
 from llm.exception import LLMConfigurationFileError
-from models.configuration.llm.llm_settings import LLMSettings
+from models.configuration.llm.settings import LLMSettings
 
 
 class LLMSettingsLoader:

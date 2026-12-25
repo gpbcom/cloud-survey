@@ -8,11 +8,11 @@ import pytest
 from PyQt6.QtCore import QPoint, Qt
 from pytestqt.qtbot import QtBot
 
-from curated.bundle.bundle_catalogs import BundleCatalogs
+from curated.bundle.catalogs import BundleCatalogs
 from curated.exception import CuratedBundleError
-from gui.analysis.analysis_view import AnalysisView
-from gui.analysis.history.history_panel import HistoryPanel
 from gui.analysis.history.leadership_chart import LeadershipChart
+from gui.analysis.history.panel import HistoryPanel
+from gui.analysis.view import AnalysisView
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
 from models.history.chronology import Chronology

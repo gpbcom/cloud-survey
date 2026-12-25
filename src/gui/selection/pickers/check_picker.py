@@ -90,17 +90,13 @@ class CheckPicker(QToolButton):
     # Internal Helpers Methods #
     ############################
 
-    def _update_text(self) -> None:
-        """Show what is picked on the button."""
-        picked = self.picked()
-        labels = {value: label for value, label in self._labels().items() if value in picked}
-        if not picked:
-            text = self.none_text if self.values.count() else self.empty_text
-        elif len(picked) == 1:
-            text = next(iter(labels.values()), picked[0])[:48]
-        else:
-            text = f"{len(picked)} {self.noun}s"
-        self.setText(f"{text}  ▾")
+    def _picked(self) -> List[str]:
+        """Get the values picked.
+
+        Returns:
+            List[str]: The values, in the order of the list.
+        """
+        return self.values.checked()
 
     def _labels(self) -> Dict[str, str]:
         """Get the label of each value offered.
@@ -113,6 +109,18 @@ class CheckPicker(QToolButton):
             for row in range(self.values.count())
             if (item := self.values.item(row)) is not None
         }
+
+    def _update_text(self) -> None:
+        """Show what is picked on the button."""
+        picked = self._picked()
+        labels = {value: label for value, label in self._labels().items() if value in picked}
+        if not picked:
+            text = self.none_text if self.values.count() else self.empty_text
+        elif len(picked) == 1:
+            text = next(iter(labels.values()), picked[0])[:48]
+        else:
+            text = f"{len(picked)} {self.noun}s"
+        self.setText(f"{text}  ▾")
 
     def _on_changed(self) -> None:
         """Show the new pick, and tell it."""
@@ -129,7 +137,7 @@ class CheckPicker(QToolButton):
         Returns:
             List[str]: The values, in the order of the list.
         """
-        return self.values.checked()
+        return self._picked()
 
     def set_picked(self, values: Sequence[str]) -> None:
         """Check some values only, telling once.

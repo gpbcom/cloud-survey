@@ -8,7 +8,7 @@ from typing import Literal, Optional
 from pydantic import Field
 
 # First Party Imports.
-from models.configuration.logging.base.base_handler_config import BaseHandlerConfig
+from models.configuration.logging.base.handler_config import BaseHandlerConfig
 
 
 class RotatingFileHandlerConfig(BaseHandlerConfig):

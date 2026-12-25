@@ -11,11 +11,11 @@ from analytics.markets.shares.union_estimator import UnionEstimator
 from conftest import build_report
 from models.cloud.enums import MarketPlayer, MarketSegment
 from models.markets.catalog.market_area import MarketArea
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.enums import AreaKind, Device, Granularity, ShareMetric, ShareSource, WeightIndicator
 from models.markets.facts.release_share import ReleaseShare
 from models.markets.facts.share_observation import ShareObservation
 from models.markets.facts.weight_observation import WeightObservation
-from models.markets.markets_catalog import MarketsCatalog
 from models.markets.values.market_share_value import MarketShareValue
 
 UNION = MarketArea(key="eu27", label="EU-27", kind=AreaKind.UNION, members=["DE", "FR"])

@@ -26,7 +26,7 @@ from models.history.chronology import Chronology
 from models.history.timeline.notable_event import NotableEvent
 from models.markets.charts.chart_line import ChartLine
 from models.pricing.enums import PriceLineMode
-from models.pricing.evolution.evolution_config import EvolutionConfig
+from models.pricing.evolution.config import EvolutionConfig
 from models.pricing.evolution.price_evolution_query import PriceEvolutionQuery
 from models.pricing.evolution.results.price_evolution_line import PriceEvolutionLine
 from models.pricing.evolution.results.price_evolution_result import PriceEvolutionResult

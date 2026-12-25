@@ -9,9 +9,9 @@ from typing import ClassVar, Dict, FrozenSet, List, Optional, Tuple
 from analytics.markets.correlation.share_stock_correlation import ShareStockCorrelation
 from analytics.markets.criteria.context_criteria import ContextCriteria
 from models.history.chronology import Chronology
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.correlation.counterpart import Counterpart
 from models.markets.enums import CorrelationCounterpart, Device, Granularity, ShareSource
-from models.markets.markets_catalog import MarketsCatalog
 from storage.storage import Storage
 
 

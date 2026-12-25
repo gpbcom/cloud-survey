@@ -14,7 +14,7 @@ from storage.repositories.curated.companies.internals.identifiers.company_identi
     CompanyIdentifierFilter,
 )
 from storage.repositories.curated.companies.internals.identifiers.company_identifier_key import CompanyIdentifierKey
-from storage.repositories.curated.curated_state_repository import CuratedStateRepository
+from storage.repositories.curated.state_repository import CuratedStateRepository
 from storage.tables.curated.companies.company_identifier_row import CompanyIdentifierRow
 
 

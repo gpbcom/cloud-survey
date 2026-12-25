@@ -6,7 +6,6 @@ import pytest
 from pydantic import JsonValue, ValidationError
 
 from models.cloud.enums import CloudProvider, DateCaveat
-from models.compounding.compounding_query import CompoundingQuery
 from models.compounding.config.compounding_config import CompoundingConfig
 from models.compounding.config.compounding_settings import CompoundingSettings
 from models.compounding.config.foundations.category_foundations import CategoryFoundations
@@ -14,7 +13,8 @@ from models.compounding.config.market_size_point import MarketSizePoint
 from models.compounding.config.scope.excluded_provider import ExcludedProvider
 from models.compounding.config.scope.provider_scope import ProviderScope
 from models.compounding.help.compounding_help import CompoundingHelp
-from models.compounding.help.help_entry import HelpEntry
+from models.compounding.help.entry import HelpEntry
+from models.compounding.query import CompoundingQuery
 from models.compounding.results.fits.estimate import Estimate
 from models.compounding.results.scores.transfer_score import TransferScore
 

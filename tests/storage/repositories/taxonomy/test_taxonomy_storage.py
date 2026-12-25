@@ -10,7 +10,7 @@ from sqlalchemy import text
 from classifier.software_classifier import SoftwareClassifier
 from models.cloud.enums import CloudProvider, DeliveryMethod
 from models.cloud.software.marketplace_software import MarketplaceSoftware
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from models.storage.enums import DatasetKind, ItemField
 from models.storage.pages.item_query import ItemQuery
 from models.storage.pages.page import Page

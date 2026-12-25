@@ -12,18 +12,18 @@ from typing import Final, List, Tuple
 from analytics.archive.exception import ArchiveError
 from analytics.archive.price_history_run import PriceHistoryRun
 from analytics.archive.survey_run import ArchiveSurveyRun
-from analytics.companies.companies_run import CompaniesRun
 from analytics.companies.exception import CompaniesAnalyticsError
-from analytics.markets.markets_collector import MarketsCollector
-from analytics.metrics.home.home_market_metrics import HomeMarketMetrics
+from analytics.companies.run import CompaniesRun
+from analytics.markets.collector import MarketsCollector
+from analytics.metrics.home.market_metrics import HomeMarketMetrics
 from analytics.metrics.metric_measurer import MetricMeasurer
 from analytics.metrics.trends.trend_metric_bridge import TrendMetricBridge
 from analytics.prices.price_collector import PriceCollector
-from analytics.prices.prices_run import PricesRun
-from analytics.prices.prices_settings_reader import PricesSettingsReader
+from analytics.prices.run import PricesRun
+from analytics.prices.settings_reader import PricesSettingsReader
 
 # First Party Imports.
-from analytics.pricing.comparison.comparison_fill import ComparisonFill
+from analytics.pricing.comparison.fill import ComparisonFill
 from analytics.pricing.exception import PricingError
 from conf.env_file_loader import EnvFileLoader
 from crawler.enums import CrawlSource

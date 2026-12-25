@@ -15,8 +15,9 @@ from crawler.cloud.base import BaseCloudCrawler
 from crawler.enums import TextEncoding
 from crawler.exception import MarketsCatalogError, ParseNotImplementedError
 from crawler.tls.ca_bundle import CaBundle
-from curated.bundle.bundle_catalogs import BundleCatalogs
+from curated.bundle.catalogs import BundleCatalogs
 from curated.exception import CuratedError
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
 from models.markets.enums import MarketFeed
 from models.markets.facts.fx_observation import FxObservation
@@ -24,7 +25,6 @@ from models.markets.facts.price_point import PricePoint
 from models.markets.facts.release_share import ReleaseShare
 from models.markets.facts.share_observation import ShareObservation
 from models.markets.facts.weight_observation import WeightObservation
-from models.markets.markets_catalog import MarketsCatalog
 
 type MarketFact = Union[ShareObservation, PricePoint, FxObservation, WeightObservation, ReleaseShare]
 

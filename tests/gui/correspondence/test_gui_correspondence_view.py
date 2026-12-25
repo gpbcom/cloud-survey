@@ -7,12 +7,12 @@ from pytestqt.qtbot import QtBot
 from sqlalchemy import text
 
 from conftest import build_product, seed_catalogue
-from gui.correspondence.correspondence_view import CorrespondenceView
+from gui.correspondence.view import CorrespondenceView
 from gui.storage_bridge.storage_loop import StorageLoop
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider
-from models.configuration.llm.llm_settings import LLMSettings
+from models.configuration.llm.settings import LLMSettings
 from models.correspondence.enums import CoverageFilter, ViewMode
 from models.correspondence.llm.concept_answer import ConceptAnswer
 from storage.storage import Storage

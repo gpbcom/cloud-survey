@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButt
 
 from gui.product_model.product_row import ProductRow
 from gui.storage_bridge.storage_loop import StorageLoop
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 from gui.theme import Theme
 
 # First Party Imports.

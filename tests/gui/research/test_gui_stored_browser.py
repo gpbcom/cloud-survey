@@ -8,7 +8,7 @@ from PyQt6.QtCore import QUrl
 from PyQt6.QtGui import QDesktopServices
 from pytestqt.qtbot import QtBot
 
-from gui.research.stored.stored_browser import StoredBrowser
+from gui.research.stored.browser import StoredBrowser
 from gui.storage_bridge.storage_loop import StorageLoop
 from models.companies.papers.paper_record import PaperRecord
 from models.companies.patents.patent_detail import PatentDetail

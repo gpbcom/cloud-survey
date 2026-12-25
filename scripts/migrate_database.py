@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 # First Party Imports.
 from logger import setup_logging
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from scripts.enums import MigrationCommand
 from scripts.exception import MigrationError
 from storage.engine.settings_reader import StorageSettingsReader

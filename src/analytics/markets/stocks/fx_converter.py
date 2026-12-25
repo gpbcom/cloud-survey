@@ -7,10 +7,11 @@ from datetime import date, timedelta
 from logging import Logger, getLogger
 from typing import ClassVar, Dict, List, Optional, Sequence, Tuple
 
+from models.markets.catalog.markets import MarketsCatalog
+
 # First Party Imports.
 from models.markets.enums import FxQuote, MarketFeed
 from models.markets.facts.fx_observation import FxObservation
-from models.markets.markets_catalog import MarketsCatalog
 from models.markets.values.fx_rate import FxRate
 
 

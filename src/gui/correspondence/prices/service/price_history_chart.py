@@ -17,7 +17,7 @@ from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider
 from models.cloud.prices.analysis.price_series import PriceSeries
-from models.cloud.prices.stored.stored_price import StoredPrice
+from models.cloud.prices.stored.price import StoredPrice
 from models.markets.charts.chart_line import ChartLine
 from storage.exception import StorageError
 

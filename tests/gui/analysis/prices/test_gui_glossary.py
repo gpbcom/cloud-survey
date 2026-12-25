@@ -5,8 +5,8 @@ from pytestqt.qtbot import QtBot
 
 from analytics.pricing.help_loader import PricingHelpLoader
 from gui.analysis.prices.glossary.definition_html import DefinitionHtml
-from gui.analysis.prices.glossary.glossary_pane import GlossaryPane
 from gui.analysis.prices.glossary.info_button import InfoButton
+from gui.analysis.prices.glossary.pane import GlossaryPane
 from gui.theme import Theme
 from models.pricing.enums import IndicatorTone, PriceIndicator
 from models.pricing.help.pricing_help import PricingHelp

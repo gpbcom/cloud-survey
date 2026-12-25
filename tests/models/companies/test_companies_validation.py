@@ -5,11 +5,11 @@ from typing import Dict, List, Tuple, Type
 import pytest
 from pydantic import BaseModel, JsonValue, ValidationError
 
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.catalog.company_entry import CompanyEntry
 from models.companies.catalog.market_cap_source import MarketCapSource
 from models.companies.catalog.openalex_affiliation import OpenAlexAffiliation
 from models.companies.catalog.patent_search import PatentSearch
-from models.companies.companies_catalog import CompaniesCatalog
 from models.companies.concepts.financial_concept import FinancialConcept
 from models.companies.concepts.financial_concepts import FinancialConcepts
 from models.companies.concepts.statement_layout import StatementLayout

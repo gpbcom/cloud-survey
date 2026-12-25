@@ -6,7 +6,7 @@ from typing import Optional
 
 from analytics.prices.costing.price_converter import PriceConverter
 from analytics.prices.costing.tier_calculator import TierCalculator
-from models.cloud.prices.stored.stored_price import StoredPrice
+from models.cloud.prices.stored.price import StoredPrice
 from models.markets.values.fx_rate import FxRate
 
 

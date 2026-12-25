@@ -13,10 +13,10 @@ from gui.analysis.compounding.cards.report_table import ReportTable
 from gui.analysis.markets.charts.time_series_chart import TimeSeriesChart
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider
-from models.compounding.compounding_report import CompoundingReport
 from models.compounding.config.compounding_config import CompoundingConfig
 from models.compounding.enums import CompoundingControl, ValueOrigin
 from models.compounding.help.compounding_help import CompoundingHelp
+from models.compounding.report import CompoundingReport
 from models.markets.charts.chart_dot import ChartDot
 from models.markets.charts.chart_line import ChartLine
 

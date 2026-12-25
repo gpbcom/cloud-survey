@@ -134,7 +134,7 @@
         {
             "id": "crawlerSource",
             "type": "pickString",
-            "description": "What to crawl (`CRAWLER_SOURCE`): the product catalogue, the marketplace software, both, reclassify the stored marketplace software without crawling, the cloud market statistics (Synergy Research Group), import the JSON files of the former file storage (`output/`) into the database, translate the pending labels, categorize the unclassified items and match the equivalent services with the language model (`src/conf/llm.yaml`), match the equivalent catalogue services only, or compute the measures of the providers for the driver analysis.",
+            "description": "What to crawl (`CRAWLER_SOURCE`): the product catalogue, the marketplace software, both, reclassify the stored marketplace software without crawling, the cloud market statistics (Synergy Research Group), import the JSON files of the former file storage (`output/`) into the database, translate the pending labels, categorize the unclassified items and match the equivalent services with the language model (`src/conf/llm.yaml`), match the equivalent catalogue services only, compute the measures of the providers for the driver analysis, crawl the markets of the chronology's leaders, date the catalogue products by their curated launch, crawl the chronology's companies, crawl the prices and free offers, report the price coverage, survey the archived price pages, read the archived prices into the price history, or read the comparison keys of the prices again.",
             "options": [
                 "catalogue",
                 "marketplace",
@@ -144,7 +144,15 @@
                 "import-json",
                 "translate",
                 "correspond",
-                "metrics"
+                "metrics",
+                "markets",
+                "launch-dates",
+                "companies",
+                "prices",
+                "price-coverage",
+                "price-history-survey",
+                "price-history",
+                "price-compare-keys"
             ],
             "default": "catalogue"
         }

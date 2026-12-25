@@ -8,7 +8,7 @@ import pytest
 from pydantic import JsonValue
 from sqlalchemy import text
 
-from analytics.pricing.comparison.comparison_fill import ComparisonFill
+from analytics.pricing.comparison.fill import ComparisonFill
 from models.cloud.enums import CloudProvider
 from storage.repositories.pricing.price_comparison_queries import PriceComparisonQueries
 from storage.storage import Storage

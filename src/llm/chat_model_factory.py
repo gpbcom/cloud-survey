@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 # Standard Library Imports.
-from typing import Callable, ClassVar, Dict, Mapping, Tuple, Type, Union
+from typing import Callable, ClassVar, Dict, Mapping, NoReturn, Tuple, Type, Union
 
 # Third Party Imports.
 from langchain_anthropic import ChatAnthropic
@@ -12,7 +12,7 @@ from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, SecretStr
 
 # First Party Imports.
-from llm.base.base_factory import BaseFactory
+from llm.base.factory import BaseFactory
 from llm.exception import UnsupportedLLMProviderError
 from models.configuration.llm.enums import LLMEffort, LLMProvider
 from models.configuration.llm.model.llm_configuration import LLMConfiguration
@@ -62,16 +62,18 @@ class ChatModelFactory(BaseFactory[LLMProvider, BaseChatModel, LLMConfiguration]
         """
         return {LLMProvider.ANTHROPIC: self._anthropic, LLMProvider.OPENAI: self._openai}
 
-    def _unknown(self, key: str) -> Exception:
-        """Write the error refusing a provider no client is built for.
+    def _unknown(self, key: str, product: str) -> NoReturn:
+        """Refuse a provider no client is built for.
 
         Args:
             key (str): The provider.
+            product (str): What the table builds, for the log (`chat model`).
 
-        Returns:
-            Exception: The `UnsupportedLLMProviderError`.
+        Raises:
+            UnsupportedLLMProviderError: Always.
         """
-        return UnsupportedLLMProviderError(key)
+        self.logger.error("No %s is built for %s.", product, key)
+        raise UnsupportedLLMProviderError(key)
 
     def _anthropic(self, cfg: LLMConfiguration) -> BaseChatModel:
         """Build a Claude chat model.

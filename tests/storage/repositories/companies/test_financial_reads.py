@@ -4,15 +4,15 @@ from datetime import date
 
 import pytest
 
-from analytics.companies.companies_collector import CompaniesCollector
+from analytics.companies.collector import CompaniesCollector
 from analytics.companies.exception import CompaniesCollectorError
-from models.companies.companies_catalog import CompaniesCatalog
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.concepts.financial_concepts import FinancialConcepts
 from models.companies.enums import CompanyIndicator, FinancialGranularity, FinancialMetric, FinancialSource
 from models.companies.figures.reported_figures import ReportedFigures
 from models.companies.values.financial_value import FinancialValue
 from models.companies.values.indicator_value import IndicatorValue
-from models.markets.markets_catalog import MarketsCatalog
+from models.markets.catalog.markets import MarketsCatalog
 from storage.storage import Storage
 
 pytestmark = pytest.mark.db

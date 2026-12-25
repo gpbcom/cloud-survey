@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 # First Party Imports.
 from curated.company_names import CompanyNames
-from models.companies.companies_catalog import CompaniesCatalog
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.identities.identity_candidate import IdentityCandidate
 from models.companies.stored.patents.assignee_profile import AssigneeProfile
 from models.curated.enums import IdentifierKind

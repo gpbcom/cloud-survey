@@ -11,11 +11,12 @@ from scrapling.spiders import Spider
 
 PROJECT_ROOT = Path(__file__).parents[3]
 SRC_DIR = PROJECT_ROOT / "src"
-# The packages following the method layout conventions, with the install and migration scripts.
+# The packages following the method layout conventions, with the scripts, leaving out the models: the
+# project's and a script's own.
 LAYOUT_PACKAGES = ["analytics", "catalogue", "classifier", "crawler", "gui", "llm", "storage", "taxonomy"]
 CRAWLER_FILES = sorted(
     [path for package in LAYOUT_PACKAGES for path in (SRC_DIR / package).rglob("*.py")]
-    + list((PROJECT_ROOT / "scripts").rglob("*.py"))
+    + [path for path in (PROJECT_ROOT / "scripts").rglob("*.py") if "models" not in path.parent.parts]
 )
 INTERNAL_HEADER = "# Internal Helpers Methods #"
 PUBLIC_HEADER = "# Publicly Exposed Methods #"

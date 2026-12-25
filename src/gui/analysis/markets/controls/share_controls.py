@@ -12,9 +12,9 @@ from PyQt6.QtWidgets import QCheckBox, QCompleter, QHBoxLayout, QLabel, QSpinBox
 from gui.analysis.markets.notes.markets_tooltips import MarketsTooltips
 from gui.widgets.compact_combo import CompactCombo
 from models.markets.catalog.market_area import MarketArea
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.catalog.share_segment import ShareSegment
 from models.markets.enums import AreaKind, Device, MarketControl
-from models.markets.markets_catalog import MarketsCatalog
 
 
 class ShareControls(QWidget):

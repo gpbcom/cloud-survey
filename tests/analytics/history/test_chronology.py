@@ -7,8 +7,8 @@ import pytest
 from analytics.history.chronology_renderer import ChronologyRenderer
 from analytics.history.chronology_timeline import ChronologyTimeline
 from conf import CHRONOLOGY_DOC_PATH
-from curated.bundle.bundle_catalogs import BundleCatalogs
-from curated.bundle.bundle_files import BundleFiles
+from curated.bundle.catalogs import BundleCatalogs
+from curated.bundle.files import BundleFiles
 from curated.exception import CuratedError
 from models.history.chronology import Chronology
 from models.history.enums import EventKind

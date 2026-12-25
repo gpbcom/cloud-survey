@@ -10,9 +10,9 @@ from pathlib import Path
 from typing import Dict, Optional, Sequence, Tuple
 
 # First Party Imports.
-from analytics.companies.companies_doc_renderer import CompaniesDocRenderer
+from analytics.companies.doc_renderer import CompaniesDocRenderer
 from conf import COMPANIES_DOC_PATH
-from curated.bundle.bundle_catalogs import BundleCatalogs
+from curated.bundle.catalogs import BundleCatalogs
 from curated.exception import CuratedError
 from logger import setup_logging
 from storage.exception import StorageError

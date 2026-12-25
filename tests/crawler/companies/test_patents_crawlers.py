@@ -12,13 +12,13 @@ from scrapling.spiders import Request, Response
 from crawler.cloud.base import BaseCloudCrawler
 from crawler.companies.google_patents.crawler import GooglePatentsCrawler
 from crawler.exception import UnknownCrawlerTargetError
-from models.companies.companies_catalog import CompaniesCatalog
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.concepts.financial_concepts import FinancialConcepts
 from models.companies.enums import CompanyFeed, PatentCitationKind, PatentWindowStatus
 from models.companies.patents.patent_detail import PatentDetail
 from models.companies.patents.patent_window import PatentWindow
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
-from models.markets.markets_catalog import MarketsCatalog
 
 CrawlPage = Callable[[BaseCloudCrawler, Response], Awaitable[List[Union[Dict[str, JsonValue], Request]]]]
 CompanyPage = Callable[..., Response]

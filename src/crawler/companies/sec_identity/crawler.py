@@ -13,14 +13,14 @@ from crawler.companies.base import BaseCompanyCrawler, CompanyFact
 from crawler.companies.enums import CompanyMeta
 from crawler.companies.sec_identity.enums import SecIdentityField, SecIdentityStep
 from curated.company_names import CompanyNames
-from models.companies.companies_catalog import CompaniesCatalog
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.concepts.financial_concepts import FinancialConcepts
 from models.companies.enums import CompanyFeed
 from models.companies.identities.identity_candidate import IdentityCandidate
 from models.curated.enums import IdentifierKind
 from models.history.chronology import Chronology
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
-from models.markets.markets_catalog import MarketsCatalog
 
 
 class SecIdentityCrawler(BaseCompanyCrawler):

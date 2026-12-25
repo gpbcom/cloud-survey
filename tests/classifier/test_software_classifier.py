@@ -12,8 +12,8 @@ from classifier.software_classifier import SoftwareClassifier
 from conf import CLASSIFICATION_RULES_PATH
 from models.classification.audience_hint import AudienceHint
 from models.classification.category_rule import CategoryRule
-from models.classification.classification_rules import ClassificationRules
 from models.classification.exception import IncompleteRulesError, InvalidRulePatternError, InvalidRuleSlugError
+from models.classification.rules import ClassificationRules
 from models.cloud.enums import DeliveryMethod, SoftwareCategory
 from taxonomy.exception import UnknownTaxonomySlugError
 

@@ -9,10 +9,10 @@ from typing import ClassVar, Dict, List, Optional, Sequence, Tuple
 from analytics.pricing.compare.price_comparison import PriceComparison, StoredRegions
 from models.cloud.enums import CloudProvider
 from models.cloud.prices.profiles.usage_profile import UsageProfile
-from models.pricing.compare.compare_query import CompareQuery
-from models.pricing.compare.compare_result import CompareResult
+from models.pricing.compare.query import CompareQuery
+from models.pricing.compare.result import CompareResult
+from models.pricing.credibility.check import CredibilityCheck
 from models.pricing.credibility.cost_reference import CostReference
-from models.pricing.credibility.credibility_check import CredibilityCheck
 from models.pricing.enums import CompareMode, CredibilityVerdict, ReferenceMethod, RegionAggregate, ResidencyRule
 
 type CheckSummary = Dict[str, float]

@@ -8,9 +8,9 @@ from typing import Dict, List, Optional
 from gui.analysis.cards.overview_board import OverviewContent, OverviewFinding, OverviewTile
 from gui.analysis.compounding.cards.card_format import CardFormat
 from gui.analysis.compounding.overview.compounding_charts import CompoundingCharts
-from models.compounding.compounding_report import CompoundingReport
 from models.compounding.enums import CompoundingCard, CompoundingFinding, Verdict
 from models.compounding.help.compounding_help import CompoundingHelp
+from models.compounding.report import CompoundingReport
 from models.compounding.results.scores.summary_row import SummaryRow
 from models.overview.enums import FindingTone
 

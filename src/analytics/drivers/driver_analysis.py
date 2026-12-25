@@ -10,13 +10,13 @@ import numpy
 
 # First Party Imports.
 from analytics.drivers.catalog.metric_catalog_loader import MetricCatalogLoader
-from analytics.drivers.correlation.correlation_analysis import CorrelationAnalysis
+from analytics.drivers.correlation.analysis import CorrelationAnalysis
 from analytics.drivers.correlation.dynamic_correlation import DynamicCorrelation
 from analytics.drivers.diagnosis.reach_diagnosis import ReachDiagnosis
 from analytics.drivers.matrix.driver_matrix import DriverMatrix
 from analytics.drivers.matrix.driver_panel import DriverPanel
 from analytics.drivers.panel.granger_test import GrangerTest
-from analytics.drivers.panel.panel_regression import PanelRegression
+from analytics.drivers.panel.regression import PanelRegression
 from analytics.drivers.regression.driver_regression import DriverRegression, RegressionOutcome
 from models.cloud.enums import CloudProvider
 from models.drivers.enums import DriverScope, DriverWarningKind, MetricFamily, ProviderMetric

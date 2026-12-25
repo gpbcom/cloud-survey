@@ -11,7 +11,7 @@ from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import QApplication
 
 # First Party Imports.
-from analytics.prices.prices_settings_reader import PricesSettingsReader
+from analytics.prices.settings_reader import PricesSettingsReader
 from conf.env_file_loader import EnvFileLoader
 from crawler.runner import CatalogueRunner
 from gui.charts.sections.chart_state_store import ChartStateStore
@@ -62,8 +62,8 @@ def main() -> int:
     theme = Theme()
     theme.apply(app)
     settings = StorageSettingsReader().read()
-    # The crawls' storage lets a statement run as long as a price merge may (linking AWS's prices takes minutes);
-    # the window's reads keep the short timeout.
+    # The crawls' storage lets a statement run as long as a price merge may (linking AWS's prices takes minutes).
+    # The window's reads keep the short timeout.
     crawl_settings = PricesSettingsReader(logger).storage(settings)
     charts = QSettings(QSettings.Format.IniFormat, QSettings.Scope.UserScope, CHART_SETTINGS[0], CHART_SETTINGS[1])
     store = ChartStateStore(charts)

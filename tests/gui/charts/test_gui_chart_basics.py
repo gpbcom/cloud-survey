@@ -9,7 +9,7 @@ from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QApplication, QLabel
 from pytestqt.qtbot import QtBot
 
-from gui.charts.common.axis.axis_formatter import AxisFormatter
+from gui.charts.common.axis.formatter import AxisFormatter
 from gui.charts.common.axis.nice_scale import NiceScale
 from gui.charts.common.chart_labels import ChartLabels
 from gui.charts.panels.styling.chart_titles import ChartTitles

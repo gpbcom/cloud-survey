@@ -6,25 +6,25 @@ from typing import Optional, Tuple
 
 # First Party Imports.
 from curated.assembly.catalog_assembler import CatalogAssembler
-from curated.bundle.bundle_catalogs import BundleCatalogs
+from curated.bundle.catalogs import BundleCatalogs
 from curated.bundle.settings_reader import SettingsReader
 from curated.catalog_checks import CatalogChecks
-from models.cloud.launch.launch_catalog import LaunchCatalog
-from models.companies.companies_catalog import CompaniesCatalog
+from models.cloud.launch.catalog import LaunchCatalog
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.figures.reported_figures import ReportedFigures
 from models.curated.enums import CuratedDataset, CuratedFile
 from models.curated.records.curated_bundle import CuratedBundle
 from models.history.chronology import Chronology
-from models.markets.markets_catalog import MarketsCatalog
+from models.markets.catalog.markets import MarketsCatalog
 from storage.exception import StorageReadError
 from storage.repositories.curated.companies.company_identifier_repository import CompanyIdentifierRepository
 from storage.repositories.curated.companies.company_profile_repository import CompanyProfileRepository
-from storage.repositories.curated.curated_state_repository import CuratedStateRepository
 from storage.repositories.curated.figures.reported_company_repository import ReportedCompanyRepository
 from storage.repositories.curated.figures.reported_event_repository import ReportedEventRepository
 from storage.repositories.curated.figures.reported_year_repository import ReportedYearRepository
 from storage.repositories.curated.launches.product_launch_repository import ProductLaunchRepository
 from storage.repositories.curated.records.curated_record_repository import CuratedRecordRepository
+from storage.repositories.curated.state_repository import CuratedStateRepository
 
 
 class CatalogProvider:

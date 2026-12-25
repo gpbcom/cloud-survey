@@ -8,7 +8,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 # First Party Imports.
 from models.cloud.enums import CloudProvider
-from models.pricing.compare.compare_line import CompareLine
+from models.pricing.compare.line import CompareLine
 from models.pricing.enums import RegionAggregate
 
 type Points = List[Tuple[date, float]]

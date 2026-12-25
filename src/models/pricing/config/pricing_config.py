@@ -12,7 +12,7 @@ from models.cloud.enums import CloudProvider
 from models.pricing.config.compute_filter import ComputeFilter
 from models.pricing.config.egress_rule import EgressRule
 from models.pricing.config.policy_event import PolicyEvent
-from models.pricing.evolution.evolution_config import EvolutionConfig
+from models.pricing.evolution.config import EvolutionConfig
 from models.pricing.exception import DuplicatePricingEntryError
 
 

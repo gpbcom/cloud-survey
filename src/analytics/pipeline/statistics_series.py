@@ -4,9 +4,10 @@ from __future__ import annotations
 from logging import Logger, getLogger
 from typing import ClassVar, Dict, List, Optional, Sequence, Tuple
 
-# First Party Imports.
-from analytics.series.series_transformer import SeriesTransformer
 from analytics.series.time_axis import TimeAxis
+
+# First Party Imports.
+from analytics.series.transformer import SeriesTransformer
 from models.cloud.enums import GeoBloc, MarketPlayer, MarketRegion, MarketSegment
 from models.stats.market_report import MarketReport
 from models.stats.market_statistics import MarketStatistics

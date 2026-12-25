@@ -4,7 +4,7 @@ import logging
 
 import pytest
 
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from storage.engine.settings_reader import StorageSettingsReader
 
 

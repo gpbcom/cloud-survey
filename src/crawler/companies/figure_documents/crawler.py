@@ -14,13 +14,13 @@ from scrapling.spiders import Request, Response
 # First Party Imports.
 from crawler.companies.base import BaseCompanyCrawler, CompanyFact
 from crawler.companies.enums import CompanyMeta
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.checks.document_numbers import DocumentNumbers
-from models.companies.companies_catalog import CompaniesCatalog
 from models.companies.concepts.financial_concepts import FinancialConcepts
 from models.companies.enums import CompanyFeed
 from models.companies.figures.reported_figures import ReportedFigures
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
-from models.markets.markets_catalog import MarketsCatalog
 
 
 class FigureDocumentsCrawler(BaseCompanyCrawler):

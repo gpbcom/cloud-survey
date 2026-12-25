@@ -12,7 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
 # First Party Imports.
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from storage.engine.internals.settings.connect_arguments import ConnectArguments
 from storage.engine.internals.settings.server_settings import ServerSettings
 from storage.engine.settings_reader import StorageSettingsReader

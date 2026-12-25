@@ -5,7 +5,7 @@ from logging import Logger, getLogger
 from typing import ClassVar, Dict, List, Optional
 
 # First Party Imports.
-from gui.charts.common.axis.axis_formatter import AxisFormatter
+from gui.charts.common.axis.formatter import AxisFormatter
 from gui.charts.common.chart_labels import ChartLabels
 from models.trends.chart_axes import ChartAxes
 from models.trends.enums import ChartKind, ChartMetric, ChartNote, ChartScope, MetricKind, ValueTransform

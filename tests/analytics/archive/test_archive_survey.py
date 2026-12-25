@@ -9,10 +9,10 @@ import pytest
 import yaml
 from pydantic import JsonValue
 
-from analytics.archive.archive_files import ArchiveFiles
 from analytics.archive.backfill_run import ArchiveBackfillRun
 from analytics.archive.doc.archive_doc_renderer import ArchiveDocRenderer
 from analytics.archive.exception import ArchiveFileError
+from analytics.archive.files import ArchiveFiles
 from analytics.archive.survey_run import ArchiveSurveyRun
 from models.archive.config.archive_config import ArchiveConfig
 from models.archive.enums import ArchiveKind, ArchiveMatch, ArchiveName

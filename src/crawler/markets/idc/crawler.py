@@ -15,9 +15,9 @@ from scrapling.spiders import Request, Response
 from crawler.markets.base import MarketFact
 from crawler.markets.idc.enums import IdcField
 from crawler.markets.press.base import BasePressCrawler
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
 from models.markets.enums import MarketFeed, ShareSource
-from models.markets.markets_catalog import MarketsCatalog
 
 
 class IdcCrawler(BasePressCrawler):

@@ -11,7 +11,7 @@ from crawler.exception import CatalogueFormatError
 from crawler.factory import CrawlerFactory
 from crawler.stats.hosting.crawler import WebhostingInfoCrawler
 from models.cloud.enums import MarketPlayer, MarketRegion, MarketSegment
-from models.stats.hosting.hosting_catalog import HostingCatalog
+from models.stats.hosting.catalog import HostingCatalog
 
 CDX = "https://web.archive.org/cdx/search/cdx?url=x"
 CAPTURE = "https://web.archive.org/web/20100116id_/http://www.webhosting.info/webhosts/tophosts/Country/CN"

@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 from pytestqt.qtbot import QtBot
 
-from gui.analysis.financials.financials_panel import CompanyFinancialsPanel
+from gui.analysis.financials.panel import CompanyFinancialsPanel
 from gui.theme import Theme
 from models.companies.enums import (
     CompanyIndicator,

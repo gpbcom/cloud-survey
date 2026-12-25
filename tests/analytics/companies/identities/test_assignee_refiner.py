@@ -3,7 +3,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock
 
 from analytics.companies.identities.assignee_refiner import AssigneeRefiner
-from models.companies.companies_catalog import CompaniesCatalog
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.stored.patents.assignee_profile import AssigneeProfile
 from models.curated.enums import IdentifierKind
 from models.storage.records.record_page import RecordPage

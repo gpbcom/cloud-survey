@@ -6,14 +6,14 @@ from typing import Dict, List
 import pytest
 from pydantic import JsonValue
 
-from analytics.markets.markets_collector import MarketsCollector
+from analytics.markets.collector import MarketsCollector
 from conftest import build_report
 from models.cloud.enums import CloudProvider, MarketPlayer
 from models.drivers.enums import MetricSource, ProviderMetric
 from models.history.chronology import Chronology
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.enums import Device, Granularity, MarketFeed, ShareMetric, ShareSource
 from models.markets.facts.price_point import PricePoint
-from models.markets.markets_catalog import MarketsCatalog
 from models.markets.values.fx_rate import FxRate
 from models.markets.values.market_share_value import MarketShareValue
 from models.stats.market_statistics import MarketStatistics

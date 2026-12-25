@@ -13,9 +13,9 @@ from pytestqt.qtbot import QtBot
 
 from analytics.drivers.catalog.driver_help_loader import DriverHelpLoader
 from analytics.drivers.catalog.metric_catalog_loader import MetricCatalogLoader
-from gui.analysis.drivers.drivers_panel import DriversPanel
-from gui.analysis.drivers.metrics.metrics_model import MetricsModel
-from gui.analysis.drivers.metrics.metrics_table import MetricsTable
+from gui.analysis.drivers.metrics.model import MetricsModel
+from gui.analysis.drivers.metrics.table import MetricsTable
+from gui.analysis.drivers.panel import DriversPanel
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider
 from models.drivers.enums import MetricSource, MetricValueColumn, ProviderMetric
@@ -169,7 +169,7 @@ class TestMetricsTable:
     ) -> None:
         table = build(qtbot, catalog, driver_help)
         opened = MagicMock(return_value=True)
-        monkeypatch.setattr("gui.analysis.drivers.metrics.metrics_table.QDesktopServices.openUrl", opened)
+        monkeypatch.setattr("gui.analysis.drivers.metrics.table.QDesktopServices.openUrl", opened)
         table.view.sortByColumn(column(MetricValueColumn.URL), Qt.SortOrder.DescendingOrder)
 
         table.view.doubleClicked.emit(table.model.index(0, 0))
@@ -221,7 +221,7 @@ class TestMetricsTable:
         table = build(qtbot, catalog, driver_help)
         target = tmp_path / "picked.csv"
         monkeypatch.setattr(
-            "gui.analysis.drivers.metrics.metrics_table.QFileDialog.getSaveFileName",
+            "gui.analysis.drivers.metrics.table.QFileDialog.getSaveFileName",
             MagicMock(return_value=(str(target), "CSV (*.csv)")),
         )
 

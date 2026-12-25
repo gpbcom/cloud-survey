@@ -6,9 +6,9 @@ from unittest.mock import MagicMock
 import pytest
 from pytestqt.qtbot import QtBot
 
-from analytics.pricing.pricing_analysis import PricingAnalysis
-from gui.analysis.analysis_view import AnalysisView
-from gui.analysis.pricing.pricing_panel import PricingPanel
+from analytics.pricing.analysis import PricingAnalysis
+from gui.analysis.pricing.panel import PricingPanel
+from gui.analysis.view import AnalysisView
 from gui.charts.sections.chart_state_store import ChartStateStore
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
@@ -18,7 +18,7 @@ from models.pricing.data.coverage_count import CoverageCount
 from models.pricing.data.monthly_value import MonthlyValue
 from models.pricing.data.pricing_data import PricingData
 from models.pricing.enums import PricingCard
-from models.pricing.pricing_report import PricingReport
+from models.pricing.report import PricingReport
 
 
 def planted_report(panel: PricingPanel) -> PricingReport:

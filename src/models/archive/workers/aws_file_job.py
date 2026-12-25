@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # First Party Imports.
 from models.archive.survey.offer_version import OfferVersion
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 
 
 class AwsFileJob(BaseModel):

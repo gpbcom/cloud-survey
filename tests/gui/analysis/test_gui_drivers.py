@@ -15,12 +15,12 @@ from pytestqt.qtbot import QtBot
 
 from analytics.drivers.catalog.metric_catalog_loader import MetricCatalogLoader
 from analytics.drivers.driver_analysis import DriverAnalysis
-from gui.analysis.analysis_view import AnalysisView
 from gui.analysis.drivers.charts.driver_scatter_grid import DriverScatterGrid
 from gui.analysis.drivers.controls.driver_controls import DriverControls
-from gui.analysis.drivers.drivers_panel import DriversPanel
 from gui.analysis.drivers.notes.help_chip import HelpChip
+from gui.analysis.drivers.panel import DriversPanel
 from gui.analysis.markets.charts.time_series_chart import TimeSeriesChart
+from gui.analysis.view import AnalysisView
 from gui.charts.sections.chart_state_store import ChartStateStore
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme

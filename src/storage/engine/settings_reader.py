@@ -11,7 +11,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
 # First Party Imports.
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from storage.engine.internals.settings.storage_settings_values import StorageSettingsValues
 from storage.engine.internals.settings.storage_variables import StorageVariables
 

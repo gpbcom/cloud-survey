@@ -9,7 +9,7 @@ from pydantic import Field, JsonValue, field_validator
 
 # First Party Imports.
 from models.configuration.logging.enums import LogLevel  # isort: skip
-from models.configuration.logging.base.base_formatter_config import BaseFormatterConfig
+from models.configuration.logging.base.formatter_config import BaseFormatterConfig
 from models.configuration.logging.exception import InvalidSecondaryColoursNameError, UnknownColourError
 
 

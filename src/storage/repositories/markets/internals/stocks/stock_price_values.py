@@ -2,7 +2,7 @@
 from typing import Optional
 
 # First Party Imports.
-from storage.repositories.markets.internals.fx.fx_rate_key import FxRateKey
+from storage.repositories.markets.internals.fx.rate_key import FxRateKey
 from storage.repositories.markets.internals.stocks.stock_price_key import StockPriceKey
 
 

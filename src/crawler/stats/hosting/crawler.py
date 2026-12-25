@@ -17,7 +17,7 @@ from crawler.exception import CatalogueFormatError
 from crawler.stats.base import BaseStatsCrawler
 from crawler.stats.home.catalog_loader import StatsCatalogLoader
 from models.cloud.enums import MarketPlayer, MarketRegion, MarketSegment
-from models.stats.hosting.hosting_catalog import HostingCatalog
+from models.stats.hosting.catalog import HostingCatalog
 from models.stats.market_report import MarketReport
 from models.stats.market_share import MarketShare
 

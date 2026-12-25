@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from models.configuration.logging.base.base_handler_config import BaseHandlerConfig
+from models.configuration.logging.base.handler_config import BaseHandlerConfig
 from models.configuration.logging.base.levelled_model import LevelledModel
 from models.configuration.logging.enums import LogLevel
 

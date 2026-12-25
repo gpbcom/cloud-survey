@@ -7,7 +7,7 @@ from typing import ClassVar, Dict, List, Optional, Tuple
 from urllib.parse import quote, unquote
 
 # First Party Imports.
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 from gui.theme import Theme
 from models.cloud.categorized_item import CategorizedItem
 from models.storage.enums import ItemFilter

@@ -9,7 +9,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QComboBox, QCompleter
 
 # First Party Imports.
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 from gui.widgets.compact_combo import CompactCombo
 from models.taxonomy.labels.label_count import LabelCount
 

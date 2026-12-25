@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import Optional
+from typing import Dict, List, Optional
 
 import pytest
 from sqlalchemy import text
@@ -83,7 +83,7 @@ async def test_the_regions_of_the_current_compute_prices_are_listed_most_priced_
     ],
 )
 async def test_a_provider_with_regions_picked_keeps_only_those(
-    machines: PriceSeriesQueries, regions: list[str], medians: dict[str, Decimal]
+    machines: PriceSeriesQueries, regions: List[str], medians: Dict[str, Decimal]
 ) -> None:
     rows = await machines.compute(SYSTEMS, EXCLUDED, regions, SINCE)
 

@@ -15,7 +15,7 @@ from classifier.exception import ClassificationRulesFileError
 from conf import CLASSIFICATION_RULES_PATH
 from models.classification.category_rule import CategoryRule
 from models.classification.classification import Classification
-from models.classification.classification_rules import ClassificationRules
+from models.classification.rules import ClassificationRules
 from models.cloud.enums import DeliveryMethod, SoftwareCategory
 from models.taxonomy.nodes.taxonomy import Taxonomy
 from taxonomy.seed_loader import TaxonomySeedLoader

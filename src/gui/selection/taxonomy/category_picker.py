@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
 
 # First Party Imports.
 from gui.selection.taxonomy.category_tree import CategoryTree
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 
 
 class CategoryPicker(QToolButton):

@@ -9,14 +9,13 @@ from unittest.mock import AsyncMock, MagicMock
 import numpy
 import pytest
 
-from analytics.compounding.compounding_analysis import CompoundingAnalysis
+from analytics.compounding.analysis import CompoundingAnalysis
 from analytics.compounding.config_loader import CompoundingConfigLoader
 from analytics.compounding.data.compounding_loader import CompoundingLoader
 from analytics.compounding.exception import CompoundingFileError, UnknownCompoundingSlugError
 from analytics.compounding.help_loader import CompoundingHelpLoader
-from curated.bundle.bundle_catalogs import BundleCatalogs
+from curated.bundle.catalogs import BundleCatalogs
 from models.cloud.enums import CloudProvider, MarketRegion, MarketSegment
-from models.compounding.compounding_query import CompoundingQuery
 from models.compounding.config.compounding_config import CompoundingConfig
 from models.compounding.data.compounding_data import CompoundingData
 from models.compounding.data.dated_product import DatedProduct
@@ -33,6 +32,7 @@ from models.compounding.enums import (
     ValueOrigin,
     Verdict,
 )
+from models.compounding.query import CompoundingQuery
 from models.markets.enums import ShareMetric, ShareSource
 from models.markets.values.market_share_value import MarketShareValue
 from models.stats.market_report import MarketReport

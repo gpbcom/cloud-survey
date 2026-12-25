@@ -10,10 +10,11 @@ from pytestqt.qtbot import QtBot
 
 from gui.analysis.markets.charts.lag_chart import LagChart
 from gui.analysis.markets.charts.time_series_chart import TimeSeriesChart
-from gui.analysis.markets.markets_panel import MarketsPanel
+from gui.analysis.markets.panel import MarketsPanel
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
 from models.history.chronology import Chronology
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.charts.chart_dot import ChartDot
 from models.markets.charts.chart_line import ChartLine
 from models.markets.correlation.counterpart import Counterpart
@@ -27,7 +28,6 @@ from models.markets.enums import (
     StockView,
 )
 from models.markets.facts.price_point import PricePoint
-from models.markets.markets_catalog import MarketsCatalog
 from models.markets.series.lag_correlation import LagCorrelation
 from models.markets.series.share_series import ShareSeries
 from models.markets.series.stock_series import StockSeries

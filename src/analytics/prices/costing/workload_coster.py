@@ -15,7 +15,7 @@ from models.cloud.enums import CloudProvider, PriceModel, PriceTerm, PriceUnit
 from models.cloud.prices.profiles.price_quote import PriceQuote
 from models.cloud.prices.profiles.usage_item import UsageItem
 from models.cloud.prices.profiles.usage_profile import UsageProfile
-from models.cloud.prices.stored.stored_price import StoredPrice
+from models.cloud.prices.stored.price import StoredPrice
 from storage.storage import Storage
 
 

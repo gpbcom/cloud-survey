@@ -15,8 +15,8 @@ from gui.prices.rows.price_pager import PricePager
 from gui.prices.rows.price_row_model import PriceRowModel
 from gui.theme import Theme
 from models.cloud.enums import PriceOrigin, PriceUnit
-from models.cloud.prices.stored.stored_free_tier import StoredFreeTier
-from models.cloud.prices.stored.stored_price import StoredPrice
+from models.cloud.prices.stored.free_tier import StoredFreeTier
+from models.cloud.prices.stored.price import StoredPrice
 from models.storage.enums import StorageTable
 
 PRICES = StorageTable.SERVICE_PRICES

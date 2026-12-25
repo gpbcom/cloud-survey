@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 # First Party Imports.
 from models.taxonomy.nodes.taxonomy import Taxonomy
 from models.taxonomy.nodes.taxonomy_node import TaxonomyNode
-from models.taxonomy.seed.seed_domain import SeedDomain
+from models.taxonomy.seed.domain import SeedDomain
 
 
 class TaxonomySeed(BaseModel):

@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 from pytestqt.qtbot import QtBot
 
-from gui.analysis.pricing.pricing_panel import PricingPanel
+from gui.analysis.pricing.panel import PricingPanel
 from gui.theme import Theme
 from models.cloud.prices.profiles.usage_profile import UsageProfile
 

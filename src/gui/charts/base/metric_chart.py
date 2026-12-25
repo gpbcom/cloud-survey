@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import QToolTip, QWidget
 from gui.charts.base.chart_legend import ChartLegend, LegendEntry
 from gui.charts.base.chart_zoom import ChartZoom
 from gui.charts.base.plot_frame import PlotFrame
-from gui.charts.common.axis.axis_formatter import AxisFormatter
+from gui.charts.common.axis.formatter import AxisFormatter
 from gui.charts.common.axis.nice_scale import NiceScale
 from gui.charts.common.chart_labels import ChartLabels
 from gui.theme import Theme

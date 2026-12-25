@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import ClassVar, List, Optional, Sequence
 
 # First Party Imports.
-from analytics.compounding.compounding_analysis import CompoundingAnalysis
+from analytics.compounding.analysis import CompoundingAnalysis
 from analytics.compounding.config_loader import CompoundingConfigLoader
 from analytics.compounding.data.compounding_loader import CompoundingLoader
 from analytics.compounding.doc.compounding_doc_renderer import CompoundingDocRenderer
@@ -19,11 +19,11 @@ from analytics.compounding.help_loader import CompoundingHelpLoader
 from conf import COMPOUNDING_DOC_PATH
 from curated.exception import CuratedError
 from logger import setup_logging
-from models.compounding.compounding_query import CompoundingQuery
-from models.compounding.compounding_report import CompoundingReport
 from models.compounding.config.compounding_config import CompoundingConfig
 from models.compounding.data.compounding_data import CompoundingData
 from models.compounding.enums import CompoundingCard, FoundationSource, Specification
+from models.compounding.query import CompoundingQuery
+from models.compounding.report import CompoundingReport
 from storage.exception import StorageError
 from storage.storage import Storage
 

@@ -16,9 +16,9 @@ from analytics.series.chart_presets import ChartPresets
 from gui.charts.common.chart_labels import ChartLabels
 from gui.charts.picker.chart_kind_bar import ChartKindBar
 from gui.charts.picker.options.company_options import CompanyChoice, CompanyOptions
+from gui.charts.picker.options.menu import OptionsMenu
 from gui.charts.picker.options.option_checklist import OptionChecklist
 from gui.charts.picker.options.option_combo import ComboOption, OptionCombo
-from gui.charts.picker.options.options_menu import OptionsMenu
 from models.storage.enums import DatasetKind
 from models.trends.chart_axes import ChartAxes
 from models.trends.enums import (

@@ -23,7 +23,7 @@ from PyQt6.QtWidgets import (
 # First Party Imports.
 from gui.selection.taxonomy.category_tree import CategoryTree
 from gui.storage_bridge.storage_loop import StorageLoop
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider
 from models.storage.enums import DatasetKind, ItemField

@@ -22,7 +22,7 @@ from PyQt6.QtWidgets import (
 
 # First Party Imports.
 from gui.storage_bridge.storage_loop import StorageLoop
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 from gui.theme import Theme
 from models.storage.pages.item_query import ItemQuery
 from storage.exception import StorageError
@@ -60,7 +60,7 @@ class TaxonomyEditor(QWidget):
     edited = pyqtSignal()
     message = pyqtSignal(str)
 
-    def __init__(self, theme: Theme, loop: StorageLoop, cache: TaxonomyCache, logger: Optional[Logger] = None) -> None:  # noqa: E501
+    def __init__(self, theme: Theme, loop: StorageLoop, cache: TaxonomyCache, logger: Optional[Logger] = None) -> None:
         """Build the tab from the cached taxonomy.
 
         Args:
@@ -78,7 +78,7 @@ class TaxonomyEditor(QWidget):
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Category", "Items"])
         self.tree.setColumnWidth(0, 380)
-        self.name_en_box, self.name_ru_box, self.name_zh_box = QLineEdit(), QLineEdit(), QLineEdit()  # noqa: E501
+        self.name_en_box, self.name_ru_box, self.name_zh_box = QLineEdit(), QLineEdit(), QLineEdit()
         self.description_box = QLineEdit()
         self.description_box.setPlaceholderText("One line: what the items of the node are")
         self.new_box = QLineEdit()
@@ -109,7 +109,7 @@ class TaxonomyEditor(QWidget):
             Optional[str]: Its slug, `None` without selection.
         """
         item = self.tree.currentItem()
-        slug = item.data(0, Qt.ItemDataRole.UserRole) if item is not None else None  # noqa: E501
+        slug = item.data(0, Qt.ItemDataRole.UserRole) if item is not None else None
         return str(slug) if slug else None
 
     def _on_current_changed(self) -> None:
@@ -122,7 +122,7 @@ class TaxonomyEditor(QWidget):
         self.name_ru_box.setText(node.name_ru if node else "")
         self.name_zh_box.setText(node.name_zh if node else "")
         self.description_box.setText(node.description_en if node else "")
-        self.hide_button.setText("Show" if node is not None and node.hidden else "Hide")  # noqa: E501
+        self.hide_button.setText("Show" if node is not None and node.hidden else "Hide")
 
     def _rebuild(self) -> None:
         """Show the cached taxonomy, keeping the selected node, and offer its nodes to move and merge into."""
@@ -133,7 +133,7 @@ class TaxonomyEditor(QWidget):
         selected: Optional[QTreeWidgetItem] = None
         taxonomy = self.cache.taxonomy
         for domain in taxonomy.domains():
-            domain_item = QTreeWidgetItem(self.tree, [domain.name_en, f"{self.counts.get(domain.slug, 0):,}"])  # noqa: E501
+            domain_item = QTreeWidgetItem(self.tree, [domain.name_en, f"{self.counts.get(domain.slug, 0):,}"])
             domain_item.setData(0, Qt.ItemDataRole.UserRole, domain.slug)
             domain_item.setToolTip(0, domain.description_en)
             selected = domain_item if domain.slug == current else selected
@@ -155,9 +155,9 @@ class TaxonomyEditor(QWidget):
             self.merge_box.addItem(domain.name_en, domain.slug)
             for node in taxonomy.children(domain.slug):
                 if not node.hidden:
-                    self.merge_box.addItem(self.cache.path(node.slug), node.slug)  # noqa: E501
+                    self.merge_box.addItem(self.cache.path(node.slug), node.slug)
         self._on_current_changed()
-        self.logger.debug("Taxonomy editor shows %d nodes.", len(taxonomy.nodes))  # noqa: E501
+        self.logger.debug("Taxonomy editor shows %d nodes.", len(taxonomy.nodes))
 
     def _on_counts(self, counts: Dict[str, int]) -> None:
         """Show the number of items of each node.
@@ -183,7 +183,7 @@ class TaxonomyEditor(QWidget):
         Args:
             changed (int): The number of items categorized again.
         """
-        self.logger.info("Taxonomy edit written: %d items categorized again.", changed)  # noqa: E501
+        self.logger.info("Taxonomy edit written: %d items categorized again.", changed)
         self.message.emit(f"Saved: {changed:,} items categorized again.")
         self._load()
         self.edited.emit()
@@ -203,7 +203,7 @@ class TaxonomyEditor(QWidget):
         """
         await storage.seeder.seed()
         counts = await storage.catalogues.category_counts(ItemQuery())
-        for slug, count in (await storage.marketplaces.category_counts(ItemQuery())).items():  # noqa: E501
+        for slug, count in (await storage.marketplaces.category_counts(ItemQuery())).items():
             counts[slug] = counts.get(slug, 0) + count
         return counts
 
@@ -222,7 +222,7 @@ class TaxonomyEditor(QWidget):
         await storage.taxonomy.update(slug, *names)
         return 0
 
-    async def _hide_job(self, storage: Storage, slug: str, hidden: bool) -> int:  # noqa: E501
+    async def _hide_job(self, storage: Storage, slug: str, hidden: bool) -> int:
         """Hide a node or show it again (storage thread).
 
         Args:
@@ -249,9 +249,9 @@ class TaxonomyEditor(QWidget):
             int: The number of items categorized again.
         """
         await storage.seeder.seed()
-        return await storage.recategorize(node_slugs=await storage.taxonomy.move_node(slug, parent))  # noqa: E501
+        return await storage.recategorize(node_slugs=await storage.taxonomy.move_node(slug, parent))
 
-    async def _merge_job(self, storage: Storage, slug: str, target: str) -> int:  # noqa: E501
+    async def _merge_job(self, storage: Storage, slug: str, target: str) -> int:
         """Merge a node into another one, then categorize their items again (storage thread).
 
         Args:
@@ -263,9 +263,9 @@ class TaxonomyEditor(QWidget):
             int: The number of items categorized again.
         """
         await storage.seeder.seed()
-        return await storage.recategorize(node_slugs=await storage.taxonomy.merge_node(slug, target))  # noqa: E501
+        return await storage.recategorize(node_slugs=await storage.taxonomy.merge_node(slug, target))
 
-    async def _add_job(self, storage: Storage, name: str, parent: Optional[str]) -> int:  # noqa: E501
+    async def _add_job(self, storage: Storage, name: str, parent: Optional[str]) -> int:
         """Add a node (storage thread).
 
         Args:
@@ -283,13 +283,13 @@ class TaxonomyEditor(QWidget):
     def _on_save(self) -> None:
         """Write the names and the description of the selected node."""
         slug = self._current()
-        boxes = (self.name_en_box, self.name_ru_box, self.name_zh_box, self.description_box)  # noqa: E501
+        boxes = (self.name_en_box, self.name_ru_box, self.name_zh_box, self.description_box)
         names = [box.text() for box in boxes]
         if slug is None or not names[0].strip():
             self.message.emit("The English name cannot be empty.")
             return
         self.message.emit("Saving the names…")
-        self.loop.submit(lambda storage: self._save_job(storage, slug, names), self._on_done, self._on_error)  # noqa: E501
+        self.loop.submit(lambda storage: self._save_job(storage, slug, names), self._on_done, self._on_error)
 
     def _on_hide(self) -> None:
         """Hide the selected node, or show it again."""
@@ -298,25 +298,25 @@ class TaxonomyEditor(QWidget):
         if slug is None or node is None:
             return
         hidden = not node.hidden
-        self.loop.submit(lambda storage: self._hide_job(storage, slug, hidden), self._on_done, self._on_error)  # noqa: E501
+        self.loop.submit(lambda storage: self._hide_job(storage, slug, hidden), self._on_done, self._on_error)
 
     def _on_move(self) -> None:
         """Move the selected category under the chosen domain."""
         slug, parent = self._current(), self.move_box.currentData()
         if slug is None or not parent or not self.cache.taxonomy.is_category(slug):
-            self.message.emit("Choose a category to move under another domain.")  # noqa: E501
+            self.message.emit("Choose a category to move under another domain.")
             return
         self.message.emit("Moving the category…")
-        self.loop.submit(lambda storage: self._move_job(storage, slug, str(parent)), self._on_done, self._on_error)  # noqa: E501
+        self.loop.submit(lambda storage: self._move_job(storage, slug, str(parent)), self._on_done, self._on_error)
 
     def _on_merge(self) -> None:
         """Merge the selected node into the chosen one."""
         slug, target = self._current(), self.merge_box.currentData()
         if slug is None or not target or slug == target:
-            self.message.emit("Choose another node to merge the selected one into.")  # noqa: E501
+            self.message.emit("Choose another node to merge the selected one into.")
             return
         self.message.emit("Merging the nodes…")
-        self.loop.submit(lambda storage: self._merge_job(storage, slug, str(target)), self._on_done, self._on_error)  # noqa: E501
+        self.loop.submit(lambda storage: self._merge_job(storage, slug, str(target)), self._on_done, self._on_error)
 
     def _on_add(self, category: bool) -> None:
         """Add a node named in the "New node" box: a category under the domain of the selection, or a domain.
@@ -342,7 +342,7 @@ class TaxonomyEditor(QWidget):
         move.setToolTip("Move the selected category under this domain")
         merge = QPushButton("Merge")
         merge.setToolTip("Move the label links of the selected node to this one, and hide it")
-        add_category, add_domain = QPushButton("Add category"), QPushButton("Add domain")  # noqa: E501
+        add_category, add_domain = QPushButton("Add category"), QPushButton("Add domain")
         add_category.setToolTip("Add a category under the domain of the selected node")
         self.hide_button.setToolTip("Hide the selected node from the pickers (its items keep it), or show it again")
         self.buttons = [save, move, merge, self.hide_button]
@@ -361,7 +361,7 @@ class TaxonomyEditor(QWidget):
         actions.addWidget(save)
         actions.addWidget(self.hide_button)
         form.addRow("", actions)
-        move_row, merge_row, add_row = QHBoxLayout(), QHBoxLayout(), QHBoxLayout()  # noqa: E501
+        move_row, merge_row, add_row = QHBoxLayout(), QHBoxLayout(), QHBoxLayout()
         move_row.addWidget(self.move_box, 1)
         move_row.addWidget(move)
         merge_row.addWidget(self.merge_box, 1)

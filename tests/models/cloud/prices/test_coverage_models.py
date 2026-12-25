@@ -7,8 +7,8 @@ from pydantic import BaseModel, JsonValue, ValidationError
 
 from models.cloud.enums import CloudProvider, PriceModel
 from models.cloud.prices import exception as errors
-from models.cloud.prices.coverage.coverage_catalog import CoverageCatalog
-from models.cloud.prices.coverage.coverage_statement import CoverageStatement
+from models.cloud.prices.coverage.catalog import CoverageCatalog
+from models.cloud.prices.coverage.statement import CoverageStatement
 
 STATEMENT: Dict[str, JsonValue] = {
     "product": "Azure Advisor",

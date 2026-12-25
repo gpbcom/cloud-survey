@@ -11,7 +11,7 @@ from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.profiles.usage_item import UsageItem
 from models.cloud.prices.profiles.usage_profile import UsageProfile
 from models.pricing.evolution.unit_duration import UnitDuration
-from models.pricing.growth.growth_catalog import GrowthCatalog
+from models.pricing.growth.catalog import GrowthCatalog
 from models.pricing.profiles.free_offer import FreeOffer
 
 type ProductNames = Dict[Tuple[CloudProvider, str], List[str]]

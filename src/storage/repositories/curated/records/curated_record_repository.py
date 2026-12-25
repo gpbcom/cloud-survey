@@ -10,9 +10,9 @@ from models.curated.records.curated_record import CuratedRecord
 from storage.engine.database import Database
 from storage.internals.rows.row_key import RowKey
 from storage.repositories.base.curated_repository_base import CuratedRepository
-from storage.repositories.curated.curated_state_repository import CuratedStateRepository
 from storage.repositories.curated.records.internals.records.curated_record_key import CuratedRecordKey
 from storage.repositories.curated.records.internals.records.dataset_filter import DatasetFilter
+from storage.repositories.curated.state_repository import CuratedStateRepository
 from storage.tables.curated.records.curated_record_row import CuratedRecordRow
 
 

@@ -13,8 +13,8 @@ from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QMenu, QToolButton, 
 from gui.analysis.markets.notes.markets_tooltips import MarketsTooltips
 from gui.widgets.compact_combo import CompactCombo
 from models.history.chronology import Chronology
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.enums import MarketControl, PriceScale, StockView
-from models.markets.markets_catalog import MarketsCatalog
 
 
 class StockControls(QWidget):

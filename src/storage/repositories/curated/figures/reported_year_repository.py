@@ -10,9 +10,9 @@ from models.curated.figures.reported_year_record import ReportedYearRecord
 from storage.engine.database import Database
 from storage.internals.rows.row_key import RowKey
 from storage.repositories.base.curated_repository_base import CuratedRepository
-from storage.repositories.curated.curated_state_repository import CuratedStateRepository
 from storage.repositories.curated.figures.internals.years.reported_year_key import ReportedYearKey
 from storage.repositories.curated.internals.companies.company_filter import CompanyFilter
+from storage.repositories.curated.state_repository import CuratedStateRepository
 from storage.tables.curated.figures.reported_year_row import ReportedYearRow
 
 

@@ -12,8 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from models.curated.enums import CuratedFile
 from storage.engine.database import Database
 from storage.repositories.base.table_repository_base import TableRepository
-from storage.repositories.curated.curated_rows import CuratedRows
-from storage.repositories.curated.curated_state_repository import CuratedStateRepository
+from storage.repositories.curated.rows import CuratedRows
+from storage.repositories.curated.state_repository import CuratedStateRepository
 
 # The model of a row of the curated table.
 Model = TypeVar("Model", bound=BaseModel)

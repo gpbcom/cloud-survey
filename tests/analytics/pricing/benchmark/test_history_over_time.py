@@ -8,11 +8,11 @@ from unittest.mock import MagicMock
 import pytest
 from pydantic import JsonValue
 
-from analytics.pricing.benchmark.benchmark_loader import BenchmarkLoader
 from analytics.pricing.benchmark.doc.benchmark_doc_renderer import BenchmarkDocRenderer
 from analytics.pricing.benchmark.history.aws_version_check import AwsVersionCheck
 from analytics.pricing.benchmark.history.azure_effective_check import AzureEffectiveCheck
 from analytics.pricing.benchmark.history.stored_history import StoredHistory
+from analytics.pricing.benchmark.loader import BenchmarkLoader
 from analytics.pricing.exception import BenchmarkSourceError
 from models.cloud.enums import CloudProvider
 from models.pricing.benchmark.config.benchmark_config import BenchmarkConfig
@@ -20,8 +20,8 @@ from models.pricing.benchmark.results.benchmark_report import BenchmarkReport
 from models.pricing.benchmark.results.dates.effective_date_check import EffectiveDateCheck
 from models.pricing.benchmark.results.dates.effective_date_match import EffectiveDateMatch
 from models.pricing.benchmark.results.source_benchmark import SourceBenchmark
+from models.pricing.benchmark.results.timeline.check import TimelineCheck
 from models.pricing.benchmark.results.timeline.dated_benchmark import DatedBenchmark
-from models.pricing.benchmark.results.timeline.timeline_check import TimelineCheck
 from models.pricing.enums import BenchmarkKind, BenchmarkSource, BenchmarkStatus, DateVerdict
 from storage.repositories.pricing.internals.benchmark.instance_history_parameters import InstanceHistoryParameters
 

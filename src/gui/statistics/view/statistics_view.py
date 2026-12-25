@@ -20,8 +20,8 @@ from gui.charts.sections.section.chart_section import ChartSection
 from gui.charts.sections.section.sections_toolbar import SectionsToolbar
 from gui.layout.panes.section_stack import SectionStack
 from gui.statistics.charts.market_size_chart import MarketSizeChart, SizeBar
-from gui.statistics.charts.share.share_bar import ShareBar
-from gui.statistics.charts.share.share_bar_chart import ShareBarChart, ShareGroup
+from gui.statistics.charts.share.bar import ShareBar
+from gui.statistics.charts.share.bar_chart import ShareBarChart, ShareGroup
 from gui.statistics.view.perimeter_panel import PerimeterPanel
 from gui.theme import Theme
 from gui.widgets.compact_combo import CompactCombo

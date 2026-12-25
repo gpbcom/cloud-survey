@@ -11,7 +11,7 @@ from pydantic import JsonValue
 
 from analytics.prices.coverage_catalog_reader import CoverageCatalogReader
 from analytics.prices.price_collector import PriceCollector
-from analytics.prices.prices_run import PricesRun
+from analytics.prices.run import PricesRun
 from crawler.runner import CatalogueRunner
 from models.cloud.enums import CloudProvider, PriceSourceKind, PriceSourceStatus, PriceUnit
 from models.cloud.prices.facts.free_tier import FreeTier

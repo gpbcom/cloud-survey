@@ -12,12 +12,12 @@ from pydantic import ValidationError
 from crawler.markets.base import BaseMarketsCrawler, MarketFact
 from crawler.markets.press.sentence_reader import PressSentenceReader
 from crawler.markets.press.table_reader import PressTableReader, TableShare
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
 from models.markets.enums import Granularity, ShareSource
 from models.markets.facts.release_share import ReleaseShare
-from models.markets.markets_catalog import MarketsCatalog
+from models.markets.press.family import PressFamily
 from models.markets.press.period_label import PeriodLabel
-from models.markets.press.press_family import PressFamily
 
 
 class BasePressCrawler(BaseMarketsCrawler):

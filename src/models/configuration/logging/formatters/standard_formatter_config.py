@@ -4,7 +4,7 @@ from __future__ import annotations
 from pydantic import Field
 
 # First Party Imports.
-from models.configuration.logging.base.base_formatter_config import BaseFormatterConfig
+from models.configuration.logging.base.formatter_config import BaseFormatterConfig
 
 
 class StandardFormatterConfig(BaseFormatterConfig):

@@ -9,11 +9,11 @@ from typing import ClassVar, Dict, List, Optional, Pattern, Sequence, Set, Tuple
 
 # First Party Imports.
 from models.cloud.enums import MarketPlayer, MarketRegion, MarketSegment
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.catalog.share_segment import ShareSegment
 from models.markets.enums import Device, Granularity, ShareSource, StatCounterStat
 from models.markets.facts.release_share import ReleaseShare
 from models.markets.facts.share_observation import ShareObservation
-from models.markets.markets_catalog import MarketsCatalog
 from models.markets.values.market_share_value import MarketShareValue
 from models.stats.market_report import MarketReport
 

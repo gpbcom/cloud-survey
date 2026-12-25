@@ -19,7 +19,7 @@ from gui.theme import Theme
 from models.cloud.enums import CloudProvider, PriceOrigin, PriceSourceKind, PriceUnit
 from models.cloud.prices.profiles.price_quote import PriceQuote
 from models.cloud.prices.profiles.usage_profile import UsageProfile
-from models.cloud.prices.stored.stored_price import StoredPrice
+from models.cloud.prices.stored.price import StoredPrice
 from models.storage.enums import StorageTable
 from storage.storage import Storage
 

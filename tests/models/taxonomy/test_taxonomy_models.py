@@ -10,7 +10,7 @@ from models.cloud.enums import SoftwareCategory
 from models.taxonomy.exception import InvalidSlugError, InvalidTaxonomyTreeError
 from models.taxonomy.nodes.taxonomy import Taxonomy
 from models.taxonomy.nodes.taxonomy_node import TaxonomyNode
-from models.taxonomy.seed.seed_label import SeedLabel
+from models.taxonomy.seed.label import SeedLabel
 
 DEV = SoftwareCategory.DEVELOPER_TOOL
 USER = SoftwareCategory.END_USER_SOFTWARE

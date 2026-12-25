@@ -6,7 +6,7 @@ from typing import Union
 from pydantic import JsonValue
 
 # First Party Imports.
-from models.configuration.logging.base.base_formatter_config import BaseFormatterConfig
+from models.configuration.logging.base.formatter_config import BaseFormatterConfig
 from models.configuration.logging.enums import FormatterKind
 
 

@@ -5,7 +5,7 @@ from typing import Dict
 import pytest
 from pydantic import ValidationError
 
-from models.configuration.logging.base.base_handler_config import BaseHandlerConfig
+from models.configuration.logging.base.handler_config import BaseHandlerConfig
 from models.configuration.logging.enums import LogLevel
 from models.configuration.logging.handlers.stream_handler_config import StreamHandlerConfig
 

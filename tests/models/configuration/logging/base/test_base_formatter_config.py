@@ -3,8 +3,8 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from models.configuration.logging.base.base_formatter_config import BaseFormatterConfig
 from models.configuration.logging.base.dict_config_model import DictConfigModel
+from models.configuration.logging.base.formatter_config import BaseFormatterConfig
 
 
 def test_is_a_dict_config_model() -> None:

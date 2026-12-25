@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 # First Party Imports.
 from classifier.software_classifier import SoftwareClassifier
 from models.classification.classification import Classification
-from models.classification.classification_rules import ClassificationRules
+from models.classification.rules import ClassificationRules
 from models.cloud.categorized_item import CategorizedItem
 from models.storage.enums import DatasetKind
 from models.taxonomy.enums import CategorySource
@@ -26,8 +26,8 @@ from storage.mappers.item_mapper import ItemMapper, RowValue
 from storage.repositories.taxonomy.internals.items.categorization_update import CategorizationUpdate
 from storage.repositories.taxonomy.label_registry import LabelRegistry
 from storage.repositories.taxonomy.label_repository import LabelRepository
-from storage.repositories.taxonomy.taxonomy_repository import TaxonomyRepository
-from storage.repositories.taxonomy.taxonomy_seeder import TaxonomySeeder
+from storage.repositories.taxonomy.repository import TaxonomyRepository
+from storage.repositories.taxonomy.seeder import TaxonomySeeder
 from storage.tables.base import ITEM_REVISION
 from taxonomy.exception import TaxonomyError
 from taxonomy.label_normalizer import LabelNormalizer

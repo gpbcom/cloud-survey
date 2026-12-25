@@ -10,7 +10,7 @@ import colorlog
 import pytest
 from pydantic import JsonValue, ValidationError
 
-from models.configuration.logging.base.base_formatter_config import BaseFormatterConfig
+from models.configuration.logging.base.formatter_config import BaseFormatterConfig
 from models.configuration.logging.enums import LogLevel
 from models.configuration.logging.formatters.coloured_formatter_config import ColouredFormatterConfig
 

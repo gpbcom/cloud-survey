@@ -6,8 +6,8 @@ import pytest
 from pytestqt.qtbot import QtBot
 
 from analytics.ecosystems.ecosystem_analysis import EcosystemAnalysis
-from gui.analysis.analysis_view import AnalysisView
-from gui.analysis.ecosystems.ecosystems_panel import EcosystemsPanel
+from gui.analysis.ecosystems.panel import EcosystemsPanel
+from gui.analysis.view import AnalysisView
 from gui.charts.sections.chart_state_store import ChartStateStore
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme

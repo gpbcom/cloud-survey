@@ -11,7 +11,7 @@ from typing import List, Optional, Tuple
 from PyQt6.QtWidgets import QApplication, QFileDialog, QWidget
 
 # First Party Imports.
-from gui.charts.common.axis.axis_formatter import AxisFormatter
+from gui.charts.common.axis.formatter import AxisFormatter
 from models.trends.chart_axes import ChartAxes
 from models.trends.matrix.metric_matrix import MetricMatrix
 from models.trends.metric_series import MetricSeries

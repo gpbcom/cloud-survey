@@ -22,7 +22,7 @@ from PyQt6.QtGui import (
 from PyQt6.QtWidgets import QToolTip, QWidget
 
 # First Party Imports.
-from gui.correspondence.diagram.diagram_layout import DiagramLayout
+from gui.correspondence.diagram.layout import DiagramLayout
 from gui.correspondence.diagram.shapes.diagram_edge import DiagramEdge
 from gui.correspondence.diagram.shapes.diagram_group import DiagramGroup
 from gui.correspondence.diagram.shapes.diagram_pill import DiagramPill

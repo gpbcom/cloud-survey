@@ -10,9 +10,9 @@ from analytics.pipeline.companies.company_links import CompanyLinks
 from analytics.pipeline.companies.company_series import CompanySeries
 from analytics.pipeline.statistics_series import StatisticsSeries
 from analytics.series.axis_rules import AxisRules
-from analytics.series.series_transformer import SeriesTransformer
 from analytics.series.time_axis import TimeAxis
-from curated.bundle.bundle_catalogs import BundleCatalogs
+from analytics.series.transformer import SeriesTransformer
+from curated.bundle.catalogs import BundleCatalogs
 from curated.exception import CuratedError
 from models.cloud.enums import CloudProvider
 from models.stats.market_statistics import MarketStatistics

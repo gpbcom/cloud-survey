@@ -7,7 +7,7 @@ from logging import Logger, getLogger
 from typing import ClassVar, List, Optional, Sequence
 
 # First Party Imports.
-from models.cloud.prices.stored.stored_price import StoredPrice
+from models.cloud.prices.stored.price import StoredPrice
 
 
 class TierCalculator:

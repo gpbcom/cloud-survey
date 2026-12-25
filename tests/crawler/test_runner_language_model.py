@@ -13,8 +13,8 @@ from pydantic import JsonValue
 from crawler.factory import CrawlerFactory
 from crawler.runner import CatalogueRunner
 from models.cloud.enums import CloudProvider
-from models.cloud.launch.launch_catalog import LaunchCatalog
-from models.configuration.llm.llm_settings import LLMSettings
+from models.cloud.launch.catalog import LaunchCatalog
+from models.configuration.llm.settings import LLMSettings
 from storage.storage import Storage
 
 pytestmark = pytest.mark.db

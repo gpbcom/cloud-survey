@@ -12,7 +12,7 @@ from typing import ClassVar, List, Optional, Sequence
 
 # First Party Imports.
 from logger import setup_logging
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from scripts.enums import ComposeService
 from scripts.exception import MigrationError, StackInstallError
 from scripts.migrate_database import DatabaseMigrator

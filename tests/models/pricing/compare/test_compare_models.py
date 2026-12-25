@@ -8,10 +8,10 @@ from pydantic import ValidationError
 
 from models.cloud.enums import CloudProvider
 from models.markets.field_check import RawValue
-from models.pricing.compare.compare_line import CompareLine
-from models.pricing.compare.compare_query import CompareQuery
-from models.pricing.compare.compare_result import CompareResult
+from models.pricing.compare.line import CompareLine
+from models.pricing.compare.query import CompareQuery
 from models.pricing.compare.region_choice import RegionChoice
+from models.pricing.compare.result import CompareResult
 from models.pricing.enums import CompareMode, PriceValueMode, Redundancy, RegionAggregate, ResidencyRule
 from models.pricing.exception import InvalidCompareLineError, InvalidCompareQueryError, InvalidRegionChoiceError
 

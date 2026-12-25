@@ -15,11 +15,11 @@ from scrapling.spiders import Request, Response
 from crawler.enums import HttpMethod
 from crawler.markets.base import BaseMarketsCrawler, MarketFact
 from crawler.markets.google_finance.enums import BatchExecuteField, GoogleFinanceHeader, GoogleFinanceMeta
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
 from models.markets.enums import MarketFeed
 from models.markets.facts.price_point import PricePoint
 from models.markets.listings.stock_listing import StockListing
-from models.markets.markets_catalog import MarketsCatalog
 
 
 class GoogleFinanceCrawler(BaseMarketsCrawler):

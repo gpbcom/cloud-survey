@@ -9,7 +9,7 @@ from pytestqt.qtbot import QtBot
 from sqlalchemy import text
 
 from gui.storage_bridge.storage_loop import StorageLoop
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from models.storage.dataset_stamp import DatasetStamp
 from storage.exception import StorageError
 from storage.storage import Storage

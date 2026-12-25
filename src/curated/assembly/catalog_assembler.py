@@ -10,13 +10,13 @@ from pydantic import JsonValue, ValidationError
 # First Party Imports.
 from curated.assembly.catalog_splitter import CatalogSplitter
 from curated.exception import CuratedCatalogError
-from models.cloud.launch.launch_catalog import LaunchCatalog
-from models.companies.companies_catalog import CompaniesCatalog
+from models.cloud.launch.catalog import LaunchCatalog
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.figures.reported_figures import ReportedFigures
 from models.curated.enums import CuratedDataset, IdentifierKind, IdentifierStatus
 from models.curated.records.curated_bundle import CuratedBundle
 from models.history.chronology import Chronology
-from models.markets.markets_catalog import MarketsCatalog
+from models.markets.catalog.markets import MarketsCatalog
 
 
 class CatalogAssembler:

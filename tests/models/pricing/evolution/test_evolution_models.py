@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from analytics.pricing.config_loader import PricingConfigLoader
 from models.cloud.enums import CloudProvider, PriceUnit
 from models.pricing.enums import LeftOutReason, PriceLineMode
-from models.pricing.evolution.evolution_config import EvolutionConfig
+from models.pricing.evolution.config import EvolutionConfig
 from models.pricing.evolution.price_evolution_query import PriceEvolutionQuery
 from models.pricing.evolution.results.left_out_service import LeftOutService
 from models.pricing.evolution.results.price_evolution_line import PriceEvolutionLine

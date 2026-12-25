@@ -7,7 +7,7 @@ import pytest
 
 from analytics.pricing.compare.price_scale import PriceScale
 from models.cloud.enums import CloudProvider
-from models.pricing.compare.compare_line import CompareLine
+from models.pricing.compare.line import CompareLine
 from models.pricing.enums import RegionAggregate
 
 JAN, FEB = date(2025, 1, 31), date(2025, 2, 28)

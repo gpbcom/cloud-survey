@@ -6,14 +6,14 @@ from logging import Logger, getLogger
 from typing import ClassVar, Dict, FrozenSet, List, Optional, Set, Tuple
 
 # First Party Imports.
-from analytics.pricing.comparison.comparison_loader import ComparisonLoader
+from analytics.pricing.comparison.loader import ComparisonLoader
 from analytics.pricing.comparison.price_comparator import PriceComparator
 from analytics.pricing.evolution.unit_converter import UnitConverter
 from analytics.pricing.profiles.profile_cost_history import ProfileCostHistory
 from models.cloud.enums import CloudProvider, PriceUnit
 from models.correspondence.enums import MemberRole
 from models.pricing.enums import LeftOutReason, PriceLineMode
-from models.pricing.evolution.evolution_config import EvolutionConfig
+from models.pricing.evolution.config import EvolutionConfig
 from models.pricing.evolution.price_evolution_query import PriceEvolutionQuery
 from models.pricing.evolution.results.left_out_service import LeftOutService
 from models.pricing.evolution.results.price_evolution_line import PriceEvolutionLine

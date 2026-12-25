@@ -15,7 +15,7 @@ from PyQt6.QtGui import QColor, QHelpEvent, QMouseEvent, QPainter, QPainterPath,
 from PyQt6.QtWidgets import QToolTip, QWidget
 
 # First Party Imports.
-from analytics.series.series_transformer import SeriesTransformer
+from analytics.series.transformer import SeriesTransformer
 from gui.analysis.events.event_markers import EventMarkers
 from gui.charts.base.chart_zoom import ChartZoom
 from gui.charts.base.plot_frame import PlotFrame

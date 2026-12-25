@@ -7,7 +7,7 @@ from typing import ClassVar, List, Optional
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationInfo, field_validator
 
 # First Party Imports.
-from models.compounding.help.help_entry import HelpEntry
+from models.compounding.help.entry import HelpEntry
 from models.ecosystems.exception import DuplicateEcosystemEntryError
 from models.markets.field_check import MarketFieldCheck
 

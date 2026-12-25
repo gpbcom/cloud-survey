@@ -10,8 +10,8 @@ from pydantic import JsonValue
 
 # First Party Imports.
 from models.cloud.enums import CloudProvider, PriceModel, PriceSourceKind, PriceTerm
-from models.pricing.comparison.comparison_catalog import ComparisonCatalog
-from models.pricing.comparison.comparison_rules import ComparisonRules
+from models.pricing.comparison.catalog import ComparisonCatalog
+from models.pricing.comparison.rules import ComparisonRules
 from models.pricing.enums import ComparisonNameMode, ComparisonQualifier
 
 

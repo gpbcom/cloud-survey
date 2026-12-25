@@ -9,7 +9,7 @@ from PyQt6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex
 from PyQt6.QtGui import QColor, QFont
 
 # First Party Imports.
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 from gui.theme import Theme
 from models.taxonomy.enums import LabelStatus, Language
 from models.taxonomy.labels.label_details import LabelDetails

@@ -6,8 +6,8 @@ import pytest
 from pytestqt.qtbot import QtBot
 
 from analytics.niches.niche_analysis import NicheAnalysis
-from gui.analysis.analysis_view import AnalysisView
-from gui.analysis.niches.niches_panel import NichesPanel
+from gui.analysis.niches.panel import NichesPanel
+from gui.analysis.view import AnalysisView
 from gui.charts.sections.chart_state_store import ChartStateStore
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme

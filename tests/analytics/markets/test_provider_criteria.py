@@ -12,9 +12,9 @@ from analytics.markets.criteria.usage_criteria import UsageCriteria
 from models.cloud.enums import CloudProvider
 from models.drivers.enums import MetricSource, ProviderMetric
 from models.history.catalog.company import Company
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.enums import Device, Granularity, ShareMetric, ShareSource, WeightIndicator
 from models.markets.facts.weight_observation import WeightObservation
-from models.markets.markets_catalog import MarketsCatalog
 from models.markets.values.fx_rate import FxRate
 from models.markets.values.market_share_value import MarketShareValue
 

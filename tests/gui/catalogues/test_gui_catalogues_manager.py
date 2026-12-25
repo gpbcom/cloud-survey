@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import QDialog, QMessageBox
 from pytestqt.qtbot import QtBot
 
 from gui.catalogues.catalogue_tab import CatalogueTab
-from gui.catalogues.catalogues_manager import CataloguesManager
+from gui.catalogues.manager import CataloguesManager
 from gui.catalogues.rows.curated_row_model import CuratedRowValues
 from gui.catalogues.rows.row_editor_dialog import RowEditorDialog
 from gui.storage_bridge.storage_loop import StorageLoop

@@ -16,9 +16,9 @@ from crawler.enums import HtmlAttribute
 from crawler.markets.base import MarketFact
 from crawler.markets.press.base import BasePressCrawler
 from crawler.markets.trendforce.enums import TrendForceMeta, TrendForcePage, TrendForceSelector
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
 from models.markets.enums import MarketFeed, ShareSource
-from models.markets.markets_catalog import MarketsCatalog
 
 type ListedRelease = Tuple[str, str, date]
 

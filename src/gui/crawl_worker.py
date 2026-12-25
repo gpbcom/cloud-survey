@@ -13,14 +13,14 @@ from PyQt6.QtCore import QObject, pyqtSignal
 
 # First Party Imports.
 from analytics.archive.price_history_run import PriceHistoryRun
-from analytics.companies.companies_run import CompaniesRun
 from analytics.companies.exception import CompaniesAnalyticsError
-from analytics.markets.markets_collector import MarketsCollector
-from analytics.metrics.home.home_market_metrics import HomeMarketMetrics
+from analytics.companies.run import CompaniesRun
+from analytics.markets.collector import MarketsCollector
+from analytics.metrics.home.market_metrics import HomeMarketMetrics
 from analytics.metrics.trends.trend_metric_bridge import TrendMetricBridge
 from analytics.prices.price_collector import PriceCollector
-from analytics.prices.prices_run import PricesRun
-from analytics.prices.prices_settings_reader import PricesSettingsReader
+from analytics.prices.run import PricesRun
+from analytics.prices.settings_reader import PricesSettingsReader
 from crawler.enums import CrawlSource
 from crawler.exception import CrawlerError, EmptyCrawlError
 from crawler.runner import CatalogueRunner
@@ -30,9 +30,9 @@ from models.cloud.prices.settings.prices_settings import PricesSettings
 from models.cloud.products.product import CloudProduct
 from models.cloud.software.marketplace_software import MarketplaceSoftware
 from models.companies.enums import CompanyFeed
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
 from models.markets.enums import MarketFeed
-from models.markets.markets_catalog import MarketsCatalog
 from storage.exception import StorageError
 
 

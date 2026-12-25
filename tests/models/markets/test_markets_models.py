@@ -7,6 +7,7 @@ import pytest
 from pydantic import JsonValue, ValidationError
 
 from models.markets.catalog.market_area import MarketArea
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.catalog.share_segment import ShareSegment
 from models.markets.charts.chart_line import ChartLine
 from models.markets.crawl_scope import CrawlScope
@@ -16,7 +17,6 @@ from models.markets.facts.price_point import PricePoint
 from models.markets.facts.share_observation import ShareObservation
 from models.markets.listings.stock_listing import StockListing
 from models.markets.listings.valuation_point import ValuationPoint
-from models.markets.markets_catalog import MarketsCatalog
 from models.markets.series.share_series import ShareSeries
 
 

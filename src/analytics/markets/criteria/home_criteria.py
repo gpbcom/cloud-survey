@@ -12,9 +12,9 @@ from analytics.drivers.matrix.quarter_calendar import QuarterCalendar
 from models.drivers.enums import MetricSource, ProviderMetric
 from models.drivers.metrics.provider_metric_value import ProviderMetricValue
 from models.history.catalog.company import Company
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.enums import WeightIndicator
 from models.markets.facts.weight_observation import WeightObservation
-from models.markets.markets_catalog import MarketsCatalog
 from models.markets.values.fx_rate import FxRate
 
 

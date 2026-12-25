@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationInfo, fi
 
 # First Party Imports.
 from models.compounding.exception import DuplicateCompoundingEntryError
-from models.compounding.help.help_entry import HelpEntry
+from models.compounding.help.entry import HelpEntry
 from models.markets.field_check import MarketFieldCheck
 
 

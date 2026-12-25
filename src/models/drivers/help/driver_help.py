@@ -6,7 +6,7 @@ from typing import List, Optional
 # Third Party Imports.
 from pydantic import BaseModel, ConfigDict, Field
 
-from models.compounding.help.help_entry import HelpEntry
+from models.compounding.help.entry import HelpEntry
 
 # First Party Imports.
 from models.drivers.enums import DriverColumn, DriverRole, DriverWarningKind, MetricFamily, MetricValueColumn

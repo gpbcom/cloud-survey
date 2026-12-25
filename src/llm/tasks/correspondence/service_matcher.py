@@ -7,15 +7,15 @@ from typing import ClassVar, Optional, Tuple
 # Third Party Imports.
 from langchain_core.messages import BaseMessage
 
-from llm.base.base_task import BaseLLMTask
+from llm.base.task import BaseLLMTask
 
 # First Party Imports.
 from llm.chat_model_factory import ChatModelFactory
-from llm.tasks.correspondence.correspondence_prompt import CorrespondencePrompt
+from llm.tasks.correspondence.prompt import CorrespondencePrompt
 from models.cloud.enums import CloudProvider
 from models.configuration.llm.enums import LLMTask
-from models.configuration.llm.llm_settings import LLMSettings
 from models.configuration.llm.model.llm_configuration import LLMConfiguration
+from models.configuration.llm.settings import LLMSettings
 from models.correspondence.llm.concept_batch import ConceptBatch
 from models.taxonomy.nodes.taxonomy import Taxonomy
 from storage.storage import Storage

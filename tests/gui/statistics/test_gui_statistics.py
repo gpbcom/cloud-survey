@@ -10,8 +10,8 @@ from pytestqt.qtbot import QtBot
 
 from analytics.series.time_axis import TimeAxis
 from gui.statistics.charts.market_size_chart import MarketSizeChart, SizeBar
-from gui.statistics.charts.share.share_bar import ShareBar
-from gui.statistics.charts.share.share_bar_chart import ShareBarChart
+from gui.statistics.charts.share.bar import ShareBar
+from gui.statistics.charts.share.bar_chart import ShareBarChart
 from gui.statistics.view.perimeter_panel import PerimeterPanel
 from gui.statistics.view.statistics_view import StatisticsView
 from gui.theme import Theme

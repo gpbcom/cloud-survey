@@ -7,18 +7,18 @@ from pydantic import JsonValue
 from PyQt6.QtCore import QPointF, Qt
 from pytestqt.qtbot import QtBot
 
-from gui.correspondence.coverage.coverage_matrix import CoverageMatrix
+from gui.correspondence.coverage.matrix import CoverageMatrix
 from gui.correspondence.details.concept_details import ConceptDetails
 from gui.correspondence.diagram.correspondence_diagram import CorrespondenceDiagram
-from gui.correspondence.diagram.diagram_header import DiagramHeader
-from gui.correspondence.diagram.diagram_layout import DiagramLayout
-from gui.correspondence.diagram.diagram_legend import DiagramLegend
-from gui.correspondence.diagram.diagram_scroll_area import DiagramScrollArea
+from gui.correspondence.diagram.header import DiagramHeader
+from gui.correspondence.diagram.layout import DiagramLayout
+from gui.correspondence.diagram.legend import DiagramLegend
+from gui.correspondence.diagram.scroll_area import DiagramScrollArea
 from gui.correspondence.diagram.shapes.diagram_group import DiagramGroup
 from gui.correspondence.filters.column_picker import ColumnPicker
 from gui.correspondence.filters.correspondence_filters import CorrespondenceFilters
 from gui.storage_bridge.storage_loop import StorageLoop
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider
 from models.correspondence.enums import CardinalityClass, CoverageFilter, MatchStrength

@@ -8,14 +8,14 @@ import pytest
 from analytics.pricing.config_loader import PricingConfigLoader
 from analytics.pricing.costing.usage_quantifier import UsageQuantifier
 from analytics.pricing.costing.workload_calculator import WorkloadCalculator
-from analytics.pricing.growth.growth_coster import GrowthCoster
+from analytics.pricing.growth.coster import GrowthCoster
 from models.cloud.enums import CloudProvider, FreeTierKind
 from models.cloud.prices.profiles.usage_profile import UsageProfile
 from models.markets.field_check import RawValue
 from models.pricing.assumptions.assumption_set import AssumptionSet
 from models.pricing.compare.region_choice import RegionChoice
 from models.pricing.enums import GrowthGap
-from models.pricing.growth.growth_scenario import GrowthScenario
+from models.pricing.growth.scenario import GrowthScenario
 from models.pricing.growth.stage_prices import StagePrices
 from models.pricing.profiles.free_offer import FreeOffer
 

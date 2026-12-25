@@ -10,9 +10,9 @@ from models.curated.figures.reported_event_record import ReportedEventRecord
 from storage.engine.database import Database
 from storage.internals.rows.row_key import RowKey
 from storage.repositories.base.curated_repository_base import CuratedRepository
-from storage.repositories.curated.curated_state_repository import CuratedStateRepository
 from storage.repositories.curated.figures.internals.events.reported_event_key import ReportedEventKey
 from storage.repositories.curated.internals.companies.company_filter import CompanyFilter
+from storage.repositories.curated.state_repository import CuratedStateRepository
 from storage.tables.curated.figures.reported_event_row import ReportedEventRow
 
 

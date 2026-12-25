@@ -9,20 +9,20 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from pytestqt.qtbot import QtBot
 
-from analytics.compounding.compounding_analysis import CompoundingAnalysis
-from gui.analysis.analysis_view import AnalysisView
-from gui.analysis.compounding.compounding_panel import CompoundingPanel
+from analytics.compounding.analysis import CompoundingAnalysis
+from gui.analysis.compounding.panel import CompoundingPanel
+from gui.analysis.view import AnalysisView
 from gui.charts.sections.chart_state_store import ChartStateStore
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider
-from models.compounding.compounding_query import CompoundingQuery
-from models.compounding.compounding_report import CompoundingReport
 from models.compounding.config.compounding_config import CompoundingConfig
 from models.compounding.data.compounding_data import CompoundingData
 from models.compounding.data.dated_product import DatedProduct
 from models.compounding.data.year_value import YearValue
 from models.compounding.enums import CompoundingCard, FoundationSource, Specification, ValueOrigin
+from models.compounding.query import CompoundingQuery
+from models.compounding.report import CompoundingReport
 
 AWS, AZURE, GCP = CloudProvider.AWS, CloudProvider.AZURE, CloudProvider.GCP
 

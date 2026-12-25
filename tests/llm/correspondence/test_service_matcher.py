@@ -15,12 +15,12 @@ from sqlalchemy import text
 from conftest import build_product, seed_catalogue
 from llm.chat_model_factory import ChatModelFactory
 from llm.exception import LLMAccountError, LLMBudgetExceededError
-from llm.tasks.correspondence.correspondence_prompt import CorrespondencePrompt
+from llm.tasks.correspondence.prompt import CorrespondencePrompt
 from llm.tasks.correspondence.service_matcher import ServiceMatcher
 from models.cloud.enums import CloudProvider
 from models.configuration.llm.enums import LLMTask
-from models.configuration.llm.llm_settings import LLMSettings
 from models.configuration.llm.model.llm_configuration import LLMConfiguration
+from models.configuration.llm.settings import LLMSettings
 from models.correspondence.llm.concept_batch import ConceptBatch
 from storage.storage import Storage
 

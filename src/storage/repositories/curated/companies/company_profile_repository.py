@@ -10,7 +10,7 @@ from models.curated.enums import CuratedFile
 from storage.engine.database import Database
 from storage.internals.rows.row_key import RowKey
 from storage.repositories.base.curated_repository_base import CuratedRepository
-from storage.repositories.curated.curated_state_repository import CuratedStateRepository
+from storage.repositories.curated.state_repository import CuratedStateRepository
 from storage.repositories.internals.companies.company_key import CompanyKey
 from storage.tables.curated.companies.company_profile_row import CompanyProfileRow
 

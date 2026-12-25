@@ -14,13 +14,13 @@ from scrapling.spiders import Request, Response
 from crawler.companies.base import BaseCompanyCrawler, CompanyFact
 from crawler.companies.edgar_schedules.enums import ScheduleHeader, ScheduleStep, SubmissionsField
 from crawler.companies.enums import CompanyMeta
-from models.companies.companies_catalog import CompaniesCatalog
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.concepts.financial_concepts import FinancialConcepts
 from models.companies.concepts.schedules.schedule_tag import ScheduleTag
 from models.companies.enums import CompanyFeed, FinancialNature, FinancialSource
 from models.companies.facts.financial_fact import FinancialFact
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
-from models.markets.markets_catalog import MarketsCatalog
 
 type Filing = Tuple[str, str, date]
 

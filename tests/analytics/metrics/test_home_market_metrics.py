@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 from typing import Dict, List, Optional, Sequence
 from unittest.mock import AsyncMock, MagicMock
 
-from analytics.metrics.home.home_market_metrics import HomeMarketMetrics
+from analytics.metrics.home.market_metrics import HomeMarketMetrics
 from models.cloud.enums import CloudProvider, MarketPlayer, MarketRegion, MarketSegment
 from models.drivers.enums import MetricSource, ProviderMetric
 from models.stats.market_report import MarketReport

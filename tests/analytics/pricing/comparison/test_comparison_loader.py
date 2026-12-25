@@ -5,11 +5,11 @@ from pathlib import Path
 import pytest
 from pydantic import JsonValue, ValidationError
 
-from analytics.pricing.comparison.comparison_loader import ComparisonLoader
+from analytics.pricing.comparison.loader import ComparisonLoader
 from analytics.pricing.exception import PricingFileError
 from models.cloud.enums import CloudProvider
-from models.pricing.comparison.comparison_catalog import ComparisonCatalog
-from models.pricing.comparison.comparison_rules import ComparisonRules
+from models.pricing.comparison.catalog import ComparisonCatalog
+from models.pricing.comparison.rules import ComparisonRules
 from models.pricing.enums import ComparisonNameMode, ComparisonQualifier
 from models.pricing.exception import InvalidPricingValueError
 

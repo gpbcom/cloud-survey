@@ -18,8 +18,8 @@ from models.cloud.enums import CloudProvider
 from models.pricing.benchmark.config.benchmark_config import BenchmarkConfig
 from models.pricing.benchmark.config.reference_source_config import ReferenceSourceConfig
 from models.pricing.benchmark.prices.price_match import PriceMatch
+from models.pricing.benchmark.results.timeline.check import TimelineCheck
 from models.pricing.benchmark.results.timeline.dated_benchmark import DatedBenchmark
-from models.pricing.benchmark.results.timeline.timeline_check import TimelineCheck
 from models.pricing.enums import BenchmarkSource, BenchmarkStatus
 from storage.repositories.pricing.price_benchmark_queries import PriceBenchmarkQueries
 from storage.storage import Storage

@@ -10,14 +10,14 @@ from sqlalchemy import Table, func, select, update
 # First Party Imports.
 from models.cloud.enums import PriceOrigin
 from models.cloud.prices.facts.free_tier import FreeTier
-from models.cloud.prices.stored.stored_free_tier import StoredFreeTier
+from models.cloud.prices.stored.free_tier import StoredFreeTier
 from storage.engine.database import Database
 from storage.exception import StorageReadError
 from storage.internals.rows.row_key import RowKey
 from storage.mappers.row_store import RowValue
 from storage.repositories.base.table_repository_base import TableRepository
 from storage.repositories.internals.keys.id_key import IdKey
-from storage.repositories.prices.internals.history.history_revision import HistoryRevision
+from storage.repositories.prices.internals.history.revision import HistoryRevision
 from storage.repositories.prices.price_records import PriceRecords
 from storage.repositories.prices.staged_merge import StagedMerge
 from storage.tables.base import Base

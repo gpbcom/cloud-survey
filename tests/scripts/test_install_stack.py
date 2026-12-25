@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from models.configuration.storage.settings import StorageSettings
 from scripts.exception import MigrationError, StackInstallError
 from scripts.install_stack import StackInstaller
 
@@ -86,8 +87,6 @@ async def test_a_failing_command_is_reported() -> None:
 
 
 async def test_a_database_refusing_connections_is_reported() -> None:
-    from models.configuration.storage.storage_settings import StorageSettings
-
     with pytest.raises(StackInstallError, match="wait for the database"):
         await installer()._wait(StorageSettings(url="postgresql+asyncpg://u:p@127.0.0.1:9/nowhere"))
 

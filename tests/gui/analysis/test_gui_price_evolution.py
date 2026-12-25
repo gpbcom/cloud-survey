@@ -19,7 +19,7 @@ from gui.theme import Theme
 from models.cloud.enums import CloudProvider, PriceUnit
 from models.cloud.prices.profiles.usage_profile import UsageProfile
 from models.pricing.enums import LeftOutReason, PriceLineMode
-from models.pricing.evolution.evolution_config import EvolutionConfig
+from models.pricing.evolution.config import EvolutionConfig
 from models.pricing.evolution.results.left_out_service import LeftOutService
 from models.pricing.evolution.results.price_evolution_line import PriceEvolutionLine
 from models.pricing.evolution.results.price_evolution_result import PriceEvolutionResult

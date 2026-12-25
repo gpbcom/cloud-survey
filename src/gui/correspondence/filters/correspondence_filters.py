@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QCheckBox, QComboBox, QLineEdit, QPushButton, QSpinB
 # First Party Imports.
 from gui.layout.flow_layout import FlowLayout
 from gui.selection.taxonomy.category_picker import CategoryPicker
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 from gui.theme import Theme
 from gui.widgets.compact_combo import CompactCombo
 from models.cloud.enums import CloudProvider, SoftwareAudience

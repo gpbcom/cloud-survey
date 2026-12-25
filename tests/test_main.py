@@ -15,7 +15,7 @@ import main as main_module
 from crawler.enums import CrawlSource
 from crawler.exception import CrawlerError
 from models.cloud.enums import CloudProvider
-from models.cloud.launch.launch_catalog import LaunchCatalog
+from models.cloud.launch.catalog import LaunchCatalog
 from models.cloud.products.catalogue import CloudCatalogue
 from models.companies.enums import CompanyFeed
 from models.drivers.enums import MetricSource
@@ -135,7 +135,8 @@ async def test_unknown_source_is_logged(
     assert last_message(caplog_info).getMessage() == (
         "Unknown crawl source 'pricing': "
         "CRAWLER_SOURCE must be one of catalogue, marketplace, both, reclassify, statistics, import-json, translate, "
-        "correspond, metrics, markets, launch-dates, companies, prices, price-coverage."
+        "correspond, metrics, markets, launch-dates, companies, prices, price-coverage, price-history-survey, "
+        "price-history, price-compare-keys."
     )
     factory.get.assert_not_called()
 

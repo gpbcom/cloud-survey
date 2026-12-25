@@ -6,7 +6,7 @@ from typing import Dict, List, Optional
 
 # First Party Imports.
 from analytics.series.axis_rules import AxisRules
-from analytics.series.series_transformer import SeriesTransformer
+from analytics.series.transformer import SeriesTransformer
 from analytics.series.trend_forecaster import TrendForecaster
 from models.trends.chart_axes import ChartAxes
 from models.trends.enums import ChartKind, ChartNote, MetricKind, ValueTransform

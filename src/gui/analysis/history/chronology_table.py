@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import QHeaderView, QTableWidget, QTableWidgetItem
 # First Party Imports.
 from analytics.history.chronology_timeline import ChronologyTimeline
 from gui.theme import Theme
-from models.history.timeline.timeline_entry import TimelineEntry
+from models.history.timeline.entry import TimelineEntry
 
 
 class ChronologyTable(QTableWidget):

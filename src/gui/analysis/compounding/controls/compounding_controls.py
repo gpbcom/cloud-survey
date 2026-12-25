@@ -14,9 +14,9 @@ from gui.selection.pickers.provider_picker import ProviderPicker
 from gui.theme import Theme
 from gui.widgets.compact_combo import CompactCombo
 from models.cloud.enums import CloudProvider
-from models.compounding.compounding_query import CompoundingQuery
 from models.compounding.enums import CompoundingControl, FoundationSource, Specification
 from models.compounding.help.compounding_help import CompoundingHelp
+from models.compounding.query import CompoundingQuery
 
 
 class CompoundingControls(QWidget):

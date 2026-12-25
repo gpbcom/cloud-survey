@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import text
 
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from storage.engine.database import Database
 from storage.exception import StorageConnectionError, StorageSchemaError
 from storage.storage import Storage

@@ -12,17 +12,17 @@ from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QTabWidge
 
 # First Party Imports.
 from gui.storage_bridge.storage_loop import StorageLoop
+from gui.taxonomy.cache import TaxonomyCache
 from gui.taxonomy.manager.labels_editor import LabelsEditor
 from gui.taxonomy.manager.taxonomy_editor import TaxonomyEditor
 from gui.taxonomy.manager.unclassified_panel import UnclassifiedPanel
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
 from gui.theme import Theme
 from llm.exception import LLMConfigurationFileError, LLMError
 from llm.settings_loader import LLMSettingsLoader
 from llm.tasks.item_classifier import ItemClassifier
 from llm.tasks.label_translator import LabelTranslator
 from models.configuration.llm.enums import LLMTask
-from models.configuration.llm.llm_settings import LLMSettings
+from models.configuration.llm.settings import LLMSettings
 from storage.exception import StorageError
 from storage.storage import Storage
 

@@ -6,8 +6,8 @@ import pytest
 from pydantic import JsonValue, ValidationError
 
 from models.cloud.exception import DuplicateLaunchEntryError, InvalidLaunchFieldError
-from models.cloud.launch.launch_alias import LaunchAlias
-from models.cloud.launch.launch_catalog import LaunchCatalog
+from models.cloud.launch.alias import LaunchAlias
+from models.cloud.launch.catalog import LaunchCatalog
 
 SOURCE = "https://cloud.google.com/blog/products/gcp/introducing-cloud-spanner"
 

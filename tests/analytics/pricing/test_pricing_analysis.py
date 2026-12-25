@@ -6,9 +6,9 @@ from typing import List
 
 import pytest
 
+from analytics.pricing.analysis import PricingAnalysis
 from analytics.pricing.config_loader import PricingConfigLoader
 from analytics.pricing.help_loader import PricingHelpLoader
-from analytics.pricing.pricing_analysis import PricingAnalysis
 from models.archive.history.key_reset import KeyReset
 from models.archive.history.price_history import PriceHistory
 from models.cloud.enums import CloudProvider, GeoBloc

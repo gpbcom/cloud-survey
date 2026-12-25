@@ -15,14 +15,14 @@ from scrapling.spiders import Request, Response
 from crawler.companies.base import BaseCompanyCrawler, CompanyFact
 from crawler.companies.enums import CompanyMeta
 from crawler.markets.google_finance.enums import BatchExecuteField, GoogleFinanceHeader
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.catalog.company_entry import CompanyEntry
-from models.companies.companies_catalog import CompaniesCatalog
 from models.companies.concepts.financial_concepts import FinancialConcepts
 from models.companies.enums import CompanyFeed, FinancialGranularity, FinancialMetric, FinancialSource
 from models.companies.facts.financial_fact import FinancialFact
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
 from models.markets.listings.stock_listing import StockListing
-from models.markets.markets_catalog import MarketsCatalog
 
 type Statement = Tuple[int, Optional[int], List[JsonValue]]
 

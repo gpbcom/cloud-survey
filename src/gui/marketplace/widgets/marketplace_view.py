@@ -45,7 +45,7 @@ from gui.selection.bulk.selection_actions import SelectionActions
 from gui.selection.pickers.provider_picker import ProviderPicker
 from gui.selection.taxonomy.category_picker import CategoryPicker
 from gui.storage_bridge.storage_loop import StorageLoop
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 from gui.theme import Theme
 from gui.widgets.compact_combo import CompactCombo
 from gui.widgets.dashboard.stat_card import StatCard

@@ -9,7 +9,7 @@ from typing import Optional, Sequence, Type
 
 # First Party Imports.
 from models.cloud.enums import CloudProvider
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from models.drivers.enums import MetricSource
 from storage.engine.database import Database
 from storage.engine.settings_reader import StorageSettingsReader
@@ -19,20 +19,20 @@ from storage.repositories.companies.indicator_repository import CompanyIndicator
 from storage.repositories.companies.paper_repository import PaperRepository
 from storage.repositories.companies.patent_profile_repository import PatentProfileRepository
 from storage.repositories.companies.patent_repository import PatentRepository
-from storage.repositories.correspondence.correspondence_repository import CorrespondenceRepository
+from storage.repositories.correspondence.repository import CorrespondenceRepository
 from storage.repositories.curated.catalog_editor import CatalogEditor
 from storage.repositories.curated.catalog_provider import CatalogProvider
 from storage.repositories.curated.companies.company_identifier_repository import CompanyIdentifierRepository
 from storage.repositories.curated.companies.company_profile_repository import CompanyProfileRepository
-from storage.repositories.curated.curated_seeder import CuratedSeeder
-from storage.repositories.curated.curated_state_repository import CuratedStateRepository
 from storage.repositories.curated.figures.reported_company_repository import ReportedCompanyRepository
 from storage.repositories.curated.figures.reported_event_repository import ReportedEventRepository
 from storage.repositories.curated.figures.reported_year_repository import ReportedYearRepository
 from storage.repositories.curated.launches.product_launch_repository import ProductLaunchRepository
 from storage.repositories.curated.records.curated_record_repository import CuratedRecordRepository
+from storage.repositories.curated.seeder import CuratedSeeder
+from storage.repositories.curated.state_repository import CuratedStateRepository
 from storage.repositories.dataset_repository import DatasetRepository
-from storage.repositories.llm.llm_usage_repository import LlmUsageRepository
+from storage.repositories.llm.usage_repository import LlmUsageRepository
 from storage.repositories.marketplace_repository import MarketplaceRepository
 from storage.repositories.markets.fx_repository import FxRateRepository
 from storage.repositories.markets.share_repository import MarketShareRepository

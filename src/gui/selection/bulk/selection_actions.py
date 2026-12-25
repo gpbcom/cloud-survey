@@ -13,9 +13,9 @@ from PyQt6.QtWidgets import QDialog, QFileDialog, QMessageBox, QWidget
 # First Party Imports.
 from gui.paging.identified_row import IdentifiedRow
 from gui.paging.page.paged_table_model import PagedTableModel
-from gui.selection.bulk.bulk_select_dialog import BulkSelectDialog
+from gui.selection.bulk.select_dialog import BulkSelectDialog
 from gui.storage_bridge.storage_loop import StorageLoop
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 from gui.theme import Theme
 from models.cloud.categorized_item import CategorizedItem
 from models.cloud.enums import CloudProvider

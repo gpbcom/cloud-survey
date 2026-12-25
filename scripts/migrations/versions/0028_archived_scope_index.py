@@ -27,7 +27,7 @@ def upgrade() -> None:
     Notes:
         A merged snapshot ends the archived rows of its services and regions it no longer lists (`HistoryMerge`).
         Without this index each merge scanned the whole price table (5 s per AWS region file, growing with the
-        history); with it, the rows of the snapshot's services and regions only (0.2 s). The index is partial (the
+        history). With it, it scans the rows of the snapshot's services and regions only (0.2 s). The index is partial (the
         closed rows, as every backfilled row is), and built concurrently, outside the transaction, so a running crawl
         keeps writing. `IF NOT EXISTS`: it may have been built by hand on a database being backfilled.
     """

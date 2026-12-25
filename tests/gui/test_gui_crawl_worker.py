@@ -11,9 +11,9 @@ import pytest
 from pydantic import JsonValue
 from pytestqt.qtbot import QtBot
 
-from analytics.companies.companies_run import CompaniesRun
-from analytics.markets.markets_collector import MarketsCollector
-from analytics.metrics.home.home_market_metrics import HomeMarketMetrics
+from analytics.companies.run import CompaniesRun
+from analytics.markets.collector import MarketsCollector
+from analytics.metrics.home.market_metrics import HomeMarketMetrics
 from analytics.metrics.trends.trend_metric_bridge import TrendMetricBridge
 from crawler.enums import CrawlSource
 from crawler.exception import CrawlerError, EmptyCrawlError
@@ -24,11 +24,11 @@ from models.cloud.enums import CloudProvider, Country, SoftwareCategory
 from models.cloud.products.product import CloudProduct
 from models.cloud.software.marketplace_software import MarketplaceSoftware
 from models.companies.enums import CompanyFeed
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from models.curated.enums import CuratedFile
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
 from models.markets.enums import MarketFeed
-from models.markets.markets_catalog import MarketsCatalog
 from models.storage.crawl_summary import CrawlSummary
 from models.storage.enums import CrawlStatus, DatasetKind
 from storage.exception import StorageReadError, StorageWriteError

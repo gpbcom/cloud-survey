@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from gui.paging.page.page_cache import PageCache
+from gui.paging.page.cache import PageCache
 
 
 def test_the_rows_are_kept_by_page() -> None:

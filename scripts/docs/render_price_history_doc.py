@@ -7,10 +7,11 @@ from logging import Logger, getLogger
 from pathlib import Path
 from typing import List, Optional, Sequence
 
-# First Party Imports.
-from analytics.archive.archive_files import ArchiveFiles
 from analytics.archive.doc.archive_doc_renderer import ArchiveDocRenderer
 from analytics.archive.exception import ArchiveError
+
+# First Party Imports.
+from analytics.archive.files import ArchiveFiles
 from conf import PRICE_HISTORY_DOC_PATH
 from logger import setup_logging
 

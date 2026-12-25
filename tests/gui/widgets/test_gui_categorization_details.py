@@ -10,7 +10,7 @@ from conftest import CRAWLED_AT
 from gui.marketplace.model.software_row import SoftwareRow
 from gui.marketplace.widgets.software_details import SoftwareDetails
 from gui.product_model.product_row import ProductRow
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 from gui.theme import Theme
 from gui.widgets.details.product_details import ProductDetails
 from models.cloud.enums import CloudProvider, SoftwareCategory

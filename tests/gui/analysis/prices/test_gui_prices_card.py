@@ -6,7 +6,7 @@ import pytest
 from PyQt6.QtWidgets import QLabel, QScrollArea, QVBoxLayout, QWidget
 from pytestqt.qtbot import QtBot
 
-from gui.analysis.prices.prices_card import PricesCard
+from gui.analysis.prices.card import PricesCard
 from gui.charts.sections.chart_state_store import ChartStateStore
 from gui.theme import Theme
 from models.cloud.prices.profiles.usage_profile import UsageProfile

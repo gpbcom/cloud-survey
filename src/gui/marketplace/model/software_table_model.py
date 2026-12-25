@@ -13,7 +13,7 @@ from PyQt6.QtGui import QColor, QFont, QIcon
 from gui.marketplace.model.software_row import SoftwareRow
 from gui.paging.page.paged_table_model import ModelIndex, PagedTableModel
 from gui.storage_bridge.storage_loop import StorageLoop
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider
 from models.cloud.software.marketplace_software import MarketplaceSoftware

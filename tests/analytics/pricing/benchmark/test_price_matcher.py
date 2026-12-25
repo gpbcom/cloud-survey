@@ -6,7 +6,7 @@ from typing import Dict, List, Optional, Tuple
 
 import pytest
 
-from analytics.pricing.benchmark.benchmark_loader import BenchmarkLoader
+from analytics.pricing.benchmark.loader import BenchmarkLoader
 from analytics.pricing.benchmark.price_matcher import PriceMatcher
 from analytics.pricing.benchmark.stored_prices import StoredPrices
 from models.cloud.enums import CloudProvider, PriceUnit

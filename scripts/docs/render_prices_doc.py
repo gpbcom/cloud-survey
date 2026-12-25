@@ -9,15 +9,16 @@ from logging import Logger, getLogger
 from pathlib import Path
 from typing import List, Optional, Sequence
 
-# First Party Imports.
-from analytics.archive.archive_files import ArchiveFiles
 from analytics.archive.exception import ArchiveError
+
+# First Party Imports.
+from analytics.archive.files import ArchiveFiles
+from analytics.pricing.analysis import PricingAnalysis
 from analytics.pricing.config_loader import PricingConfigLoader
 from analytics.pricing.data.pricing_loader import PricingLoader
 from analytics.pricing.doc.pricing_doc_renderer import PricingDocRenderer
 from analytics.pricing.exception import PricingError
 from analytics.pricing.help_loader import PricingHelpLoader
-from analytics.pricing.pricing_analysis import PricingAnalysis
 from conf import PRICING_DOC_PATH
 from logger import setup_logging
 from models.pricing.config.pricing_config import PricingConfig

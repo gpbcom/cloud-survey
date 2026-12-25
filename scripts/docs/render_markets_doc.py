@@ -11,9 +11,9 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 # First Party Imports.
-from analytics.markets.markets_doc_renderer import MarketsDocRenderer
+from analytics.markets.doc_renderer import MarketsDocRenderer
 from conf import MARKETS_DOC_PATH
-from curated.bundle.bundle_catalogs import BundleCatalogs
+from curated.bundle.catalogs import BundleCatalogs
 from curated.exception import CuratedError
 from logger import setup_logging
 from storage.exception import StorageError

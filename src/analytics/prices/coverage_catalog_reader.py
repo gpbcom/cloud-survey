@@ -12,7 +12,7 @@ from pydantic import ValidationError
 # First Party Imports.
 from conf import PRICE_COVERAGE_DIR
 from models.cloud.enums import CloudProvider
-from models.cloud.prices.coverage.coverage_catalog import CoverageCatalog
+from models.cloud.prices.coverage.catalog import CoverageCatalog
 
 
 class CoverageCatalogReader:

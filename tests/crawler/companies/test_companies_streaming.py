@@ -8,9 +8,9 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from pydantic import JsonValue
 
-from analytics.companies.companies_run import CompaniesRun
+from analytics.companies.run import CompaniesRun
 from crawler.runner import CatalogueRunner
-from curated.bundle.bundle_catalogs import BundleCatalogs
+from curated.bundle.catalogs import BundleCatalogs
 from models.companies.enums import CompanyFeed
 from models.markets.crawl_scope import CrawlScope
 
@@ -106,7 +106,7 @@ def test_a_stopped_run_skips_the_next_sources(monkeypatch: pytest.MonkeyPatch) -
     runner.storage.patents.read_windows = AsyncMock(return_value=[])
     collector = MagicMock()
     collector.finish = AsyncMock(return_value=1)
-    monkeypatch.setattr("analytics.companies.companies_run.CompaniesCollector", MagicMock(return_value=collector))
+    monkeypatch.setattr("analytics.companies.run.CompaniesCollector", MagicMock(return_value=collector))
     stop = threading.Event()
     observer = MagicMock()
     stop.set()
@@ -130,7 +130,7 @@ def test_a_run_hands_the_observer_and_the_batch_to_the_runner(monkeypatch: pytes
     runner.storage.papers.sweep = AsyncMock(return_value=(0, 0))
     collector = MagicMock()
     collector.finish = AsyncMock(return_value=1)
-    monkeypatch.setattr("analytics.companies.companies_run.CompaniesCollector", MagicMock(return_value=collector))
+    monkeypatch.setattr("analytics.companies.run.CompaniesCollector", MagicMock(return_value=collector))
     observer = MagicMock()
 
     written = asyncio.run(
@@ -160,7 +160,7 @@ def test_a_stopped_papers_search_confirms_but_removes_nothing(monkeypatch: pytes
     runner.storage.papers.sweep = AsyncMock(return_value=(0, 0))
     collector = MagicMock()
     collector.finish = AsyncMock(return_value=0)
-    monkeypatch.setattr("analytics.companies.companies_run.CompaniesCollector", MagicMock(return_value=collector))
+    monkeypatch.setattr("analytics.companies.run.CompaniesCollector", MagicMock(return_value=collector))
 
     asyncio.run(CompaniesRun(runner).run([CompanyFeed.OPENALEX], CrawlScope(companies=["amazon"]), stop=stop))
 
@@ -185,7 +185,7 @@ def test_a_refused_papers_search_unlinks_what_it_rejected_but_sweeps_nothing(mon
     runner.storage.papers.sweep = AsyncMock(return_value=(0, 0))
     collector = MagicMock()
     collector.finish = AsyncMock(return_value=0)
-    monkeypatch.setattr("analytics.companies.companies_run.CompaniesCollector", MagicMock(return_value=collector))
+    monkeypatch.setattr("analytics.companies.run.CompaniesCollector", MagicMock(return_value=collector))
     run = CompaniesRun(runner)
 
     asyncio.run(run.run([CompanyFeed.OPENALEX], CrawlScope(companies=["opera"])))
@@ -241,7 +241,7 @@ def test_the_chains_run_at_once_up_to_the_parallel_crawls(monkeypatch: pytest.Mo
     runner.storage.patents.queue = AsyncMock(return_value=[])
     collector = MagicMock()
     collector.finish = AsyncMock(return_value=0)
-    monkeypatch.setattr("analytics.companies.companies_run.CompaniesCollector", MagicMock(return_value=collector))
+    monkeypatch.setattr("analytics.companies.run.CompaniesCollector", MagicMock(return_value=collector))
     feeds = [
         CompanyFeed.GOOGLE_PATENTS,
         CompanyFeed.GOOGLE_PATENT_PAGES,
@@ -263,7 +263,7 @@ def test_a_failed_source_raises_its_own_error(monkeypatch: pytest.MonkeyPatch) -
     bundled(runner)
     runner.stream_companies = AsyncMock(side_effect=ValueError("refused"))
     collector = MagicMock()
-    monkeypatch.setattr("analytics.companies.companies_run.CompaniesCollector", MagicMock(return_value=collector))
+    monkeypatch.setattr("analytics.companies.run.CompaniesCollector", MagicMock(return_value=collector))
 
     with pytest.raises(ValueError, match="refused"):
         asyncio.run(CompaniesRun(runner).run([CompanyFeed.EDGAR, CompanyFeed.OPENALEX], CrawlScope()))

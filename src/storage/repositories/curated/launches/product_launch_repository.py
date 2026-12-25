@@ -10,9 +10,9 @@ from models.curated.launches.product_launch import ProductLaunch
 from storage.engine.database import Database
 from storage.internals.rows.row_key import RowKey
 from storage.repositories.base.curated_repository_base import CuratedRepository
-from storage.repositories.curated.curated_state_repository import CuratedStateRepository
 from storage.repositories.curated.launches.internals.launches.crawler_filter import CrawlerFilter
 from storage.repositories.curated.launches.internals.launches.product_launch_key import ProductLaunchKey
+from storage.repositories.curated.state_repository import CuratedStateRepository
 from storage.tables.curated.launches.product_launch_row import ProductLaunchRow
 
 

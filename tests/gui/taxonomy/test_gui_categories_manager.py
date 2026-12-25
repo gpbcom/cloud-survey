@@ -9,12 +9,12 @@ from PyQt6.QtCore import QItemSelectionModel
 from pytestqt.qtbot import QtBot
 
 from gui.storage_bridge.storage_loop import StorageLoop
+from gui.taxonomy.cache import TaxonomyCache
 from gui.taxonomy.manager.categories_manager import CategoriesManager
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider
 from models.cloud.software.marketplace_software import MarketplaceSoftware
-from models.configuration.llm.llm_settings import LLMSettings
+from models.configuration.llm.settings import LLMSettings
 from storage.storage import Storage
 
 pytestmark = pytest.mark.db

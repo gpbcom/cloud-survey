@@ -162,7 +162,6 @@ class TestChoose:
 
         assert choice.eligible()
 
-
     def test_a_region_picked_at_a_provider_pricing_global_reads_its_global_prices(self, locator: RegionLocator) -> None:
         choice = locator.choose(CloudProvider.OVH, ["global", "sgp1"], None, ResidencyRule.ANYWHERE, override=["gra"])
 

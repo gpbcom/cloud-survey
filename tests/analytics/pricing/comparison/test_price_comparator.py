@@ -5,10 +5,10 @@ from typing import Dict, Optional
 import pytest
 from pydantic import JsonValue
 
-from analytics.pricing.comparison.comparison_loader import ComparisonLoader
+from analytics.pricing.comparison.loader import ComparisonLoader
 from analytics.pricing.comparison.price_comparator import PriceComparator
 from models.cloud.enums import CloudProvider
-from models.pricing.comparison.comparison_catalog import ComparisonCatalog
+from models.pricing.comparison.catalog import ComparisonCatalog
 from models.pricing.enums import ComparisonQualifier
 
 AZURE, ORACLE, CIVO = CloudProvider.AZURE, CloudProvider.ORACLE, CloudProvider.CIVO

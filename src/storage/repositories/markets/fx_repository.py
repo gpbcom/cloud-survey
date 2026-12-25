@@ -16,9 +16,9 @@ from storage.engine.database import Database
 from storage.exception import StorageWriteError
 from storage.internals.rows.row_key import RowKey
 from storage.repositories.base.table_repository_base import TableRepository
-from storage.repositories.markets.internals.fx.fx_rate_key import FxRateKey
-from storage.repositories.markets.internals.fx.fx_rate_update import FxRateUpdate
-from storage.repositories.markets.internals.fx.fx_rate_values import FxRateValues
+from storage.repositories.markets.internals.fx.rate_key import FxRateKey
+from storage.repositories.markets.internals.fx.rate_update import FxRateUpdate
+from storage.repositories.markets.internals.fx.rate_values import FxRateValues
 from storage.tables.markets.fx_rate_row import FxRateRow
 
 

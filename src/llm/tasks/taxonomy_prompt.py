@@ -5,7 +5,7 @@ import json
 from typing import ClassVar, Dict, List, Sequence, Tuple, Union
 
 # First Party Imports.
-from llm.base.base_prompt import BasePrompt
+from llm.base.prompt import BasePrompt
 from models.cloud.categorized_item import CategorizedItem
 from models.configuration.llm.enums import LLMTask
 from models.taxonomy.labels.source_label import SourceLabel

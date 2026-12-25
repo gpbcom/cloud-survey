@@ -9,7 +9,7 @@ from pytestqt.qtbot import QtBot
 
 from gui.selection.taxonomy.category_picker import CategoryPicker
 from gui.selection.taxonomy.source_label_picker import SourceLabelPicker
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
+from gui.taxonomy.cache import TaxonomyCache
 from models.taxonomy.enums import LabelStatus, Language
 from models.taxonomy.labels.label_count import LabelCount
 from models.taxonomy.labels.source_label import SourceLabel

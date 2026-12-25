@@ -12,7 +12,7 @@ from models.pricing.benchmark.config.literature_figure import LiteratureFigure
 from models.pricing.benchmark.results.history_check import HistoryCheck
 from models.pricing.benchmark.results.history_point import HistoryPoint
 from models.pricing.enums import BenchmarkSource, BenchmarkStatus, PriceLineMode
-from models.pricing.evolution.evolution_config import EvolutionConfig
+from models.pricing.evolution.config import EvolutionConfig
 from models.pricing.evolution.price_evolution_query import PriceEvolutionQuery
 from models.pricing.evolution.results.price_evolution_line import PriceEvolutionLine
 from storage.repositories.pricing.price_benchmark_queries import PriceBenchmarkQueries

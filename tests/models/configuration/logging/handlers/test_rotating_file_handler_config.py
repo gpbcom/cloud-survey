@@ -6,7 +6,7 @@ from typing import Dict
 import pytest
 from pydantic import JsonValue, ValidationError
 
-from models.configuration.logging.base.base_handler_config import BaseHandlerConfig
+from models.configuration.logging.base.handler_config import BaseHandlerConfig
 from models.configuration.logging.handlers.rotating_file_handler_config import RotatingFileHandlerConfig
 
 CLASS = "logging.handlers.RotatingFileHandler"

@@ -6,8 +6,8 @@ from typing import Optional
 import pytest
 
 from crawler.factory import CrawlerFactory
-from curated.bundle.bundle_catalogs import BundleCatalogs
-from curated.bundle.bundle_files import BundleFiles
+from curated.bundle.catalogs import BundleCatalogs
+from curated.bundle.files import BundleFiles
 from curated.exception import CuratedError
 
 

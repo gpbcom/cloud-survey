@@ -15,10 +15,10 @@ from models.pricing.exception import (
     InvalidGrowthScenarioError,
     InvalidGrowthStageError,
 )
-from models.pricing.growth.growth_catalog import GrowthCatalog
-from models.pricing.growth.growth_line import GrowthLine
-from models.pricing.growth.growth_scenario import GrowthScenario
-from models.pricing.growth.growth_stage import GrowthStage
+from models.pricing.growth.catalog import GrowthCatalog
+from models.pricing.growth.line import GrowthLine
+from models.pricing.growth.scenario import GrowthScenario
+from models.pricing.growth.stage import GrowthStage
 
 START: Dict[str, RawValue] = {"profile": "Startup MVP SaaS", "label": "Start-up"}
 SCALE: Dict[str, RawValue] = {"profile": "Scale-up SaaS on Kubernetes", "label": "Scale-up", "start_month": 18}

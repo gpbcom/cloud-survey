@@ -13,11 +13,11 @@ from pydantic import ValidationError
 # First Party Imports.
 from analytics.prices.coverage_catalog_reader import CoverageCatalogReader
 from analytics.prices.price_linker import PriceLinker
-from analytics.pricing.comparison.comparison_fill import ComparisonFill
+from analytics.pricing.comparison.fill import ComparisonFill
 from analytics.pricing.exception import PricingFileError
 from crawler.cloud.base import PriceItem
 from models.cloud.enums import CloudProvider, PriceFactKind, PriceModel, PriceSourceKind, PriceSourceStatus, PriceUnit
-from models.cloud.prices.coverage.coverage_catalog import CoverageCatalog
+from models.cloud.prices.coverage.catalog import CoverageCatalog
 from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.facts.service_price import ServicePrice
 from models.cloud.prices.stored.price_source import PriceSource

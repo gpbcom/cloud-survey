@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from curated.bundle.bundle_files import BundleFiles
+from curated.bundle.files import BundleFiles
 from curated.exception import CuratedCatalogError
 from models.curated.enums import CuratedDataset, CuratedFile, IdentifierStatus, RecordOrigin
 from storage.exception import StorageWriteError

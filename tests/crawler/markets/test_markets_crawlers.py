@@ -17,13 +17,13 @@ from crawler.markets.fred.crawler import FredCrawler
 from crawler.markets.google_finance.crawler import GoogleFinanceCrawler
 from crawler.markets.statcounter.crawler import StatCounterCrawler
 from crawler.markets.worldbank.crawler import WorldBankCrawler
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
 from models.markets.enums import Device, MarketFeed, StatCounterStat, WeightIndicator
 from models.markets.facts.fx_observation import FxObservation
 from models.markets.facts.price_point import PricePoint
 from models.markets.facts.share_observation import ShareObservation
 from models.markets.facts.weight_observation import WeightObservation
-from models.markets.markets_catalog import MarketsCatalog
 
 CrawlPage = Callable[[BaseCloudCrawler, Response], Awaitable[List[Union[Dict[str, JsonValue], Request]]]]
 MarketPage = Callable[[str, str, Dict[str, JsonValue]], Response]

@@ -14,10 +14,10 @@ from scrapling.spiders import Request, Response
 # First Party Imports.
 from crawler.markets.base import BaseMarketsCrawler, MarketFact
 from crawler.markets.fred.enums import FredField
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
 from models.markets.enums import MarketFeed
 from models.markets.facts.fx_observation import FxObservation
-from models.markets.markets_catalog import MarketsCatalog
 
 
 class FredCrawler(BaseMarketsCrawler):

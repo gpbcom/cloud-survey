@@ -13,8 +13,8 @@ from models.cloud.enums import CloudProvider
 from models.drivers.enums import MetricSource, ProviderMetric
 from models.drivers.metrics.provider_metric_value import ProviderMetricValue
 from models.history.catalog.company import Company
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.facts.price_point import PricePoint
-from models.markets.markets_catalog import MarketsCatalog
 
 
 class StockMetrics:

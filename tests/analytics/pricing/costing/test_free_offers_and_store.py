@@ -14,7 +14,7 @@ from models.cloud.enums import CloudProvider, CompanySegment, FreeTierKind, Pric
 from models.cloud.prices.facts.free_tier import FreeTier
 from models.cloud.prices.profiles.usage_profile import UsageProfile
 from models.pricing.assumptions.assumption_set import AssumptionSet
-from models.pricing.growth.growth_catalog import GrowthCatalog
+from models.pricing.growth.catalog import GrowthCatalog
 
 PROFILE = UsageProfile.model_validate(
     {

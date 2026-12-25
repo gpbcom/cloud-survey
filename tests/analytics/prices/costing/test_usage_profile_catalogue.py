@@ -12,7 +12,7 @@ from analytics.prices.costing.usage_profile_seeder import UsageProfileSeeder
 from conf import PRICE_PROFILES_PATH
 from models.cloud.enums import CompanySegment, PriceOrigin, PriceUnit
 from models.cloud.prices.profiles.usage_profile import UsageProfile
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from storage.storage import Storage
 
 # The names of the service concepts of the Correspondences tab, recorded from the dev database: the concepts are

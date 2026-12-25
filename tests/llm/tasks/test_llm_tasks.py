@@ -18,8 +18,8 @@ from llm.tasks.item_classifier import ItemClassifier
 from llm.tasks.label_translator import LabelTranslator
 from models.cloud.enums import CloudProvider, DeliveryMethod
 from models.cloud.software.marketplace_software import MarketplaceSoftware
-from models.configuration.llm.llm_settings import LLMSettings
 from models.configuration.llm.model.llm_configuration import LLMConfiguration
+from models.configuration.llm.settings import LLMSettings
 from models.taxonomy.enums import CategorySource
 from models.taxonomy.llm.categorization_batch import CategorizationBatch
 from models.taxonomy.llm.translation_batch import TranslationBatch

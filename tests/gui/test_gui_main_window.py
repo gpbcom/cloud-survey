@@ -24,10 +24,10 @@ from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
 from gui.window.main_window import MainWindow
 from models.cloud.enums import CloudProvider, Country, MarketPlayer, SoftwareCategory
-from models.cloud.launch.launch_catalog import LaunchCatalog
+from models.cloud.launch.catalog import LaunchCatalog
 from models.cloud.software.marketplace_software import MarketplaceSoftware
 from models.companies.enums import CompanyFeed
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from models.markets.enums import MarketFeed
 from models.stats.market_statistics import MarketStatistics
 from models.storage.enums import DatasetKind

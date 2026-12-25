@@ -7,10 +7,11 @@ from typing import Dict, List, Tuple, Type
 import pytest
 from pydantic import BaseModel, JsonValue, ValidationError
 
-from models.markets.catalog.currency_series import CurrencySeries
 from models.markets.catalog.google_finance_settings import GoogleFinanceSettings
 from models.markets.catalog.market_area import MarketArea
-from models.markets.catalog.series_label import SeriesLabel
+from models.markets.catalog.markets import MarketsCatalog
+from models.markets.catalog.series.currency_series import CurrencySeries
+from models.markets.catalog.series.label import SeriesLabel
 from models.markets.catalog.share_segment import ShareSegment
 from models.markets.charts.chart_dot import ChartDot
 from models.markets.charts.chart_line import ChartLine
@@ -39,8 +40,7 @@ from models.markets.listings.hq_region import HqRegion
 from models.markets.listings.manual_share import ManualShare
 from models.markets.listings.stock_listing import StockListing
 from models.markets.listings.valuation_point import ValuationPoint
-from models.markets.markets_catalog import MarketsCatalog
-from models.markets.press.press_family import PressFamily
+from models.markets.press.family import PressFamily
 from models.markets.series.coverage_entry import CoverageEntry
 from models.markets.series.lag_correlation import LagCorrelation
 from models.markets.series.share_series import ShareSeries

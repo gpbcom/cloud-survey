@@ -10,7 +10,7 @@ from pytestqt.qtbot import QtBot
 from analytics.series.chart_presets import ChartPresets
 from conftest import build_product, seed_catalogue, seed_marketplace
 from crawler.runner import CatalogueRunner
-from gui.analysis.analysis_view import AnalysisView
+from gui.analysis.view import AnalysisView
 from gui.charts.sections.chart_state_store import ChartStateStore
 from gui.charts.sections.section.chart_section import ChartSection
 from gui.storage_bridge.storage_loop import StorageLoop
@@ -19,7 +19,7 @@ from gui.window.main_window import MainWindow
 from models.cloud.enums import CloudProvider, Country, SoftwareCategory
 from models.cloud.software.marketplace_software import MarketplaceSoftware
 from models.companies.enums import CompanyIndicator
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from models.storage.enums import DatasetKind
 from models.trends.chart_axes import ChartAxes
 from models.trends.enums import ChartKind, ChartMetric, ChartPreset, ChartScope, SeriesGrouping, ValueTransform

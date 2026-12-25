@@ -14,9 +14,9 @@ from models.cloud.enums import CloudProvider
 from models.cloud.prices.profiles.usage_profile import UsageProfile
 from models.markets.field_check import RawValue
 from models.pricing.assumptions.assumption_set import AssumptionSet
-from models.pricing.compare.compare_query import CompareQuery
+from models.pricing.compare.query import CompareQuery
 from models.pricing.enums import CompareMode, CostPeriod, PriceValueMode, ResidencyRule
-from models.pricing.growth.growth_catalog import GrowthCatalog
+from models.pricing.growth.catalog import GrowthCatalog
 from models.pricing.location.region_catalog import RegionCatalog
 from models.pricing.profiles.item_price_series import ItemPriceSeries
 

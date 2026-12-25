@@ -11,7 +11,7 @@ from gui.product_model.product_table_model import ProductTableModel
 from gui.storage_bridge.storage_loop import StorageLoop
 from gui.theme import Theme
 from models.cloud.enums import CloudProvider
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from models.storage.enums import ItemSort
 from models.storage.pages.item_query import ItemQuery
 from storage.storage import Storage

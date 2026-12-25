@@ -16,7 +16,7 @@ from models.cloud.prices.profiles.usage_item import UsageItem
 from models.cloud.prices.profiles.usage_profile import UsageProfile
 from models.pricing.assumptions.assumption_set import AssumptionSet
 from models.pricing.enums import CostPeriod
-from models.pricing.evolution.evolution_config import EvolutionConfig
+from models.pricing.evolution.config import EvolutionConfig
 from models.pricing.profiles.item_price_series import ItemPriceSeries
 from models.pricing.profiles.profile_cost import ProfileCost
 from storage.repositories.pricing.internals.profiles.item_cost_parameters import ItemCostParameters

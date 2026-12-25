@@ -7,14 +7,14 @@ from typing import Dict, List
 
 import pytest
 
-from analytics.pricing.credibility.credibility_doc import CredibilityDoc
+from analytics.pricing.credibility.doc import CredibilityDoc
 from analytics.pricing.credibility.reference_importer import ReferenceImporter
 from analytics.pricing.credibility.simulator_credibility import SimulatorCredibility
 from analytics.pricing.exception import PricingFileError
 from models.cloud.enums import CloudProvider
 from models.markets.field_check import RawValue
-from models.pricing.compare.compare_line import CompareLine
-from models.pricing.compare.compare_result import CompareResult
+from models.pricing.compare.line import CompareLine
+from models.pricing.compare.result import CompareResult
 from models.pricing.credibility.cost_reference import CostReference
 from models.pricing.enums import Comparability, CredibilityVerdict, ReferenceMethod, RegionAggregate
 

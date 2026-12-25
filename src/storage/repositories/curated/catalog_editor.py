@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 # First Party Imports.
 from curated.assembly.catalog_assembler import CatalogAssembler
-from curated.bundle.bundle_files import BundleFiles
+from curated.bundle.files import BundleFiles
 from curated.catalog_checks import CatalogChecks
 from models.curated.enums import CuratedFile
 from models.curated.records.curated_bundle import CuratedBundle
@@ -17,7 +17,7 @@ from storage.exception import StorageWriteError
 from storage.internals.rows.row_key import RowKey
 from storage.mappers.row_store import RowValue
 from storage.repositories.curated.catalog_provider import CatalogProvider
-from storage.repositories.curated.curated_rows import CuratedRows
+from storage.repositories.curated.rows import CuratedRows
 
 
 class CatalogEditor:

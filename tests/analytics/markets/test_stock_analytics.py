@@ -12,12 +12,12 @@ from analytics.markets.stocks.stock_table import StockTable
 from models.cloud.enums import CloudProvider
 from models.drivers.enums import MetricSource, ProviderMetric
 from models.history.catalog.company import Company
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.enums import PriceScale
 from models.markets.facts.fx_observation import FxObservation
 from models.markets.facts.price_point import PricePoint
 from models.markets.listings.hq_region import HqRegion
 from models.markets.listings.stock_listing import StockListing
-from models.markets.markets_catalog import MarketsCatalog
 from models.markets.values.fx_rate import FxRate
 
 DAY = date(2024, 3, 15)

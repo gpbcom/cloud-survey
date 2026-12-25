@@ -7,14 +7,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from analytics.pricing.comparison.comparison_loader import ComparisonLoader
+from analytics.pricing.comparison.loader import ComparisonLoader
 from analytics.pricing.comparison.price_comparator import PriceComparator
 from analytics.pricing.evolution.price_evolution import PriceEvolution
 from analytics.pricing.profiles.profile_cost_history import ProfileCostHistory
 from models.cloud.enums import CloudProvider, PriceUnit
 from models.cloud.prices.profiles.usage_profile import UsageProfile
 from models.pricing.enums import LeftOutReason, PriceLineMode
-from models.pricing.evolution.evolution_config import EvolutionConfig
+from models.pricing.evolution.config import EvolutionConfig
 from models.pricing.evolution.price_evolution_query import PriceEvolutionQuery
 from models.pricing.evolution.results.left_out_service import LeftOutService
 from models.pricing.evolution.unit_duration import UnitDuration

@@ -24,8 +24,8 @@ from PyQt6.QtWidgets import (
 
 # First Party Imports.
 from gui.storage_bridge.storage_loop import StorageLoop
+from gui.taxonomy.cache import TaxonomyCache
 from gui.taxonomy.manager.label_table_model import LabelTableModel
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
 from gui.theme import Theme
 from models.taxonomy.enums import LabelStatus, Language
 from models.taxonomy.labels.label_details import LabelDetails

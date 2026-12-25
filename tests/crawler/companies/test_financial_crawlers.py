@@ -9,10 +9,10 @@ from scrapling.spiders import Request, Response
 from crawler.cloud.base import BaseCloudCrawler
 from crawler.companies.edgar.crawler import EdgarFinancialsCrawler
 from crawler.companies.google_finance.crawler import GoogleFinanceStatementsCrawler
-from models.companies.companies_catalog import CompaniesCatalog
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.concepts.financial_concepts import FinancialConcepts
+from models.markets.catalog.markets import MarketsCatalog
 from models.markets.crawl_scope import CrawlScope
-from models.markets.markets_catalog import MarketsCatalog
 
 CrawlPage = Callable[[BaseCloudCrawler, Response], Awaitable[List[Union[Dict[str, JsonValue], Request]]]]
 CompanyPage = Callable[..., Response]

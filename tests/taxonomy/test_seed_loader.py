@@ -7,7 +7,7 @@ import pytest
 
 from classifier.software_classifier import SoftwareClassifier
 from conf import LABEL_SEED_PATH, TAXONOMY_SEED_PATH
-from models.classification.classification_rules import ClassificationRules
+from models.classification.rules import ClassificationRules
 from models.cloud.enums import DeliveryMethod
 from taxonomy.exception import TaxonomySeedFileError, UnknownTaxonomySlugError
 from taxonomy.seed_loader import TaxonomySeedLoader

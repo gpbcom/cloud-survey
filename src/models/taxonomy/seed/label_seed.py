@@ -7,7 +7,7 @@ from typing import List
 from pydantic import BaseModel, ConfigDict, Field
 
 # First Party Imports.
-from models.taxonomy.seed.seed_label import SeedLabel
+from models.taxonomy.seed.label import SeedLabel
 
 
 class LabelSeed(BaseModel):

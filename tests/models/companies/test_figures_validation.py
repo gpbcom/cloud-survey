@@ -6,7 +6,7 @@ import pytest
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from crawler.companies.catalog_loader import CompaniesCatalogLoader
-from curated.bundle.bundle_catalogs import BundleCatalogs
+from curated.bundle.catalogs import BundleCatalogs
 from models.companies.concepts.schedules.schedule_layout import ScheduleLayout
 from models.companies.concepts.schedules.schedule_tag import ScheduleTag
 from models.companies.enums import CompanyIndicator, FinancialMetric, IndicatorFamily

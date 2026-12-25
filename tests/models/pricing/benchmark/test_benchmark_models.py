@@ -6,7 +6,7 @@ from typing import Dict
 import pytest
 from pydantic import JsonValue, ValidationError
 
-from analytics.pricing.benchmark.benchmark_loader import BenchmarkLoader
+from analytics.pricing.benchmark.loader import BenchmarkLoader
 from models.cloud.enums import CloudProvider, PriceUnit
 from models.pricing.benchmark.config.benchmark_config import BenchmarkConfig
 from models.pricing.benchmark.config.literature_figure import LiteratureFigure

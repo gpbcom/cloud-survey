@@ -9,7 +9,7 @@ from typing import AbstractSet, ClassVar, List, Optional, Tuple
 from analytics.archive.backfill_run import ArchiveBackfillRun
 from analytics.archive.exception import ArchiveError
 from analytics.archive.survey_run import ArchiveSurveyRun
-from analytics.pricing.comparison.comparison_fill import ComparisonFill
+from analytics.pricing.comparison.fill import ComparisonFill
 from analytics.pricing.exception import PricingError
 from crawler.exception import CrawlerError
 from crawler.runner import CatalogueRunner

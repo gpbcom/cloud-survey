@@ -32,18 +32,18 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from analytics.companies.companies_run import CompaniesRun
+from analytics.companies.run import CompaniesRun
 
 # First Party Imports.
 from crawler.enums import CrawlSource
 from crawler.runner import CatalogueRunner
-from curated.bundle.bundle_catalogs import BundleCatalogs
+from curated.bundle.catalogs import BundleCatalogs
 from curated.exception import CuratedError
-from gui.analysis.analysis_view import AnalysisView
-from gui.catalogues.catalogues_manager import CataloguesManager
+from gui.analysis.view import AnalysisView
+from gui.catalogues.manager import CataloguesManager
 from gui.charts.sections.chart_state_store import ChartStateStore
 from gui.charts.sections.section.chart_section import ChartSection
-from gui.correspondence.correspondence_view import CorrespondenceView
+from gui.correspondence.view import CorrespondenceView
 from gui.crawl_worker import CrawlWorker
 from gui.editing.item_actions import ItemActions
 from gui.layout.flow_layout import FlowLayout
@@ -59,13 +59,13 @@ from gui.prices.profiles.profile_catalog import ProfileCatalog
 from gui.prices.profiles.usage_profile_menu import UsageProfileMenu
 from gui.product_model.product_row import ProductRow
 from gui.product_model.product_table_model import ProductTableModel
-from gui.research.research_view import ResearchView
+from gui.research.view import ResearchView
 from gui.selection.bulk.selection_actions import SelectionActions
 from gui.selection.taxonomy.category_picker import CategoryPicker
 from gui.statistics.view.statistics_view import StatisticsView
 from gui.storage_bridge.storage_loop import StorageLoop
+from gui.taxonomy.cache import TaxonomyCache
 from gui.taxonomy.manager.categories_manager import CategoriesManager
-from gui.taxonomy.taxonomy_cache import TaxonomyCache
 from gui.theme import Theme
 from gui.widgets.compact_combo import CompactCombo
 from gui.widgets.dashboard.dashboard import Dashboard

@@ -9,7 +9,7 @@ from typing import Dict, List, Optional, Set
 from pydantic import ValidationError
 
 # First Party Imports.
-from analytics.archive.archive_files import ArchiveFiles
+from analytics.archive.files import ArchiveFiles
 from crawler.archive.aws_versions.crawler import AwsVersionSurveyCrawler
 from crawler.archive.common_crawl_survey.crawler import CommonCrawlSurveyCrawler
 from crawler.archive.wayback_survey.crawler import WaybackSurveyCrawler

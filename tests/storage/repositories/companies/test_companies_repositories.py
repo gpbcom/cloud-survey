@@ -6,8 +6,8 @@ from typing import Dict, List
 import pytest
 from pydantic import JsonValue
 
-from analytics.companies.companies_collector import CompaniesCollector
-from models.companies.companies_catalog import CompaniesCatalog
+from analytics.companies.collector import CompaniesCollector
+from models.companies.catalog.companies import CompaniesCatalog
 from models.companies.concepts.financial_concepts import FinancialConcepts
 from models.companies.enums import (
     CompanyFeed,
@@ -25,7 +25,7 @@ from models.companies.patents.patent_record import PatentRecord
 from models.companies.patents.patent_window import PatentWindow
 from models.companies.values.financial_value import FinancialValue
 from models.companies.values.indicator_value import IndicatorValue
-from models.markets.markets_catalog import MarketsCatalog
+from models.markets.catalog.markets import MarketsCatalog
 from storage.storage import Storage
 
 pytestmark = pytest.mark.db

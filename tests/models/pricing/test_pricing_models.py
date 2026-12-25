@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from models.cloud.enums import CloudProvider
 from models.pricing.config.pricing_config import PricingConfig
-from models.pricing.pricing_report import PricingReport
+from models.pricing.report import PricingReport
 from models.pricing.results.dynamics.index_point import IndexPoint
 from models.pricing.results.indicators.provider_prices import ProviderPrices
 

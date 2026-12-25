@@ -12,7 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 # First Party Imports.
 from models.cloud.enums import PriceOrigin
 from models.cloud.prices.facts.service_price import ServicePrice
-from models.cloud.prices.stored.stored_price import StoredPrice
+from models.cloud.prices.stored.price import StoredPrice
 from storage.engine.database import Database
 from storage.exception import StorageReadError
 from storage.internals.rows.row_key import RowKey
@@ -20,8 +20,8 @@ from storage.mappers.row_store import RowValue
 from storage.repositories.base.table_repository_base import TableRepository
 from storage.repositories.internals.keys.id_key import IdKey
 from storage.repositories.internals.keys.provider_parameters import ProviderParameters
-from storage.repositories.prices.history.history_merge import HistoryMerge
-from storage.repositories.prices.internals.history.history_revision import HistoryRevision
+from storage.repositories.prices.history.merge import HistoryMerge
+from storage.repositories.prices.internals.history.revision import HistoryRevision
 from storage.repositories.prices.internals.service_prices.churn_parameters import ChurnParameters
 from storage.repositories.prices.internals.service_prices.marker_parameters import MarkerParameters
 from storage.repositories.prices.internals.service_prices.row_link_parameters import RowLinkParameters

@@ -8,7 +8,7 @@ from pydantic import JsonValue, ValidationError
 
 from models.cloud.enums import CloudProvider, SoftwareCategory
 from models.cloud.software.marketplace_software import MarketplaceSoftware
-from models.configuration.storage.storage_settings import StorageSettings
+from models.configuration.storage.settings import StorageSettings
 from models.storage.crawl_summary import CrawlSummary
 from models.storage.dataset_changes import DatasetChanges
 from models.storage.dataset_stamp import DatasetStamp

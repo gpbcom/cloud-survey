@@ -9,7 +9,7 @@ from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 
 # First Party Imports.
-from gui.analysis.evolution.evolution_card import EvolutionCard
+from gui.analysis.evolution.card import EvolutionCard
 from gui.charts.sections.chart_state_store import ChartStateStore
 
 type ResultsView = Tuple[str, str, QWidget, Optional[QWidget], str]
